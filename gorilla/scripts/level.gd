@@ -1639,7 +1639,7 @@ func _progress_line(passed: bool, need: int, is_last: bool) -> String:
 	if not passed:
 		return "You need to rescue at least %d%% of the babies to pass to the next level." % need
 	if is_last:
-		return "Level passed. This is the last level, so you'll play it again."
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (level + 1)
 
 # Mean time from a baby's appearance to its rescue, this level (ms); 9999 when none was rescued.
@@ -1672,12 +1672,12 @@ func _advance_if_needed() -> void:
 
 func _reapply_level_after_player_created() -> void:
 	var n_levels: int = GorillaLevelConfig.LEVELS.size()
-	var cfg: Dictionary = GorillaLevelConfig.LEVELS[min(level, n_levels) - 1]
+	var cfg: Dictionary = game.endless_cfg(GorillaLevelConfig.LEVELS[min(level, n_levels) - 1], GorillaLevelConfig.LEVELS, GorillaLevelConfig.ENDLESS)
 	agent_speed_max = cfg["agent_speed_max"] if player == null else min(cfg["agent_speed_max"], player.speed_scale - 0.2)
 
 func _apply_level() -> void:
 	var n_levels: int = GorillaLevelConfig.LEVELS.size()
-	var cfg: Dictionary = GorillaLevelConfig.LEVELS[min(level, n_levels) - 1]
+	var cfg: Dictionary = game.endless_cfg(GorillaLevelConfig.LEVELS[min(level, n_levels) - 1], GorillaLevelConfig.LEVELS, GorillaLevelConfig.ENDLESS)
 	cols = int(cfg["cols"])
 	apples_in_round = int(cfg["apples"])
 	round_sec = int(cfg["round_sec"])

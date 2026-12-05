@@ -74,6 +74,9 @@ Both charge **-2 score and -10 seconds**, which is what makes them a decision ra
 - **Zoom out** (`zoom_unzoom()`): drops back to the whole board for 4 seconds. The truck is frozen
   while it is out (`DelemfpG.freeze = true`), so it is a look, not a free move.
 
+The help screen names them "Reminder" and "Zoom out" with a line each saying what they show (`main.gd`
+`set_texts`); the zoom was listed as "Unzoom", which read as undoing a zoom the player never made.
+
 `halt_or_resume()` ("stop") pauses the truck outright, uncosted — a keyboard convenience.
 
 ## Scoring
@@ -89,8 +92,24 @@ read by `increase_difficulty()` through `get_level()`: `board_size`, `num_more_p
 `rounds`. Level 1 carries the settings-chosen `num_packets` (3 by default) and level 8+ carries 7
 more on top, on a board that grows from 9 to 25 tiles.
 
+**Docks are in the table** (`docks`, 2026-12-05). They were a fixed 7 (`ntargets`), and a truck takes at most one
+packet per dock, so the packets stopped growing at level 5 (3 + 4). Now: 7 docks up to level 5, then 8, 9, 10, 11 on
+levels 6-9, each with one packet per dock. The tutorial keeps its own 4 (`increase_difficulty` leaves `ntargets` alone in
+`tutorial_mode`). `board_size` only CAPS the board: the board is the screen in 40-unit tiles (17 across), so past 17 only a
+tall phone's height grows, and an even size is trimmed back to odd (`init_sizes_odd`). The truck's pace is no knob: the
+player sets it with F / L. With 14 docks the "Deliver to ..." line is long; the shared HUD steps its type down to fit the
+screen (`generic_game_hud.gd` `_fit_line_font`).
+
 Those were two formulas in `level.gd` (`7 + level * 2` and `max(0, min(7, level - 1))`). A formula
 is fine until one level needs to be different, and then it cannot be — the table can.
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`docks` +1 and `num_more_packets` +1 a step (to 14 docks), `board_size` +2 (to 29; odd sizes only). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
 
 ## Rounds and levels
 
@@ -389,6 +408,12 @@ Session records are the v6 named-dictionary format (see `scripts/generic_game_ut
 and `scripts/session_stats.gd`). Metrics reset centrally in `reset(from_scratch)`.
 
 Response times are handed to the shared session record as a whole distribution, not just a mean: `game.record_times()` in `main.gd::get_game_score()` stores spread, median, within-session slope and lapse count beside the mean. The spread is the point — it moves before the mean does.
+
+**Answer times are per level** (2026-12-03): `times_to_answer` was a rolling window of the last 20 that was
+never cleared, so a level's saved times were partly earlier levels' and even earlier plays'. `main.gd`
+clears it when each level's record is saved and when a new play starts, and the cap is gone.
+
+**Order errors (2026-12-03).** As in Dispatch: a truck beside a stop it carries a packet for, but not the one due next, counts `order_errors` once per truck and stop (`_note_stop_visit`, a trial `{kind, due, at, place}`); `deliveries` counts packets delivered; the record derives `order_errors_per_delivery`, the Progress tab's own reading.
 
 ## The chooser tile
 

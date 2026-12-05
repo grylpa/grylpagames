@@ -221,7 +221,7 @@ func stop_level() -> void:
 		_bar_fill.visible = false
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = CouplesLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(CouplesLevelConfig.get_level(id), CouplesLevelConfig.LEVELS, CouplesLevelConfig.ENDLESS)
 	nc = maxi(2, int(def.get("nc", 2)))
 	nr = maxi(2, int(def.get("nr", 2)))
 	show_time_ms = float(def.get("show_time_sec", 6.0)) * 1000.0

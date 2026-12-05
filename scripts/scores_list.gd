@@ -20,6 +20,18 @@ var show_summary_tab: bool = true
 # Read by the per-level tab and the per-level chart; _raw_scores stays one row per record.
 var _level_rows: Array = []
 var _has_level_rows: bool = false
+# The saved records themselves (2026-12-04), for the score book: the table rows carry a date string and
+# lose the rest (the level, whether it was passed, which play a level belonged to).
+var _records: Array = []
+var _records_by_ts: Dictionary = {}
+var _book_mode: bool = false
+
+func set_records(recs: Array) -> void:
+	_records = recs
+	_records_by_ts.clear()
+	for r: Variant in recs:
+		if r is Dictionary:
+			_records_by_ts[int((r as Dictionary).get("ts", 0))] = r
 
 func set_level_rows(rows: Array) -> void:
 	_level_rows = rows
@@ -33,6 +45,12 @@ var initial_progress_mode := false
 var initial_chart_mode: bool = false
 # The Summary tab, which is present for every game — it holds the verdict, and every game has one.
 var initial_inst_mode: bool = false
+# THE PROGRESS TAB (2026-12-03, ProgressView): the first tab, where the player stands in the game.
+var initial_level_mode: bool = false
+var _level_mode: bool = false
+var _level_tab_button: Button = null
+var _level_area: VBoxContainer = null
+var _level_panel: PanelContainer = null
 var game_key := ""
 # The game's display name, set by GenericGameUtil.open_scores_screen: the title says WHOSE stats
 # these are ("Gorilla Stats"), since every game's window looks alike.
@@ -76,21 +94,12 @@ var _own_chart: Control = null
 var _chart_control: ChartControl = null
 var _header_mc: Node = null
 
-# The screen's colors come from the app's palette rather than from six literals scattered through
-# this file. The tab treatment itself is unchanged — a filled gold pill on a dark bar is what it
-# always was and what it should stay — but the gold is now the accent every other screen uses and
-# the bar is the card color, so the tabs match the app instead of only matching each other.
+# The screen's colors come from the app's palette rather than from literals scattered through this file.
+# The tabs are WORDS with a gold bar under the open one, the chart's choice a rounded switch (2026-12-04; a
+# filled gold slab on a dark bar, the same in both rows, was turned down -- see _apply_tab_style).
 const GOLD: Color = ScreenBackdrop.ACCENT
 const BAR_BG: Color = ResultCard.CARD_BG
-# An INACTIVE tab. It used to be fully transparent, which meant it was the bar: nothing marked
-# where one tab ended and the next began, so three of the four tabs read as a single dark strip
-# with one gold pill sitting on it. Derived from BAR_BG rather than picked, so it stays a step
-# above whatever the bar is.
-# = BAR_BG.lightened(0.10), written out because a const cannot call a method. Recompute it if
-# BAR_BG moves; the point is one clear step above the bar, about 1.75x its luminance.
-const TAB_IDLE_BG: Color = Color(0.188, 0.206, 0.258, 0.99)
-# The gap between neighbouring tabs, in both rows. Nothing is drawn in it — it is the bar showing
-# through, which is what separates one tab from the next.
+# The gap between neighbouring tabs, in both rows.
 const TAB_GAP: int = 2
 const INK: Color = ResultCard.HEADER_INK
 const TEXT: Color = ResultCard.TEXT
@@ -147,14 +156,19 @@ func _ready():
 	var tab_bar_bg: StyleBoxFlat = StyleBoxFlat.new()
 	# NO border on the bar. The frame belongs to the CONTENT, underneath the tabs — a border here
 	# runs the frame around the tabs as well, which is what a tab is supposed to sit outside of.
-	tab_bar_bg.bg_color = BAR_BG
-	tab_bar_bg.corner_radius_top_left = 14
-	tab_bar_bg.corner_radius_top_right = 14
-	tab_bar_bg.corner_radius_bottom_left = 0
-	tab_bar_bg.corner_radius_bottom_right = 0
+	tab_bar_bg.bg_color = Color(0, 0, 0, 0)       # the tabs are words on the screen (see _apply_tab_style)
 	tab_bar_panel.add_theme_stylebox_override("panel", tab_bar_bg)
 	%TabMargin.add_child(tab_bar_panel)
 	tab_bar.reparent(tab_bar_panel)
+
+	_level_tab_button = Button.new()
+	_level_tab_button.text = "Progress"
+	_level_tab_button.visible = false
+	_level_tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MainGlobals.set_font_size(_level_tab_button, 20)
+	_level_tab_button.pressed.connect(_on_level_tab_pressed)
+	tab_bar.add_child(_level_tab_button)
+	tab_bar.move_child(_level_tab_button, 0)
 
 	_chart_tab_button = Button.new()
 	_chart_tab_button.text = "Charts"
@@ -165,7 +179,7 @@ func _ready():
 	tab_bar.add_child(_chart_tab_button)
 
 	_inst_tab_button = Button.new()
-	_inst_tab_button.text = "Summary"
+	_inst_tab_button.text = "Details"
 	_inst_tab_button.visible = false
 	_inst_tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	MainGlobals.set_font_size(_inst_tab_button, 20)
@@ -185,22 +199,21 @@ func _ready():
 	# Was 80/40, which fitted three buttons of desktop type and nothing else. With the mobile type
 	# scale the three of them plus the D/# switch wanted more than the 680-unit canvas has, and the
 	# row ran off the screen.
-	metric_margin.add_theme_constant_override("margin_left", 12)
-	metric_margin.add_theme_constant_override("margin_right", 12)
+	# FOLDER TABS HANGING FROM THE CHART'S PANEL (2026-12-04, the user: the choice must be physically joined to
+	# the chart). The row starts right under the panel's bottom border; the chosen tab, in the panel's own fill
+	# with no top edge, reaches up over that border (expand_margin_top) and runs on out of the panel; the others
+	# hang beside it, darker, all at the same depth. Inset past the panel's rounded corners.
+	metric_margin.add_theme_constant_override("margin_left", 16)
+	metric_margin.add_theme_constant_override("margin_right", 10)
 	metric_margin.add_theme_constant_override("margin_top", 0)
-	metric_margin.add_theme_constant_override("margin_bottom", 2)
+	metric_margin.add_theme_constant_override("margin_bottom", 4)
 	var bar_panel: PanelContainer = PanelContainer.new()
 	bar_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var bar_bg: StyleBoxFlat = StyleBoxFlat.new()
-	bar_bg.bg_color = BAR_BG
-	bar_bg.corner_radius_top_left = 0
-	bar_bg.corner_radius_top_right = 0
-	bar_bg.corner_radius_bottom_left = 14
-	bar_bg.corner_radius_bottom_right = 14
-	bar_panel.add_theme_stylebox_override("panel", bar_bg)
+	bar_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	bar_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_metric_bar = HBoxContainer.new()
 	_metric_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_metric_bar.add_theme_constant_override("separation", TAB_GAP)
+	_metric_bar.add_theme_constant_override("separation", 3)
 	# The fourth is the game's OWN chart — weris's search slope, dino's recall curve. It belongs
 	# beside the other charts rather than in a tab of its own: it is a chart, and a tab that holds
 	# one chart while the chart tab holds three is a distinction the player has to learn for nothing.
@@ -209,6 +222,7 @@ func _ready():
 		var btn: Button = Button.new()
 		btn.text = metric_labels[idx]
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		MainGlobals.set_font_size(btn, 16)
 		btn.clip_text = false
 		var captured_idx: int = idx
@@ -220,14 +234,17 @@ func _ready():
 
 	# X-axis mode toggle switch: floats freely to the right, no pill background
 	_x_mode_switch = CheckButton.new()
-	_x_mode_switch.text = "D/#"
-	_x_mode_switch.set_pressed_no_signal(true)  # default: by index
+	_x_mode_switch.text = "by date"
+	# ON shows the x axis as DATES; off counts the plays (the default). It said "D/#", which nobody could read.
+	_x_mode_switch.set_pressed_no_signal(false)
 	MainGlobals.set_font_size(_x_mode_switch, 16)
-	var dark: Color = Color(0.22, 0.22, 0.22, 1.0)
+	_x_mode_switch.add_theme_font_override("font", MainGlobals.get_text_font())
+	var dark: Color = ScoreBook.MUTED
 	_x_mode_switch.add_theme_color_override("font_color", dark)
 	_x_mode_switch.add_theme_color_override("font_hover_color", dark)
-	_x_mode_switch.add_theme_color_override("font_pressed_color", dark)
-	_x_mode_switch.add_theme_color_override("font_hover_pressed_color", dark)
+	# ON, the words brighten with the gold track
+	_x_mode_switch.add_theme_color_override("font_pressed_color", TEXT)
+	_x_mode_switch.add_theme_color_override("font_hover_pressed_color", TEXT)
 	_x_mode_switch.add_theme_icon_override("checked", _make_toggle_texture(true))
 	_x_mode_switch.add_theme_icon_override("unchecked", _make_toggle_texture(false))
 	_x_mode_switch.add_theme_icon_override("checked_mirrored", _make_toggle_texture(true))
@@ -248,6 +265,7 @@ func _ready():
 	var gap: Control = Control.new()
 	gap.custom_minimum_size = Vector2(12, 0)
 	metric_row.add_child(gap)
+	_x_mode_switch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	metric_row.add_child(_x_mode_switch)
 
 	metric_margin.add_child(metric_row)
@@ -255,13 +273,20 @@ func _ready():
 	var chart_panel: PanelContainer = PanelContainer.new()
 	chart_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	chart_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chart_panel.add_theme_stylebox_override("panel", content_frame(ChartControl.GROUND))
+	chart_panel.add_theme_stylebox_override("panel", content_frame())
 	_chart_control = ChartControl.new()
 	_chart_control.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_chart_control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chart_panel.add_child(_chart_control)
+	# The game's own chart goes into this column too (_swap_in_own_chart), beside the shared one.
+	var chart_col: VBoxContainer = VBoxContainer.new()
+	chart_col.name = "ChartCol"
+	chart_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chart_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chart_col.add_theme_constant_override("separation", 0)
+	chart_col.add_child(_chart_control)
+	chart_panel.add_child(chart_col)
 	_chart_area.add_child(chart_panel)
-	_chart_area.add_child(metric_margin)
+	_chart_area.add_child(metric_margin)    # the tabs hang from the panel's foot
 
 	# Into the same gapless stack as the tab bar and the table, so the Chart tab is attached to the
 	# chart exactly the way the Scores tab is attached to the list.
@@ -300,7 +325,7 @@ func _apply_look() -> void:
 	_bg = ScreenBackdrop.attach(ground)
 	if _bg.draw.get_connections().is_empty():
 		_bg.draw.connect(func() -> void:
-			ScreenBackdrop.draw(_bg, _bg_t, ScreenBackdrop.SCORES_TOP, ScreenBackdrop.SCORES_BOT, GOLD))
+			ScreenBackdrop.draw(_bg, _bg_t, ScreenBackdrop.SCORES_TOP, ScreenBackdrop.SCORES_BOT, GOLD, false))
 	set_process(true)
 	ScreenBackdrop.style_title(%Title, GOLD)
 	# The Scores and Speed tabs carry a flat 26 from the scene — a desktop size with no mobile pair,
@@ -465,7 +490,7 @@ func set_progress_data(raw_scores: Array, level_pos: int, time_pos: int, pct_pos
 	if game_key != "":
 		_chart_metric = int(MainGlobals.chart_metric_by_game.get(game_key, 0))
 	if _x_mode_switch != null:
-		_x_mode_switch.set_pressed_no_signal(_chart_x_mode == 1)
+		_x_mode_switch.set_pressed_no_signal(_chart_x_mode != 1)
 	if initial_chart_mode:
 		_chart_mode = true
 		progress_mode = false
@@ -475,7 +500,9 @@ func set_progress_data(raw_scores: Array, level_pos: int, time_pos: int, pct_pos
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_update_x_height()
-	if initial_inst_mode:
+	if initial_level_mode and _level_tab_button != null and _level_tab_button.visible:
+		_on_level_tab_pressed()
+	elif initial_inst_mode:
 		# Through the button's own handler, not a copy of it: the Summary tab has to build its
 		# panel, hide the chart and the monotonic toggle, and set the tab visuals, and a second
 		# version of that sequence here would drift out of step with the first.
@@ -564,6 +591,11 @@ func create_list(input_table):
 	else:
 		_row_font_size = 26
 		_score_col_font_size = 30
+	if not _records.is_empty():
+		saved_table = input_table
+		await _build_book_scores()
+		return
+	_book_mode = false
 	var monotonic: bool = MainGlobals.show_monotonic_scores
 	var new_table: Array = []
 	for i in range(input_table.size() - 1, -1, -1):
@@ -628,6 +660,171 @@ func create_list(input_table):
 				await get_tree().process_frame
 
 	%OverlayMessage.hide()
+
+# --- THE SCORE BOOK (2026-12-04, scripts/score_book.gd) -----------------------------------------
+
+# A level's short name for its tile: the game's own when it is short ("4 P"), its number otherwise.
+func _chip_label(level_id: int) -> String:
+	var nm: String = str(_progress_level_names.get(level_id, ""))
+	if nm == "":
+		for lv: Dictionary in LevelProgress.levels_of(game_key):
+			if int(lv["id"]) == level_id:
+				nm = str(lv["name"])
+				break
+	return nm if nm != "" and nm.length() <= 4 else str(level_id)
+
+func _book_reset() -> Control:
+	_book_mode = true
+	var grid: Control = %GridContainer
+	for child in grid.get_children():
+		child.queue_free()
+	if _header_mc != null and is_instance_valid(_header_mc):
+		(_header_mc as Control).visible = false
+	return grid
+
+# The Scores tab: one row per PLAY. A play saves a record per level, all sharing its `times_run`, so
+# consecutive records with the same run (and within a couple of hours) are one play; its score is
+# the play's running score at its end.
+func _plays() -> Array:
+	var recs: Array = []
+	for r: Variant in _records:
+		if r is Dictionary and (r as Dictionary).has("ts"):
+			recs.append(r)
+	recs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["ts"]) < int(b["ts"]))
+	var plays: Array = []
+	var cur: Dictionary = {}
+	var has_ladder: bool = LevelProgress.levels_of(game_key).size() >= 2
+	for r: Dictionary in recs:
+		var run: int = int(r.get("times_run", -1))
+		var same: bool = not cur.is_empty() and run >= 0 and run == int(cur["run"]) \
+			and int(r["ts"]) - int(cur["last_ts"]) < 2 * 3600
+		if not same:
+			cur = {"run": run, "ts": int(r["ts"]), "last_ts": int(r["ts"]), "score": 0, "levels": []}
+			plays.append(cur)
+		cur["last_ts"] = int(r["ts"])
+		cur["score"] = maxi(int(cur["score"]), int(r.get("score", 0)))
+		# a tile per level, where a level is a step on a ladder -- not the breathing games' encoded
+		# (duration, mode) pairs, which have no pass and no order
+		if r.has("level") and has_ladder and int(r["level"]) < 100:
+			(cur["levels"] as Array).append({"label": _chip_label(int(r["level"])),
+				"passed": LevelProgress.passed_of(game_key, r)})
+	return plays
+
+func _build_book_scores() -> void:
+	await get_tree().process_frame
+	var grid: Control = _book_reset()
+	var plays: Array = _plays()
+	if plays.is_empty():
+		_set_empty_state("No scores saved yet")
+		return
+	_clear_empty_state()
+	var best_so_far: int = -1
+	for p: Dictionary in plays:
+		p["record"] = int(p["score"]) > best_so_far and best_so_far >= 0
+		best_so_far = maxi(best_so_far, int(p["score"]))
+	var shown: Array = []
+	var monotonic: bool = MainGlobals.show_monotonic_scores and show_monotonic_toggle
+	var top: int = -1
+	for p2: Dictionary in plays:
+		if monotonic and int(p2["score"]) <= top:
+			continue
+		top = maxi(top, int(p2["score"]))
+		shown.append(p2)
+	var entries: Array = []
+	for i: int in range(shown.size() - 1, -1, -1):
+		var p3: Dictionary = shown[i]
+		entries.append({"ts": p3["ts"], "value": float(p3["score"]), "text": str(p3["score"]),
+			"levels": p3["levels"], "record": p3["record"]})
+	var recent: Array = []
+	for k: int in mini(10, plays.size()):
+		recent.append(float(plays[plays.size() - 1 - k]["score"]))
+	var strip: Array = []
+	for p4: Dictionary in plays.slice(maxi(0, plays.size() - 40)):
+		strip.append([float(p4["score"]), bool(p4["record"])])
+	var opts: Dictionary = {"higher_better": true, "strip": strip, "last": str(plays[plays.size() - 1]["score"]), "best_label": "Best %s" % _progress_score_label.to_lower(),
+		"count_label": "Plays", "extra": [["Average", str(roundi(SessionStats.mean(recent)))]]}
+	if monotonic:
+		opts["count_label"] = "New bests"
+	grid.add_child(ScoreBook.build(entries, opts))
+
+# The per-level tab: the plays of ONE level, with that level's best, typical and passes.
+func _build_book_level(in_sec: bool, monotonic: bool, has_pct: bool) -> void:
+	await get_tree().process_frame
+	var grid: Control = _book_reset()
+	var use_levels: bool = _progress_level_pos >= 0
+	var hb: bool = progress_is_score or _progress_time_is_pct
+	var rows: Array = []
+	for row in _progress_rows():
+		if row.size() <= _progress_time_pos:
+			continue
+		var t: int = int(row[_progress_time_pos])
+		if t < 0 or (not _progress_time_is_pct and not progress_is_score and t == 0) \
+				or (not progress_is_score and t == 9999):
+			continue
+		if use_levels and _level_of(row) != _table_level:
+			continue
+		rows.append(row)
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+	if rows.is_empty():
+		_set_empty_state("No %s data yet" % _progress_time_label.to_lower())
+		return
+	_clear_empty_state()
+	var time_like: bool = not progress_is_score and not _progress_time_is_pct \
+		and (_progress_time_format == "%d ms" or _progress_time_label.to_lower().contains("time"))
+	var unit: String = "s" if time_like else ""
+	var fmt_v: Callable = func(v: float) -> String:
+		if time_like:
+			var sec: float = v / 1000.0
+			return ("%.2f" % sec) if sec < 10.0 else (("%.1f" % sec) if sec < 60.0 else str(roundi(sec)))
+		return _time_text(int(v), in_sec)
+	var best_so_far: float = -1.0
+	var passes: int = 0
+	var judged: int = 0
+	var entries: Array = []
+	var vals: Array = []
+	var strip: Array = []
+	for row2: Array in rows:
+		var v: float = float(row2[_progress_time_pos])
+		vals.append(v)
+		var rec_flag: bool = best_so_far >= 0.0 and (v > best_so_far if hb else v < best_so_far)
+		var keep: bool = not monotonic or best_so_far < 0.0 or rec_flag
+		if best_so_far < 0.0 or (v > best_so_far if hb else v < best_so_far):
+			best_so_far = v
+		strip.append([v, rec_flag])
+		var rec: Dictionary = _records_by_ts.get(int(row2[0]), {})
+		var passed: int = LevelProgress.passed_of(game_key, rec) if not rec.is_empty() else -1
+		if passed >= 0:
+			judged += 1
+			passes += passed
+		if not keep:
+			continue
+		var e: Dictionary = {"ts": int(row2[0]), "value": v, "text": fmt_v.call(v), "record": rec_flag,
+			"mark": passed}
+		if has_pct and row2.size() > _progress_pct_pos and int(row2[_progress_pct_pos]) >= 0:
+			var pct_txt: String = _progress_pct_format % int(row2[_progress_pct_pos])
+			if _progress_pct_label.contains("%"):
+				if not pct_txt.ends_with("%"):
+					pct_txt += "%"
+			else:
+				pct_txt += " " + _progress_pct_label.to_lower()
+			e["sub"] = pct_txt
+		entries.push_front(e)
+	var recent: Array = vals.slice(maxi(0, vals.size() - 5))
+	recent.sort()
+	var typical: float = float(recent[recent.size() >> 1])
+	var where: String = ""
+	if use_levels:
+		var lh: String = _level_header(_table_level)
+		where = " at " + (("level" + lh.substr(5)) if lh.begins_with("Level ") else lh)
+	var best_label: String = ("Fastest" + where) if time_like else ("Best %s%s" % [_progress_time_label.to_lower(), where])
+	var extra: Array = [["Typical", fmt_v.call(typical) + ((" " + unit) if unit != "" else "")]]
+	if judged > 0:
+		extra.append(["Passed", "%d of %d" % [passes, judged]])
+	var opts: Dictionary = {"higher_better": hb, "unit": unit, "best_label": best_label, "strip_where": where, "last": fmt_v.call(vals[vals.size() - 1]), "strip": strip.slice(maxi(0, strip.size() - 40)),
+		"count_label": "Plays here" if use_levels else "Plays", "extra": extra}
+	if monotonic:
+		opts["count_label"] = "New bests"
+	grid.add_child(ScoreBook.build(entries, opts))
 
 func _on_x_close_scene_button_pressed() -> void:
 	MainGlobals.set_visible("scores",false)
@@ -719,7 +916,7 @@ func _on_chart_tab_pressed() -> void:
 func _show_table_area() -> void:
 	_show_only(_table_margin)
 	if _header_mc != null:
-		_header_mc.visible = true
+		_header_mc.visible = not _book_mode
 
 func _show_chart_area() -> void:
 	_show_only(_chart_area)
@@ -744,6 +941,7 @@ func _show_only(area: Control) -> void:
 			(a as Control).visible = (a == area)
 
 func _prepare_tabs_on_open() -> void:
+	_prepare_level_tab()
 	_prepare_instrument_tab()
 	_sync_x_mode_switch()
 	# Named and shown as the window is filled, not only when the Charts tab happens to be opened —
@@ -777,13 +975,18 @@ func _sync_own_metric_button() -> void:
 	_metric_buttons[3].visible = own
 	if own:
 		_metric_buttons[3].text = GameInstrument.chart_metric_name(game_key)
+	# A long name ("Time to a rescue") ran past its button: a step smaller when it would not fit.
+	for b: Button in _metric_buttons:
+		MainGlobals.set_font_size(b, 16 if b.text.length() <= 11 else 13)
 	if _chart_metric == 3 and not own:
 		_chart_metric = 0
 
 func _update_tab_visuals() -> void:
 	var scores_active: bool = not progress_mode and not _chart_mode
 	var speed_active: bool = progress_mode and not _chart_mode
-	var chart_active: bool = _chart_mode and not _inst_mode
+	var chart_active: bool = _chart_mode and not _inst_mode and not _level_mode
+	if _level_tab_button != null:
+		_apply_tab_style(_level_tab_button, _level_mode)
 	_apply_tab_style(%ScoresTabButton, scores_active)
 	_apply_tab_style(%SpeedTabButton, speed_active)
 	if _chart_tab_button != null:
@@ -854,59 +1057,93 @@ func fit_tab_fonts() -> void:
 	for b: Button in tabs:
 		b.add_theme_font_size_override("font_size", fs)
 
+# THE TWO ROWS LOOK DIFFERENT ON PURPOSE (2026-12-04, the user: the tabs on top and the chart's buttons under it
+# were the same control twice, and neither was pretty). The TABS are words on the screen with a gold bar under the
+# open one, resting on the panel's top edge; the CHART'S CHOICE is a row of folder tabs hanging from the chart
+# panel's foot (_apply_metric_style).
 func _apply_tab_style(btn: Button, is_active: bool) -> void:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.corner_radius_top_left = 12
-	style.corner_radius_top_right = 12
-	style.corner_radius_bottom_left = 0
-	style.corner_radius_bottom_right = 0
+	style.bg_color = Color(0, 0, 0, 0)
 	style.content_margin_top = 6
-	style.content_margin_bottom = 6
+	style.content_margin_bottom = 8
+	style.content_margin_left = 4
+	style.content_margin_right = 4
 	btn.add_theme_font_override("font", MainGlobals.get_text_font())
 	if is_active:
-		style.bg_color = GOLD
-		btn.add_theme_color_override("font_color", INK)
-		btn.add_theme_color_override("font_hover_color", INK)
-		btn.add_theme_color_override("font_pressed_color", INK)
+		style.border_color = GOLD
+		style.border_width_bottom = 3
+		style.corner_radius_top_left = 2
+		style.corner_radius_top_right = 2
+		btn.add_theme_color_override("font_color", GOLD)
+		btn.add_theme_color_override("font_hover_color", GOLD)
+		btn.add_theme_color_override("font_pressed_color", GOLD)
+		btn.add_theme_color_override("font_focus_color", GOLD)
 	else:
-		# The top corners stay rounded, like the active tab's. They used to be squared off here,
-		# which cost nothing while an idle tab was fully transparent -- there was no shape to see.
-		# With a fill behind them the squared corners made three blocks sitting beside one pill.
-		style.bg_color = TAB_IDLE_BG
 		btn.add_theme_color_override("font_color", MUTED)
 		btn.add_theme_color_override("font_hover_color", TEXT)
 		btn.add_theme_color_override("font_pressed_color", TEXT)
+		btn.add_theme_color_override("font_focus_color", MUTED)
+	var hover: StyleBoxFlat = style.duplicate() as StyleBoxFlat
+	if not is_active:
+		# a faint bar under a tab the pointer is on: it can be opened
+		hover.border_color = Color(TEXT.r, TEXT.g, TEXT.b, 0.25)
+		hover.border_width_bottom = 2
 	btn.add_theme_stylebox_override("normal", style)
-	btn.add_theme_stylebox_override("hover", style)
+	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", style)
+	btn.add_theme_stylebox_override("hover_pressed", style)
 	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
+# A hanging folder tab (see the chart area's build): the chosen one is the panel's own surface run on out of it --
+# its fill, its frame down the sides and round the foot, no top edge -- with its name in gold; the others hang
+# beside it, darker and just as deep, their tops right under the panel's border.
 func _apply_metric_style(btn: Button, is_active: bool) -> void:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.corner_radius_top_left = 0
-	style.corner_radius_top_right = 0
 	style.corner_radius_bottom_left = 12
 	style.corner_radius_bottom_right = 12
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
+	style.content_margin_left = 6
+	style.content_margin_right = 6
+	style.anti_aliasing = true
+	style.border_width_top = 0
+	style.border_width_left = 1
+	style.border_width_right = 1
+	style.border_width_bottom = 1
 	btn.add_theme_font_override("font", MainGlobals.get_text_font())
 	if is_active:
-		style.bg_color = GOLD
-		btn.add_theme_color_override("font_color", INK)
-		btn.add_theme_color_override("font_hover_color", INK)
-		btn.add_theme_color_override("font_pressed_color", INK)
+		style.bg_color = CONTENT_BG
+		style.border_color = FRAME
+		style.expand_margin_top = 1      # over the panel's border line exactly, never past it: one surface
+		style.content_margin_top = 5     # the same depth as the others: the fill, not the size, marks it
+		style.content_margin_bottom = 6
+		btn.add_theme_color_override("font_color", GOLD)
+		btn.add_theme_color_override("font_hover_color", GOLD)
+		btn.add_theme_color_override("font_pressed_color", GOLD)
+		btn.add_theme_color_override("font_focus_color", GOLD)
 	else:
-		# Filled and rounded, exactly like an idle tab in the row above. Transparent, an idle
-		# button showed no shape of its own, so the row read as one strip with the outer corners
-		# of the bar panel behind it and a single rounded pill somewhere in the middle -- which
-		# stopped matching the top tabs the moment those were given a fill.
-		style.bg_color = TAB_IDLE_BG
+		style.bg_color = CONTENT_BG.darkened(0.42)
+		style.border_color = Color(FRAME.r, FRAME.g, FRAME.b, FRAME.a * 0.55)
+		style.content_margin_top = 5
+		style.content_margin_bottom = 6
 		btn.add_theme_color_override("font_color", MUTED)
 		btn.add_theme_color_override("font_hover_color", TEXT)
 		btn.add_theme_color_override("font_pressed_color", TEXT)
+		btn.add_theme_color_override("font_focus_color", MUTED)
+	# The panel's border is softened over two pixel rows and the tab's edge over one: a faint line still crossed the
+	# chosen tab's top. A strip of the panel's fill, drawn over the button between its side lines, wipes it.
+	btn.set_meta("metric_on", is_active)
+	if not btn.has_meta("join_patch"):
+		btn.set_meta("join_patch", true)
+		btn.draw.connect(func() -> void:
+			if bool(btn.get_meta("metric_on", false)):
+				btn.draw_rect(Rect2(1.5, -2.5, btn.size.x - 3.0, 4.0), CONTENT_BG))
+	btn.queue_redraw()
+	var hover: StyleBoxFlat = style.duplicate() as StyleBoxFlat
+	if not is_active:
+		hover.bg_color = CONTENT_BG.darkened(0.25)
 	btn.add_theme_stylebox_override("normal", style)
-	btn.add_theme_stylebox_override("hover", style)
+	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", style)
+	btn.add_theme_stylebox_override("hover_pressed", style)
 	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 func _save_tab_pref(tab: String) -> void:
@@ -1033,6 +1270,7 @@ func create_chart() -> void:
 	else:
 		_chart_control.y_max_override = -1.0
 	_chart_control.y_integer_only = (_chart_metric == 2 and _progress_pct_integer)
+	_chart_control.higher_better = not (_chart_metric == 1 and not _progress_time_is_pct and not progress_is_score)
 	_chart_control.y_min_padding = 0.1 if (_chart_metric == 1 and not _progress_time_is_pct) else 0.0
 	if _chart_metric == 1 and not _progress_time_is_pct and _progress_time_format == "%d ms":
 		_chart_control.y_label_divisor = 1000.0
@@ -1062,10 +1300,18 @@ func create_chart() -> void:
 		# A point is a whole play on the Score chart, and a finished level on the per-level one.
 		_chart_control.x_title = "play" if _chart_metric == 0 else "time through this level"
 	elif series_list.size() > 1:
-		_chart_control.x_title = "session at this level"
+		_chart_control.x_title = "play at this level"
 	else:
-		_chart_control.x_title = "session"
+		_chart_control.x_title = "play"
 	_chart_control.x_as_index = (_chart_x_mode == 1)
+	# The line lit by default: the level played last (the latest timestamp), before the renumbering.
+	var lit: int = -1
+	var lit_ts: float = -1.0
+	for si0: int in range(series_list.size()):
+		for p0: Vector2 in series_list[si0]["points"]:
+			if p0.x > lit_ts:
+				lit_ts = p0.x
+				lit = si0
 	if _chart_x_mode == 1:
 		# EACH LEVEL COUNTS ITS OWN SESSIONS, from 1.
 		#
@@ -1085,7 +1331,7 @@ func create_chart() -> void:
 			for i: int in range(pts.size()):
 				renum.append(Vector2(float(i + 1), (pts[i] as Vector2).y))
 			series_list[si]["points"] = renum
-	_chart_control.set_series(series_list)
+	_chart_control.set_series(series_list, lit)
 
 func _on_metric_button_pressed(idx: int) -> void:
 	_chart_metric = idx
@@ -1096,7 +1342,7 @@ func _on_metric_button_pressed(idx: int) -> void:
 	create_chart()
 
 func _on_x_mode_switch_toggled(toggled_on: bool) -> void:
-	_chart_x_mode = 1 if toggled_on else 0
+	_chart_x_mode = 0 if toggled_on else 1
 	if game_key != "":
 		MainGlobals.chart_x_mode_by_game[game_key] = _chart_x_mode
 		MainGlobals.save_settings()
@@ -1160,12 +1406,12 @@ func _set_empty_state(msg: String) -> void:
 
 func _clear_empty_state() -> void:
 	if _header_mc != null and is_instance_valid(_header_mc):
-		(_header_mc as Control).visible = true
+		(_header_mc as Control).visible = not _book_mode
 	%OverlayMessage.hide()
 
 # A time column in ms reads in SECONDS once every time in it is a few seconds or more: "35140 ms"
 # is a number to decode, "35 s" is a time. Only for a column the game marks as ms ("%d ms").
-const SECONDS_FROM_MS: int = 3000
+const SECONDS_FROM_MS: int = 1          # always seconds (2026-12-05, plain words; was from 3 s)
 
 func _times_in_seconds() -> bool:
 	if _progress_time_is_pct or _progress_time_format != "%d ms" or _progress_time_pos < 0:
@@ -1338,65 +1584,70 @@ func create_progress_list() -> void:
 	_set_header("Time", "", 3, false)
 
 	var in_sec: bool = _times_in_seconds()
-	var _emit_entries := func(entries: Array) -> void:
-		var filtered: Array = []
-		var best_ms := 999999
-		var best_score: int = -1
-		for entry in entries:
-			var t: int = entry.time_ms
-			if progress_is_score:
-				if not monotonic or t > best_score:
-					best_score = maxi(best_score, t)
-					filtered.append(entry)
-			elif not monotonic or t < best_ms:
-				if monotonic:
-					best_ms = t
-				filtered.append(entry)
-		filtered.reverse()
-		for entry in filtered:
-			var line: Array = [entry.date, _time_text(int(entry.time_ms), in_sec)]
-			if has_pct and entry.pct >= 0:
-				line.append(_progress_pct_format % entry.pct)
-			add_line(line, false)
-
 	if use_levels:
-		var levels: Array = level_data.keys()
-		levels.sort()
-		# Opens on the level played most recently; stays on the one picked after that.
-		if not levels.has(_table_level):
-			_table_level = _latest_level(levels)
-		_show_level_bar(levels)
-		_emit_entries.call(level_data[_table_level])
+		var levels_b: Array = level_data.keys()
+		levels_b.sort()
+		if not levels_b.has(_table_level):
+			_table_level = _latest_level(levels_b)
+		_show_level_bar(levels_b)
 	else:
 		_show_level_bar([])
-		_emit_entries.call(all_entries)
-
+	_build_book_level(in_sec, monotonic, has_pct)
 	show_level = orig_show_level
 	show_time = orig_show_time
 
+# The "by date" switch. ON reads as ON at a glance: the track filled gold and the knob a deep navy ball at the right;
+# OFF is a dark track with a dimmed gold ball at the left (2026-12-04: both states had the same track and only the dot's
+# side changed; then a grey knob was "boring" and a cream one on the gold "invisible"). The knob is shaded like a ball
+# (lit from above left, a rim, a soft shadow on the track); every pixel is 4x4 supersampled.
 func _make_toggle_texture(checked: bool) -> ImageTexture:
 	var W: int = 56
 	var H: int = 28
 	var img: Image = Image.create(W, H, false, Image.FORMAT_RGBA8)
-	var capsule_color: Color = BAR_BG
-	var dot_color: Color = GOLD
-	var r: float = float(H) * 0.5        # capsule end radius = 14
-	var dot_r: float = r - 5.0           # dot radius = 9
-	var dot_cx: float = float(W) - r if checked else r
+	var r: float = float(H) * 0.5
+	var knob_r: float = r - 3.5
+	var kc: Vector2 = Vector2(float(W) - r if checked else r, r)
+	var track: Color = GOLD if checked else Color(0.09, 0.10, 0.14)
+	var rim: Color = GOLD.darkened(0.35) if checked else Color(0.32, 0.30, 0.26)
+	var ball: Color = Color(0.10, 0.13, 0.22) if checked else GOLD.darkened(0.30)
+	var ball_lit: Color = Color(0.30, 0.38, 0.58) if checked else GOLD.lightened(0.25)
+	var n: int = 4
 	for y: int in range(H):
 		for x: int in range(W):
-			var fx: float = float(x) + 0.5
-			var fy: float = float(y) + 0.5
-			var in_capsule: bool = (fx >= r and fx <= float(W) - r) \
-				or Vector2(fx, fy).distance_to(Vector2(r, r)) <= r \
-				or Vector2(fx, fy).distance_to(Vector2(float(W) - r, r)) <= r
-			var in_dot: bool = Vector2(fx, fy).distance_to(Vector2(dot_cx, r)) <= dot_r
-			if in_dot:
-				img.set_pixel(x, y, dot_color)
-			elif in_capsule:
-				img.set_pixel(x, y, capsule_color)
+			var acc: Color = Color(0, 0, 0, 0)
+			for sy: int in n:
+				for sx: int in n:
+					var pt: Vector2 = Vector2(float(x) + (float(sx) + 0.5) / float(n), float(y) + (float(sy) + 0.5) / float(n))
+					var spine: Vector2 = Vector2(clampf(pt.x, r, float(W) - r), r)
+					var d_cap: float = pt.distance_to(spine)
+					if d_cap > r:
+						continue
+					var col: Color = track
+					# a soft inner shade along the track's top edge: it is a groove
+					col = col.darkened(0.18 * (1.0 - clampf(pt.y / (float(H) * 0.45), 0.0, 1.0)))
+					if d_cap > r - 1.2:
+						col = rim
+					# the knob's shadow, a little below it
+					var d_sh: float = pt.distance_to(kc + Vector2(0, 1.6))
+					if d_sh < knob_r + 1.8:
+						col = col.darkened(0.35 * clampf((knob_r + 1.8 - d_sh) / 2.5, 0.0, 1.0))
+					var d_k: float = pt.distance_to(kc)
+					if d_k <= knob_r:
+						# ball shading: lit from the upper left
+						var nrm: Vector2 = (pt - kc) / knob_r
+						var lit: float = clampf(0.55 + nrm.dot(Vector2(-0.6, -0.8)) * 0.75, 0.0, 1.0)
+						col = ball.lerp(ball_lit, lit)
+						if d_k > knob_r - 1.0:
+							col = col.darkened(0.25)
+						var hl: float = pt.distance_to(kc + Vector2(-knob_r * 0.35, -knob_r * 0.4))
+						if hl < knob_r * 0.28:
+							col = col.lerp(Color(1, 1, 1), 0.35 * (1.0 - hl / (knob_r * 0.28)))
+					acc += Color(col.r, col.g, col.b, 1.0)
+			var cov: float = acc.a / float(n * n)
+			if cov <= 0.0:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
 			else:
-				img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+				img.set_pixel(x, y, Color(acc.r / acc.a, acc.g / acc.a, acc.b / acc.a, cov))
 	return ImageTexture.create_from_image(img)
 
 func on_esc_pressed():
@@ -1421,8 +1672,9 @@ func _prepare_instrument_tab() -> void:
 	if not show_summary_tab:
 		_inst_tab_button.visible = false
 		return
-	# There for every game that keeps it: it holds the verdict.
-	_inst_tab_button.text = "Summary"
+	# There for every game that keeps it: it holds the verdict. "Details" since the Progress tab
+	# (2026-12-03) took the plain-words summary; this one keeps the finer readings.
+	_inst_tab_button.text = "Details"
 	_inst_tab_button.visible = true
 	var panel: Control = GameInstrument.summary_for(game_key)
 	if panel == null:
@@ -1437,7 +1689,7 @@ func _prepare_instrument_tab() -> void:
 		_inst_panel = PanelContainer.new()
 		_inst_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_inst_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_inst_panel.add_theme_stylebox_override("panel", content_frame(ChartControl.GROUND))
+		_inst_panel.add_theme_stylebox_override("panel", content_frame())
 		_inst_area.add_child(_inst_panel)
 		if _chart_area != null and _chart_area.get_parent() != null:
 			_chart_area.get_parent().add_child(_inst_area)
@@ -1462,6 +1714,7 @@ func _prepare_instrument_tab() -> void:
 	_inst_panel.add_child(scroll)
 
 func _on_inst_tab_pressed() -> void:
+	_leave_level()
 	_inst_mode = true
 	_chart_mode = true          # the instrument lives in the chart half of the window
 	progress_mode = false
@@ -1475,6 +1728,66 @@ func _on_inst_tab_pressed() -> void:
 # Leaving the instrument for any other tab has to put the chart area back, or the window would show
 # an empty pane where the chart used to be.
 func _leave_instrument() -> void:
+	_leave_level()
 	_inst_mode = false
 	if _inst_area != null:
 		_inst_area.visible = false
+
+
+# --- The Progress tab ------------------------------------------------------------------------------
+
+# Shown for a game with a level ladder (every game whose level_config.gd the LevelProgress helper finds).
+func _prepare_level_tab() -> void:
+	if _level_tab_button == null or game_key == "":
+		return
+	_level_tab_button.visible = show_summary_tab and not LevelProgress.levels_of(game_key).is_empty()
+
+func _build_level_area() -> void:
+	if _level_area == null:
+		_level_area = VBoxContainer.new()
+		_level_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_level_area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_level_area.visible = false
+		_level_panel = PanelContainer.new()
+		_level_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_level_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_level_panel.add_theme_stylebox_override("panel", content_frame(ChartControl.GROUND))
+		_level_area.add_child(_level_panel)
+		if _chart_area != null and _chart_area.get_parent() != null:
+			_chart_area.get_parent().add_child(_level_area)
+		_content_areas.append(_level_area)
+	for c in _level_panel.get_children():
+		c.queue_free()
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var margin: MarginContainer = MarginContainer.new()
+	for side: String in ["margin_left", "margin_right"]:
+		margin.add_theme_constant_override(side, 18)
+	for side: String in ["margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 14)
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var view: Control = ProgressView.build(game_key)
+	view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(view)
+	scroll.add_child(margin)
+	_level_panel.add_child(scroll)
+
+func _on_level_tab_pressed() -> void:
+	_inst_mode = false
+	if _inst_area != null:
+		_inst_area.visible = false
+	_level_mode = true
+	_chart_mode = true          # like the Details tab, it lives in the chart half of the window
+	progress_mode = false
+	_build_level_area()
+	%OverlayMessage.hide()
+	_show_only(_level_area)
+	_update_tab_visuals()
+	_save_tab_pref(GenericGameUtil.TAB_LEVEL)
+
+func _leave_level() -> void:
+	_level_mode = false
+	if _level_area != null:
+		_level_area.visible = false

@@ -81,11 +81,19 @@ rather than only at the end. A dino has no name to rehearse, so it is its own ax
 independent of N; meeting it first at N=1, where the task itself is already understood, isolates
 that one new thing instead of stacking it on a bigger N.
 
-19 levels, 1-back → 3-back, ending in an endless 20-minute practice level.
+19 levels, 1-back → 3-back. Level 19 was a 20-minute practice level that never advanced; since 2026-12-05 it is a normal 160 s level with a 75% pass mark (as are 17 and 18, which had none), endless the shared way (below).
 
 **Ids are the play order.** `new_game` advances with `current_level_id + 1`, so ids must stay
 sequential and match the array order — inserting a level means renumbering everything after it,
 which also re-labels any already-saved score rows (they store the level id).
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`card_time_sec` x0.95 a step (to 1.2), `lure_rate` +1 every 50 steps (to 0.4). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
 
 ## The sequence generator
 
@@ -311,6 +319,8 @@ Response times are handed to the shared session record as a whole distribution, 
 Accuracy is stored as four counts, not a percentage: `game.record_answer(said_yes, was_yes)` at the decision point. A percentage cannot separate how well the player tells the cases apart from how willing they are to say yes, and someone compensating for a slip by guessing more holds the percentage steady while both hits and false alarms rise. Unanswered trials go to `record_no_answer()` and never into the four counts — no decision was made, so calling it a "no" would invent one.
 
 The task signature stores `source` and `n_back`. "2-back with faces" and "2-back with shapes" are different tasks that would otherwise share only a level number.
+
+**Lure errors (2026-12-03).** A non-match that matches the card one place nearer or further back (N-1 or N+1) is the classic n-back lure. `_show_next_card` marks it (`_cur_is_lure`) whether the lure was planted or arose by chance; `lures` counts those shown and `lure_errors` the "match" answers to them, and the record derives `lure_error_pct`. A lure error is interference, not lost capacity -- the four answer counts fold it into false alarms. The Progress tab shows it as the game's own reading.
 
 ## The answer buttons
 

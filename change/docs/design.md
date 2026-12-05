@@ -75,6 +75,14 @@ comes from the level's `coin_size` key.
 | `num_coins` | total coins in the pile |
 | `overlap` | `"none"` / `"med"` / `"max"` — how much piled coins cover each other |
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`board_time_sec` x0.95 a step (to 18), `num_coins` +1 every 2 steps (to 18). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." Level 8 also gets 26 s a board (it was 22): measured (`devtools/measure_change.gd`), a careful player needs about 26 s on its boards of 14 small, heavily overlapping coins, and at 22 s made only ~4% of them in time.
+
 ## Gameplay flow
 - **Pre-level popup** (`game.show_game_popup`, the shared briefing card — see "The level intro" below): coins, board time, total time -- facts only; "drag coins into the tray, then press Pay" is the instructions screen's (it opened every card until 2026-11-12).
   Play starts when it closes (`closed` → `_on_game_popup_closed`).
@@ -212,6 +220,8 @@ Session records are the v6 named-dictionary format (see `scripts/generic_game_ut
 and `scripts/session_stats.gd`). Metrics reset centrally in `reset(from_scratch)`.
 
 Response times are handed to the shared session record as a whole distribution, not just a mean: `game.record_times()` in `main.gd::get_game_score()` stores spread, median, within-session slope and lapse count beside the mean. The spread is the point — it moves before the mean does.
+
+**How each board went (2026-12-03).** Every board files a trial `{outcome, coins, fewest, on_board}` and counts `boards_exact` / `boards_over` / `boards_under` / `boards_timeout`: overpaying, underpaying and running out of time are different slips. For a board paid exactly, `coins_used` and `coins_fewest` (the fewest coins on that board that make the amount, `_fewest_coins_for`, a table over cents) give `extra_coins` -- extra coins per exact payment, the efficiency that slips before success does. The Progress tab shows it as the game's own reading.
 
 ## To the screen's foot (2026-11-11)
 

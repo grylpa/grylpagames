@@ -17,11 +17,6 @@ const SERIES_COLORS: Array = [
 	Color(1.0, 0.5, 0.8),
 ]
 
-const MARGIN_LEFT: int = 64
-const MARGIN_BOTTOM: int = 38
-const MARGIN_TOP: int = 16
-const MARGIN_RIGHT: int = 16
-
 var y_label: String = ""
 var x_as_index: bool = false
 var y_max_override: float = -1.0  # when >= 0, caps y_max to this value
@@ -57,7 +52,7 @@ var _series: Array = []
 # elsewhere and are not rewritten.
 var legend_numbers_are_levels: bool = false
 
-# Which corner the legend last chose, for tests. See _draw_legend.
+# Where the key went, for tests: always the heading's right now ("top-right"), or "" with no key.
 var _last_legend_corner: String = ""
 
 func _debug_legend_corner() -> String:
@@ -102,229 +97,379 @@ func legend_entries() -> Array:
 		out.append({"label": "trend", "color": fit_color, "dashed": true})
 	return out
 
-func set_series(series_list: Array) -> void:
+# Which series is drawn in full -- lit, filled under, its points marked -- while the rest stand back as
+# thin lines. Six levels drawn alike were a tangle nobody could follow (2026-12-04). -1: the last one.
+var focus: int = -1
+# Which way is better, for the gold mark on the lit line's best point.
+var higher_better: bool = true
+# A line of plays over time: its best is marked gold and its latest named. A game's own curve (over crowd
+# sizes, gaps) is not a history and has neither.
+var history: bool = true
+# The key's chips as drawn, [Rect2, series index], for taps.
+var _chip_rects: Array = []
+
+func set_series(series_list: Array, focus_idx: int = -1) -> void:
 	_series = series_list
+	focus = focus_idx
 	queue_redraw()
+
+func _focus_index() -> int:
+	if _series.is_empty():
+		return -1
+	return focus if focus >= 0 and focus < _series.size() else _series.size() - 1
+
+# A tap on a chip lights that line.
+func _gui_input(event: InputEvent) -> void:
+	var at: Vector2 = Vector2(-1, -1)
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		at = (event as InputEventMouseButton).position
+	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		at = (event as InputEventScreenTouch).position
+	if at.x < 0.0:
+		return
+	for cr: Array in _chip_rects:
+		if (cr[0] as Rect2).grow(4.0).has_point(at) and int(cr[1]) >= 0:
+			focus = int(cr[1])
+			queue_redraw()
+			accept_event()
+			return
+
+# Round steps for an axis: 1, 2, 2.5 or 5 times a power of ten.
+static func nice_step(span: float, ticks: int) -> float:
+	if span <= 0.0:
+		return 1.0
+	var raw: float = span / float(maxi(1, ticks))
+	var mag: float = pow(10.0, floor(log(raw) / log(10.0)))
+	for m: float in [1.0, 2.0, 2.5, 5.0, 10.0]:
+		if raw <= m * mag + 1e-9:
+			return m * mag
+	return 10.0 * mag
+
+func _value_text(v: float) -> String:
+	var dv: float = v / y_label_divisor
+	return (y_label_format % dv) if y_label_format != "" else _fmt_y(dv)
+
+const _MONTHS: Array = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 func _draw() -> void:
 	var w: float = size.x
 	var h: float = size.y
-	draw_rect(Rect2(0.0, 0.0, w, h), GROUND, true)
+	_chip_rects.clear()
+	var font: Font = MainGlobals.get_text_font()
+	var font_size: int = MainGlobals.ui_font_size(12)
+	var title_size: int = MainGlobals.ui_font_size(14)
+	var chip_size: int = MainGlobals.ui_font_size(12)
+	var label_color: Color = Color(0.62, 0.67, 0.74, 1.0)
+	var title_color: Color = Color(0.90, 0.92, 0.95, 1.0)
+	var pad: float = 10.0
 
-	# An axis title needs its OWN room. Drawn into the existing margins they landed on top of the
-	# tick labels already living there, so the plot gives back a title's worth of space at each
-	# edge that has one.
-	var title_h: float = 20.0
-	var px_left: float = float(MARGIN_LEFT)
-	var px_right: float = w - float(MARGIN_RIGHT)
-	var px_top: float = float(MARGIN_TOP) + (title_h if y_title != "" else 0.0)
-	var px_bottom: float = h - float(MARGIN_BOTTOM) - (title_h if x_title != "" else 0.0)
-	var plot_w: float = px_right - px_left
-	var plot_h: float = px_bottom - px_top
+	# --- the heading: the y title on the left, the key as chips on the right (wrapping under it) ---
+	var y_cursor: float = pad
+	var title_w: float = 0.0
+	if y_title != "":
+		title_w = font.get_string_size(y_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
+		draw_string(font, Vector2(pad, y_cursor + font.get_ascent(title_size)), y_title,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, title_color)
+	var head_h: float = font.get_height(title_size)
+	var entries: Array = legend_entries()
+	var fi: int = _focus_index()
+	if entries.size() >= 2:
+		var ch: float = float(chip_size) * 1.8
+		var gap: float = 6.0
+		var widths: Array = []
+		for e: Dictionary in entries:
+			widths.append(font.get_string_size(str(e["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, chip_size).x
+				+ float(chip_size) * 2.3)
+		# rows of chips, right-aligned; the first row shares the title's line when it fits beside it
+		var rows: Array = [[]]
+		var row_w: float = 0.0
+		var first_room: float = w - 2.0 * pad - title_w - 16.0
+		var room: float = first_room
+		for i: int in entries.size():
+			var cw: float = float(widths[i])
+			if row_w > 0.0 and row_w + gap + cw > room:
+				rows.append([])
+				row_w = 0.0
+				room = w - 2.0 * pad
+			(rows[rows.size() - 1] as Array).append(i)
+			row_w += (gap if row_w > 0.0 else 0.0) + cw
+		if (rows[0] as Array).is_empty():
+			rows.remove_at(0)
+		var cy: float = y_cursor + (head_h - ch) * 0.5
+		if row_w > first_room and rows.size() == 1:
+			cy += head_h + 4.0
+		for r: Array in rows:
+			var total: float = 0.0
+			for i2: int in r:
+				total += float(widths[i2]) + gap
+			var cx: float = w - pad - (total - gap)
+			for i3: int in r:
+				var e3: Dictionary = entries[i3]
+				var cw3: float = float(widths[i3])
+				var rect: Rect2 = Rect2(cx, cy, cw3, ch)
+				var series_i: int = i3 if i3 < _series.size() else -1
+				var lit: bool = series_i == fi or _series.size() == 1
+				var col3: Color = e3["color"]
+				_rrect(rect, ch * 0.5, Color(col3.r, col3.g, col3.b, 0.20 if lit else 0.0))
+				var sb: StyleBoxFlat = StyleBoxFlat.new()
+				sb.draw_center = false
+				sb.border_color = Color(col3.r, col3.g, col3.b, 0.85 if lit else 0.30)
+				sb.set_border_width_all(1)
+				sb.set_corner_radius_all(int(ch * 0.5))
+				sb.anti_aliasing = true
+				draw_style_box(sb, rect)
+				var sx: float = rect.position.x + float(chip_size) * 0.75
+				var my: float = rect.position.y + ch * 0.5
+				if bool(e3["dashed"]):
+					_draw_dashed(Vector2(sx - 4.0, my), Vector2(sx + 6.0, my), col3, 2.0, 3.0, 2.0)
+				else:
+					draw_circle(Vector2(sx, my), 3.6, Color(col3.r, col3.g, col3.b, 1.0 if lit else 0.55))
+				var tcol: Color = title_color if lit else label_color
+				draw_string(font, Vector2(sx + float(chip_size) * 0.65,
+						my - font.get_height(chip_size) * 0.5 + font.get_ascent(chip_size)),
+						str(e3["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, chip_size, tcol)
+				_chip_rects.append([rect, series_i])
+				cx += cw3 + gap
+			cy += ch + 4.0
+		y_cursor = maxf(y_cursor + head_h, cy - 4.0)
+	else:
+		y_cursor += head_h
+	_last_legend_corner = "top-right" if entries.size() >= 2 else ""
 
-	if plot_w <= 0.0 or plot_h <= 0.0:
-		return
-
+	# --- the data's extent ---------------------------------------------------------------------
 	var all_x: Array = []
 	var all_y: Array = []
 	for s: Dictionary in _series:
 		for pt: Vector2 in s["points"]:
 			all_x.append(pt.x)
 			all_y.append(pt.y)
-
 	var has_data: bool = not all_x.is_empty()
-
-	var x_min: float
-	var x_max: float
+	var x_min: float = 1.0
+	var x_max: float = 10.0
 	var y_min: float = 0.0
-	var y_max: float
-
+	var y_max: float = 100.0
 	if has_data:
 		x_min = all_x.min()
 		x_max = all_x.max()
-		if y_integer_only:
-			y_max = float(max(1, ceili(all_y.max())))
+		var data_min: float = all_y.min()
+		var data_max: float = all_y.max()
+		if y_min_padding > 0.0:
+			var span0: float = maxf(data_max - data_min, absf(data_max) * 0.1 + 1e-6)
+			y_min = maxf(0.0, data_min - y_min_padding * span0)
+			y_max = data_max + y_min_padding * span0
 		else:
-			var data_min: float = all_y.min()
-			var data_max: float = all_y.max()
-			if y_min_padding > 0.0:
-				var span: float = maxf(data_max - data_min, 1.0)
-				y_min = maxf(0.0, data_min - y_min_padding * span)
-				y_max = data_max + y_min_padding * span
-			else:
-				y_max = data_max * 1.1
-				if y_max_override >= 0.0:
-					y_max = min(y_max, y_max_override)
-				if y_max <= 0.0:
-					y_max = 1.0
+			y_max = maxf(data_max * 1.08, 1e-6)
 		if x_min >= x_max:
 			if x_as_index:
-				x_min = float(max(1, int(x_min) - 1))
+				x_min = float(maxi(1, int(x_min) - 1))
 				x_max = float(int(x_max) + 1)
 			else:
 				x_min -= 86400.0
 				x_max += 86400.0
-	else:
-		if x_as_index:
-			x_min = 1.0
-			x_max = 10.0
-		else:
-			var now: float = float(Time.get_unix_time_from_system())
-			x_min = now - 30.0 * 86400.0
-			x_max = now
-		match y_label:
-			"Score":
-				y_max = 1000.0
-			"Avg Time (ms)":
-				y_max = 2000.0
-			"% Correct":
-				y_max = 100.0
-			_:
-				y_max = 100.0
-
-	# The app's own text face, not Godot's fallback. Numbers on an axis are the one place in the
-	# app where reading accuracy matters more than character, and this is the readable one.
-	var font: Font = MainGlobals.get_text_font()
-	# Tick labels are DATA and sit quiet; an axis title says what the whole axis means and is set
-	# apart from them, or the two read as one run of text.
-	var font_size: int = 15
-	var title_size: int = 17
-	var grid_color: Color = Color(1.0, 1.0, 1.0, 0.07)
-	var label_color: Color = ResultCard.MUTED
-
-	# Horizontal gridlines + Y-axis labels
+	elif not x_as_index:
+		x_max = float(Time.get_unix_time_from_system())
+		x_min = x_max - 30.0 * 86400.0
+	# ROUND TICKS, in the units the labels show: 0 50 100 150, never 47.3 94.6 141.9.
+	var div: float = y_label_divisor if y_label_divisor > 0.0 else 1.0
+	var step: float = nice_step((y_max - y_min) / div, 5)
+	if y_integer_only:
+		step = maxf(1.0, round(step))
+	var lo_t: float = floor(y_min / div / step + 1e-6) * step
+	var hi_t: float = ceil(y_max / div / step - 1e-6) * step
+	if y_max_override >= 0.0 and y_min_padding <= 0.0:
+		hi_t = minf(hi_t, maxf(y_max_override / div, lo_t + step))
+	if hi_t <= lo_t:
+		hi_t = lo_t + step
+	y_min = lo_t * div
+	y_max = hi_t * div
 	var y_range: float = y_max - y_min
-	var num_y: int = 5
-	for i: int in range(num_y + 1):
-		var t: float = float(i) / float(num_y)
-		var yv: float = y_min + t * y_range
-		var py: float = px_bottom - t * plot_h
-		if y_integer_only and absf(yv - roundi(yv)) > 0.01:
-			continue
-		draw_line(Vector2(px_left, py), Vector2(px_right, py), grid_color, 1.0)
-		var display_val: float = yv / y_label_divisor
-		var lbl: String = (y_label_format % display_val) if y_label_format != "" else _fmt_y(display_val)
-		var ts: Vector2 = font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		draw_string(font, Vector2(px_left - ts.x - 4.0, py + ts.y * 0.35), lbl,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, label_color)
 
-	# Vertical gridlines + X-axis labels
-	var num_x: int = 5
-	# An index axis shorter than five steps (four rounds, three sessions) gets one tick per whole
-	# number: five even steps over 1..4 fall between them and print "1 2 2 3 3 4".
-	if x_as_index and x_max - x_min >= 1.0 and x_max - x_min < float(num_x):
-		num_x = int(round(x_max - x_min))
-	for i: int in range(num_x + 1):
-		var t: float = float(i) / float(num_x)
-		var xv: float = x_min + t * (x_max - x_min)
-		var px: float = px_left + t * plot_w
-		draw_line(Vector2(px, px_top), Vector2(px, px_bottom), grid_color, 1.0)
-		var x_label: String
-		if x_as_index:
-			x_label = "%d" % [int(round(xv))]
-		else:
-			var dt: Dictionary = Time.get_datetime_dict_from_unix_time(int(xv))
-			x_label = "%02d/%02d" % [dt.month, dt.day]
-		var ts: Vector2 = font.get_string_size(x_label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		var lx: float = clamp(px - ts.x * 0.5, px_left, px_right - ts.x)
-		draw_string(font, Vector2(lx, px_bottom + ts.y + 2.0), x_label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, label_color)
+	# --- the plot well ---------------------------------------------------------------------------
+	var tick_w: float = 0.0
+	var t_val: float = lo_t
+	while t_val <= hi_t + step * 0.01:
+		tick_w = maxf(tick_w, font.get_string_size(_tick_text(t_val), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+		t_val += step
+	var px_left: float = pad + tick_w + 8.0
+	var px_right: float = w - pad - 4.0
+	var px_top: float = y_cursor + 14.0
+	var px_bottom: float = h - pad - font.get_height(font_size) - 6.0 \
+		- (font.get_height(font_size) + 2.0 if x_title != "" else 0.0)
+	var plot_w: float = px_right - px_left
+	var plot_h: float = px_bottom - px_top
+	if plot_w <= 0.0 or plot_h <= 0.0:
+		return
+	var well: Rect2 = Rect2(px_left - 6.0, px_top - 8.0, plot_w + 10.0, plot_h + 12.0)
+	# SQUARE, a 2-unit corner at most (2026-12-04): the well's floor is the x axis, and rounded corners bent the two
+	# axes into each other at 0 and could cut a point near a corner. The PANEL round it stays rounded.
+	_rrect(Rect2(well.position + Vector2(0, 1), well.size), 2.0, Color(1, 1, 1, 0.04))
+	_rrect(well, 2.0, Color(0.075, 0.088, 0.125, 1.0))
+	# a soft shade under the well's top edge: it is sunk into the panel
+	for k: int in 6:
+		_rrect(Rect2(well.position.x, well.position.y + float(k) * 2.0, well.size.x, 3.0), 1.0,
+			Color(0, 0, 0, 0.07 * (1.0 - float(k) / 6.0)))
+
+	# gridlines and their numbers
+	t_val = lo_t
+	while t_val <= hi_t + step * 0.01:
+		var py: float = px_bottom - (t_val * div - y_min) / y_range * plot_h
+		# the bottom gridline: drawn brighter, 4 units over the well's own edge and with ticks
+		# hanging through it, it read as a strange extra line above the x axis (2026-12-04). The well's edge is the axis now.
+		if absf(t_val - lo_t) >= step * 0.01:      # the bottom one is not drawn: the well's floor is right under it
+			draw_line(Vector2(px_left, py), Vector2(px_right, py), Color(1, 1, 1, 0.06), 1.0)
+		var tl: String = _tick_text(t_val)
+		var ts: Vector2 = font.get_string_size(tl, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		draw_string(font, Vector2(px_left - 8.0 - ts.x, py - font.get_height(font_size) * 0.5 + font.get_ascent(font_size)),
+			tl, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, label_color)
+		t_val += step
+
+	# the x axis: whole numbers on a count, "Nov 12" on dates
+	var x_labels: Array = []
+	if x_as_index:
+		var xs: float = maxf(1.0, round(nice_step(x_max - x_min, 5)))
+		var xv: float = ceil(x_min / xs) * xs
+		if xv - x_min >= xs * 0.75:
+			x_labels.append([x_min, "%d" % int(round(x_min))])
+		while xv <= x_max + 0.01:
+			x_labels.append([xv, "%d" % int(round(xv))])
+			xv += xs
+	else:
+		var days: float = (x_max - x_min) / 86400.0
+		var ds: float = 1.0
+		for cand: float in [1.0, 2.0, 7.0, 14.0, 30.0, 60.0, 90.0]:
+			ds = cand
+			if days / cand <= 5.0:
+				break
+		var d0: float = floor(x_min / 86400.0) * 86400.0
+		var dv: float = d0
+		while dv <= x_max:
+			if dv >= x_min - 1.0:
+				var dt: Dictionary = Time.get_datetime_dict_from_unix_time(int(dv))
+				x_labels.append([dv, "%s %d" % [_MONTHS[int(dt.month) - 1], int(dt.day)]])
+			dv += ds * 86400.0
+	var last_right: float = -1000.0
+	for xl: Array in x_labels:
+		var px: float = px_left + (float(xl[0]) - x_min) / (x_max - x_min) * plot_w
+		var lbl: String = str(xl[1])
+		var ts2: Vector2 = font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		var lx: float = clampf(px - ts2.x * 0.5, px_left - 6.0, px_right - ts2.x + 4.0)
+		if lx < last_right + 8.0:
+			continue
+		last_right = lx + ts2.x
+		draw_string(font, Vector2(lx, px_bottom + 6.0 + font.get_ascent(font_size)), lbl,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, label_color)
+	if x_title != "":
+		var xts: Vector2 = font.get_string_size(x_title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		draw_string(font, Vector2(px_left + (plot_w - xts.x) * 0.5, h - pad - font.get_descent(font_size)),
+			x_title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(label_color.r, label_color.g, label_color.b, 0.8))
 
 	if not has_data:
 		var msg: String = "No data yet"
-		var msg_size: Vector2 = font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 24)
-		var mx: float = px_left + (plot_w - msg_size.x) * 0.5
-		var my: float = px_top + (plot_h + msg_size.y) * 0.5
-		draw_string(font, Vector2(mx, my), msg,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.35, 0.35, 0.38, 1.0))
+		var ms: Vector2 = font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size)
+		draw_string(font, Vector2(px_left + (plot_w - ms.x) * 0.5, px_top + plot_h * 0.5), msg,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, label_color)
 		return
 
-	# The four EDGES of the plot, drawn brighter than the gridlines inside it. At the same faint
-	# value as the grid the plot had no boundary — the data appeared to float on the panel rather
-	# than sit in a frame, and the axes read as just two more gridlines.
-	var axis_color: Color = Color(1.0, 1.0, 1.0, 0.30)
-	draw_line(Vector2(px_left, px_top), Vector2(px_left, px_bottom), axis_color, 1.0)
-	draw_line(Vector2(px_left, px_bottom), Vector2(px_right, px_bottom), axis_color, 1.0)
-	draw_line(Vector2(px_left, px_top), Vector2(px_right, px_top), axis_color, 1.0)
-	draw_line(Vector2(px_right, px_top), Vector2(px_right, px_bottom), axis_color, 1.0)
-
-	# Screen positions for every series, computed once. The legend needs them to find an empty
-	# corner, and the drawing below would otherwise recompute the same thing.
+	# --- the lines: the others thin and quiet first, the lit one over them ----------------------
 	var screen_series: Array = []
 	for sidx: int in range(_series.size()):
-		var raw: Array = _series[sidx].get("points", [])
-		var sp_sorted: Array = raw.duplicate()
-		sp_sorted.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var raw: Array = (_series[sidx].get("points", []) as Array).duplicate()
+		raw.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
 		var sp: PackedVector2Array = []
-		for pt2: Vector2 in sp_sorted:
+		for pt2: Vector2 in raw:
 			sp.append(Vector2(px_left + (pt2.x - x_min) / (x_max - x_min) * plot_w,
 					px_bottom - ((pt2.y - y_min) / y_range) * plot_h))
-		screen_series.append(sp)
-
-	# Legend whenever the plot shows more than one line — and the fitted line counts as one.
-	#
-	# Suppressing it for a single series was right when the chart drew one line and the legend only
-	# repeated the y-axis title. It was wrong once a fit was added: the plot then had two lines and
-	# nothing named either, which is harder to read than the redundancy ever was. A word at the end
-	# of the line was tried first and is too easy to miss.
-	var entries: Array = legend_entries()
-	# Behind the data lines: they pass over the key rather than stopping at it. So this cannot
-	# return early any more — the series are still to be drawn below.
-	if entries.size() >= 2:
-		# What the key must keep clear of is everything DRAWN, not only the dots: the lines between
-		# them, and the dashed fit. Counting dots alone let a chart with few points put its key in
-		# the top-right with the rising line running straight through it (Gorilla's Rescue chart).
-		var drawn: Array = []
-		for sp_line: PackedVector2Array in screen_series:
-			drawn.append(_sampled(sp_line))
-		if fit_line and not _series.is_empty() and (_series[0].get("points", []) as Array).size() >= 2:
-			drawn.append(_sampled(_fit_ends(px_left, px_right, px_bottom, plot_h, x_min, x_max,
-					y_min, y_range)))
-		_draw_legend(entries, font, font_size,
-				Rect2(px_left, px_top, plot_w, plot_h), drawn)
-
-	# Series: sorted polylines and dots
+		screen_series.append([sp, raw])
 	for si: int in range(_series.size()):
-		var s: Dictionary = _series[si]
-		var series_color: Color = s.get("color", SERIES_COLORS[si % SERIES_COLORS.size()])
-		var screen_pts: PackedVector2Array = screen_series[si]
-		if screen_pts.is_empty():
+		if si == fi:
 			continue
-		if screen_pts.size() > 1:
-			draw_polyline(screen_pts, series_color, 2.0)
-		for pi: int in range(screen_pts.size()):
-			var sp: Vector2 = screen_pts[pi]
-			draw_circle(sp, 4.0, series_color)
+		var c0: Color = _series[si].get("color", SERIES_COLORS[si % SERIES_COLORS.size()])
+		var sp0: PackedVector2Array = screen_series[si][0]
+		if sp0.size() > 1:
+			draw_polyline(sp0, Color(c0.r, c0.g, c0.b, 0.30), 1.5, true)
+		for p0: Vector2 in sp0:
+			draw_circle(p0, 2.2, Color(c0.r, c0.g, c0.b, 0.40))
+	if fi >= 0:
+		var col: Color = _series[fi].get("color", SERIES_COLORS[fi % SERIES_COLORS.size()])
+		var sp1: PackedVector2Array = screen_series[fi][0]
+		var raw1: Array = screen_series[fi][1]
+		if sp1.size() > 1:
+			# NO WASH UNDER IT: a filled area read as a quantity ("what is that bright area?", the user)
+			draw_polyline(sp1, Color(col.r, col.g, col.b, 0.16), 7.0, true)
+			draw_polyline(sp1, col, 2.4, true)
+		# the best of the lit line in gold
+		var best_i: int = -1
+		var hb: bool = higher_better
+		for k2: int in raw1.size():
+			if best_i < 0 or (((raw1[k2] as Vector2).y > (raw1[best_i] as Vector2).y) if hb \
+					else ((raw1[k2] as Vector2).y < (raw1[best_i] as Vector2).y)):
+				best_i = k2
+		var ground: Color = Color(0.075, 0.088, 0.125, 1.0)
+		for k3: int in sp1.size():
+			draw_circle(sp1[k3], 4.2, col)
+			draw_circle(sp1[k3], 1.9, ground)
+		# THE TWO MARKS SAY WHAT THEY ARE (2026-12-04, the user asked what the number and the gold point were): the
+		# best play in gold with a gold "best 214" flag, the latest play ringed with a "last 195" flag in the line's
+		# color. When the latest IS the best, one gold flag says both.
+		var gold: Color = ScreenBackdrop.ACCENT
+		var last_i: int = sp1.size() - 1
+		var best_rect: Rect2 = Rect2(-1000, -1000, 0, 0)
+		var show_best: bool = history and best_i >= 0 and sp1.size() >= 3
+		if show_best:
+			var bp: Vector2 = sp1[best_i]
+			draw_circle(bp, 9.0, Color(gold.r, gold.g, gold.b, 0.18))
+			draw_circle(bp, 5.0, gold)
+			draw_circle(bp, 2.0, Color(1, 0.97, 0.85))
+			if best_i != last_i:
+				best_rect = _flag("best " + _value_text((raw1[best_i] as Vector2).y), bp, gold,
+					Rect2(-1000, -1000, 0, 0), px_left, px_right, px_top, px_bottom, chip_size)
+		if history and sp1.size() >= 1:
+			var lp: Vector2 = sp1[last_i]
+			draw_arc(lp, 8.0, 0.0, TAU, 32, Color(col.r, col.g, col.b, 0.55), 1.5, true)
+			var lt: String = "last " + _value_text((raw1[last_i] as Vector2).y)
+			if show_best and best_i == last_i:
+				_flag(lt + " \u00b7 best", lp, gold, best_rect, px_left, px_right, px_top, px_bottom, chip_size)
+			else:
+				_flag(lt, lp, col.darkened(0.15), best_rect, px_left, px_right, px_top, px_bottom, chip_size)
 
-	# The fitted line and its slope, for the panels where the slope IS the measurement.
-	if fit_line and not _series.is_empty():
-		var fpts: Array = _series[0].get("points", [])
-		if fpts.size() >= 2:
-			var ends: PackedVector2Array = _fit_ends(px_left, px_right, px_bottom, plot_h, x_min,
-					x_max, y_min, y_range)
-			# DASHED, and labelled at its end.
-			#
-			# Solid, it read as a second measured series and the chart looked like it was showing
-			# two things without saying what either was. A dash pattern is the usual way to say
-			# "derived, not measured", and the word at the end says which one it is — cheaper than
-			# a legend box, which for a single series is just the y-axis title repeated.
-			_draw_dashed(ends[0], ends[1], fit_color, 2.0)
+	# the fitted line, dashed: derived, not measured
+	if fit_line and not _series.is_empty() and (_series[0].get("points", []) as Array).size() >= 2:
+		var ends: PackedVector2Array = _fit_ends(px_left, px_right, px_bottom, plot_h, x_min,
+				x_max, y_min, y_range)
+		_draw_dashed(ends[0], ends[1], fit_color, 2.0)
 
-	# Axis titles.
-	var title_color: Color = Color(0.86, 0.88, 0.92, 1.0)
-	if x_title != "":
-		# In the strip below the tick labels, which is why px_bottom was raised for it.
-		var xts: Vector2 = font.get_string_size(x_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size)
-		draw_string(font, Vector2(px_left + (plot_w - xts.x) * 0.5, h - 5.0), x_title,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, title_color)
-	if y_title != "":
-		# Along the top of the axis rather than rotated: a rotated string at this size is harder to
-		# read than a short one where the axis begins. It sits in the strip px_top was lowered for,
-		# so the topmost tick label no longer shares the line with it.
-		# Lifted clear of the plot: sitting on the top gridline it crowded the highest tick label
-		# and read as part of the plot rather than as a heading for it.
-		draw_string(font, Vector2(4.0, float(MARGIN_TOP) + title_h - 12.0), y_title,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, title_color)
+# A small rounded flag naming a point: above it, or below when there is no room above or it would cover `avoid`.
+func _flag(text: String, at: Vector2, fill: Color, avoid: Rect2, px_left: float, px_right: float, px_top: float,
+		px_bottom: float, chip_size: int) -> Rect2:
+	var font: Font = MainGlobals.get_text_font()
+	var vs: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, chip_size)
+	var fh: float = font.get_height(chip_size) + 6.0
+	var fw: float = vs.x + 14.0
+	var fx: float = clampf(at.x - fw * 0.5, px_left - 4.0, px_right - fw + 2.0)
+	var fy: float = at.y - 14.0 - fh
+	if fy < px_top - 6.0 or Rect2(fx, fy, fw, fh).grow(4.0).intersects(avoid):
+		fy = at.y + 14.0
+		if fy + fh > px_bottom + 4.0 or Rect2(fx, fy, fw, fh).grow(4.0).intersects(avoid):
+			fy = at.y - 14.0 - fh
+	var r: Rect2 = Rect2(fx, fy, fw, fh)
+	_rrect(Rect2(fx, fy + 1.5, fw, fh), fh * 0.5, Color(0, 0, 0, 0.35))
+	_rrect(r, fh * 0.5, fill)
+	draw_string(font, Vector2(fx + 7.0, fy + 3.0 + font.get_ascent(chip_size)), text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, chip_size, Color(0.06, 0.07, 0.10))
+	return r
+
+func _tick_text(t: float) -> String:
+	if y_label_format != "":
+		return y_label_format % t
+	return _fmt_y(t)
+
+func _rrect(rect: Rect2, radius: float, color: Color) -> void:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = color
+	sb.set_corner_radius_all(int(minf(radius, minf(rect.size.x, rect.size.y) * 0.5)))
+	sb.anti_aliasing = true
+	draw_style_box(sb, rect)
 
 # The fitted line's two ends on screen, across the whole plot.
 func _fit_ends(px_left: float, px_right: float, px_bottom: float, plot_h: float, x_min: float,
@@ -341,20 +486,6 @@ func _fit_ends(px_left: float, px_right: float, px_bottom: float, plot_h: float,
 	var ay: float = px_bottom - ((fmy + m * (x_min - fmx)) - y_min) / y_range * plot_h
 	var by: float = px_bottom - ((fmy + m * (x_max - fmx)) - y_min) / y_range * plot_h
 	return PackedVector2Array([Vector2(px_left, ay), Vector2(px_right, by)])
-
-# A drawn line as points every few pixels, so "does the key cover it" sees the stretches between
-# the dots as well as the dots.
-func _sampled(line: PackedVector2Array, step: float = 4.0) -> PackedVector2Array:
-	var out: PackedVector2Array = []
-	if line.size() == 1:
-		out.append(line[0])
-	for i: int in range(line.size() - 1):
-		var a: Vector2 = line[i]
-		var b: Vector2 = line[i + 1]
-		var n: int = maxi(1, int(a.distance_to(b) / step))
-		for k: int in range(n + 1):
-			out.append(a.lerp(b, float(k) / float(n)))
-	return out
 
 func _fmt_y(val: float) -> String:
 	if val >= 10000.0:
@@ -378,85 +509,3 @@ func _draw_dashed(from: Vector2, to: Vector2, col: Color, width: float,
 		var seg: float = minf(dash, total - at)
 		draw_line(from + dir * at, from + dir * (at + seg), col, width)
 		at += dash + gap
-
-
-func _draw_legend(entries: Array, font: Font, font_size: int, plot: Rect2,
-		screen_series: Array) -> void:
-	# A KEY, framed and sat on its own ground.
-	#
-	# Loose swatches and text over the plot read as stray annotation — a legend is a small panel you
-	# look up, and it needs an edge for the eye to stop at. Drawn BEFORE the series, so the data
-	# lines pass over it rather than stopping at its edge.
-	#
-	# It also goes wherever the data is NOT. A key pinned to one corner sits on top of the line
-	# half the time, and in a chart that rises left-to-right — which is most of them — the
-	# top-right is the worst place it could be.
-	var box_sz: float = 11.0
-	var box_gap: float = 7.0
-	var pad: float = 8.0
-	var line_h: float = font.get_string_size("X", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).y + 4.0
-	var max_lbl_w: float = 0.0
-	for e: Dictionary in entries:
-		var ts2: Vector2 = font.get_string_size(str(e["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1,
-				font_size)
-		max_lbl_w = maxf(max_lbl_w, ts2.x)
-
-	var leg_w: float = pad * 2.0 + box_sz + box_gap + max_lbl_w
-	var leg_h: float = pad * 2.0 + line_h * float(entries.size()) - 4.0
-	var inset: float = 8.0
-	# Corners in preference order, so a genuinely empty chart still puts the key where a reader
-	# expects it.
-	var corners: Array = [
-		Vector2(plot.position.x + plot.size.x - leg_w - inset, plot.position.y + inset),
-		Vector2(plot.position.x + inset, plot.position.y + inset),
-		Vector2(plot.position.x + plot.size.x - leg_w - inset,
-				plot.position.y + plot.size.y - leg_h - inset),
-		Vector2(plot.position.x + inset, plot.position.y + plot.size.y - leg_h - inset),
-	]
-	var best: Vector2 = corners[0]
-	var best_hits: int = -1
-	for cand: Vector2 in corners:
-		var r: Rect2 = Rect2(cand, Vector2(leg_w, leg_h)).grow(6.0)
-		var hits: int = 0
-		for sp_list in screen_series:
-			for pt: Vector2 in sp_list:
-				if r.has_point(pt):
-					hits += 1
-		if hits == 0:
-			best = cand
-			best_hits = 0
-			break
-		if best_hits < 0 or hits < best_hits:
-			best = cand
-			best_hits = hits
-	var leg_x: float = best.x
-	var leg_y0: float = best.y
-	# Recorded for the probe: which corner the rule picked. Costs nothing and is the only way to
-	# assert the placement from outside.
-	_last_legend_corner = ("top-" if best.y < plot.position.y + plot.size.y * 0.5 else "bottom-") \
-		+ ("left" if best.x < plot.position.x + plot.size.x * 0.5 else "right")
-
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	# A shade lighter than the chart's ground: enough to lift the key off the plot, not so much
-	# that it becomes a bright block in the corner.
-	sb.bg_color = GROUND.lightened(0.07)
-	sb.border_color = Color(1.0, 1.0, 1.0, 0.22)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(6)
-	draw_style_box(sb, Rect2(leg_x, leg_y0, leg_w, leg_h))
-
-	var leg_y: float = leg_y0 + pad
-	for e2: Dictionary in entries:
-		var lbl2: String = str(e2["label"])
-		var col2: Color = e2["color"]
-		var ts3: Vector2 = font.get_string_size(lbl2, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		var sw_x: float = leg_x + pad
-		var mid_y: float = leg_y + line_h * 0.5 - 2.0
-		if bool(e2["dashed"]):
-			# A dashed swatch, so the key looks like the line it stands for.
-			_draw_dashed(Vector2(sw_x, mid_y), Vector2(sw_x + box_sz, mid_y), col2, 2.0, 4.0, 3.0)
-		else:
-			draw_line(Vector2(sw_x, mid_y), Vector2(sw_x + box_sz, mid_y), col2, 2.0)
-		draw_string(font, Vector2(sw_x + box_sz + box_gap, mid_y + ts3.y * 0.34), lbl2,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0.86, 0.88, 0.92, 1.0))
-		leg_y += line_h

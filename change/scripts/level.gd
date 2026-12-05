@@ -400,7 +400,7 @@ func stop_level() -> void:
 		_bar_fill.visible = false
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = ChangeLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(ChangeLevelConfig.get_level(id), ChangeLevelConfig.LEVELS, ChangeLevelConfig.ENDLESS)
 	coin_size_key = str(def.get("coin_size", "med"))
 	board_time_ms = float(def.get("board_time_sec", 30.0)) * 1000.0
 	feedback_ms = FEEDBACK_DEFAULT_MS
@@ -682,12 +682,53 @@ func _on_pay_pressed() -> void:
 	var is_correct: bool = absf(paid - _target_amount) < PAY_EPSILON
 	_resolve(is_correct, false, paid)
 
+# HOW A BOARD WENT (2026-12-03): paid exactly, over, under, or ran out of time -- and, when paid
+# exactly, how many coins it took against the fewest that could have done it. Efficiency slips
+# before success does, so the extra coins are the sharper reading.
+func _record_board(is_correct: bool, timed_out: bool, paid: float) -> void:
+	var used: int = 0
+	for entry in _coins:
+		if _in_basket(entry):
+			used += 1
+	var outcome: String = "exact"
+	if timed_out and not is_correct:
+		outcome = "timeout"
+	elif not is_correct:
+		outcome = "over" if paid > _target_amount else "under"
+	game.record_count("boards_" + outcome)
+	var fewest: int = _fewest_coins_for(_target_amount)
+	var trial: Dictionary = {"outcome": outcome, "coins": used, "fewest": fewest, "on_board": _coins.size()}
+	if is_correct and fewest > 0:
+		game.record_count("coins_used", used)
+		game.record_count("coins_fewest", fewest)
+	game.record_trial(trial)
+
+# The fewest coins on the board that sum exactly to `amount` (0 if none do), by a table over cents.
+func _fewest_coins_for(amount: float) -> int:
+	var goal: int = int(round(amount * 100.0))
+	if goal <= 0:
+		return 0
+	var big: int = 1 << 20
+	var best: Array = []
+	best.resize(goal + 1)
+	best.fill(big)
+	best[0] = 0
+	for entry in _coins:
+		var c: int = int(round(float(entry["value"]) * 100.0))
+		if c <= 0:
+			continue
+		for t in range(goal, c - 1, -1):
+			if int(best[t - c]) + 1 < int(best[t]):
+				best[t] = int(best[t - c]) + 1
+	return 0 if int(best[goal]) >= big else int(best[goal])
+
 func _resolve(is_correct: bool, timed_out: bool, paid: float) -> void:
 	if _answered:
 		return
 	_answered = true
 	_drag_coin = null
 	total_rounds += 1
+	_record_board(is_correct, timed_out, paid)
 	if is_correct:
 		total_corrects += 1
 		var elapsed: float = game.game_time - _show_start_ms

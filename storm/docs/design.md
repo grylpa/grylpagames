@@ -319,6 +319,14 @@ The briefing card shows the real count. Raise `board` to get them all.
 `probe_storm_rain.gd` checks that every row has every column; a real run of levels 1, 3 and 12 built
 boards matching their rows exactly, apart from level 12's rooms.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`fill_rate` x1.05 a step (to 2.3), `room_ruin` x1.05 a step (to 0.6), `blackout_every_sec` x0.94 a step (to 6), `leak_every_ms` x0.94 a step (to 2500). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." A range (`leak_every_ms`, `blackout_every_sec`) has both ends shortened.
+
 ## Tuning with a bot (`devtools/measure_storm.gd`)
 
 A bot plays rounds like a person -- sees only the camera's view, notices a leak after 0.9 s, walks at

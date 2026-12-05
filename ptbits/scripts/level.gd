@@ -202,7 +202,7 @@ func _on_game_popup_closed() -> void:
 		started_playing.emit()
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = PtbitsLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(PtbitsLevelConfig.get_level(id), PtbitsLevelConfig.LEVELS, PtbitsLevelConfig.ENDLESS)
 	num_colors = int(def.get("num_colors", 2))
 	gravity_scale = float(def.get("gravity_scale", 0.16))
 	spawn_interval = float(def.get("spawn_interval", 3.0))
@@ -517,6 +517,10 @@ func _resolve_ball(ball: RigidBody2D, scored: bool) -> void:
 	_balls.erase(ball)
 	resolved_count += 1
 	total_rounds += 1
+	# Each ball, kept (2026-12-03): lost balls by color say whether one tool is the trouble.
+	game.record_count("balls_scored" if scored else "balls_lost")
+	game.record_trial({"color": int(ball.get_meta("color_id", 0)), "scored": scored,
+		"ms": int(maxf(0.0, float(game.game_time) - float(ball.get_meta("spawn_ms", game.game_time))))})
 	if scored:
 		total_corrects += 1
 		var elapsed: float = float(game.game_time) - float(ball.get_meta("spawn_ms", game.game_time))

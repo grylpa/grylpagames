@@ -10,7 +10,7 @@ avoiding bombs.
 lightsout/
 ├── scripts/
 │   ├── globals.gd       LightsG autoload: num_packets, starting_level
-│   ├── level_config.gd  LightsoutLevelConfig: 5 levels (board size, bomb count, dispatch rate)
+│   ├── level_config.gd  LightsoutLevelConfig: 6 levels (board size, bomb count, dispatch rate)
 │   ├── main.gd          orchestrator, HUD wiring, scoring
 │   ├── level.gd         board generation, lights, walking, targets, bombs
 │   ├── player.gd        the walker
@@ -31,7 +31,7 @@ gives the player that id — so exactly one receiver on the board is "yours".
 so the level config's bomb count actually governs both hazards. They are kept clear of the player
 and the goal, and each is only placed if a path to the target still exists afterwards. These are a
 *different* hazard from the bomb targets above: the targets are markers on the board edge, these
-sit in the maze itself. `LightsoutLevelConfig` sets the count (2 at level 1, up to 11 at level 5)
+sit in the maze itself. `LightsoutLevelConfig` sets the count (2 at level 1, up to 11 at level 6; level 5, board 19 with 9 bombs, was put in on 2026-12-05 -- board 15 to 23 and bombs 7 to 11 in one step was a cliff)
 and the board size (9 up to 23).
 
 ## The lights
@@ -98,7 +98,15 @@ being handed the same round.
 only scores that exist are 0, 33, 66 and 100. `pass_pct` is 60, which is exactly 2 of 3. Recheck it
 whenever `rounds` changes.
 
-The last level is judged the same way but never promotes.
+The last level is judged the same way; it never promotes, but each pass makes the next one a step harder (see "The top level is endless").
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`num_bombs` +1 a step (to 15), `dispatch_ms` x0.94 a step (to 1300). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
 
 ## "complete!" only when it was
 
@@ -229,6 +237,12 @@ Session records are the v6 named-dictionary format (see `scripts/generic_game_ut
 and `scripts/session_stats.gd`). Metrics reset centrally in `reset(from_scratch)`.
 
 Response times are handed to the shared session record as a whole distribution, not just a mean: `game.record_times()` in `main.gd::get_game_score()` stores spread, median, within-session slope and lapse count beside the mean. The spread is the point — it moves before the mean does.
+
+**Answer times are per level** (2026-12-03): `times_to_answer` was a rolling window of the last 20 that was
+never cleared, so a level's saved times were partly earlier levels' and even earlier plays'. `main.gd`
+clears it when each level's record is saved and when a new play starts, and the cap is gone.
+
+**How a run ended (2026-12-03).** `reached_goal`, `hit_marker` (a bomb marker on the board's edge: where things are) and `hit_obstacle` (an obstacle in the maze: what stands on the way), each with a trial `{outcome}`; the record derives `goal_pct`, the Progress tab's own reading.
 
 ## The chooser tile
 

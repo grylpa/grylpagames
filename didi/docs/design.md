@@ -66,6 +66,12 @@ frames) and `FLASH_CEILING` (1.6) x the level's `flash_ms`. This keeps every pla
 Not in the tutorial. The LEVELS add complexity instead: more umbrellas per corner, more look-alike
 prints, two-colored canopies from level 5, passers-by from level 3.
 
+**The threshold is saved** (2026-12-03, `flash_threshold_ms`): the geometric mean of the staircase's last
+six turning points this level, leaving out the first two (the walk down from the level's start); 0 and
+not saved until it has turned three times. `flash_end_ms` is where it stood at the end. Because the
+staircase holds accuracy near 80% on purpose, this time -- not the percentage -- is what moves with the
+player; the Summary shows it as "Shortest flash you catch" (lower is better, `StatsOverview.METRICS`).
+
 ## Timing and pause
 
 Both the level's scheduler and `agent.gd` measure against `game.game_time`, which excludes paused
@@ -94,6 +100,14 @@ accuracy on the summary card decorative.
 
 The bar is stated to the player as "at least NN%", so the test is `>=`. The last level
 (`DidiLevelConfig.MAX_LEVEL`) is exempt: there is nothing to be promoted to, so it ends as it always did.
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`flash_ms` x0.94 a step (to 100), `time_to_consider_fail` x0.95 a step (to 1600), `clutter` +1 a step (to 16). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." The briefing reads the wrapped config too, so its numbers are the ones played.
 
 ## "complete!" only when it was
 

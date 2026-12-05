@@ -182,6 +182,11 @@ func _on_level_show_main_menu() -> void:
 func get_game_score(_didwin, _wasaborted):
 	# Keep the WHOLE distribution, not just its mean: spread and drift are what move first.
 	game.record_times($Level.times_to_answer, "rt")
+	# Extra coins per board paid exactly, beyond the fewest that would have done it.
+	var exact: int = int(game.session_metrics.get("boards_exact", 0))
+	if exact > 0:
+		var extra: int = int(game.session_metrics.get("coins_used", 0)) - int(game.session_metrics.get("coins_fewest", 0))
+		game.record_metric("extra_coins", snappedf(float(maxi(0, extra)) / float(exact), 0.01))
 	return [_didwin, _wasaborted, $Level.current_level_id,
 		$Level.mean_response_time_ms(), $Level.pct_correct()]
 

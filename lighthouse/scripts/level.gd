@@ -560,7 +560,7 @@ func stop_level() -> void:
 	game.stop_sound("motor")
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = LighthouseLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(LighthouseLevelConfig.get_level(id), LighthouseLevelConfig.LEVELS, LighthouseLevelConfig.ENDLESS)
 	n_obstacles = maxi(0, int(def.get("obstacles", 6)))
 	obstacle_size = maxf(8.0, float(def.get("obstacle_size", 30)))
 	beam_turn_deg = float(def.get("beam_turn_deg", 45))
@@ -1927,7 +1927,7 @@ func result_text(didwin: bool) -> String:
 	lines.append("")
 	if didwin:
 		if current_level_id >= LighthouseLevelConfig.max_level():
-			lines.append("Level passed. This is the last level, so you'll play it again.")
+			lines.append("Level passed. This is the top level: the next one is a step harder.")
 		else:
 			lines.append("Level passed. On to level %d." % LighthouseLevelConfig.next_id(current_level_id))
 	else:

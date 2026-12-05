@@ -325,7 +325,7 @@ func _progress_line(didwin: bool, is_last: bool) -> String:
 	if not didwin:
 		return "Keep some allowance until the clock runs out to pass to the next level."
 	if is_last:
-		return "Level passed. This is the last level, so you'll play it again."
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (AntsLevelConfig.next_id($Level.current_level_id))
 
 # Why a lost round ended, which the counts alone do not say -- the old card told a player who ran

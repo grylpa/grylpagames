@@ -56,6 +56,14 @@ Each entry is a Dictionary with:
 
 ---
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`display_time_ms` x0.94 a step (to 1800), `speed_scale` x1.05 a step (to 3.6), `num_cards` +1 every 2 steps (to 9). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." Levels 7 and 8 now have 7 and 8 cards (6 from level 5 on before 2026-12-05: many players reached a ceiling of 6); the random layout and the fixed fallback both hold up to 9.
+
 ## Globals (`MovingCardsG`)
 
 | Variable | Default | Description |

@@ -282,6 +282,9 @@ func time_since_saved_ongoing_score_sec():
 var file_ver = 5
 
 func level_label_changed(level_text:String):
+	# above the top level the label says how far ("Level 9, 2 steps harder"), read after the game loaded its level
+	if _at_top and top_step > 0 and not tutorial_mode and level_text.begins_with("Level"):
+		level_text += ", %d step%s harder" % [top_step, "" if top_step == 1 else "s"]
 	sig_level_label_changed.emit(level_text)
 	
 func emit_sig_level_is_done(_didwin: bool) -> void:
@@ -607,7 +610,97 @@ func session_pct_correct() -> int:
 		return 0
 	return int(round(100.0 * float(corrects) / float(total)))
 
+# WHETHER A LEVEL WAS PASSED, on its record (2026-12-03). Every game says so through
+# MainGlobals.global_level_is_done(passed), but some say it just BEFORE saving the level's record and
+# some just AFTER, and their own `didwin` column means different things (Tip the Scales sends true for
+# every level). So the verdict meets the record whichever comes first: if a record was saved a moment
+# ago it is stamped in the file; otherwise the verdict waits for the next save.
+static var current: GenericGameUtil = null
+const RESULT_PAIR_MS: int = 3000
+var _pending_passed: int = -1
+var _pending_passed_ms: int = 0
+var _unmarked_save_ms: int = 0
+
+# THE TOP LEVEL IS ENDLESS AND KEEPS GETTING HARDER (2026-12-05, every game). A game's last level is a normal-length
+# level; each time it is PASSED in a play, the next one is a step harder (`top_step`), and a failed one is played again at
+# the same step -- so a play at the top goes on until the player can no longer keep up. Each game says in its level table
+# which of its settings tighten per step (`ENDLESS`, read by endless_cfg), and every record played above the top says how
+# far (`harder_by`). A new play starts at step 0.
+#
+# Rules: {key: ["mul", factor, limit]} multiplies by factor^step (a time: factor < 1, stops at `limit`; a count or a speed:
+# factor > 1, stops at `limit`), {key: ["add", per_step, limit]} adds per_step * step (rounded down for an int), stopping at
+# `limit`. A value keeps its type; a range ([min, max]) has each end changed.
+var top_step: int = 0
+var _at_top: bool = false
+
+func endless_cfg(cfg: Dictionary, levels: Array, rules: Dictionary) -> Dictionary:
+	_at_top = not levels.is_empty() and cfg == levels[levels.size() - 1]
+	if not _at_top or top_step <= 0 or tutorial_mode:
+		return cfg
+	var out: Dictionary = cfg.duplicate(true)
+	for k in rules.keys():
+		if not out.has(k):
+			continue
+		out[k] = endless_value(out[k], rules[k], top_step)
+	record_metric("harder_by", top_step)
+	return out
+
+static func endless_value(v: Variant, rule: Array, step: int) -> Variant:
+	if v is Array:                     # a range ([min, max]): each end the same way
+		var out: Array = []
+		for e in v:
+			out.append(endless_value(e, rule, step))
+		return out
+	var mode: String = str(rule[0])
+	var amt: float = float(rule[1])
+	var f: float = float(v)
+	var r: float = f * pow(amt, step) if mode == "mul" else f + amt * step
+	var rising: bool = (amt > 1.0) if mode == "mul" else (amt > 0.0)
+	if rule.size() > 2:
+		var lim: float = float(rule[2])
+		r = minf(r, lim) if rising else maxf(r, lim)
+	if v is int:
+		return int(floor(r)) if rising else int(ceil(r))
+	return r
+
+func note_level_result(passed: bool) -> void:
+	if tutorial_mode:
+		return
+	if _at_top and passed:
+		top_step += 1
+	var now: int = MainGlobals.timems()
+	if _unmarked_save_ms > 0 and now - _unmarked_save_ms <= RESULT_PAIR_MS:
+		_unmarked_save_ms = 0
+		_stamp_last_record({"passed": passed})
+		return
+	_pending_passed = 1 if passed else 0
+	_pending_passed_ms = now
+
+# Rewrites the newest record of the scores file with `extra` merged in.
+func _stamp_last_record(extra: Dictionary) -> void:
+	var path: String = get_scores_fname()
+	if not FileAccess.file_exists(path):
+		return
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var recs: Array = []
+	while f.get_position() < f.get_length():
+		recs.append(f.get_var())
+	f.close()
+	if recs.is_empty() or not recs[recs.size() - 1] is Dictionary:
+		return
+	(recs[recs.size() - 1] as Dictionary).merge(extra, true)
+	f = FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return
+	for r in recs:
+		f.store_var(r)
+	f.close()
+
 func reset(from_scratch:bool):
+	if not tutorial_mode:
+		current = self
 	playing = false
 	_pause = false
 	next_color_idx = rng.randi() % colors.size()
@@ -630,6 +723,8 @@ func reset(from_scratch:bool):
 		corrects = 0
 		mistakes = 0
 		need_to_increase_level = false
+		top_step = 0
+		_at_top = false
 		# A new session starts with no carried-over measurements, and its clock starts here. Done
 		# centrally so no game has to remember to do it — the previous session's numbers leaking
 		# into the next one would be invisible and would quietly corrupt a trend.
@@ -835,16 +930,24 @@ func save_score(score_array:Array):
 		return
 	if not score_was_changed:
 		clear_ongoing_score()
+		_start_next_record()
 		return
 	var file = open_file_for_scores()
 	if file:
 		var to_save: Dictionary = _build_session_record(score_array)
+		if _pending_passed >= 0 and MainGlobals.timems() - _pending_passed_ms <= RESULT_PAIR_MS:
+			to_save["passed"] = _pending_passed == 1
+			_unmarked_save_ms = 0
+		else:
+			_unmarked_save_ms = MainGlobals.timems()
+		_pending_passed = -1
 		# Log.dbg(name + ": saving score: ", to_save)
 		file.store_var(to_save)
 		file.close()
 		clear_ongoing_score()
 		save_trials()
 		BE.upload_game_score(file_names_prefix, to_save)
+	_start_next_record()
 	_write_new_best_flag(true)
 	MainGlobals.sig_new_best_score.emit()
 
@@ -886,9 +989,23 @@ var _effective_task: Dictionary = {}
 
 # Wall-clock start of the session, for `session_ms`.
 var _session_started_ms: int = 0
+# The score when the current record began: a play's score runs on across its levels, so a record's
+# own points are the difference (`level_score`).
+var _score_at_record_start: int = 0
 
 func mark_session_start() -> void:
 	_session_started_ms = MainGlobals.timems()
+	_score_at_record_start = int(score)
+
+# A RECORD IS ONE LEVEL (2026-12-03). Most games save a record each time a level ends, while the
+# play goes on, but the counts above were cleared only when a new PLAY began -- so the third
+# level's record also held the first two levels' answers, losses and clock (measured: a level with
+# one correct pass was saved as 1 hit, 1 false alarm, 1 correct pass). Everything kept for a record
+# starts again once it is saved; the play's own score, lives and time carry on as before.
+func _start_next_record() -> void:
+	clear_session_metrics()
+	clear_trials()
+	mark_session_start()
 
 func set_task_signature(sig: Dictionary) -> void:
 	task_signature = sig
@@ -1088,6 +1205,44 @@ func read_trials() -> Array:
 
 # One session as a named dictionary. Everything a trend needs travels with the row itself, so no
 # reader ever has to know a column order or consult a level table that may since have been retuned.
+# RATES FROM COUNTS (2026-12-03). A count grows with the length of a level, so beside the counts the
+# games keep, the record gets the share each one is of what it could have been. Only where both
+# halves were recorded, so a game that never counts them never shows them.
+const _RATES: Array = [
+	# [new key, part, whole, scale] -- part / whole * scale
+	["lure_error_pct", "lure_errors", "lures", 100.0],                 # Dino N-Back
+	["after_change_pct", "errors_after_change", "calls_after_change", 100.0],   # Aliens
+	["deny_error_pct", "errors_deny", "calls_deny", 100.0],            # Aliens
+	["compound_error_pct", "errors_compound", "calls_compound", 100.0],   # Aliens
+	["balls_lost_pct", "balls_lost", "", 100.0],                       # Nudge (whole: scored + lost)
+	["order_errors_per_delivery", "order_errors", "deliveries", 1.0],  # Dispatch, Headlights
+	["doors_per_delivery", "door_actions", "deliveries", 1.0],         # Dispatch
+	["doors_per_car", "door_actions", "cars_parked", 1.0],             # Valet
+	["wrong_rooms_per_q", "wrong_rooms", "questions", 1.0],            # Mind Palace
+]
+
+static func _derive_rates(rec: Dictionary) -> void:
+	for r: Array in _RATES:
+		var part_key: String = r[1]
+		var whole: float = 0.0
+		if part_key == "balls_lost":
+			if not rec.has("balls_lost") and not rec.has("balls_scored"):
+				continue
+			whole = float(rec.get("balls_lost", 0)) + float(rec.get("balls_scored", 0))
+		else:
+			if not rec.has(str(r[2])):
+				continue
+			whole = float(rec[str(r[2])])
+		if whole <= 0.0:
+			continue
+		rec[str(r[0])] = snappedf(float(rec.get(part_key, 0)) / whole * float(r[3]), 0.01)
+	# Lights Out: of the rounds that ended on something, how many on an obstacle in the maze
+	var hits: int = int(rec.get("hit_marker", 0)) + int(rec.get("hit_obstacle", 0))
+	if rec.has("reached_goal") or hits > 0:
+		var rounds: int = hits + int(rec.get("reached_goal", 0))
+		if rounds > 0:
+			rec["goal_pct"] = roundi(100.0 * float(rec.get("reached_goal", 0)) / float(rounds))
+
 func _build_session_record(score_array: Array) -> Dictionary:
 	var rec: Dictionary = {
 		"ts": int(Time.get_unix_time_from_system()),
@@ -1098,12 +1253,18 @@ func _build_session_record(score_array: Array) -> Dictionary:
 	rec.merge(SessionStats.local_time_block(), true)
 	if _session_started_ms > 0:
 		rec["session_ms"] = MainGlobals.timems() - _session_started_ms
+	# Left out when negative: a few games set the score outright (a retry puts it back to the
+	# level's start; Aliens, Pockets and Friends save the level's own points), and the difference
+	# then means nothing. History falls back to the score.
+	if int(score) >= _score_at_record_start:
+		rec["level_score"] = int(score) - _score_at_record_start
 	for i in score_array.size():
 		if i < score_columns.size():
 			rec[str(score_columns[i])] = score_array[i]
 		else:
 			rec["col%d" % i] = score_array[i]
 	rec.merge(session_metrics, true)
+	_derive_rates(rec)
 	if _data_format() > 0:
 		rec["fmt"] = _data_format()
 	_effective_task = _task_for(rec)
@@ -1164,6 +1325,12 @@ func fill_scores_scene(instantiated_scores_scene):
 			table_row.append_array(scores_callback.call(ongoing_row))
 		table.insert(0,table_row)
 	# Log.dbg("scores: " + str(scores))
+	# The records themselves, for the score book (scripts/score_book.gd): a play, its levels, passes.
+	if instantiated_scores_scene.has_method("set_records"):
+		var all_recs: Array = read_sessions()
+		if stored_ongoing_score:
+			all_recs.append(stored_ongoing_score)
+		instantiated_scores_scene.set_records(all_recs)
 	instantiated_scores_scene.create_list(table)
 	var raw := scores.duplicate()
 	if stored_ongoing_score:
@@ -1200,7 +1367,7 @@ func open_scores_screen(parent: Node) -> Node:
 	_scores_scene.show_summary_tab = show_summary_tab
 	_scores_scene.game_key = file_names_prefix
 	_scores_scene.game_title = name
-	var tab_pref = MainGlobals.progress_tab_by_game.get(file_names_prefix, TAB_SCORES) \
+	var tab_pref = MainGlobals.progress_tab_by_game.get(file_names_prefix, TAB_LEVEL) \
 		if file_names_prefix != "" else TAB_SCORES
 	apply_tab_pref(_scores_scene, tab_pref, progress_level_pos >= 0)
 	if not show_summary_tab:
@@ -1219,6 +1386,7 @@ const TAB_SCORES: String = "scores"
 const TAB_SPEED: String = "speed"
 const TAB_CHART: String = "chart"
 const TAB_SUMMARY: String = "summary"
+const TAB_LEVEL: String = "level"        # the Progress tab (2026-12-03), the default
 # Written by an older build, and it meant the Summary tab. Accepted so a player who chose it before
 # this fix lands where they chose rather than back on Scores.
 const TAB_SUMMARY_LEGACY: String = "instrument"
@@ -1236,6 +1404,7 @@ static func tab_pref_modes(tab_pref, has_levels: bool) -> Dictionary:
 		"progress": has_levels and pref == TAB_SPEED,
 		"chart": pref == TAB_CHART,
 		"inst": pref == TAB_SUMMARY or pref == TAB_SUMMARY_LEGACY,
+		"level": pref == TAB_LEVEL,
 	}
 
 # Point a freshly built scores window at the tab the player last used.
@@ -1244,6 +1413,7 @@ static func apply_tab_pref(scene: Node, tab_pref, has_levels: bool) -> void:
 	scene.initial_progress_mode = bool(m["progress"])
 	scene.initial_chart_mode = bool(m["chart"])
 	scene.initial_inst_mode = bool(m["inst"])
+	scene.initial_level_mode = bool(m["level"])
 
 func reset_lives():
 	lives_left = _reset_lives_val

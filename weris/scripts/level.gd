@@ -477,7 +477,7 @@ func increase_difficulty(increase = true):
 	level = clamp(level, 1, max_difficulty)
 	# Every per-level value comes from WerisLevelConfig. This was a `match level:` ladder, and the
 	# level_config file beside it was read only for LEVELS.size().
-	var cfg: Dictionary = WerisLevelConfig.get_level(level)
+	var cfg: Dictionary = game.endless_cfg(WerisLevelConfig.get_level(level), WerisLevelConfig.LEVELS, WerisLevelConfig.ENDLESS)
 	grid_cols = int(cfg["grid_cols"])
 	grid_rows = int(cfg["grid_rows"])
 	num_corrects_for_next_level = int(cfg["rounds"])

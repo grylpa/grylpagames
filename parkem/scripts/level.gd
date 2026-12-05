@@ -714,7 +714,7 @@ func increase_difficulty(increase=true):
 		game.add_life()
 	var s = 23#19 + level * 2
 	game.max_board_size = Vector2i(s,s)
-	var cfg: Dictionary = ParkemLevelConfig.get_level(level)
+	var cfg: Dictionary = game.endless_cfg(ParkemLevelConfig.get_level(level), ParkemLevelConfig.LEVELS, ParkemLevelConfig.ENDLESS)
 	time_between_dispatches_ms = int(cfg["time_between_dispatches_ms"])
 	num_more_packets = int(cfg["num_more_packets"])
 	max_speed_scale = float(cfg["max_speed_scale"])

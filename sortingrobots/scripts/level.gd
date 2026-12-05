@@ -657,7 +657,7 @@ func new_game(from_scratch: bool = true) -> void:
 	set_process(true)
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = SortingRobotsLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(SortingRobotsLevelConfig.get_level(id), SortingRobotsLevelConfig.LEVELS, SortingRobotsLevelConfig.ENDLESS)
 	rounds_before_hide = def.get("hide_after", 5)
 	num_rounds_per_level = def.get("rounds", 12)
 	scroll_speed = float(def.get("belt_spd", 75))
@@ -857,7 +857,7 @@ func _progress_line(passed: bool, need: int) -> String:
 		return "You need at least %d%% accuracy to pass to the next level." % need
 	var nxt: int = SortingRobotsG.peek_next_level_id()
 	if nxt <= 0 or nxt == current_level_id:
-		return "Level passed."
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %s." % SortingRobotsG.level_name_for(nxt)
 
 func _on_level_done_popup_closed() -> void:

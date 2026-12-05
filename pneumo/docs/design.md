@@ -278,6 +278,14 @@ nothing but the menu slider's range.
 
 The board grows with the level (`9 + level * 2`, less on mobile), which is not in the table.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`time_between_dispatches_ms` x0.94 a step (to 1300), `min_deliveries` +1 a step (to 16), `max_speed_scale` x1.03 a step (to 2.8). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." `min_deliveries` is read through the wrap at the level's end too, so the pass test asks what the level asked.
+
 ## Ending a level and passing it are two different things
 
 The level runs for `level_time` seconds; **reaching the end of the clock is what ENDS it** —

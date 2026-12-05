@@ -97,15 +97,26 @@ Defined in `scripts/level_config.gd` (`WhackLevelConfig.LEVELS` array). Number o
 
 ---
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`show_ms` x0.95 a step (to 320), `interval_min_ms` x0.95 a step (to 300), `interval_max_ms` x0.95 a step (to 600), `num_decoys` +1 a step (to 28). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." The top level is judged like every other (it was exempt and looped silently on a 999-hit quota).
+
 ## Gameplay Flow
 
 1. Target appears at a random position (avoiding HUD top area and bottom button bar, plus `radius + 12px` edge padding)
-2. Player taps within the target area (`distance_to_center <= radius`) → hit
+2. Player taps within the target area (`distance_to_center <= radius`) → hit. **On a touchscreen the reach is
+   max(radius, ~4.5 mm)** (`_tap_reach`, 2026-12-05): levels 5-7 draw circles of ~3.5 and ~2 mm, too small for a
+   fingertip to land on at an 80% pass mark. The targets still shrink on screen; the tap goes to the NEAREST circle in
+   reach, so the wider reach never lets a neighbor take it. The mouse keeps the drawn radius.
 3. Tap outside the target area → miss (penalty, no target disappears)
 4. Target times out if not tapped within `show_ms` → miss penalty, next target scheduled
 5. After `corrects_for_next_level` hits: level advance popup, then next level (except at max level — see below)
 
-**Last-level loop (level 7):** At max difficulty, completing 999 hits saves the score silently and immediately restarts at level 7 — no popup, no difficulty increase. Both `_reaction_times` and `_accuracies` (rolling windows of last 20) persist across loops so the saved avg reaction time and avg distance reflect a running average over recent rounds.
+**Last level (7):** judged and carded like every other level, then played again a step harder after each pass (endless the shared way, see "The top level is endless"); a failed one comes back at the same step. (It used to loop silently on a 999-hit quota with no card and no difficulty increase.)
 
 **Sound effects:**
 - Appear: `res://art/sounds/click-2.mp3`
@@ -321,8 +332,10 @@ Before this, `need_to_increase_level` was set to `true` unconditionally — fini
 passing, so a player could get every single answer wrong and still be moved up, which made the
 accuracy on the summary card decorative.
 
-The bar is stated to the player as "at least NN%", so the test is `>=`. The last level
-(`max_difficulty`) is exempt: there is nothing to be promoted to, so it ends as it always did.
+The bar is stated to the player as "at least NN%", so the test is `>=`. The last level is judged the same way
+(it was exempt until 2026-12-05 and went straight on with no card): it is endless, a step harder after every pass, so a
+poor run must not count as one. Its card ends "This is the top level: the next one is a step harder." The level card
+says "Typical reaction: 0.45 s" and the accuracy (it said "Avg reaction: N ms" and "Avg distance: N px").
 
 ## "complete!" only when it was
 
@@ -698,8 +711,7 @@ leave alone, and folding it in would enter the full show time — by definition 
 reaction — for doing exactly the right thing. A missed real target is left out for the same reason.
 The accuracy gate does count those rounds; correctly ignoring one IS a correct answer.
 
-The last level's `hits_to_complete` is the sentinel 999, which is not a number to show anyone; there
-the row is replaced with "The last level. It keeps going for as long as you do."
+On the last level the briefing adds "The top level: each pass makes the next one a step harder."
 
 The tutorial is exempt: its session is one continuous lesson whose rounds are staged by the coach,
 so a briefing card in front of it would land on a caption.

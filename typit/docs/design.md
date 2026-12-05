@@ -1,296 +1,206 @@
-# Typit (typit) — Design Document
+# Night Wire (typit) — Design Document
 
 ## Overview
 
-A mobile-first typing trainer that uses a fully custom on-screen keyboard. Every keypress is recorded with its exact touch position, enabling detailed analysis of accuracy, speed, and systematic finger positioning errors.
+**Night Wire** (Typit until 2026-12-05; the folder, the autoload `TypitG`, `TypitLevelConfig` and the save key all
+stay `typit`, as other renamed games kept theirs). The player works the night shift at a telegraph office. Each
+telegram comes in on strips of tape pasted on a form; the player types it out on the office's on-screen keyboard and
+presses **Send** before its train leaves -- the wall clock shows the time left.
+
+**The goal is to type quickly AND cleanly.** Typit's levels only shrank the keys, which trains aiming at small targets,
+not writing; the user asked what the goal was (2026-12-05). Now a LEVEL is a PACE (words a minute) with growing
+texts, and the KEYBOARD'S SIZE is a setting. The instructions give the reason the game is in the collection:
+"Typing on glass takes eyes and fingers working together: small targets, hit fast, without looking away from the
+words."
 
 ## File Structure
 
 ```
 typit/
-├── art/
-│   └── game_screen_200.png         — thumbnail
-├── docs/
-│   └── design.md                   — this file
+├── scripts/
+│   ├── globals.gd        # TypitG: settings (level, instructions seen, key_size), key-data path
+│   ├── level_config.gd   # TypitLevelConfig: LEVELS, ENDLESS, KEY_SIZES, the telegram pools, deadline_sec()
+│   ├── main.gd           # menu, instructions, score columns, chart labels, the scores scene
+│   ├── level.gd          # the office: telegrams, the clock, the keyboard, the measurements, the drawing
+│   ├── typit_scores.gd   # the scores window + the Keys tab (per keyboard size)
+│   └── menu_world.gd     # the 3-D poster: a typewriter typing a telegram
 ├── scenes/
-│   ├── main.tscn                   — Node with Main script, Level, Help
-│   └── level.tscn                  — CanvasLayer with TypeCanvas, SessionOverlay, ResultsPanel
-└── scripts/
-    ├── globals.gd                  — autoload TypitG; owns GenericGameUtil "typit"
-    ├── main.gd                     — menu flow, settings, transitions
-    ├── level.gd                    — all game logic, keyboard, drawing, analysis
-    └── typit_canvas.gd             — thin Control that delegates _draw → level._do_draw()
+│   ├── main.tscn
+│   ├── level.tscn        # Level (CanvasLayer, level.gd) + TypeCanvas (a full-rect Control the layers live in)
+│   └── typit_scores.tscn
+└── art/                  # menu_desk(.webp/_d.webp) bakes, game_screen_200.png (the chooser tile)
 ```
 
-## Autoload & Registration
-
-- `project.godot`: `TypitG="*res://typit/scripts/globals.gd"`
-- `scripts/config.gd`: `["typit", "Typit", "...", "Reflexes"]`
+`typit_canvas.gd` (the old text panel) and the old SessionOverlay / ResultsPanel nodes are gone.
 
 ## Gameplay
 
-1. Session starts with a shuffled sequence of typing passages.
-2. Player taps keys on the custom on-screen keyboard character by character.
-3. **Correct keypress** → character turns green, cursor advances, score += level.
-4. **Wrong keypress** → mistake recorded, pressed key flashes red, cursor still advances (no blocking).
-5. **Backspace** → cursor retreats one position, last correctness entry removed.
-6. When a passage is fully typed, next passage loads automatically.
-7. Session ends when the timer reaches 0 OR the player presses **Done** (on keyboard).
-8. The "Done" button is explicit — no auto-end on passage completion — because the player may want to backspace.
+- A level: a briefing card (`show_game_popup`: "Pace: N words a minute", "Telegrams: 6", "Capitals: yes/no",
+  "Numbers: yes/no"), then 6 telegrams, then a result card.
+- A telegram SLIDES IN from the left (`SLIDE_MS` 420, eased), is typed, and on **Send** slides off to the right; the
+  next comes in. Send with nothing typed does nothing.
+- **The deadline**: `deadline_sec(text, wpm) = letters / (wpm * 5 / 60) + GRACE_SEC (4)`, counted only while typing and
+  not paused. The clock's wedge of time left goes from sage green through amber to brick red. **When it runs out the
+  train has left** (`_train_left`, 2026-12-05: "since it's a game now"): the telegram goes as it is, a red MISSED THE
+  TRAIN stamp comes down on it (`_draw_stamp`, held `MISSED_HOLD_MS` 900), and the next comes in.
+- **Every telegram is judged and stamped as it goes** (2026-12-05): it PASSES when sent before its train with at most
+  `_allowed_wrong()` letters wrong or left out ((100 - `pass_pct`)% of its letters, at least 1). The stamp's big word is
+  the verdict -- PASSED in blue-violet ink, NOT PASSED or MISSED THE TRAIN in red -- and under it how it went: "CLEAN",
+  "1 MISTAKE FIXED", "2 LETTERS WRONG · 1 ALLOWED", "5 OF 30 LETTERS TYPED". Held `SENT_HOLD_MS` 750 (a miss 900), in
+  the form's lower part clear of the words.
+- **The plaque counts the telegrams passed** (the user: a count, not a running %): "Passed 3 of 4" -- green while the
+  level can still pass, amber once it cannot -- and "need 5 of 6".
+- **Wrong keys**: NOTHING SAYS "WRONG" BUT A FAINT INK BLOT under the letter (the user, 2026-12-05: "i dont want the
+  person to know, except from maybe the ink blot"): the letter is typed in the same ink as any other, the key gets no
+  ring, the sound is the same strike. The verdict comes only with the stamp, once the telegram is sent.
+  The back key (⌫) removes the last letter. A wrong letter left in is sent wrong; letters never typed count as wrong.
+- **Pass**: at least `_need_passed()` telegrams passed -- all but `late_ok` (1) of them, 5 of 6. A pass goes on to the
+  next level; a fail repeats it. The card shows the telegrams passed, the words a minute and the letters right (still
+  saved for the stats: a telegram sent early counts all its letters, the untyped ones wrong; a missed one only what was
+  typed).
+- **Score** = words a minute: (letters right / 5) per minute of typing time (the sum of each telegram's time).
 
-## Settings (globals.gd)
+## Levels (`level_config.gd`)
 
-| Field | Default | Description |
-|---|---|---|
-| `selected_level` | 1 | 1=62px keys (easy) … 5=28px keys (hard) |
-| `duration_min` | 1 | Session duration in minutes |
-| `show_instructions` | true | Show instructions on first launch |
+| Level | wpm | Texts | Capitals | Most letters |
+|---|---|---|---|---|
+| 1 | 10 | short | no | 24 |
+| 2 | 14 | short | no | 30 |
+| 3 | 18 | long | no | 40 |
+| 4 | 22 | long | first letter (Shift shown) | 46 |
+| 5 | 26 | long | first letter | 54 |
+| 6 | 30 | marks (capitals, numbers, punctuation) | yes | whole |
+| 7 | 35 | marks | yes | whole |
 
-Settings saved via `game.save_settings([level, duration_min, show_instructions])`.
+Texts are cut at a word (`_truncate_to_words`). Pools: `SHORT` (20), `LONG` (20, old wire style with "stop"),
+`MARKS` (15, written with their own capitals and numbers). Nothing sad, nothing about money owed.
 
-## Levels
+**The top level is endless** (`ENDLESS = {"wpm": ["mul", 1.05, 80.0]}`): each pass of level 7 makes the next 5% faster,
+up to 80 words a minute; the plaque says "Level 7, 2 steps harder".
 
-Higher level = smaller keys = harder hit-testing.
+## The keyboard size (a setting)
 
-| Level | key_w | key_h |
-|---|---|---|
-| 1 | 62 | 58 |
-| 2 | 52 | 48 |
-| 3 | 44 | 40 |
-| 4 | 36 | 32 |
-| 5 | 28 | 24 |
+The menu shows the "Keyboard" row ALWAYS, under the level's (`show_all_options(true)`: no cog; the poster's
+`set_scene_lift` takes HALF the row's height on a phone -- the typing line clear of the Level row, the page short of the
+pitch -- and none on a desktop, whose page already reaches up to the pitch). `TypitLevelConfig.KEY_SIZES` -- Large 62×58, Medium 50×46, Small 38×34 on a desktop; on a phone the keyboard spans
+`mobile_w` (1.0 / 0.92 / 0.84) of the width and the keys are `mobile_key_h` (60 / 52 / 44) tall. It is the menu's
+"Keyboard" list. Typit's old saved level (1-5, which WAS the key size) is read as a
+size the first time (≤2 Large, 3 Medium, else Small) and the level starts at 1 (`globals.gd load_settings`).
 
-## Keyboard Layout
+## Keyboard layout
 
-### Alpha layer (default)
-
-```
-Q W E R T Y U I O P        (row 0, no stagger)
- A S D F G H J K L         (row 1, +0.5 key stagger right)
-  ⬆ Z X C V B N M ⌫        (row 2, shift + 7 letters + backspace)
-  [123]  [   space   ] [Done]  (row 3)
-```
-
-Row stagger matches standard QWERTY: row 1 is +0.5 key-units right of row 0; row 2 starts from screen edge with shift key.
-
-### Number/symbol layer (toggled by [123])
-
-```
-1 2 3 4 5 6 7 8 9 0
-- / : ; ( ) $ & @ "
-[#+=] . , ? ! '  [⌫]
-[ABC]  [   space   ] [Done]
-```
-
-### Key data structure (Dictionary)
-
-Each key is a Dictionary with these fields — designed to be changed per level or language:
-
-```gdscript
-{
-  "label":       String,   # display text (e.g. "A", "⌫", "Done")
-  "action":      String,   # character inserted or keyword ("backspace", "done", "num_toggle", " ")
-  "key_type":    String,   # "char" | "space" | "backspace" | "done" | "num_toggle" | "alpha_toggle" | "shift"
-  "cx":          float,    # center x in screen coords
-  "cy":          float,    # center y in screen coords
-  "w":           float,    # visual width
-  "h":           float,    # visual height
-  "hit_w":       float,    # hit-test width (= w + gap for seamless tiling)
-  "hit_h":       float,    # hit-test height (= h + gap)
-  "color":       Color,    # key background
-  "label_color": Color,    # label text color
-  "font_size":   int,      # label font size (scales with key_h)
-}
-```
-
-To add a language: build an alternative keyboard array using the same structure and toggle via a language flag in globals.gd.
+Alpha layer: QWERTYUIOP / ASDFGHJKL / (⬆ when the level has capitals) ZXCVBNM ⌫ / 123 · space · **Send**.
+Number layer: 1-0 / - / : ; ( ) $ & @ " / . , ? ! ' + = % * ⌫ / ABC · space · Send.
+Each key is a Dictionary: `label, action, key_type ("char" | "space" | "backspace" | "done" | "num_toggle" |
+"alpha_toggle" | "shift"), cx, cy, w, h, hit_w, hit_h, font_size`. The hit areas (`w + gap`, `h + row gap`) tile, so
+every tap on the keyboard hits one key; a tap OFF the keyboard is left alone (the bottom bar must work). Taps are
+debounced 30 ms (`emulate_touch_from_mouse` sends a touch and a mouse event for one tap).
 
 ## Measurements
 
-All recorded per session:
+Per level (one saved record per level):
+- `wpm` -- the score, above.
+- `correct_chars`, `total_chars` (the telegrams' letters), `mistakes` (wrong keys pressed, fixed or not),
+  `mistake_rate` = mistakes / keystrokes %, `first_time_pct` = 100 - mistake_rate.
+- `late` -- trains missed.
+- `dist_pct` -- the aim: the RMS distance of each tap from the EXPECTED key's middle band (a capsule: a horizontal
+  spine `h/2` in from each end), as a % of half a key's height; taps further than 1.5 half-heights (another key) are
+  left out.
+- `key_size` -- the keyboard the level was played on.
 
-### a. Mistakes per character
-`_mistakes: int` — incremented every time the player taps a key that doesn't match the expected character at the current position. Backspaces are counted separately in `_backspaces`.
+Save array: `[4]=level [5]=correct_chars [6]=total_chars [7]=mistakes [8]=wpm [9]=dist_pct [10]=mistake_rate
+[11]=first_time_pct [12]=late [13]=key_size` (named by `game.score_columns`).
 
-### b. Distance from expected key center (capsule metric)
-For each keypress, the expected character's key is looked up. A horizontal spine runs from `(cx - w/2 + kh/2, cy)` to `(cx + w/2 - kh/2, cy)` — i.e., it starts and ends at a distance of `kh/2` from each horizontal edge. For square or narrow keys the spine collapses to a point. The **capsule distance** is the Euclidean distance from the touch point to the nearest point on this spine. This rewards touching anywhere within the key's vertical band equally.
+Charts: Score = "Words a minute"; the time tab "Off center" ([9], %); the % tab "Wrong keys" ([10]).
+Details tiles (`game_instrument.gd`): "Words a minute", "Right first time", "Off the key's center" (no "Mistakes"
+tile: it says the same as "Right first time").
 
-Raw `(dx, dy)` offsets from key center are also stored in `_key_hits` for bias analysis.
-
-Measured for every keypress (correct or wrong) — always relative to the EXPECTED key, not the one actually pressed.
-
-### c. RMS of distances
-`rms = sqrt(mean(capsule_dist²))` over all keypresses after outlier filtering.
-
-Heat map color: `t = capsule_dist / (kh/2)`, clamped [0,1] → green (t=0, on spine) to red (t≥1, outside key boundary).
-
-### d. Speed
-`speed_cpm = correct_chars / (effective_time_minutes)` where `effective_time_ms = sum of non-outlier inter-key intervals`.
-
-### e. Actual position (x,y) per key
-`_key_hits: Dictionary` maps each expected character to `Array[Vector2]` of (dx, dy) offsets. This is the raw data for the heat map.
-
-## Outlier Detection (`_filter_outliers`)
-
-Uses IQR method:
-- Sort values
-- Compute Q1, Q3, IQR = Q3 − Q1
-- Remove values > Q3 + 3×IQR
-
-Applied to:
-- Inter-key times (to remove pauses/distractions from speed calculation)
-- Per-keypress distances (to remove accidental far taps from RMS)
-
-The factor 3.0 (`OUTLIER_IQR_FACTOR`) and minimum key interval 40ms (`MIN_INTER_KEY_MS`) are easy to tune.
-
-## Systematic Bias Analysis (`_compute_key_bias`)
-
-For each expected key with ≥ 3 samples:
-- Compute `mean_dx = mean of all dx` and `mean_dy = mean of all dy`
-- If `|mean_dx| > BIAS_THRESHOLD × key_w/2` → flag "left" or "right"
-- If `|mean_dy| > BIAS_THRESHOLD × key_h/2` → flag "up" or "down"
-
-`BIAS_THRESHOLD = 0.22` (22% of half key width). Easy to change.
-
-Results shown in analysis screen as: `[A] tends left (-12, 3)px, n=7`.
-
-To change the bias logic (e.g. use median instead of mean, or add more sophisticated clustering), replace only the `_compute_key_bias()` function in `level.gd`.
-
-## Heat Map
-
-Displayed in the post-session analysis panel as a scaled keyboard.
-
-Each key is colored:
-- **No data**: dark gray
-- **Green** (avg_dist ≈ 0): tapped accurately near center
-- **Red** (avg_dist ≥ key_diagonal/2): tapped far from expected center
-- Color: `Color(0.15 + 0.85*t, 0.80 - 0.75*t, 0.15)` where `t ∈ [0,1]`
-
-Hit count shown in small text inside each key.
-
-## Over-Session Graphs
-
-Read from `game.read_scores()`. Filter by current level. Extract speed_cpm (index 8, ×0.1) and RMS (index 9, ×0.1). Plot as polyline graphs in the results panel.
-
-## Score Array Format
-
-`[unixtime, score, time_left_sec, times_run, level, correct_chars, total_keypresses, mistakes, speed_cpm_x10, rms_x10]`
-
-Indices 0–3 are standard GenericGameUtil fields. Indices 4–9 are typit-specific extra data.
-
-## Signals
-
-| Signal | Emitted by | Handled by |
-|---|---|---|
-| `sig_session_done` | level.gd `_finish_session()` | main.gd: converts ongoing score to permanent |
-| `sig_show_main_menu` | level.gd Done/Menu button | main.gd: shows main menu |
-
-## Touch Input Notes
-
-- Uses `InputEventScreenTouch` (mobile) and `InputEventMouseButton` left click (desktop).
-- Touch position is in viewport (680×748) space — matches CanvasLayer coordinates directly.
-- Hit areas (`hit_w = key_w + gap`, `hit_h = key_h + gap`) tile seamlessly so every tap in the keyboard area hits exactly one key.
-- The keyboard area starts at `_kb_top_y() = screen_h - 4*key_h - 3*gap - 6px` from the top.
-
-## Language Extensibility
-
-To add a new language keyboard:
-1. Add a language flag (e.g. `selected_lang: int`) to `globals.gd`.
-2. Create `_build_{lang}_keyboard() -> Array` in `level.gd` following the same key dict structure.
-3. In `new_game()`, select the appropriate build function based on the flag.
-4. The measurement, hit-test, heat map, and bias code are language-agnostic.
+**Old records**: `StatsMigration` step 8 RENAMES Typit's score, ongoing, uploaded, new-best and trial files to
+`*.pre_nightwire` (kept, not deleted) so Night Wire's records start fresh; the key data and settings stay.
 
 ## The Keys tab (`typit_scores.gd`)
 
-Typit is the only game that adds a tab of its own to the shared scores window
-(`scenes/typit_scores.tscn` inherits `scenes/scores_list.tscn` and replaces the script). That
-makes it the one tab that goes stale when the shared window changes, and it has now done so
-twice — both times silently, because nothing about the shared window fails when a game's extra
-tab stops matching it.
+The one game that adds a tab to the shared scores window (`typit_scores.tscn` inherits `scores_list.tscn`). Its
+picker is now **"Keyboard: Large / Medium / Small"** (`LevelPicker`), and it reads only Night Wire's key sessions
+(`"ks": true`, filed with `"level"` = size + 1) -- Typit's were filed by its old levels, other sizes. Per key:
+`[n, sum_dx, sum_dy, sum_dx2, sum_dy2, key_w, key_h, sum_ax, sum_ay, sum_ax2, sum_ay2]` in
+`keydata_v5_<user>_typit.gry`, the last 50 sessions.
+Rules that keep it in step with the shared window: every size through `MainGlobals` (`ui_font_size`); the picker is
+the shared `LevelPicker`; sibling tabs are FOUND (`_sibling_tabs()`), never named; switching goes through
+`_show_only()` and the page is registered in `_content_areas`. `devtools/probe_typitkeys.gd` checks it (desktop and
+`force_mobile`).
 
-**Every size comes from `MainGlobals`.** `_init_metrics()` states each column width, the graphic
-height and the side gutter as its DESKTOP value and lets `ui_font_size()` scale it for a phone;
-the type sizes do the same. They used to be flat constants and hand-written
-`24 if mobile else 18` pairs, so on desktop this one tab was typeset a size larger than the
-screen around it: the tab button carried a bare `26` while every other tab goes through
-`set_font_size(20)`, and the header row carried a bare `24` against the standard table header's
-`set_font_size(16)`. The phone numbers are the authored ones — typit only ships on a phone — so
-the desktop bases are chosen to reproduce them exactly.
+## Look (2026-12-05): a night telegraph office
 
-**The level selector is `scripts/level_picker.gd`, not this file's own.** It started here and was
-then rebuilt by eye for the yes/no games' confusion matrix, which came out a different font at a
-different size in different colours — two controls doing the same job and looking unrelated. One
-`LevelPicker.build()` now serves both. Its only deliberate change from the original is a lighter
-idle button: `Color(0.16, 0.18, 0.26)` sat close enough to the panel behind it that the levels
-you were not on read as empty space rather than as choices.
+Drawn in layers under `TypeCanvas` (CLAUDE.md "Menu frame rate"):
+- `_bg` (DrawnOnce, per layout): a deep green wall with a picture rail; a WINDOW onto the night (moon behind cloud,
+  rooftops with lit windows, rain on the glass, a sash and sill -- all of it clipped to the glass, the moon's halo
+  too, and the lamp's sheen on it a soft fade, 2026-12-05); the brass clock's bezel and the plaque's plate;
+  the walnut desk (a lit lip, grain lines, knots, the banker's-lamp pool from the upper left, dark corners); the
+  keyboard's black enamel deck with a brass edge and gold pinstripe.
+- `_form` (moved by its position only): its paper is a DrawnOnce (cream stock, fibers, a red double-ruled border,
+  "TELEGRAM / NIGHT SERVICE · RECEIVED BY WIRE", a dotted field line, a faded "NIGHT" stamp); its text a Control
+  redrawn on each key, in TWO BLOCKS (2026-12-05, the user: not a typing line under each strip -- "give the whole text
+  and below it the empty input lines"): the whole telegram first on ONE STRIP OF TAPE as tall as its lines and as wide as
+  the longest (torn ends, a shadow, the text in JetBrains Mono; a strip per line left a torn end mid-sentence), then a gap (`SECTION_GAP`), then the RULED LINES, wrapped the same way,
+  where the typed letters go in ink, wrong ones in the same ink over a faint blot. The text size is the largest that
+  fits (`_fit_text`, `_block_h`).
+- `_keys` (DrawnOnce, redrawn on Shift or a layer switch): round typewriter keys (chrome ring, ivory cap, a letter in
+  the text face) and chrome-rimmed bar keys (an ivory space bar, a red Send).
+- `_live` (each frame, cheap): the pressed key drawn down, the blinking caret and a red mark
+  under the tape letter it waits for, the CLOCK's face (a wedge for the time left, sage green
+  turning amber then brick red, reaching exactly as far as the hand, `HAND_LEN` 0.66 of the face -- short of the hour
+  marks; the hand a slim lance with a sharp point; "N s" beside it while typing) and the PLAQUE ("Level N[, k steps
+  harder]", "Telegram n of 6", "Passed n of m · need 5 of 6").
 
-**Sibling tabs are found, never named.** `_sibling_tabs()` walks the strip. Listing them by name
-is what broke it the second time: Scores, Speed and Charts were named here, the Summary tab was
-added to `scores_list` later, and pressing Summary then left the Keys page on screen with the
-Keys tab still lit — half one tab, half the other.
+Nothing changes in one frame: the form slides, the stamp holds before the form leaves.
 
-**Switching goes through `_show_only()`.** The base class hides every surface in
-`_content_areas` and shows the one named, which is why the Keys page has to be registered there.
-`_on_keys_tab_pressed` used to show the chart and then hide it again, which left the window's
-"No scores saved yet" card standing over a full table. Note there are TWO ways out of a tab:
-Charts and Summary leave through `_show_only()`, Scores and Speed leave through
-`_show_table_area()`. Both had to stop naming the surfaces they hide — fixing one and checking
-only that one is how "Summary works, Scores does not" happened.
+## Sound (2026-12-05: the old clicks, chime and lo-fi beat were "all wrong" for the office)
 
-`devtools/probe_typitkeys.gd` checks all of this on desktop and under `force_mobile`. It checks
-sizes against the SIBLING tabs rather than against numbers, and it walks EVERY tab in the strip
-rather than spot-checking one, forcing the Speed tab visible so the five-tab strip typit
-actually ships is the one under test. The next change to the shared window either keeps them
-equal or fails the probe.
-
-## Pitfalls & Notes
-
-- **No `:=`** anywhere — always use explicit `var x: Type = value`.
-- `_key_hits` is keyed by the **expected** character, not the pressed character. This is intentional: the heat map shows accuracy relative to target, not where users think they're pressing.
-- The text display uses per-character `draw_string()` calls for color coding — avoid very long passages (>200 chars) to keep frame time reasonable.
-- `_finish_session()` guards against double-call with `_session_complete` flag.
-- Score is only saved if `_correct_chars > 0` (prevents empty sessions from polluting stats).
-
-## What this game measures
-
-Session records are the v6 named-dictionary format (see `scripts/generic_game_util.gd`
-and `scripts/session_stats.gd`). Metrics reset centrally in `reset(from_scratch)`.
-
-Declares its own `score_columns`: its array is not the generic shape, and without that its session length would be filed as `level` and its breathing rate as `pct_correct`.
-
-## Look and sound (the 2026-10-25 pass)
-
-- **Keycaps** (`_draw_key`): each key is drawn as a rounded cap INSIDE its own rect -- a darker base
-  (the cap's side) along the bottom, a lighter face lit along its top edge, and the face dropping onto
-  the base while pressed. **The rect itself is untouched**: taps are measured against it (spine
-  distance, bias, the heat map), so the look may never change a key's size or position. It was a flat
-  square with a hairline border.
-- **Sounds** (`devtools/make_action_sounds.py`; it had none): `key` a soft click on every correct
-  character (-10 dB, pitch varied 0.94-1.06 so a run is not a machine gun), `back` a lighter click for
-  backspace, `miss` a soft low tock for a wrong key, `done` a gentle chime when the last character of
-  the passage is typed.
-- **Ambient** (2026-10-30; it had none): `typit_ambient.ogg` (`devtools/make_ambient_sounds.py`
-  `typit`), a laid-back lo-fi beat at 78 bpm -- a soft kick and brushes, ticking hats, warm
-  electric-piano chords in A minor, a round bass -- at -6 dB while the board is up, stopped at the menu;
-  the key clicks sit on top of it.
+A TYPEWRITER (`devtools/make_action_sounds.py` `tw_*`): `key` a strike -- the key's click, the slug on the platen, a
+faint ring of steel (-11 dB, pitch 0.94-1.06); `back` a lighter, duller strike and the carriage stepping back; `miss`
+(two typebars jamming) is still registered but no longer played -- a wrong key plays `key`; `done` (Send) the carriage bell and the return's ratchet;
+`missed` a rubber stamp thumped down, the paper rustling. `typit_ambient.ogg` (`make_ambient_sounds.py` `typit` +
+`_world_typit`): A QUIET PIANO NOCTURNE -- slow arpeggios through warm chords in D flat at 60 bpm, a low note under each
+bar, a few celesta notes of tune, a very soft chord bed, no drums -- a train's whistle far off now and then, and
+UNDER IT ALL THE TIME a train rolling far off (`_train_bed`, 2026-12-05, the user: "constant weak train noises"; steam
+chuffs were "a heavy breathing dog" and too loud): a smooth muffled roar in the low mids (300-900 Hz), swelling as each
+train passes over 26-40 s with the next already coming, a slow lilt in it, and now and then a faint sing of wheels on a
+curve; and THE OFFICE AT WORK (`_office_murmur`, the user: "some chatter ... make it weak"): three or four people talking
+quietly through the wall, speech-like but never words (`music.babble`), 250-1100 Hz, swelling and settling slowly. Both
+laid under the finished mix (`_with_trains`: the trains at 11% of its typical loudness, the talk at 7%), after the
+leveling, so these constant sounds do not push the whistle down.
+NOTHING THAT TAPS OR CLICKS (the user, 2026-12-05: a lo-fi beat, a jazz ballad, and an office of Morse sounder, clock
+ticks, rain drips and rail clatter were all "not appropriate and distracting"; tapping sounds fight the typewriter).
+`typit_menu_ambient.ogg`: the same, the poster's typewriter seen but not heard.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: A
-TYPEWRITER ON A DESK AT NIGHT -- a black enamel machine (gold pinstripes, TYPIT on its housing) with chrome-ringed
-round keys and a chrome space bar, on a varnished desk under a brass lamp, a mug and a pencil beside it, typed
-sheets. A pangram is typed three lines long: each key goes down in turn, its letter appears on the paper at the
-typing point (the strike first, then the carriage steps on, `CPS` 7.5), the carriage moving left a step a letter;
-at a line's end it slides back while the paper feeds up a line; the finished page fades AT ONCE while the
-carriage and paper glide home, and the next page starts as they arrive -- no hold (2026-11-20, the user: "remove the
-pause at the end"; `HOLD_S` 0, no return slot after the last line, no lead-in) -- nothing jumps. The type is a mono face (JetBrains Mono), so
-the carriage's step is one character's advance. The desk, lamp, mug and the machine's body are baked, ONE PICTURE
-PER PLATFORM (`menu_desk.webp`, `menu_desk_d.webp`: on a desktop's short band the camera stands back so the
-whole machine shows); the keys and the carriage (platen, paper, text) are live. The lines lie ON the tilted sheet
-(lower is nearer): with the offset the other way they sank behind the paper. Made up, never the board.
+`scripts/menu_world.gd`, REAL 3-D on `scripts/menu_poster3d.gd`: A TYPEWRITER ON A DESK AT NIGHT -- a black enamel
+machine with chrome-ringed round keys, a banker's lamp on a stack of books, a mug, a pencil, typed sheets. A TELEGRAM
+is typed three lines long ("ARRIVE TUESDAY STOP / LATE TRAIN STOP MEET / ME AT THE STATION"; a pangram until
+2026-12-05): each key goes down in turn, its letter appears at the typing point, the carriage steps; at a line's end
+it slides back and the paper feeds; the finished page fades while the carriage glides home. The desk and the machine's
+body are baked (`menu_desk.webp`, `menu_desk_d.webp`); the keys and the carriage are live, so changing the lines needs
+no rebake. The title is "Night Wire", the pitch from `MainCfg.games`. The sheet runs `PAPER_BELOW` (100) on down behind the roller,
+below the type point -- enough for every line feed of a page (2026-12-05: it ran only 40, so after two feeds its foot
+rose above the roller and the third line was struck below the paper, "below the readable area"). Below the roller's
+center line the sheet is NOT DRAWN (`PAPER_SHADER`, a discard under `clip_y`): hanging on down it showed under the roller,
+where a real sheet wraps round it.
 
-**2026-11-18:** no TYPIT plate on the machine; a BANKER'S LAMP stands on a stack of three old books at the left (`LAMP_C`) -- a stepped brass base, a knurled collar, a CASED-GLASS shade (deep green glossy glass outside, warm opal glowing inside, rolled brass caps, a crown ridge), a bead pull chain -- its light falling on the page; the PAPER is good bond (laid texture, fibers, a printed head rule and an embossed seal) and CURLS back over the top (`_sheet_mesh`) (the old arm lamp stood mostly out of the picture); typing is quicker (9 a second) with shorter pauses (return 0.5 s, hold 0.8 s, fade 0.5 s).
+**The chooser tile is NOT this machine** (2026-12-05): it is a CREAM portable modeled for the tile by
+`devtools/make_typit_tile.gd` (a lofted shell with a sloping key bed, four stepped rows of domed keys, the type-bar fan,
+spool covers, the carriage and a short sheet) and composed by `devtools/make_thumbs.py typit` -- the black machine was one
+dark blot at chooser size.
 
-## Audio (2026-11-19)
+## Pitfalls & Notes
 
-the MENU has its own loop (`art/sounds/typit_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `typit_menu`): the game's music with the poster's world in front -- typing, a cup set down, a page turned.
+- **No `:=`** anywhere.
+- Taps are measured against the EXPECTED key (`_key_hits` keyed by the expected letter), so the Keys tab shows aim at
+  the target, not at what was hit.
+- The look may never change a key's rect: taps are measured against it.
+- A briefing or result card is up while `MainGlobals.visible_screens` holds it; the clock counts only while typing
+  and `game.paused()` is false.
+- The result card is given its OWN text (`show_level_done_popup(self, "", lines, level, "", passed)`): added to the
+  generic text it showed "Total score" and "Time left", which meant nothing here.
+- Score is saved only when a letter was typed right (`score_was_changed`).

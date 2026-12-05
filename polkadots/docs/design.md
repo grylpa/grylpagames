@@ -58,6 +58,14 @@ polkadots/
 
 ---
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`timeout_sec` x0.94 a step (to 1.2), `option_display_sec` x0.94 a step (to 1.5). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
+
 ## Globals (`PolkadotsG`)
 
 | Variable | Default | Description |

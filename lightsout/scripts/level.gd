@@ -567,8 +567,6 @@ func _record_answer_time():
 	var t = MainGlobals.timems() - _round_start_ms
 	if t > 0 and t < 60000:
 		times_to_answer.append(t)
-		while times_to_answer.size() > 20:
-			times_to_answer.remove_at(0)
 
 func mean_time_to_answer_ms() -> int:
 	if times_to_answer.is_empty(): return 9999
@@ -663,6 +661,8 @@ func check_player_on_target(q):
 				game.play_sound("delivered")
 				player.drive_into_dock(game.board_to_px(q), game.board_to_px(p))
 				_record_answer_time()
+				game.record_count("reached_goal")
+				game.record_trial({"outcome": "goal"})
 				game.tutorial_notify("delivered")
 				delivered_one.emit()
 				return true
@@ -690,6 +690,10 @@ func check_player_on_target(q):
 					return false
 				game.tutorial_notify("hit_bomb")
 				game.play_sound("explosion")
+				# WHICH part of the remembered scene failed (2026-12-03): a bomb marker on the edge
+				# (where things are) against an obstacle in the maze (what stands on the way).
+				game.record_count("hit_marker")
+				game.record_trial({"outcome": "marker"})
 				collision.emit()
 				player.mark_hit()
 				return true
@@ -945,7 +949,7 @@ func _progress_line(passed: bool, need: int, is_last: bool) -> String:
 	if not passed:
 		return "You need to win at least %d%% of the rounds to pass to the next level." % need
 	if is_last:
-		return "Level passed. This is the last level, so you'll play it again."
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (level + 1)
 
 # Counting the rounds is level_is_done's job now; this only acts on the gate's verdict, and
@@ -974,7 +978,7 @@ func _advance_if_needed() -> void:
 func _apply_level() -> void:
 	if game == null:
 		return
-	var cfg: Dictionary = LightsoutLevelConfig.LEVELS[min(level, LightsoutLevelConfig.LEVELS.size()) - 1]
+	var cfg: Dictionary = game.endless_cfg(LightsoutLevelConfig.LEVELS[min(level, LightsoutLevelConfig.LEVELS.size()) - 1], LightsoutLevelConfig.LEVELS, LightsoutLevelConfig.ENDLESS)
 	# How many rounds this level is judged over — the gate reads it, so it has to come from the
 	# config rather than staying at whatever the member was initialised to.
 	rounds_per_level = int(cfg.get("rounds", rounds_per_level))
@@ -1106,6 +1110,8 @@ func check_agent_collisions():
 			# always from the start: the explosion rings for seconds, and guarded by "if not already
 			# playing", a hit soon after another (the last of a run into bombs) made no sound at all
 			game.play_sound("explosion")
+			game.record_count("hit_obstacle")
+			game.record_trial({"outcome": "obstacle"})
 			collision.emit()
 			player.mark_hit()
 			return

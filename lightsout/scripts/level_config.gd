@@ -43,8 +43,14 @@ const LEVELS: Array = [
 	{"level": 2, "rounds": 3, "pass_pct": 60, "board_size": 11, "num_bombs": 4, "dispatch_ms": 2500},
 	{"level": 3, "rounds": 3, "pass_pct": 60, "board_size": 13, "num_bombs": 5, "dispatch_ms": 3500},
 	{"level": 4, "rounds": 3, "pass_pct": 60, "board_size": 15, "num_bombs": 7, "dispatch_ms": 2500},
-	{"level": 5, "rounds": 3, "pass_pct": 60, "board_size": 23, "num_bombs": 11, "dispatch_ms": 2000},
+	# 5 put in between (2026-12-05): board 15 -> 23 and bombs 7 -> 11 in one step was a cliff. The old 5 is now 6.
+	{"level": 5, "rounds": 3, "pass_pct": 60, "board_size": 19, "num_bombs": 9,  "dispatch_ms": 2250},
+	{"level": 6, "rounds": 3, "pass_pct": 60, "board_size": 23, "num_bombs": 11, "dispatch_ms": 2000},
 ]
+
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"num_bombs": ["add", 1, 15], "dispatch_ms": ["mul", 0.94, 1300]}
 
 const DEFAULT_PASS_PCT: int = 60
 

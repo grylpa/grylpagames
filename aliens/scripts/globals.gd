@@ -70,6 +70,13 @@ func pass_pct_for(level_id: int) -> int:
 			return int(lv.get("pass_pct", DEFAULT_PASS_PCT))
 	return DEFAULT_PASS_PCT
 
+# The accuracy every single gate must reach; a level without `gate_pass_pct` asks its overall mark at every gate.
+func gate_pass_pct_for(level_id: int) -> int:
+	for lv in AliensLevelConfig.LEVELS:
+		if int(lv.get("id", -1)) == level_id:
+			return int(lv.get("gate_pass_pct", lv.get("pass_pct", DEFAULT_PASS_PCT)))
+	return DEFAULT_PASS_PCT
+
 func level_name_for(level_id: int) -> String:
 	for lv in AliensLevelConfig.LEVELS:
 		if int(lv.get("id", -1)) == level_id:
@@ -79,8 +86,9 @@ func level_name_for(level_id: int) -> String:
 # True when the player earned the next level. Failing now REPLAYS the same level next, instead of
 # advancing and quietly re-queueing the failed one behind it — you could get every answer wrong and
 # still move on, which is what made the accuracy number decorative.
-func record_level_result(level_id: int, pct: int) -> bool:
-	if pct >= pass_pct_for(level_id):
+# `worst_gate` is the weakest gate's accuracy (-1 with one gate).
+func record_level_result(level_id: int, pct: int, worst_gate: int = -1) -> bool:
+	if pct >= pass_pct_for(level_id) and (worst_gate < 0 or worst_gate >= gate_pass_pct_for(level_id)):
 		return true
 	level_queue.insert(0, level_id)
 	return false

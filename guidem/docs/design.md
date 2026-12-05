@@ -125,14 +125,31 @@ the board size computed beside it as `7 + 2 * level`.
 | `dispatch_ms` | time between two cars being sent out |
 | `num_more_packets` | extra body segments on each car |
 | `max_speed_scale` | each car's speed is picked from 0.8 up to this |
-| `cars_to_park` | cars to park to finish the level; 200 on level 9, which does not end |
+| `cars_to_park` | cars to park to finish the level; 6 on level 9 (it was 200, a level that never ended, until 2026-12-05: the top is endless the shared way now) |
 | `rounds` | 1 everywhere; not read by the game -- a level is one board |
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`dispatch_ms` x0.94 a step (to 1300), `cars_to_park` +1 a step (to 12), `max_speed_scale` x1.04 a step (to 5). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." Level 9 parks 6 cars now; it was 200, a level that never ended.
 
 ## Scoring
 
 A score row is `[didwin, wasaborted, level, mean time to answer]`, and the full distribution of
 times goes to `game.record_times(..., "rt")`. The score list shows the level
 (`progress_level_pos = 6`). Winning a level adds a life and moves to the next.
+
+## What this game measures
+Answer times (`record_times` in `main.gd`): from a round's start to the answer, the whole distribution.
+
+**Answer times are per level** (2026-12-03): `times_to_answer` was a rolling window of the last 20 that was
+never cleared, so a level's saved times were partly earlier levels' and even earlier plays'. `main.gd`
+clears it when each level's record is saved and when a new play starts, and the cap is gone.
+
+**Door turns per car (2026-12-03).** `door_actions` counts every door turn and `cars_parked` every car into its bay; the record derives `doors_per_car` -- planning shows as fewer turns for the same work.
 
 ## The chooser tile
 

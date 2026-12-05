@@ -155,7 +155,7 @@ func _add_keys_tab() -> void:
 	_content_areas.append(_keys_margin)
 	_keys_area = page
 
-	_view_level = TypitG.selected_level
+	_view_level = TypitG.key_size + 1          # the KEYBOARD SIZE (Night Wire, 2026-12-05: it was the level)
 	_build_keys_content(page)
 
 	# Restore the Keys tab if it was the last-used tab
@@ -210,17 +210,17 @@ func _build_keys_content(page: VBoxContainer) -> void:
 	var fs_name: int = MainGlobals.ui_font_size(16)
 	var fs_stats: int = MainGlobals.ui_font_size(15)
 
-	# Level selector row (1..5)
+	# Keyboard size selector (Large / Medium / Small)
 	_build_level_selector(page, fs_info)
 
 	if key_stats.is_empty():
-		_info_label(page, "No data for level %d yet." % _view_level, fs_info)
+		_info_label(page, "No taps on the %s keyboard yet." % str(TypitG.key_size_names()[_view_level - 1]).to_lower(), fs_info)
 		return
 
 	var n_s: int = TypitG.KEY_STATS_SESSIONS
 	_info_label(page,
-		("last %d sessions" % n_s if n_s > 0 else "all sessions") \
-		+ "  ·  position from center, % of half key height",
+		("your last %d plays" % n_s if n_s > 0 else "all your plays") \
+		+ "  ·  how far from each key's center you tap",
 		fs_info)
 
 	# Fixed header row (NOT scrolled)
@@ -255,7 +255,7 @@ func _build_keys_content(page: VBoxContainer) -> void:
 		shown += 1
 
 	if shown == 0:
-		_info_label(data_vbox, "No key data for the current level.", fs_info)
+		_info_label(data_vbox, "No taps on this keyboard yet.", fs_info)
 
 func _side_margin() -> MarginContainer:
 	var mc: MarginContainer = MarginContainer.new()
@@ -272,10 +272,8 @@ func _build_level_selector(page: VBoxContainer, _fs: int) -> void:
 	margin.add_theme_constant_override("margin_bottom", MainGlobals.ui_font_size(-6))
 	page.add_child(margin)
 
-	var levels: Array = []
-	for lvl in range(1, TypitG.num_levels() + 1):
-		levels.append(str(lvl))
-	var made: Dictionary = LevelPicker.build("Level:", levels,
+	var levels: Array = TypitG.key_size_names()
+	var made: Dictionary = LevelPicker.build("Keyboard:", levels,
 		func(i: int) -> void: _on_level_selected(i + 1))
 	LevelPicker.select(made["buttons"], _view_level - 1)
 	margin.add_child(made["row"])
@@ -446,13 +444,14 @@ func _aggregate_key_stats() -> Dictionary:
 	var max_n: int = TypitG.KEY_STATS_SESSIONS
 	var filtered: Array = []
 	for s in _key_sessions:
-		if s is Dictionary and int(s.get("level", 0)) == cur_level:
+		# only Night Wire's sessions ("ks"): Typit's were filed by its old levels, which were other key sizes
+		if s is Dictionary and bool(s.get("ks", false)) and int(s.get("level", 0)) == cur_level:
 			filtered.append(s)
 	if max_n > 0 and filtered.size() > max_n:
 		filtered = filtered.slice(filtered.size() - max_n)
-	var lvl_idx: int = TypitG.level_index(cur_level)
-	var fallback_w: float = TypitG.LEVEL_KEY_W[lvl_idx]
-	var fallback_h: float = TypitG.LEVEL_KEY_H[lvl_idx]
+	var ks: Dictionary = TypitG.key_size_cfg(cur_level - 1)
+	var fallback_w: float = float(ks["key_w"])
+	var fallback_h: float = float(ks["key_h"])
 
 	# acc[ch] = [n, sum_dx, sum_dy, sum_dx2, sum_dy2, w, h, sum_ax, sum_ay, sum_ax2, sum_ay2]
 	var acc: Dictionary = {}

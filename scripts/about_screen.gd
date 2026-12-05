@@ -1,33 +1,28 @@
 extends CanvasLayer
 
-# App-level "About" overlay. Built entirely in code and added as a child of the
-# GameChooser, so it needs no dedicated .tscn. Shows the app name/version, the
-# grylpa developer identity + clickable contact links, a privacy note, and
-# third-party asset credits. Dismissed by the X button or by tapping the dimmed
-# backdrop. Sizing/fonts adapt to mobile so the text stays readable and the body
-# scrolls by touch. It is also the way into the app Settings overlay.
+# App-level "About" screen, built in code and mounted by the GameChooser (no .tscn). The app's name, icon and
+# version, the way into the app Settings (the game font), the developer's contact links, the privacy note and the
+# credits.
+#
+# THE LOOK (2026-12-05, the user: "the about screen needs to be adapted to latest style"): the stats and progress
+# screens' own -- their backdrop, a centered gold title, the drawn close X over the top right corner, every block on
+# the score book's lit cards (`ScoreBook.Plain`) under the book's gold section headers with their fading rule. The
+# things you can TAP are rows like the help screen's (a dark disc with a gold ring and a drawn sign, a name and a
+# line saying what it does, a chevron), lit gold under the pointer. It was a flat dark box with a neon-yellow border,
+# an "X" in letters, blue underlined links and a stock button.
+#
+# Taps no longer close it (they did): on a phone a drag to scroll starts with a press. The X or Esc closes it.
 
 signal sig_open_settings
 
-const _ACCENT: Color = Color(0.9843137, 0.85490197, 0.1882353, 1.0)
-const _LINK: Color = Color(0.4, 0.788, 1.0, 1.0)
+const _ACCENT: Color = ScreenBackdrop.ACCENT
+const _TEXT: Color = ScoreBook.TEXT
+const _MUTED: Color = ScoreBook.MUTED
+const _DIM: Color = Color(0.80, 0.81, 0.84, 1.0)
 
-var _panel: PanelContainer = null
+var _bg: Control = null
 var _scroll: ScrollContainer = null
-var _title: Label = null
-var _close_btn: Button = null
 var _version_lbl: Label = null
-var _body_nodes: Array = []
-var _link_nodes: Array = []
-var _header_nodes: Array = []
-var _spacer_nodes: Array = []
-var _settings_btn: Button = null
-
-# Tap-to-dismiss: a press+release that barely moved is a tap (close); a press
-# that travels is a scroll/drag (ignore, so the body still scrolls).
-const _TAP_MAX_MOVE: float = 12.0
-var _pressing: bool = false
-var _press_pos: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	layer = 128
@@ -37,11 +32,16 @@ func _ready() -> void:
 func open() -> void:
 	if _version_lbl != null:
 		_version_lbl.text = "Version " + MainGlobals.version
-	_apply_layout()
 	show()
+	_scroll.scroll_vertical = 0
 
 func close() -> void:
 	hide()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
 
 func _build() -> void:
 	var root: Control = Control.new()
@@ -49,207 +49,376 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root)
 
-	# Dimmed backdrop; tapping it closes the overlay.
-	var backdrop: ColorRect = ColorRect.new()
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.0, 0.0, 0.0, 0.72)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-	root.add_child(backdrop)
-
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(center)
-
-	_panel = PanelContainer.new()
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.1019608, 0.1019608, 0.1215686, 1.0)
-	style.set_corner_radius_all(16)
-	style.set_border_width_all(2)
-	style.border_color = _ACCENT
-	_panel.add_theme_stylebox_override("panel", style)
-	center.add_child(_panel)
+	_bg = ScreenBackdrop.attach(root)
+	_bg.draw.connect(func() -> void:
+		ScreenBackdrop.draw(_bg, 0.0, ScreenBackdrop.SCORES_TOP, ScreenBackdrop.SCORES_BOT, _ACCENT, false))
+	_bg.resized.connect(_bg.queue_redraw)
 
 	var margin: MarginContainer = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 8)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	_panel.add_child(margin)
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	root.add_child(margin)
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
-	margin.add_child(vbox)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(col)
 
-	# Title row with a close button.
-	var title_row: HBoxContainer = HBoxContainer.new()
-	vbox.add_child(title_row)
+	var title: Label = Label.new()
+	title.text = "About"
+	ScreenBackdrop.style_title(title, _ACCENT)
+	MainGlobals.set_font_size(title, 28)
+	title.custom_minimum_size.y = MainGlobals.ui_font_size(44)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
 
-	_title = Label.new()
-	_title.text = "Nomizo"
-	_title.add_theme_color_override("font_color", _ACCENT)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_row.add_child(_title)
-
-	_close_btn = Button.new()
-	_close_btn.text = "X"
-	_close_btn.flat = true
-	_close_btn.add_theme_color_override("font_color", _ACCENT)
-	_close_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_close_btn.pressed.connect(close)
-	title_row.add_child(_close_btn)
-
-	# Scrollable body so long credits never push the panel off-screen. Every
-	# non-interactive line ignores the mouse so a touch drag reaches the
-	# ScrollContainer (otherwise the labels swallow the drag and it can't scroll).
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vbox.add_child(_scroll)
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(_scroll)
+	var pad: MarginContainer = MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_right", 14)          # clear of the scroll bar
+	pad.add_theme_constant_override("margin_bottom", 12)
+	pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	_scroll.add_child(pad)
+	var content: VBoxContainer = VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 8)
+	content.mouse_filter = Control.MOUSE_FILTER_PASS
+	pad.add_child(content)
 
-	var body: VBoxContainer = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 4)
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(body)
+	content.add_child(_hero())
 
-	_version_lbl = _add_text(body, "Version " + MainGlobals.version, Color(0.72, 0.72, 0.72, 1.0))
-	_body_nodes.append(_version_lbl)
-	_body_nodes.append(_add_text(body, "A collection of small, challenging games.", Color(0.9, 0.9, 0.9, 1.0)))
+	content.add_child(_spacer(6))
+	content.add_child(ScoreBook._day_header("Settings"))
+	# The app has no other home for global preferences, and About is the one app-level screen reachable from the
+	# chooser -- so Settings hangs off it.
+	content.add_child(_action_row("font", "Game font", "The lettering for titles, numbers and buttons",
+		_on_settings_pressed, ""))
 
-	# The app has no other home for global preferences, and About is already the one
-	# app-level screen reachable from the chooser — so Settings hangs off it.
-	_header_nodes.append(_add_header(body, "Settings"))
-	_settings_btn = Button.new()
-	_settings_btn.text = "Game font…"
-	_settings_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_settings_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_settings_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_settings_btn.pressed.connect(_on_settings_pressed)
-	body.add_child(_settings_btn)
+	content.add_child(_spacer(6))
+	content.add_child(ScoreBook._day_header("Get in touch"))
+	content.add_child(_action_row("web", "grylpa.com", "Our website, with every game we make",
+		func() -> void: OS.shell_open("https://grylpa.com"), "out"))
+	content.add_child(_action_row("mail", "info@grylpa.com", "Write to us: a question, an idea, a problem",
+		func() -> void: OS.shell_open("mailto:info@grylpa.com"), "out"))
 
-	_header_nodes.append(_add_header(body, "Developer"))
-	_link_nodes.append(_add_link(body, "grylpa.com", "https://grylpa.com"))
-	_link_nodes.append(_add_link(body, "info@grylpa.com", "mailto:info@grylpa.com"))
+	content.add_child(_spacer(6))
+	content.add_child(ScoreBook._day_header("Privacy"))
+	var priv: HBoxContainer = HBoxContainer.new()
+	priv.add_theme_constant_override("separation", int(MainGlobals.ui_font_size(14)))
+	priv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	priv.add_child(_icon("lock"))
+	priv.add_child(_para("No account is required to play. Nomizo runs entirely on your device. It sends nothing "
+		+ "over the internet, and your scores and settings stay on your device.", _DIM, 15))
+	content.add_child(_card(priv, 12))
 
-	_header_nodes.append(_add_header(body, "Privacy"))
-	_body_nodes.append(_add_text(body, "No account is required to play. Nomizo runs entirely on your device. It sends nothing over the internet, and your scores and settings stay on your device.", Color(0.9, 0.9, 0.9, 1.0)))
+	content.add_child(_spacer(6))
+	content.add_child(ScoreBook._day_header("Credits"))
+	var cr: VBoxContainer = VBoxContainer.new()
+	cr.add_theme_constant_override("separation", int(MainGlobals.ui_font_size(8)))
+	cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cr.add_child(_credit("Fonts", "Open Sans, Noto Sans Symbols, JetBrains Mono, Exo 2, Orbitron, Baloo 2, "
+		+ "Space Grotesk (SIL OFL 1.1); Stormfaze (CC0)"))
+	cr.add_child(_credit("Pickpocket's icon", "The pinching hand is from Noto Emoji by Google (Apache License 2.0)."))
+	cr.add_child(_credit("Engine", "Made with the Godot Engine."))
+	content.add_child(_card(cr, 12))
 
-	_header_nodes.append(_add_header(body, "Credits"))
-	_body_nodes.append(_add_text(body, "Fonts — Open Sans, Noto Sans Symbols, JetBrains Mono, Exo 2, Orbitron, Baloo 2, Space Grotesk (SIL OFL 1.1); Stormfaze (CC0)", Color(0.85, 0.85, 0.85, 1.0)))
-	_body_nodes.append(_add_text(body, "The pinching hand in Pickpocket's icon is from Noto Emoji by Google (Apache License 2.0).", Color(0.85, 0.85, 0.85, 1.0)))
-	_body_nodes.append(_add_text(body, "Made with the Godot Engine.", Color(0.85, 0.85, 0.85, 1.0)))
+	# The stats screens' drawn X, in the title's gold, over the top right corner.
+	var x_close: Control = (load("res://scenes/x_close_scene.tscn") as PackedScene).instantiate() as Control
+	x_close.set_anchors_preset(Control.PRESET_FULL_RECT)
+	x_close.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	x_close.set("font_size", 40)
+	root.add_child(x_close)
+	ScreenBackdrop.style_close(x_close, _ACCENT)
+	x_close.connect("button_pressed", close)
 
-# Close About first: the two overlays share a layer, and About's tap-to-dismiss would
-# otherwise keep firing over the Settings panel.
+# THE APP ITSELF: its icon as a rounded picture with a soft shadow, the NOMIZO wordmark in Stormfaze gold beside it,
+# the one-line description and the version.
+func _hero() -> Control:
+	var h: HBoxContainer = HBoxContainer.new()
+	h.add_theme_constant_override("separation", int(MainGlobals.ui_font_size(18)))
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s: float = MainGlobals.ui_font_size(92)
+	h.add_child(_icon_picture(s))
+	var v: VBoxContainer = VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.add_theme_constant_override("separation", int(MainGlobals.ui_font_size(2)))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var word: Label = Label.new()
+	word.text = "NOMIZO"
+	var sf: Font = load("res://art/fonts/Stormfaze.otf") as Font
+	if sf != null:
+		word.add_theme_font_override("font", sf)
+	MainGlobals.set_font_size(word, 34)
+	word.add_theme_color_override("font_color", _ACCENT)
+	word.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
+	word.add_theme_constant_override("outline_size", 6)
+	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(word)
+	v.add_child(_para("A collection of small, challenging games.", _TEXT, 16))
+	_version_lbl = _cell("Version " + MainGlobals.version, _MUTED, 13)
+	v.add_child(_version_lbl)
+	h.add_child(v)
+	return _card(h, 14)
+
+# A rounded picture's shadow goes on a separate panel BEHIND the clipping one (CLAUDE.md): a clipping panel masks
+# with everything it draws, its shadow included.
+func _icon_picture(s: float) -> Control:
+	var holder: Control = Control.new()
+	holder.custom_minimum_size = Vector2(s, s)
+	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rad: int = int(s * 0.22)
+	var shadow: Panel = Panel.new()
+	var ss: StyleBoxFlat = StyleBoxFlat.new()
+	ss.bg_color = Color(0, 0, 0, 0.0)
+	ss.set_corner_radius_all(rad)
+	ss.shadow_color = Color(0, 0, 0, 0.45)
+	ss.shadow_size = int(MainGlobals.ui_font_size(8))
+	ss.shadow_offset = Vector2(0, MainGlobals.ui_font_size(3))
+	shadow.add_theme_stylebox_override("panel", ss)
+	shadow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(shadow)
+	var clip: Panel = Panel.new()
+	var cs: StyleBoxFlat = StyleBoxFlat.new()
+	cs.bg_color = Color(1, 1, 1, 1)
+	cs.set_corner_radius_all(rad)
+	cs.anti_aliasing = true
+	clip.add_theme_stylebox_override("panel", cs)
+	clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	clip.set_anchors_preset(Control.PRESET_FULL_RECT)
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(clip)
+	var pic: TextureRect = TextureRect.new()
+	pic.texture = load("res://art/icon_big.png") as Texture2D
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.add_child(pic)
+	# a gold hairline round it, over the picture
+	var ring: Panel = Panel.new()
+	var rs: StyleBoxFlat = StyleBoxFlat.new()
+	rs.draw_center = false
+	rs.set_border_width_all(1)
+	rs.border_color = Color(_ACCENT.r, _ACCENT.g, _ACCENT.b, 0.45)
+	rs.set_corner_radius_all(rad)
+	rs.anti_aliasing = true
+	ring.add_theme_stylebox_override("panel", rs)
+	ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(ring)
+	return holder
+
+# The font screen opens ON TOP of About (a layer up); closing it comes back here, where the row shows the new font.
 func _on_settings_pressed() -> void:
-	close()
 	sig_open_settings.emit()
 
-func _add_text(parent: VBoxContainer, txt: String, col: Color) -> Label:
-	var lbl: Label = Label.new()
-	lbl.text = txt
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	# reading text: the text face, not the display font (2026-11-15); headers keep the display font
-	lbl.add_theme_font_override("font", MainGlobals.get_text_font())
-	lbl.add_theme_color_override("font_color", col)
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(lbl)
-	return lbl
+var _font_value: Label = null
 
-func _add_header(parent: VBoxContainer, txt: String) -> Label:
-	# Extra breathing room *before* each header so a section reads as a group
-	# (header tight to its own text, wider gap separating it from the previous
-	# section). A single VBox separation can't vary per-gap, so use a spacer.
-	if parent.get_child_count() > 0:
-		var spacer: Control = Control.new()
-		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		spacer.custom_minimum_size = Vector2(0, 12)
-		parent.add_child(spacer)
-		_spacer_nodes.append(spacer)
-	var lbl: Label = Label.new()
-	lbl.text = txt
-	lbl.add_theme_color_override("font_color", _ACCENT)
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(lbl)
-	return lbl
+func _process(_delta: float) -> void:
+	if visible and _font_value != null and _font_value.text != MainGlobals.game_font_name():
+		_font_value.text = MainGlobals.game_font_name()
 
-func _add_link(parent: VBoxContainer, txt: String, target: String) -> LinkButton:
-	var lb: LinkButton = LinkButton.new()
-	lb.text = txt
-	lb.underline = LinkButton.UNDERLINE_MODE_ALWAYS
-	lb.add_theme_color_override("font_color", _LINK)
-	lb.add_theme_color_override("font_hover_color", Color(0.6, 0.86, 1.0, 1.0))
-	lb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	lb.pressed.connect(func() -> void: OS.shell_open(target))
-	parent.add_child(lb)
-	return lb
+# --- pieces --------------------------------------------------------------------------------------
 
-func _apply_layout() -> void:
-	var vp: Vector2 = get_viewport().get_visible_rect().size
-	var is_mob: bool = MainGlobals.is_mobile()
-	var pad: float = 24.0
-
-	var title_size: int = 52 if is_mob else 34
-	var header_size: int = 34 if is_mob else 20
-	var body_size: int = 30 if is_mob else 18
-	var close_size: int = 44 if is_mob else 26
-
-	_title.add_theme_font_size_override("font_size", title_size)
-	_close_btn.add_theme_font_size_override("font_size", close_size)
-	_close_btn.custom_minimum_size = Vector2(close_size + 14, close_size + 14)
-
-	for n in _header_nodes:
-		n.add_theme_font_size_override("font_size", header_size)
-	for n in _body_nodes:
-		n.add_theme_font_size_override("font_size", body_size)
-	for n in _link_nodes:
-		n.add_theme_font_size_override("font_size", body_size)
-	if _settings_btn != null:
-		_settings_btn.add_theme_font_size_override("font_size", body_size)
-
-	var spacer_h: float = 22.0 if is_mob else 12.0
-	for s in _spacer_nodes:
-		s.custom_minimum_size = Vector2(0, spacer_h)
-
-	var panel_w: float = vp.x - 2.0 * pad
-	if not is_mob:
-		panel_w = min(panel_w, 620.0)
-	_panel.custom_minimum_size = Vector2(panel_w, 0)
-
-	# Bound the scroll viewport so the whole panel fits the screen and the body
-	# scrolls inside it. Leave room for the title row + panel margins.
-	var chrome_h: float = (title_size + 46.0) + 40.0
-	var scroll_h: float = vp.y - 2.0 * pad - chrome_h
-	scroll_h = clamp(scroll_h, 200.0, 1400.0)
-	_scroll.custom_minimum_size = Vector2(0, scroll_h)
-
-func _input(event: InputEvent) -> void:
-	# A tap anywhere dismisses the overlay. We track press/release ourselves (via
-	# _input, which runs before the GUI pass) so a scroll drag on the body is not
-	# mistaken for a tap. The close is deferred so this same event still reaches
-	# any control under the finger first — e.g. a link tap opens the link, then
-	# the overlay closes.
-	if not visible:
-		return
-	var is_press: bool = false
-	var is_release: bool = false
-	var pos: Vector2 = _press_pos
-	if event is InputEventScreenTouch:
-		is_press = event.pressed
-		is_release = not event.pressed
-		pos = event.position
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		is_press = event.pressed
-		is_release = not event.pressed
-		pos = event.position
+# A tappable row, as on the help screen: an icon, a name and what it does; lit gold under the pointer. At its right
+# (`tail`): "out" -- a small arrow out of a box, for a link that opens OUTSIDE the app (the website, the mail app);
+# "" -- the current game font's name. No right arrow (2026-12-05, the user: "why do things that don't open to the right
+# have a right arrow?"). A press that turns into a drag (scrolling on a phone) does not count as a tap.
+func _action_row(kind: String, name_text: String, what: String, action: Callable, tail: String) -> Control:
+	var row: PanelContainer = PanelContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var calm: StyleBoxFlat = _row_style(false)
+	var lit: StyleBoxFlat = _row_style(true)
+	row.add_theme_stylebox_override("panel", calm)
+	row.mouse_entered.connect(func() -> void: row.add_theme_stylebox_override("panel", lit))
+	row.mouse_exited.connect(func() -> void: row.add_theme_stylebox_override("panel", calm))
+	var press_at: Array = [Vector2.INF]
+	row.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			var mb: InputEventMouseButton = ev as InputEventMouseButton
+			if mb.pressed:
+				press_at[0] = mb.global_position
+			elif (press_at[0] as Vector2).distance_to(mb.global_position) < 14.0 \
+					and Rect2(Vector2.ZERO, row.size).has_point(mb.position):
+				press_at[0] = Vector2.INF
+				action.call())
+	var h: HBoxContainer = HBoxContainer.new()
+	h.add_theme_constant_override("separation", int(MainGlobals.ui_font_size(14)))
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_icon(kind))
+	var words: VBoxContainer = VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation", 0)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_child(_cell(name_text, _TEXT, 20))
+	var desc: Label = _cell(what, _MUTED, 14)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_child(desc)
+	h.add_child(words)
+	if tail == "out":
+		var mark: OutMark = OutMark.new()
+		var cs: float = MainGlobals.ui_font_size(20)
+		mark.custom_minimum_size = Vector2(cs, cs)
+		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(mark)
 	else:
-		return
-	if is_press:
-		_pressing = true
-		_press_pos = pos
-	elif is_release and _pressing:
-		_pressing = false
-		if pos.distance_to(_press_pos) <= _TAP_MAX_MOVE:
-			call_deferred("close")
+		_font_value = _cell(MainGlobals.game_font_name(), _ACCENT, 16)
+		h.add_child(_font_value)
+	row.add_child(h)
+	return row
+
+static func _row_style(lit: bool) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.085 if lit else 0.045)
+	var a: Color = ScreenBackdrop.ACCENT
+	sb.border_color = Color(a.r, a.g, a.b, 0.55) if lit else Color(1, 1, 1, 0.07)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(16)
+	sb.anti_aliasing = true
+	sb.shadow_color = Color(0, 0, 0, 0.28)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 2)
+	sb.content_margin_left = MainGlobals.ui_font_size(14)
+	sb.content_margin_right = MainGlobals.ui_font_size(16)
+	sb.content_margin_top = MainGlobals.ui_font_size(10)
+	sb.content_margin_bottom = MainGlobals.ui_font_size(10)
+	return sb
+
+func _icon(kind: String) -> Control:
+	var ic: AboutIcon = AboutIcon.new()
+	ic.kind = kind
+	var s: float = MainGlobals.ui_font_size(42)
+	ic.custom_minimum_size = Vector2(s, s)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return ic
+
+func _credit(head: String, text: String) -> Control:
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_cell(head, _ACCENT.lerp(_TEXT, 0.35), 14))
+	v.add_child(_para(text, _DIM, 14))
+	return v
+
+func _card(inner: Control, pad_v: int) -> Control:
+	var card: ScoreBook.Plain = ScoreBook.Plain.new()
+	var m: MarginContainer = MarginContainer.new()
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_theme_constant_override("margin_left", int(MainGlobals.ui_font_size(14)))
+	m.add_theme_constant_override("margin_right", int(MainGlobals.ui_font_size(14)))
+	m.add_theme_constant_override("margin_top", int(MainGlobals.ui_font_size(pad_v)))
+	m.add_theme_constant_override("margin_bottom", int(MainGlobals.ui_font_size(pad_v)))
+	m.add_child(inner)
+	card.add_child(m)
+	return card
+
+func _para(text: String, color: Color, desktop_size: int) -> Label:
+	var l: Label = _cell(text, color, desktop_size)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
+
+func _spacer(h: int) -> Control:
+	var c: Control = Control.new()
+	c.custom_minimum_size = Vector2(0, MainGlobals.ui_font_size(h))
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+func _cell(text: String, color: Color, desktop_size: int) -> Label:
+	var l: Label = Label.new()
+	l.text = text
+	l.add_theme_font_override("font", MainGlobals.get_text_font())
+	MainGlobals.set_font_size(l, desktop_size)
+	l.add_theme_color_override("font_color", color)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+# "Opens outside the app": a box open at its top right corner, an arrow leaving it there.
+class OutMark extends Control:
+	func _draw() -> void:
+		var a: Color = ScreenBackdrop.ACCENT
+		var ink: Color = Color(a.r, a.g, a.b, 0.8)
+		var w: float = maxf(1.6, size.y * 0.09)
+		var s: float = minf(size.x, size.y)
+		var o: Vector2 = (size - Vector2(s, s)) * 0.5
+		var b0: Vector2 = o + Vector2(s * 0.12, s * 0.30)
+		var b1: Vector2 = o + Vector2(s * 0.70, s * 0.88)
+		draw_polyline(PackedVector2Array([Vector2(b0.x + s * 0.30, b0.y), b0, Vector2(b0.x, b1.y), b1,
+			Vector2(b1.x, b1.y - s * 0.30)]), ink, w, true)
+		var tip: Vector2 = o + Vector2(s * 0.90, s * 0.10)
+		draw_line(o + Vector2(s * 0.42, s * 0.58), tip, ink, w, true)
+		draw_polyline(PackedVector2Array([tip + Vector2(-s * 0.34, 0.0), tip, tip + Vector2(0.0, s * 0.34)]), ink, w, true)
+
+
+# The help screen's icon (and the close X's): a dark disc, a gold hairline ring, a sign drawn in gold -- "Aa" for the
+# font, a globe, an envelope, a padlock.
+class AboutIcon extends Control:
+	var kind: String = ""
+
+	func _draw() -> void:
+		var ink: Color = ScreenBackdrop.ACCENT
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.5 - 1.5
+		draw_circle(c + Vector2(0, 1.5), r + 0.5, Color(0, 0, 0, 0.25), true, -1.0, true)
+		draw_circle(c, r, Color(0.07, 0.11, 0.10, 0.9), true, -1.0, true)
+		draw_arc(c, r - 1.5, PI * 1.08, PI * 1.92, 24, Color(1, 1, 1, 0.07), 2.0, true)
+		draw_arc(c, r, 0.0, TAU, 48, Color(ink.r, ink.g, ink.b, 0.5), 1.5, true)
+		var u: float = r * 0.56
+		var w: float = maxf(1.6, r * 0.11)
+		match kind:
+			"font":
+				var f: Font = MainGlobals.get_text_font()
+				var fs: int = int(r * 0.95)
+				var tw: float = f.get_string_size("Aa", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				draw_string(f, c + Vector2(-tw * 0.5, f.get_ascent(fs) * 0.36), "Aa", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+			"web":
+				# a globe: a ring, the equator and two latitudes, a meridian and an ellipse of longitude
+				var gr: float = u * 0.92
+				draw_arc(c, gr, 0.0, TAU, 40, ink, w, true)
+				draw_line(c + Vector2(-gr, 0), c + Vector2(gr, 0), ink, w * 0.8, true)
+				for sy: float in [-0.52, 0.52]:
+					var hw: float = gr * sqrt(1.0 - sy * sy)
+					draw_line(c + Vector2(-hw, gr * sy), c + Vector2(hw, gr * sy), ink, w * 0.6, true)
+				var el: PackedVector2Array = PackedVector2Array()
+				for k: int in 41:
+					var t: float = TAU * float(k) / 40.0
+					el.append(c + Vector2(cos(t) * gr * 0.45, sin(t) * gr))
+				draw_polyline(el, ink, w * 0.8, true)
+			"mail":
+				# an envelope: its body, the flap's V
+				var er: Rect2 = Rect2(c - Vector2(u, u * 0.66), Vector2(u * 2.0, u * 1.32))
+				draw_rect(er, ink, false, w)
+				draw_polyline(PackedVector2Array([er.position, c + Vector2(0, u * 0.12), Vector2(er.end.x, er.position.y)]),
+					ink, w, true)
+			"lock":
+				# a padlock: a shackle over a solid body with a keyhole
+				var body: Rect2 = Rect2(c + Vector2(-u * 0.72, -u * 0.12), Vector2(u * 1.44, u * 1.02))
+				draw_arc(c + Vector2(0, -u * 0.18), u * 0.46, PI, TAU, 20, ink, w * 1.1, true)
+				draw_line(c + Vector2(-u * 0.46, -u * 0.18), c + Vector2(-u * 0.46, -u * 0.08), ink, w * 1.1, true)
+				draw_line(c + Vector2(u * 0.46, -u * 0.18), c + Vector2(u * 0.46, -u * 0.08), ink, w * 1.1, true)
+				var sb: StyleBoxFlat = StyleBoxFlat.new()
+				sb.bg_color = ink
+				sb.set_corner_radius_all(int(u * 0.18))
+				sb.anti_aliasing = true
+				draw_style_box(sb, body)
+				var kc: Vector2 = body.get_center() + Vector2(0, -u * 0.08)
+				draw_circle(kc, u * 0.15, Color(0.07, 0.11, 0.10), true, -1.0, true)
+				draw_line(kc, kc + Vector2(0, u * 0.32), Color(0.07, 0.11, 0.10), u * 0.13, true)

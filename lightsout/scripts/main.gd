@@ -26,7 +26,7 @@ func _ready() -> void:
 	$Help.set_texts({
 		"F": "Faster",
 		"L": "sLower",
-		"C": "Clue",
+		"C": ["Clue", "Turn the lights on for a blink"],
 		"N": "New game",
 	})
 	$Help.close_help.connect(_on_help_close_help)
@@ -120,6 +120,7 @@ func show_level():
 func new_game(from_scratch=true):
 	if from_scratch:
 		_did_per_level_save = false
+		$Level.times_to_answer.clear()
 	show_level()
 	hud.new_game(from_scratch)
 	game.reset(from_scratch)
@@ -197,6 +198,8 @@ func _on_hud_start_game() -> void:
 func _on_game_sig_level_is_done(_didwin: bool) -> void:
 	_did_per_level_save = true
 	game.save_score(get_game_score(_didwin, false))
+	# Each level's record holds that level's times only (the list was a rolling 20 across levels and plays).
+	$Level.times_to_answer.clear()
 
 func get_game_score(_didwin, _wasaborted):
 	# Keep the WHOLE distribution, not just its mean: spread and drift are what move first.

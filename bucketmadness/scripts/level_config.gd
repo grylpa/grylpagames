@@ -31,8 +31,15 @@ const LEVELS: Array = [
 	{"id": 4, "name": "4", "rules": ["hollow", "even_odd", "vowel", "square"],                      "hide_after": 4,  "rounds": 12, "fall_duration": 3.5, "preview": 3, "pass_pct": 70},
 	{"id": 5, "name": "5", "rules": ["prime", "filled", "vowel", "lines", "color_shape"],      	    "hide_after": 3,  "rounds": 15, "fall_duration": 2.8, "preview": 3, "pass_pct": 75},
 	{"id": 6, "name": "6", "rules": ["lines", "hollow", "prime", "color_shape", "stroop", "vowel"], "hide_after": 2,  "rounds": 15, "fall_duration": 2.5, "preview": 2, "pass_pct": 75},
-	{"id": 7, "name": "7", "rules": [],                                                             "hide_after": 2,  "rounds": 15, "fall_duration": 1.5, "preview": 2, "pass_pct": 80},
+	# 7's roll is 2.0 s (2026-12-05; was 1.5). Measured with a person's timings (read the ball, recall the hidden
+	# rules, pick a pocket, swipe): at 1.5 s a player answering in ~1.3 s passed 28% of the time and a careful one
+	# (~1.5 s) 3%; at 2.0 s, 93% and 71%. A fast one (~0.9 s) passes either way.
+	{"id": 7, "name": "7", "rules": [],                                                             "hide_after": 2,  "rounds": 15, "fall_duration": 2.0, "preview": 2, "pass_pct": 80},
 ]
+
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"fall_duration": ["mul", 0.95, 1.4]}
 
 # LEVEL_PROGRESSION_ORDER: the level play order; may repeat ids. When the list runs out it
 #   cycles back to the start. End the list with -1 instead to REPEAT THE LAST LEVEL forever

@@ -137,22 +137,47 @@ func _is_name_only_layout() -> bool:
 func _apply_guest_panel_texts() -> void:
 	if _is_local_name_mode() or _standalone_name_editor:
 		%GuestTitleLabel.visible = true
-		%GuestTitleLabel.text = "Player Name"
-		%GuestPromptLabel.text = "Enter your player name"
+		# plain words (2026-12-05, the user: don't write "player name" when asking for the name). The why is a NOTE
+		# UNDER the field: over it, it read as the field's own title.
+		%GuestTitleLabel.text = "What's your name?"
+		%GuestPromptLabel.text = ""
+		_set_name_note("Your scores are kept under this name.")
 		%GuestPlayBtn.text = "Continue"
 		%GuestBackBtn.text = "Cancel"
 	elif MainCfg.is_anonymous_user:
 		%GuestTitleLabel.visible = true
-		%GuestTitleLabel.text = "Guest Name"
-		%GuestPromptLabel.text = "Choose your guest name"
+		%GuestTitleLabel.text = "What's your name?"
+		%GuestPromptLabel.text = ""
+		_set_name_note("Your scores are kept under this name.")
 		%GuestPlayBtn.text = "Continue"
 		%GuestBackBtn.text = "Cancel"
 	else:
 		%GuestTitleLabel.visible = false
 		%GuestTitleLabel.text = "Play as Guest"
-		%GuestPromptLabel.text = "Choose your player name"
+		%GuestPromptLabel.text = "What's your name?"
+		_set_name_note("")
 		%GuestPlayBtn.text = "Play"
 		%GuestBackBtn.text = "Cancel"
+
+var _name_note: Label = null
+
+# A small line under the name field saying why it is asked; "" hides it. The prompt label above the field hides
+# itself when empty, so the title stands straight over the field.
+func _set_name_note(text: String) -> void:
+	%GuestPromptLabel.visible = %GuestPromptLabel.text != ""
+	if _name_note == null:
+		_name_note = Label.new()
+		_name_note.name = "GuestNameNote"
+		_name_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_name_note.add_theme_font_override("font", MainGlobals.get_text_font())
+		_name_note.add_theme_font_size_override("font_size", 26)
+		_name_note.add_theme_color_override("font_color", Color(0.72, 0.74, 0.78, 1.0))
+		var field: Control = %GuestName
+		field.get_parent().add_child(_name_note)
+		field.get_parent().move_child(_name_note, field.get_index() + 1)
+	_name_note.text = text
+	_name_note.visible = text != ""
 
 func _current_local_name() -> String:
 	if MainGlobals.user_file_key.begins_with("guest_"):

@@ -108,31 +108,32 @@ const METRIC_LABELS: Dictionary = {
 	"cycles": "Cycles completed", "no_answer": "Left unanswered",
 	# Both say what the number IS, not just what it is called. "Lapses" and "spread" are the terms
 	# the code uses; neither tells a player what was counted or what it was measured across.
-	"rt_lapses": "Lapses (extra slow rounds)",
-	"rt_sd": "Spread of answer time (ms)",
-	"rt_mean": "Typical answer (ms)",
+	"rt_lapses": "Very slow rounds",
+	"rt_sd": "How much your answer time varies",
+	"rt_mean": "Typical answer time",
 	"jumped_ahead": "Jumped ahead", "fell_back": "Fell back",
 	# The breathing games and typit keep their own vocabulary, and without these their Detail tab
 	# fell through to "play a session" even with a full history behind it.
-	"duration_min": "Minutes practised", "mean_interval_ms": "Typical breath (ms)",
+	"duration_min": "Minutes practised", "mean_interval_ms": "Typical breath length",
 	"bpm": "Breaths per minute", "num_taps": "Breaths marked",
 	"missed_breaths": "Out of rhythm", "num_reversals": "Cycles", "missed_cycles": "Out of rhythm",
-	"session_ps": "Following the path (%)", "react_ms": "Reaction (ms)",
-	"cycles_opened": "Safe turns", "speed_cpm": "Typing speed (cpm)",
-	"mistake_rate": "Mistakes (%)", "dist_pct": "Off key center (%)",
+	"session_ps": "Following the path", "react_ms": "Reaction time",
+	"cycles_opened": "Safe turns", "speed_cpm": "Typing speed", "wpm": "Words a minute",
+	"first_time_pct": "Right first time",
+	"mistake_rate": "Mistakes", "dist_pct": "How far off the key's center",
 	# Ants. Without these its readout listed nothing and fell through to "play a session" under
 	# twenty sessions' worth of graphs -- the same trap the breathing games fell into above.
 	"crumbs_through": "Crumbs that got past you", "ants_killed": "Ants crushed",
 	"obstacles_moved": "Obstacles lifted and reused",
 	"placements_wasted": "Placed where nothing was walking",
 	"roads_missed": "New roads never answered", "roads_unseen": "New roads never looked at",
-	"react_mean": "Typical time to act (ms)",
+	"react_mean": "Typical time to act",
 }
 
 # Keys that are a RATE or a TYPICAL value, so a total across sessions would be meaningless — a
 # breathing rate summed over five sittings is not a number about anything.
 const AVERAGED: Array = ["rt_mean", "rt_sd", "mean_interval_ms", "bpm", "session_ps", "react_ms",
-	"speed_cpm", "mistake_rate", "dist_pct", "duration_min", "react_mean"]
+	"speed_cpm", "mistake_rate", "dist_pct", "duration_min", "react_mean", "wpm", "first_time_pct"]
 
 # What the tab should show: either the panel, or a plain statement of what is still missing.
 # Always returns a Control for a game that has an instrument.
@@ -193,8 +194,9 @@ const SUMMARY_ROWS: Dictionary = {
 	# what was consistent; "Steadiness", which replaced it, named a virtue over a number where
 	# higher means LESS steady, and once the row's line stopped being sign-flipped that name ran
 	# the opposite way to its own graph. "Unevenness" goes up when the line goes up.
-	"rt_cv": "Unevenness (how much your answer times vary)",
-	"react_cv": "Unevenness (how much your answer times vary)",
+	"flash_threshold_ms": "Shortest flash you catch (about 4 in 5 right)",
+	"rt_cv": "Ups and downs",
+	"react_cv": "Ups and downs",
 	"rt_mean": "Answer time (typical)",
 	"react_mean": "Answer time (typical)",
 	"pct_correct": "Accuracy",
@@ -202,7 +204,11 @@ const SUMMARY_ROWS: Dictionary = {
 	"missed_cycles": "Out of rhythm",
 	"session_ps": "Following the path",
 	"speed_cpm": "Typing speed",
-	"mistake_rate": "Mistakes",
+	# Night Wire (2026-12-05): its pace, its keys right first time, and its aim
+	"wpm": "Words a minute",
+	"first_time_pct": "Right first time",
+	"dist_pct": "Off the key's center",
+	# (Typit's "mistake_rate" tile is gone: "Right first time" says the same, the other way up)
 	"cycles_opened": "Safe turns",
 	"rounds_lost": "Rounds lost (caught, or starved)",
 	# The games that keep counts rather than answers. Named for what the number IS, since a bare
@@ -225,6 +231,17 @@ const SUMMARY_ROWS: Dictionary = {
 	"faster_pct": "How much faster by the last round",
 	"first_try_pct": "Pieces right in the first round",
 	"failed_rounds": "Rounds that ran out of time",
+	# 2026-12-03: the readings each game was missing (see docs/game-audit-2026-12.md)
+	"cup_pct": "Ball found under the right cup",
+	"street_pct": "Street read right (thief or victim)",
+	"extra_coins": "Extra coins per payment (beyond the fewest)",
+	"wait_mean": "How long passengers waited for a taxi",
+	"lure_error_pct": "Fooled by a near match (one card off)",
+	"after_change_pct": "Mistakes just after the gates swap",
+	"balls_lost_pct": "Balls lost",
+	"order_errors_per_delivery": "Stops reached out of turn (per delivery)",
+	"wrong_rooms_per_q": "Wrong rooms per question",
+	"goal_pct": "Runs that reached the goal",
 }
 
 # Sessions drawn in a Summary row's sparkline.
@@ -268,19 +285,28 @@ static func _typical_n(sessions: Array, key: String) -> float:
 
 # This game's own rows, or null when it has recorded nothing that can fill one.
 static func summary_rows_for(folder: String) -> Control:
-	var gu: GenericGameUtil = GenericGameUtil.new(folder, folder, 0, 5, 0)
-	var all: Array = gu.read_sessions()
-	if all.is_empty():
+	var made: Array = _metric_rows(folder)
+	if made.is_empty():
 		return null
-	var sessions: Array = StatsBaseline.for_task(all, StatsBaseline.busiest_task(all))
-	if sessions.is_empty():
-		return null
-
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 6)
-	var rows: int = 0
+	for m: Dictionary in made:
+		for cell: Control in ScreenBackdrop.stats_row_cells(str(m["name"]), m["vals"], int(m["state"])):
+			grid.add_child(cell)
+	return grid
+
+# The metrics behind the verdict, each {"name", "vals" (distance from usual, oldest first), "state"}.
+static func _metric_rows(folder: String) -> Array:
+	var out: Array = []
+	var gu: GenericGameUtil = GenericGameUtil.new(folder, folder, 0, 5, 0)
+	var all: Array = gu.read_sessions()
+	if all.is_empty():
+		return out
+	var sessions: Array = StatsBaseline.for_task(all, StatsBaseline.busiest_task(all))
+	if sessions.is_empty():
+		return out
 	var shown_names: Array = []
 	for metric: String in SUMMARY_ROWS.keys():
 		if not StatsOverview.METRICS.has(metric):
@@ -328,14 +354,15 @@ static func summary_rows_for(folder: String) -> Control:
 		var higher_better: bool = bool(StatsOverview.METRICS[metric])
 		var st: Dictionary = StatsBaseline.state_for(sessions, metric, higher_better)
 		var vals: Array = _z_for(sessions, metric)
-		for cell: Control in ScreenBackdrop.stats_row_cells(
-				str(SUMMARY_ROWS[metric]), vals, int(st.get("state", StatsBaseline.State.UNKNOWN))):
-			grid.add_child(cell)
-		rows += 1
-	if rows == 0:
-		grid.free()
-		return null
-	return grid
+		var last: float = NAN
+		for k: int in range(sessions.size() - 1, -1, -1):
+			if (sessions[k] as Dictionary).has(metric):
+				last = float(sessions[k][metric])
+				break
+		out.append({"name": str(SUMMARY_ROWS[metric]), "vals": vals, "metric": metric, "last": last,
+			"band": StatsBaseline.band(sessions, metric), "higher_better": higher_better,
+			"state": int(st.get("state", StatsBaseline.State.UNKNOWN))})
+	return out
 
 # One metric's recent sessions as "how far from your usual", in the metric's OWN direction.
 #
@@ -371,63 +398,260 @@ static func summary_for(folder: String) -> Control:
 	var gu: GenericGameUtil = GenericGameUtil.new(folder, folder, 0, 5, 0)
 	var all: Array = gu.read_sessions()
 	var sessions: Array = StatsBaseline.for_task(all, StatsBaseline.busiest_task(all))
-	var v: Dictionary = StatsBaseline.verdict(sessions)
+	# Everything here is about ONE level -- the one played most, so there is a usual to compare with -- and
+	# says which: "a harder level" and "your usual" meant nothing without it (2026-12-04).
+	var where: String = _level_of(folder, all, sessions)
+	var v: Dictionary = StatsBaseline.verdict(sessions, where)
 
 	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", int(MainGlobals.ui_font_size(8)))
 
-	var trend: Label = Label.new()
-	trend.text = str(v["trend"])
-	trend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	trend.add_theme_font_override("font", MainGlobals.get_text_font())
-	MainGlobals.set_font_size(trend, 21)
-	trend.add_theme_color_override("font_color", _verdict_color(int(v["state"])))
-	col.add_child(trend)
+	# THE VERDICT, as the book's top card: a badge of its state, the sentence, the difficulty note.
+	var air: Control = Control.new()
+	air.custom_minimum_size = Vector2(0, MainGlobals.ui_font_size(2))
+	col.add_child(air)
+	col.add_child(_verdict_card(int(v["state"]), str(v["trend"]), str(v["challenge"])))
 
-	if str(v["challenge"]) != "":
-		var ch: Label = Label.new()
-		ch.text = str(v["challenge"])
-		ch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ch.add_theme_font_override("font", MainGlobals.get_text_font())
-		MainGlobals.set_font_size(ch, 16)
-		ch.add_theme_color_override("font_color", Color(0.72, 0.75, 0.80, 1.0))
-		col.add_child(ch)
+	# THE BREAKDOWN BEHIND IT: one card per metric of this game, its recent sessions against its usual
+	# range. The verdict above is a single sentence drawn from these.
+	var made: Array = _metric_rows(folder)
+	if not made.is_empty():
+		col.add_child(ScoreBook._day_header("Your last play" + ((" at " + where) if where != "" else "")))
+		var tiles: GridContainer = GridContainer.new()
+		tiles.columns = 2 if made.size() > 1 else 1
+		tiles.add_theme_constant_override("h_separation", int(MainGlobals.ui_font_size(8)))
+		tiles.add_theme_constant_override("v_separation", int(MainGlobals.ui_font_size(8)))
+		tiles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for m: Dictionary in made:
+			tiles.add_child(_metric_tile(m))
+		col.add_child(tiles)
 
-	# THE BREAKDOWN BEHIND THE VERDICT, in the same rows the global overlay uses -- but one per
-	# metric of THIS game, from this game's own sessions. The verdict above is a single sentence
-	# drawn from these, so showing them under it says which part of the game it came from.
-	var rows: Control = summary_rows_for(folder)
-	if rows != null:
-		col.add_child(_rule())
-		rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_child(rows)
-
-	# Where the game's own picture is a CHART it is not repeated here — it is a metric in the
-	# Charts tab. Its headline is worth a line of prose, though, since that is the finding.
+	# Where the game's own picture is a CHART it is not repeated here -- it is a metric in the Charts
+	# tab. Its headline is worth a card of prose, though, since that is the finding.
 	if has_chart(folder):
 		var c: Control = chart_for(folder)
 		var line: String = _slope_sentence(folder, c) if c != null else ""
 		if c != null:
 			c.free()
 		if line != "":
-			var sl: Label = Label.new()
-			sl.text = line
-			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			sl.add_theme_font_override("font", MainGlobals.get_text_font())
-			MainGlobals.set_font_size(sl, 16)
-			sl.add_theme_color_override("font_color", ScreenBackdrop.STATS_MARK)
-			col.add_child(sl)
+			col.add_child(ScoreBook._day_header("What your plays show"))
+			col.add_child(_finding_card(line))
 		return col
 
-	# The counter readout is numbers, so it belongs here. Anything that draws a PICTURE — a curve,
-	# a confusion matrix, a 2x2 — is a metric in the Charts tab instead.
-	if not has_own_view(folder):
-		var readout: Control = _summary(GenericGameUtil.new(folder, folder, 0, 5, 0))
-		if readout != null:
-			col.add_child(_rule())
-			readout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			col.add_child(readout)
+	# (A "Your last 5 sessions" list stood here, 2026-12-05: it summed the same measures as the tiles above, which
+	# already show the last play against the player's usual -- dropped as a repeat.)
 	return col
+
+# The level the given sessions were played at, by its name on the ladder ("Level 4"), or "" where the sessions
+# are not one level (the breathing games' tasks are a pattern and a length).
+static func _level_of(folder: String, all: Array, sessions: Array) -> String:
+	if sessions.is_empty():
+		return ""
+	var rec: Dictionary = sessions[sessions.size() - 1]
+	var task: Dictionary = rec.get("task", {})
+	if task.size() != 1 or not task.has("level") or not rec.has("level"):
+		return ""
+	var res: Dictionary = LevelProgress.for_game(folder, all)
+	var order: Dictionary = res.get("order", {})
+	var lid: int = int(rec["level"])
+	if not order.has(lid):
+		return ""
+	return LevelProgress.level_name(res, int(order[lid]))
+
+static func _state_kind(state: int) -> int:
+	match state:
+		StatsBaseline.State.STEADY:
+			return 1
+		StatsBaseline.State.IMPROVING:
+			return 2
+		StatsBaseline.State.WATCH:
+			return 3
+	return 0
+
+static func _text_label(text: String, color: Color, desktop_size: int) -> Label:
+	var l: Label = Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_font_override("font", MainGlobals.get_text_font())
+	MainGlobals.set_font_size(l, desktop_size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+static func _padded(inner: Control, pad: int) -> MarginContainer:
+	var mc: MarginContainer = MarginContainer.new()
+	mc.add_theme_constant_override("margin_left", pad)
+	mc.add_theme_constant_override("margin_right", pad)
+	mc.add_theme_constant_override("margin_top", int(pad * 0.8))
+	mc.add_theme_constant_override("margin_bottom", int(pad * 0.8) + 2)
+	mc.add_child(inner)
+	return mc
+
+static func _verdict_card(state: int, trend: String, challenge: String) -> Control:
+	var card: ScoreBook.Card = ScoreBook.Card.new()
+	var h: HBoxContainer = HBoxContainer.new()
+	h.add_theme_constant_override("separation", int(MainGlobals.ui_font_size(12)))
+	var mark: ScoreBook.StateMark = ScoreBook.StateMark.new()
+	mark.kind = _state_kind(state)
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(mark)
+	var txt: VBoxContainer = VBoxContainer.new()
+	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	txt.add_theme_constant_override("separation", 2)
+	txt.add_child(_text_label(trend, ScoreBook.TEXT, 19))
+	if challenge != "":
+		txt.add_child(_text_label(challenge, ScoreBook.MUTED, 15))
+	h.add_child(txt)
+	card.add_child(_padded(h, int(MainGlobals.ui_font_size(12))))
+	return card
+
+# A measure's number as people read it: [number, unit]. Times in seconds, spreads and rates in percent.
+static func _metric_text(metric: String, v: float) -> Array:
+	if is_nan(v):
+		return ["--", ""]
+	if metric.ends_with("_cv"):
+		return ["%d" % int(round(v * 100.0)), "%"]
+	# every time in SECONDS (2026-12-05, plain words: "ms" was a unit to decode)
+	if metric in ["rt_mean", "react_mean", "rt_median", "rt_sd"] or metric.ends_with("_ms"):
+		var sec: float = v / 1000.0
+		return ["%.2f" % sec if sec < 10.0 else "%.1f" % sec, "s"]
+	if metric.ends_with("_pct") or metric in ["pct_correct", "mistake_rate", "session_ps"]:
+		return ["%d" % int(round(v)), "%"]
+	if metric == "speed_cpm":
+		return ["%d" % int(round(v)), "per min"]
+	if metric == "wpm":
+		return ["%d" % int(round(v)), "a minute"]
+	if absf(v - round(v)) < 0.05:
+		return ["%d" % int(round(v)), ""]
+	return ["%.1f" % v, ""]
+
+# One measure as a tile: its name and what it is, how the last play compares in words, then two labeled
+# numbers: "Last play" and "Your usual". Real numbers, not a line of distances from an average nobody was shown.
+# [above, below] for a measure: the words that say which way a number moved, about the number itself.
+static func _side_words(metric: String) -> Array:
+	if metric in ["rt_mean", "react_mean", "rt_median"]:
+		return ["slower", "faster"]
+	if metric.ends_with("_ms"):
+		return ["longer", "shorter"]
+	return ["higher", "lower"]
+
+static func _metric_tile(m: Dictionary) -> Control:
+	var card: ScoreBook.Plain = ScoreBook.Plain.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override("separation", int(MainGlobals.ui_font_size(3)))
+	var metric: String = str(m["metric"])
+	var last: float = float(m["last"])
+	var row_name: String = str(m["name"])
+	var head: String = row_name
+	var note: String = ""
+	var open_at: int = row_name.find(" (")
+	if open_at > 0 and row_name.ends_with(")"):
+		head = row_name.substr(0, open_at)
+		note = row_name.substr(open_at + 2, row_name.length() - open_at - 3)
+	# what the measure IS, in a player's words ("typical" under "Answer time" read as the number's label)
+	note = str(TILE_NOTES.get(metric, note))
+	# The verdict ON THE NUMBER SHOWN, in its own words: "slower than usual" beside a time, never a rating
+	# ("lower than usual" beside a time that had gone UP read backwards). A gauge with a band and a dot was
+	# tried and nobody could read it (2026-12-04).
+	var b: Dictionary = m["band"]
+	var known: bool = bool(b.get("ok", false)) and not is_nan(last)
+	var pill: ScoreBook.Tag = ScoreBook.Tag.new()
+	if known:
+		var side: int = 0
+		if last > float(b["hi"]):
+			side = 1
+		elif last < float(b["lo"]):
+			side = -1
+		var words: Array = _side_words(metric)
+		if side == 0:
+			pill.text = "as usual"
+			pill.color = ScoreBook.GREEN
+		else:
+			pill.text = str(words[0] if side > 0 else words[1]) + " than usual"
+			var better: bool = (side > 0) == bool(m["higher_better"])
+			pill.color = ScoreBook.GREEN if better else ScoreBook.ORANGE
+	else:
+		pill.text = "not yet"
+		pill.color = ScoreBook.MUTED
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top: HBoxContainer = HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	var hl: Label = _text_label(head, ScoreBook.TEXT, 16)
+	top.add_child(hl)
+	top.add_child(pill)
+	v.add_child(top)
+	if note != "":
+		v.add_child(_text_label(note, ScoreBook.MUTED, 12))
+	var spacer: Control = Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.custom_minimum_size = Vector2(0, MainGlobals.ui_font_size(4))
+	v.add_child(spacer)
+	# TWO LABELED NUMBERS, nothing left to guess: "Last play" and "Your usual", one under the other
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", int(MainGlobals.ui_font_size(12)))
+	grid.add_theme_constant_override("v_separation", int(MainGlobals.ui_font_size(2)))
+	grid.add_child(_row_caption("Last play"))
+	grid.add_child(_row_value(_value_text(metric, last), ScoreBook.TEXT, 18))
+	grid.add_child(_row_caption("Your usual"))
+	if known:
+		grid.add_child(_row_value(_value_text(metric, maxf(0.0, float(b["mean"]))), ScoreBook.TEXT, 18))
+	else:
+		grid.add_child(_row_value("a few more plays", ScoreBook.MUTED, 14))
+	v.add_child(grid)
+	card.add_child(_padded(v, int(MainGlobals.ui_font_size(11))))
+	return card
+
+# What each measure is, under its name on a Details tile.
+const TILE_NOTES: Dictionary = {
+	"rt_mean": "how long you take to answer",
+	"react_mean": "how long you take to answer",
+	"rt_cv": "how much your answer times vary",
+	"react_cv": "how much your answer times vary",
+	"pct_correct": "answers you got right",
+	"mistake_rate": "keys typed wrong",
+	"speed_cpm": "letters typed a minute",
+	"wpm": "words typed right, a minute",
+	"first_time_pct": "letters right without fixing them",
+	"dist_pct": "how far from a key's center you tap",
+}
+
+static func _value_text(metric: String, x: float) -> String:
+	var t: Array = _metric_text(metric, x)
+	var unit: String = str(t[1])
+	if unit == "":
+		return str(t[0])
+	return str(t[0]) + ("" if unit == "%" else " ") + unit
+
+static func _row_caption(text: String) -> Label:
+	var l: Label = Label.new()
+	l.text = text
+	l.add_theme_font_override("font", MainGlobals.get_text_font())
+	MainGlobals.set_font_size(l, 13)
+	l.add_theme_color_override("font_color", ScoreBook.MUTED)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
+
+static func _row_value(text: String, color: Color, desktop_size: int) -> Label:
+	# the text face: the display face slashes its zero, and a lone "0" read as a "no" sign
+	var l: Label = ScoreBook._label(text, color, desktop_size, true)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
+
+static func _finding_card(text: String) -> Control:
+	var card: ScoreBook.Plain = ScoreBook.Plain.new()
+	card.accent = ScoreBook.GOLD
+	card.add_child(_padded(_text_label(text, ScoreBook.TEXT, 16), int(MainGlobals.ui_font_size(14))))
+	return card
+
+static func _in_card(inner: Control) -> Control:
+	var card: ScoreBook.Plain = ScoreBook.Plain.new()
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_child(_padded(inner, int(MainGlobals.ui_font_size(12))))
+	return card
 
 # The divider between two sections of the Summary tab. The FRAME's colour, not a grey: these lines
 # sit inside the framed panel, and a grey hairline across it reads as a seam rather than as a
@@ -446,11 +670,11 @@ static func _slope_sentence(folder: String, body: Control) -> String:
 	var m: float = (body as ChartControl).fit_slope()
 	match folder:
 		"weris":
-			return "Each extra face in the crowd costs you about %d ms." % int(round(absf(m)))
+			return "The bigger the crowd, the longer you look: about %.2f s more for each extra face." % absf(m)
 		"dino":
-			return "Recognition falls off by about %d%% for each step further back." % int(round(absf(m)))
+			return "The longer ago you saw a card, the harder it is to remember: about %d%% fewer right for each card shown since." % int(round(absf(m)))
 		"gorilla":
-			return "Each extra step to the baby adds about %d ms to a rescue." % int(round(absf(m)))
+			return "Babies further away take longer to rescue: about %.1f s more for each extra step." % absf(m)
 	return ""
 
 static func _verdict_color(state: int) -> Color:
@@ -507,8 +731,8 @@ static func _body_for(folder: String) -> Control:
 
 static func _sessions_needed_text(n: int) -> String:
 	if n == 1:
-		return "One more session and this will start to fill in."
-	return "%d more sessions and this will start to fill in." % n
+		return "One more play and this will start to fill in."
+	return "%d more plays and this will start to fill in." % n
 
 # Why a game with enough sessions still cannot draw. Each of these is a real property of the game,
 # not a generic "keep playing".
@@ -546,18 +770,20 @@ static func _waiting(text: String) -> Control:
 # no axis titles, so a point at "12" told the reader nothing, and it looked like a different app.
 # ChartControl already draws a grid, labels both axes and knows how to plot a numeric x — it only
 # needed the axis titles and the fitted line, which every one of these panels wants anyway.
+# `y_scale` turns the recorded unit into the shown one (0.001: milliseconds shown as seconds -- plain words, 2026-12-05).
 static func _bucket_chart(buckets: Dictionary, x_title: String, y_title: String,
-		as_pct: bool) -> Control:
+		as_pct: bool, y_scale: float = 1.0) -> Control:
 	var keys: Array = buckets.keys()
 	keys.sort()
 	var pts: Array = []
 	for k in keys:
-		pts.append(Vector2(float(k), SessionStats.mean(buckets[k])))
+		pts.append(Vector2(float(k), SessionStats.mean(buckets[k]) * y_scale))
 	var c: ChartControl = ChartControl.new()
 	# "measured", not the y-axis title again: in a legend beside "trend" what matters is which line
 	# is the data and which is the fit.
 	c.set_series([{"label": "measured", "color": ChartControl.SERIES_COLORS[1], "points": pts}])
 	c.x_as_index = true          # the x is a count, not a date
+	c.history = false            # a curve over crowd sizes or gaps: no "latest", no "best"
 	c.x_title = x_title
 	c.y_title = y_title
 	c.fit_line = true
@@ -566,8 +792,9 @@ static func _bucket_chart(buckets: Dictionary, x_title: String, y_title: String,
 		c.y_integer_only = true
 	else:
 		c.y_min_padding = 0.12
-		# A human response has no meaningful fraction of a millisecond; the decimals were noise.
-		c.y_integer_only = true
+		# A human response has no meaningful fraction of a millisecond; the decimals were noise (in seconds they are
+		# the tenths and hundredths, and stay).
+		c.y_integer_only = y_scale >= 1.0
 	return c
 
 # MOSAIC and LIGHTHOUSE (ROUND_GAMES) -- each level's time per round. A Mosaic level plays one
@@ -660,7 +887,7 @@ static func _search_slope(trials: Array) -> Control:
 	var use: Dictionary = _usable(buckets)
 	if use.size() < MIN_BUCKETS:
 		return null
-	return _bucket_chart(use, "faces in the crowd", "time to find (ms)", false)
+	return _bucket_chart(use, "faces in the crowd", "time to find (seconds)", false, 0.001)
 
 # POLKA DOTS — right and wrong with the options on screen, against from memory.
 #
@@ -926,7 +1153,7 @@ static func _rescue_distance(trials: Array) -> Control:
 	var use: Dictionary = _usable(buckets)
 	if use.size() < MIN_BUCKETS:
 		return null
-	return _bucket_chart(use, "steps to the baby", "time to a rescue (ms)", false)
+	return _bucket_chart(use, "steps to the baby", "time to a rescue (seconds)", false, 0.001)
 
 
 # THE FOUR CELLS, for the six games that ask a yes/no question. Drawn as a 2x2 so the shape of a
@@ -1026,7 +1253,7 @@ static func _answer_panel(gu: GenericGameUtil, fields: Array, rows: Array, cols:
 			# under it, and a silent gap reads as a bug rather than as an answer.
 			extra.add_child(_rule())
 			extra.add_child(_note("No per-round detail for this level yet. It's kept for your "
-				+ "last %d sessions, and none of them were at this level."
+				+ "last %d plays, and none of them were at this level."
 				% GenericGameUtil.KEEP_TRIAL_SESSIONS))
 		var split: Control = _memory_split(these,
 			["While the rule was on screen", "After it faded, from memory"],
@@ -1207,7 +1434,7 @@ static func _task_order(key: String) -> float:
 # A task key ("level=3", "duration_min=5|mode=2") as something to put under a panel.
 static func task_label(key: String) -> String:
 	if key == "":
-		return "All sessions"
+		return "All plays"
 	var parts: Array = []
 	for pair: String in key.split("|"):
 		var kv: PackedStringArray = pair.split("=")
@@ -1221,7 +1448,7 @@ static func task_label(key: String) -> String:
 static func _summary(gu: GenericGameUtil) -> Control:
 	var sessions: Array = gu.read_sessions()
 	if sessions.is_empty():
-		return _waiting("Play a session and your results will appear here.")
+		return _waiting("Play once and your results will appear here.")
 	var totals: Dictionary = {}
 	var n: int = 0
 	for i in range(maxi(0, sessions.size() - 5), sessions.size()):
@@ -1238,7 +1465,7 @@ static func _summary(gu: GenericGameUtil) -> Control:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	var head: Label = Label.new()
-	head.text = "Your last %d session%s" % [n, "" if n == 1 else "s"]
+	head.text = "Your last %d play%s" % [n, "" if n == 1 else "s"]
 	head.add_theme_font_override("font", MainGlobals.get_text_font())
 	MainGlobals.set_font_size(head, 18)
 	head.add_theme_color_override("font_color", ScreenBackdrop.ACCENT)
@@ -1269,10 +1496,11 @@ static func _summary(gu: GenericGameUtil) -> Control:
 		# Averaged where a total would be meaningless -- a typical answer time is not something to
 		# add up across sessions.
 		var per_session: bool = AVERAGED.has(str(k2))
-		val_lbl.text = ("%d" % int(round(float(totals[k2]) / float(n)))) if per_session \
-			else ("%d" % int(round(float(totals[k2]))))
+		var shown: Array = _metric_text(str(k2), (float(totals[k2]) / float(n)) if per_session else float(totals[k2]))
+		val_lbl.text = str(shown[0]) + ((" " + str(shown[1])) if str(shown[1]) != "" else "")
 		val_lbl.add_theme_font_override("font", MainGlobals.get_text_font())
 		MainGlobals.set_font_size(val_lbl, 16)
-		val_lbl.add_theme_color_override("font_color", ScreenBackdrop.STATS_MARK)
+		# plain ink: orange is the color that means "lower than usual" on these screens
+		val_lbl.add_theme_color_override("font_color", Color(0.90, 0.92, 0.95, 1.0))
 		grid.add_child(val_lbl)
 	return box

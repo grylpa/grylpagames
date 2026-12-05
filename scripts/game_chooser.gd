@@ -16,19 +16,18 @@ var _list_title_size: int = 24
 var _list_desc_size: int = 20
 
 var _account_btn: Button = null
-var _account_status_dot: Panel = null
 var _about_btn: Button = null
-var _about_icon: Control = null
 var _about_icon_d: float = 0.0
 var _about_pill_h: float = 0.0
 var _progress_screen = null
 var _progress_btn: Button = null
+const ChooserGlyph = preload("res://scripts/chooser_glyph.gd")
+var _account_glyph: ChooserGlyph = null
+var _view_glyph: ChooserGlyph = null
 var _about_screen: CanvasLayer = null
 var _settings_screen: CanvasLayer = null
 
 const _TABLE_SHADER: Shader = preload("res://scripts/chooser_table.gdshader")
-var _icon_grid: Texture2D = preload("res://art/grid-48.png")
-var _icon_cat: Texture2D = preload("res://art/category_list_48.png")
 
 const _ICON_COLOR: Color = Color(1.0, 0.8980392, 0.007843138, 1.0)
 
@@ -46,7 +45,6 @@ const _HEADER_GOLD: Color = Color(0.85, 0.72, 0.46, 0.9)
 # Every highlight's "switch off", so a scroll can clear them all (see _hover_highlight).
 var _hot_resets: Array[Callable] = []
 var _headers_added: int = 0
-var _bottom_bar: Panel = null
 # The tiles' slow turn and untidiness (scripts/tile_life.gd), drawn over the steady controls.
 var _tile_life: TileLife = null
 
@@ -174,64 +172,48 @@ func _create_account_button() -> void:
 	_account_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_account_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_account_btn.flat = true
-	_account_btn.icon = load("res://art/user_white_filled.png")
-	_account_btn.expand_icon = true
-	_account_btn.custom_minimum_size = Vector2(48, 48)
+	var gd: float = _top_glyph_d()
+	_account_btn.custom_minimum_size = Vector2(gd, gd)
+	_account_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_account_btn.pressed.connect(_on_account_button_pressed)
 	_account_btn.clip_contents = false
 	%ListCheckButton.get_parent().add_child(_account_btn)
-	_create_account_status_dot()
+	_account_glyph = ChooserGlyph.new(ChooserGlyph.Kind.ACCOUNT)
+	_account_glyph.attach_to(_account_btn, gd)
+	# the view button beside it gets its glyph here too: one family, one size
+	var vb: Button = %ListCheckButton
+	vb.icon = null
+	vb.modulate = Color.WHITE
+	vb.custom_minimum_size = Vector2(gd, gd)
+	vb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_view_glyph = ChooserGlyph.new(ChooserGlyph.Kind.GRID)
+	_view_glyph.attach_to(vb, gd)
 	_update_account_button()
 
-func _create_account_status_dot() -> void:
-	_account_status_dot = Panel.new()
-	_account_status_dot.name = "StatusDot"
-	_account_status_dot.custom_minimum_size = Vector2(10, 10)
-	_account_status_dot.size = Vector2(10, 10)
-	_account_status_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_account_status_dot.z_index = 10
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.corner_radius_top_left = 5
-	style.corner_radius_top_right = 5
-	style.corner_radius_bottom_left = 5
-	style.corner_radius_bottom_right = 5
-	style.set_border_width_all(1)
-	style.border_color = Color(0.08, 0.08, 0.08, 1.0)
-	_account_status_dot.add_theme_stylebox_override("panel", style)
-	_account_btn.add_child(_account_status_dot)
-	call_deferred("_reposition_account_status_dot")
-
-func _reposition_account_status_dot() -> void:
-	if _account_btn == null or _account_status_dot == null:
-		return
-	_account_status_dot.position = Vector2(_account_btn.size.x - 12, 3)
+# The top bar's two discs: 44 on a desktop, a step larger on a phone (the old icons were a flat 48 on both).
+func _top_glyph_d() -> float:
+	return maxf(44.0, float(MainGlobals.ui_font_size(34)))
 
 func _update_account_button() -> void:
-	if _account_btn == null:
+	if _account_btn == null or _account_glyph == null:
 		return
-	var status_color: Color = Color(0.45, 0.45, 0.45, 1.0)
-	var has_local_guest: bool = MainGlobals.has_named_guest()
+	# THE PLAYER'S INITIAL on the disc; with no name yet, an outlined bust with a "+" (tap to pick a name). A full
+	# login carries a small green dot, a login still waiting for its guest an orange one. (It was a flat silhouette
+	# tinted cyan or yellow at three strengths, with a status dot of four colors that nobody could read.)
+	_account_btn.modulate = Color.WHITE
 	var has_real_identity: bool = not BE.stored_email.is_empty() or not BE.stored_username.is_empty()
-	if not MainCfg.use_BE:
-		_account_btn.modulate = Color("#7fd7ffff") if MainGlobals.user_file_key != "guest" else Color("#7fd7ff90")
-		status_color = Color("#4fd9ff") if MainGlobals.user_file_key != "guest" else Color(0.45, 0.45, 0.45, 1.0)
-	elif BE.logged_in and not MainCfg.is_anonymous_user and has_real_identity:
-		_account_btn.modulate = _ICON_COLOR
-		status_color = Color("#7dff5a")
-	elif BE.logged_in and MainCfg.is_anonymous_user and has_local_guest:
-		_account_btn.modulate = Color(_ICON_COLOR.r, _ICON_COLOR.g, _ICON_COLOR.b, 0.816)
-		status_color = Color("#ff9d2e")
-	elif has_local_guest:
-		_account_btn.modulate = Color("#7fd7ffff")
-		status_color = Color("#4fd9ff")
-	else:
-		_account_btn.modulate = Color(_ICON_COLOR.r, _ICON_COLOR.g, _ICON_COLOR.b, 0.435)
-	if _account_status_dot != null:
-		var style: StyleBoxFlat = _account_status_dot.get_theme_stylebox("panel") as StyleBoxFlat
-		if style != null:
-			var style_copy: StyleBoxFlat = style.duplicate() as StyleBoxFlat
-			style_copy.bg_color = status_color
-			_account_status_dot.add_theme_stylebox_override("panel", style_copy)
+	var who: String = ""
+	var badge: Color = Color(0, 0, 0, 0)
+	if MainCfg.use_BE and BE.logged_in and not MainCfg.is_anonymous_user and has_real_identity:
+		who = BE.stored_username if not BE.stored_username.is_empty() else BE.stored_email
+		badge = Color("#7dff5a")
+	elif MainGlobals.has_named_guest():
+		who = MainGlobals.user_file_key.substr(6)
+		if MainCfg.use_BE and BE.logged_in and MainCfg.is_anonymous_user:
+			badge = Color("#ff9d2e")
+	_account_glyph.letter = who.strip_edges().left(1).to_upper()
+	_account_glyph.badge = badge
+	_account_glyph.queue_redraw()
 
 func _on_account_button_pressed() -> void:
 	var has_real_identity: bool = not BE.stored_email.is_empty() or not BE.stored_username.is_empty()
@@ -283,7 +265,8 @@ func _create_about_button() -> void:
 
 	_about_btn = Button.new()
 	_about_btn.name = "AboutButton"
-	_about_btn.text = "V " + MainGlobals.version
+	_about_btn.text = "About"          # the version is on the About screen; as the label it said nothing
+	_about_btn.add_theme_font_override("font", MainGlobals.get_text_font())
 	_about_btn.add_theme_font_size_override("font_size", font_size)
 	_about_btn.add_theme_color_override("font_color", _GOLD)
 	_about_btn.add_theme_color_override("font_hover_color", _GOLD)
@@ -296,16 +279,21 @@ func _create_about_button() -> void:
 	var pill: StyleBoxFlat = StyleBoxFlat.new()
 	# Mostly opaque. At 0.35 the two buttons (About and Progress) were see-through over the tile
 	# grid behind them, so their text competed with whatever tile happened to be underneath.
-	pill.bg_color = Color(0.0, 0.0, 0.0, 0.75)
+	pill.bg_color = Color(0.055, 0.07, 0.11, 0.90)
 	pill.set_corner_radius_all(int(_about_pill_h / 2.0))
-	pill.set_border_width_all(2)
-	pill.border_color = _GOLD
-	pill.content_margin_left = _about_icon_d + 18.0
+	pill.set_border_width_all(1)
+	pill.border_color = Color(_GOLD.r, _GOLD.g, _GOLD.b, 0.62)
+	pill.shadow_color = Color(0, 0, 0, 0.40)
+	pill.shadow_size = 4
+	pill.shadow_offset = Vector2(0, 2)
+	pill.anti_aliasing = true
+	pill.content_margin_left = _about_icon_d + 14.0
 	pill.content_margin_right = 18.0
 	pill.content_margin_top = 4.0
 	pill.content_margin_bottom = 4.0
 	var pill_hover: StyleBoxFlat = pill.duplicate() as StyleBoxFlat
-	pill_hover.bg_color = Color(0.18, 0.18, 0.18, 0.92)
+	pill_hover.bg_color = Color(0.11, 0.13, 0.19, 0.95)
+	pill_hover.border_color = Color(_GOLD.r, _GOLD.g, _GOLD.b, 0.85)
 	_about_btn.add_theme_stylebox_override("normal", pill)
 	_about_btn.add_theme_stylebox_override("hover", pill_hover)
 	_about_btn.add_theme_stylebox_override("pressed", pill_hover)
@@ -317,38 +305,18 @@ func _create_about_button() -> void:
 	# fallbacks inflate to ~1.5x the font size — so a d x d Label silently became d x 1.5d, the
 	# "circle" came out as a rounded rect, and the glyph sat below the version text's center.
 	# Drawing also makes the icon independent of the player's chosen game font.
-	_about_icon = Control.new()
-	_about_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_about_icon.custom_minimum_size = Vector2(_about_icon_d, _about_icon_d)
-	_about_icon.size = Vector2(_about_icon_d, _about_icon_d)
-	_about_icon.draw.connect(_draw_info_icon)
-	_about_btn.add_child(_about_icon)
+	var info: ChooserGlyph = ChooserGlyph.new(ChooserGlyph.Kind.INFO)
+	info.attach_to(_about_btn, _about_icon_d, 5.0)
 
-	# 5. A BAR BEHIND THE TWO BUTTONS (no line along its top: tried, and removed), so they read as part of the screen rather than floating over
-	#    whatever game is scrolling underneath. It takes taps too: a tap on the bar must not start the
-	#    game half-hidden behind it. The list's bottom spacer (create_grid) is taller, so the last
-	#    game still scrolls clear.
-	_bottom_bar = Panel.new()
-	_bottom_bar.name = "BottomBar"
-	_bottom_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	# See-through, a little: the list scrolling under it stays in view, dimmed, so the bar reads as a
-	# layer over the list rather than the end of it.
-	var bb: StyleBoxFlat = StyleBoxFlat.new()
-	bb.bg_color = Color(_NAVY.r, _NAVY.g, _NAVY.b, 0.78)
-	_bottom_bar.add_theme_stylebox_override("panel", bb)
-	_bottom_bar.anchor_left = 0.0
-	_bottom_bar.anchor_right = 1.0
-	_bottom_bar.anchor_top = 1.0
-	_bottom_bar.anchor_bottom = 1.0
-	_bottom_bar.offset_top = -(_about_pill_h + 8.0)
-	_bottom_bar.offset_bottom = 0.0
-	vlabel.get_parent().add_child(_bottom_bar)
+	# NO BAR BEHIND THE TWO PILLS (2026-12-05, the user did not like a whole bar across the foot): they float over the
+	# list on their own shadows, and the list's bottom spacer (create_grid) still lets the last game scroll clear.
 
 	vlabel.get_parent().add_child(_about_btn)
 
 	_progress_btn = Button.new()
 	_progress_btn.name = "ProgressButton"
 	_progress_btn.text = "Progress"
+	_progress_btn.add_theme_font_override("font", MainGlobals.get_text_font())
 	_progress_btn.add_theme_font_size_override("font_size", font_size)
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		_progress_btn.add_theme_color_override(c, _GOLD)
@@ -359,29 +327,17 @@ func _create_about_button() -> void:
 	# icon+18, so the padding jumped on hover and the label was pushed clean out of a button whose
 	# width had been measured for the narrower style — the text simply vanished under the cursor.
 	var ppill: StyleBoxFlat = pill.duplicate() as StyleBoxFlat
-	ppill.content_margin_left = 18.0
 	var ppill_hover: StyleBoxFlat = pill_hover.duplicate() as StyleBoxFlat
-	ppill_hover.content_margin_left = 18.0
 	_progress_btn.add_theme_stylebox_override("normal", ppill)
 	_progress_btn.add_theme_stylebox_override("hover", ppill_hover)
 	_progress_btn.add_theme_stylebox_override("pressed", ppill_hover)
 	_progress_btn.add_theme_stylebox_override("focus", ppill)
 	_progress_btn.custom_minimum_size = Vector2(0, _about_pill_h)
 	vlabel.get_parent().add_child(_progress_btn)
+	var bars: ChooserGlyph = ChooserGlyph.new(ChooserGlyph.Kind.PROGRESS)
+	bars.attach_to(_progress_btn, _about_icon_d, 5.0)
 
 	call_deferred("_position_about_button")
-
-# The classic info mark: a filled disc with a dot and a stem, both symmetric about the disc's
-# center, so the glyph is optically centered whatever the UI font happens to be.
-func _draw_info_icon() -> void:
-	var d: float = _about_icon_d
-	var c: Vector2 = Vector2(d, d) * 0.5
-	var ink: Color = Color(0.08, 0.08, 0.08, 1.0)
-	_about_icon.draw_circle(c, d * 0.5, _GOLD)
-	var r_dot: float = d * 0.075
-	_about_icon.draw_circle(c + Vector2(0.0, -0.30 * d + r_dot), r_dot, ink)
-	var stem_w: float = d * 0.15
-	_about_icon.draw_rect(Rect2(c.x - stem_w * 0.5, c.y - 0.10 * d, stem_w, 0.40 * d), ink, true)
 
 func _position_about_button() -> void:
 	if _about_btn == null:
@@ -401,8 +357,6 @@ func _position_about_button() -> void:
 	_about_btn.offset_bottom = -margin_bottom
 	_about_btn.offset_left = _about_btn.offset_right - sz.x
 	_about_btn.offset_top = _about_btn.offset_bottom - sz.y
-	if _about_icon != null:
-		_about_icon.position = Vector2(10.0, (sz.y - _about_icon_d) / 2.0)
 	if _progress_btn != null:
 		var psz: Vector2 = _progress_btn.get_combined_minimum_size()
 		psz.y = max(psz.y, _about_pill_h)
@@ -772,8 +726,9 @@ func _on_view_mode_button_pressed() -> void:
 
 func _update_view_mode_button() -> void:
 	# The button shows the view it switches TO.
-	%ListCheckButton.icon = _icon_grid if _other_view_mode() == MainGlobals.ViewMode.GRID else _icon_cat
-	%ListCheckButton.modulate = _GOLD
+	if _view_glyph != null:
+		_view_glyph.kind = ChooserGlyph.Kind.GRID if _other_view_mode() == MainGlobals.ViewMode.GRID else ChooserGlyph.Kind.LIST
+		_view_glyph.queue_redraw()
 
 # Two views, the grid and the list by category. A plain alphabetical list was a third, and was dropped.
 func _other_view_mode() -> int:

@@ -103,6 +103,14 @@ menu's level slider range — the values that actually drive the game are the ha
 The two can drift. Moving the per-level attributes into `level_config.gd` is the same cleanup
 deliverem and delemfp need.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`study_ms` x0.94 a step (to 18000), `answer_ms` x0.95 a step (to 3000). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
+
 ## Scoring
 
 `initial_score = 100`, `game_over_on_zero_score = true` — the score can be played down to zero, and

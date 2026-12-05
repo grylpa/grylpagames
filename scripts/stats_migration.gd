@@ -24,7 +24,7 @@ class_name StatsMigration
 static var base_dir: String = "user://"
 
 const MARKER_NAME: String = "stats_schema.txt"
-const SCHEMA_VERSION: int = 7
+const SCHEMA_VERSION: int = 8
 
 # What each step removes, and ONLY that step.
 #
@@ -51,6 +51,15 @@ const SWEEPS: Dictionary = {
 
 # SWEPT: leftovers removed from a device that had already been told. No notice — there is no new
 # loss to report, and repeating the message would claim one.
+# Step 8 (2026-12-05): Typit became NIGHT WIRE (same folder and save key, `typit`), and its levels changed meaning --
+# they were KEY SIZES, now they are a PACE to keep. Its old records would sit under the wrong levels, so they are
+# RENAMED, never removed (`<file>.pre_nightwire`): kept on the device, read by nothing. Its per-key tap data stays.
+# Nothing is said to the player: no other game lost anything.
+const RENAMES: Dictionary = {
+	8: {"prefixes": ["scores_v6_", "ongoing_score_v6_", "uploaded_v6_", "new_best_v1_", "trials_v"],
+		"contains": "_typit.", "suffix": ".pre_nightwire"},
+}
+
 enum Outcome { ALREADY_DONE, FRESH_INSTALL, UPGRADED, SWEPT }
 
 static func marker_path() -> String:
@@ -113,6 +122,14 @@ static func run() -> Outcome:
 		for fname: String in files:
 			DirAccess.remove_absolute(base_dir + fname)
 		removed += files.size()
+
+	for step2: int in RENAMES:
+		if marker >= step2 or marker < 0:
+			continue               # a fresh install (no marker) has nothing to rename
+		var rule: Dictionary = RENAMES[step2]
+		for fname2: String in find_old_score_files((rule["prefixes"] as Array).duplicate()):
+			if fname2.contains(str(rule["contains"])) and not fname2.ends_with(str(rule["suffix"])):
+				DirAccess.rename_absolute(base_dir + fname2, base_dir + fname2 + str(rule["suffix"]))
 
 	write_marker()
 	if removed > 0:

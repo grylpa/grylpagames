@@ -59,6 +59,17 @@ whenever it has anything else; a list of dino cards only plays without rotation.
 | 8 | quilt | 3 x 4 | | 12 s / 6 s / 75 s / 5 / 70% |
 | 9 | scenery | 5 x 5 | yes | 18 s / 9 s / 120 s / 5 / 70% |
 
+The quilt levels (5 and 8) have FEWER pieces than the level before them, which read as a step back: their briefing card
+adds "Note: fewer pieces, but they look alike" (2026-12-05).
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`study_sec` x0.93 a step (to 10), `restudy_sec` x0.93 a step (to 5), `round_sec` x0.95 a step (to 80). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
+
 ## The pictures -- `picture.gd`
 
 Made on the CPU -- spans drawn with `Image.fill_rect`, the sky computed at a quarter of the resolution

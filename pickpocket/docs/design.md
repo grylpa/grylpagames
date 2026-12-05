@@ -306,6 +306,14 @@ on the near side of the road or at the table (also the fallback window-shopper, 
 `crowd` is the street's walkers. The onlookers are on top of that. `pass_pct` sits on a rung of
 the round count: 66 = 4 of 6, 75 = 6 of 8.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`swaps` +1 a step (to 16), `swap_ms` x0.95 a step (to 260), `lift_ms` x0.95 a step (to 600). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
+
 ## The questions
 
 **Two short lines, a size smaller** (`QUESTION_FS` 30, 2026-11-12): "Where is / the ball?", "Who was /
@@ -336,6 +344,8 @@ narrow pill that stands between them. (Result lines stay one line at 30.)
   countdown would have ended the session after 5 minutes).
 - **Score row:** `[didwin, aborted, level, mean answer time, pct]`. The answer time runs from the
   person question to the tap.
+
+**The two halves, recorded apart (2026-12-03).** Every round files a trial `{cup, street, empty, thief_q, ms}` and counts `rounds`, `cup_right` and `street_right`; the record keeps `cup_pct` (the ball) and `street_pct` (the theft) beside the overall accuracy, which counts only rounds where both were right. Losing the ball and missing the theft are different failures. `street_pct` is the Progress tab's own reading.
 
 ## Sound
 

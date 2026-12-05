@@ -40,6 +40,10 @@ const LEVELS: Array = [
 	{"id": 6, "name": "6", "rules": [],                                                             "hide_after": 6,  "rounds": 45, "belt_spd": 130, "swap_sec": 18, "pass_pct": 75},
 ]
 
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"belt_spd": ["mul", 1.05, 190], "swap_sec": ["mul", 0.93, 10]}
+
 # LEVEL_PROGRESSION_ORDER: the level play order; may repeat ids. When the list runs out it
 #   cycles back to the start. End the list with -1 instead to REPEAT THE LAST LEVEL forever
 #   (e.g. [1, 2, 3, 4, 5, -1] plays 1..5 then stays on 5). -1 is a sentinel, never a level id.

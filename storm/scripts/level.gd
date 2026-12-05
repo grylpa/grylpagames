@@ -1657,7 +1657,7 @@ var _cfg: Dictionary = {}
 func _apply_level() -> void:
 	if game == null:
 		return
-	_cfg = StormLevelConfig.get_level(level)
+	_cfg = game.endless_cfg(StormLevelConfig.get_level(level), StormLevelConfig.LEVELS, StormLevelConfig.ENDLESS)
 	var board_n: int = int(_cfg["board"])
 	game.forced_board_size = Vector2i(board_n, board_n)
 	num_rooms = mini(MAX_POSSIBLE_ROOMS, int(_cfg["rooms"]))

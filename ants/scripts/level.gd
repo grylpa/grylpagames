@@ -248,7 +248,7 @@ func new_game(_from_scratch: bool = true) -> void:
 	# spot, over a world that no longer has either.
 	_close_menu()
 	current_level_id = AntsG.starting_level_id
-	var cfg: Dictionary = AntsLevelConfig.get_level(current_level_id)
+	var cfg: Dictionary = game.endless_cfg(AntsLevelConfig.get_level(current_level_id), AntsLevelConfig.LEVELS, AntsLevelConfig.ENDLESS)
 	_art_seed = randi()
 	obstacles.clear()
 	corpses.clear()
@@ -419,7 +419,7 @@ func tutorial_trail_strength() -> float:
 # of an internal base nobody sees (170-245%) and the world as a percentage of the screen. The facts
 # are now in the player's terms, and the rule the allowance runs on is said in a sentence.
 func briefing_text() -> String:
-	var cfg: Dictionary = AntsLevelConfig.get_level(current_level_id)
+	var cfg: Dictionary = game.endless_cfg(AntsLevelConfig.get_level(current_level_id), AntsLevelConfig.LEVELS, AntsLevelConfig.ENDLESS)
 	var lines: Array = []
 	lines.append("Nests: " + (str(int(cfg["colonies"])) if bool(cfg.get("tell_colonies", true)) else "Unknown"))
 	lines.append("Food piles: " + (str(int(cfg["food_piles"])) if bool(cfg.get("tell_food", true)) else "Unknown"))

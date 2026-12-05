@@ -23,8 +23,14 @@ var LEVELS: Array = [
 	{"id": 5, "name": "5", "coin_size": "med",   "board_time_sec": 26.0, "gap_sec": 0.9, "duration_sec": 110, "num_coins": 9,  "overlap": "med", "pass_pct": 80},
 	{"id": 6, "name": "6", "coin_size": "small", "board_time_sec": 26.0, "gap_sec": 0.9, "duration_sec": 120, "num_coins": 10, "overlap": "max", "pass_pct": 80},
 	{"id": 7, "name": "7", "coin_size": "small", "board_time_sec": 24.0, "gap_sec": 0.9, "duration_sec": 140, "num_coins": 12, "overlap": "max", "pass_pct": 80},
-	{"id": 8, "name": "8", "coin_size": "small", "board_time_sec": 22.0, "gap_sec": 0.8, "duration_sec": 180, "num_coins": 14, "overlap": "max", "pass_pct": 80},
+	# 8 gets 26 s a board (2026-12-05; was 22): measured, a careful player needs ~26 s on its boards (14 small coins, heavy
+	# overlap) and made only ~4% of them in time.
+	{"id": 8, "name": "8", "coin_size": "small", "board_time_sec": 26.0, "gap_sec": 0.8, "duration_sec": 180, "num_coins": 14, "overlap": "max", "pass_pct": 80},
 ]
+
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"board_time_sec": ["mul", 0.95, 18.0], "num_coins": ["add", 0.5, 18]}
 
 func max_level() -> int:
 	return int(LEVELS[LEVELS.size() - 1]["id"])

@@ -1,6 +1,6 @@
 extends "res://scripts/menu_poster3d.gd"
 
-# TYPIT'S OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A TYPEWRITER ON A
+# NIGHT WIRE'S OPENING POSTER (Typit's until 2026-12-05) (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A TYPEWRITER ON A
 # DESK AT NIGHT. A black enamel machine with chrome-ringed round keys, on a varnished desk under a brass lamp, a mug
 # and a pencil beside it, a few typed sheets. A line is being typed: each key goes down in turn, its letter appears
 # on the paper at the typing point, and the carriage steps along; at the end of a line it slides back and the paper
@@ -8,7 +8,8 @@ extends "res://scripts/menu_poster3d.gd"
 # machine's body are the baked picture (`typit/art/menu_desk.webp`); the keys, the carriage (platen, paper, text)
 # are live. One clock (`t`); nothing pops. Made up, never the board.
 
-const LINES: Array = ["The quick brown fox", "jumps over the lazy", "dog. Fast and true!"]
+# a telegram, typed out on the night shift (Night Wire, 2026-12-05; it was a pangram)
+const LINES: Array = ["ARRIVE TUESDAY STOP", "LATE TRAIN STOP MEET", "ME AT THE STATION"]
 const CPS: float = 9.0                    # characters a second
 const RETURN_S: float = 0.5               # the carriage's return and the line feed
 const HOLD_S: float = 0.0                 # the finished page, before it fades (none: the user, 2026-11-20, "remove the
@@ -19,6 +20,28 @@ const KEY_PITCH: float = 31.0
 const TEXT_SIZE: float = 21.0             # the type's size on the paper
 const LINE_H: float = 27.0
 const PAPER_W: float = 300.0
+const PAPER_H: float = 210.0
+# how far the sheet runs on DOWN behind the roller, below the type point: enough for every line feed of a page (it was
+# 40, so after two feeds the sheet's foot rose above the roller and the third line was struck below the paper)
+const PAPER_BELOW: float = 100.0
+const PAPER_SHADER: String = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float clip_y;
+varying float world_y;
+void vertex() {
+	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
+void fragment() {
+	if (world_y < clip_y) {
+		discard;
+	}
+	ALBEDO = texture(tex, UV).rgb;
+	ROUGHNESS = 0.8;
+	BACKLIGHT = vec3(0.30, 0.26, 0.20);
+}
+"""
 const LAMP_C: Vector3 = Vector3(-320.0, 48.0, -220.0)   # the banker's lamp, on a stack of books at the machine's left
 const TYPE_POINT: Vector3 = Vector3(0.0, 146.0, -61.0)   # where a letter is struck, on the paper over the platen
 
@@ -301,12 +324,17 @@ func _build_live() -> void:
 	# the paper and its lines feed up together; the sheet is tilted back with the platen's curve
 	_feed = Node3D.new()
 	_carriage.add_child(_feed)
-	var paper_m: StandardMaterial3D = mat(Color.WHITE, 0.80, 0.0, _paper_tex(256))
-	paper_m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	paper_m.backlight_enabled = true                  # thin: the lamp shows through a little where it curls
-	paper_m.backlight = Color(0.30, 0.26, 0.20)
+	# THE PAPER, as the standard material had it (warm bond, a little of the lamp through it), but CUT OFF BELOW THE
+	# ROLLER'S CENTER LINE (2026-12-05: the sheet must run on down far enough for every line feed, and hanging below the
+	# roller it read as paper "below the feeder" -- a real sheet wraps round the roller there)
+	var paper_m: ShaderMaterial = ShaderMaterial.new()
+	var sh: Shader = Shader.new()
+	sh.code = PAPER_SHADER
+	paper_m.shader = sh
+	paper_m.set_shader_parameter("tex", _paper_tex(256))
+	paper_m.set_shader_parameter("clip_y", root.to_global(Vector3(0.0, 118.0, -70.0)).y)
 	var tilt: Vector3 = Vector3(-14.0, 0.0, 0.0)
-	put(_sheet_mesh(PAPER_W, 190.0), paper_m, Vector3(0.0, TYPE_POINT.y + 95.0 - 40.0, TYPE_POINT.z - 8.0 - 14.0), tilt, _feed)
+	put(_sheet_mesh(PAPER_W, PAPER_H), paper_m, Vector3(0.0, TYPE_POINT.y + PAPER_H * 0.5 - PAPER_BELOW, TYPE_POINT.z - 8.0 - 14.0), tilt, _feed)
 	var mono: Font = load("res://art/fonts/JetBrainsMono.ttf") if ResourceLoader.exists("res://art/fonts/JetBrainsMono.ttf") else MainGlobals.get_text_font()
 	_cw = mono.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x * TEXT_SIZE / 128.0
 	for li in LINES.size():
@@ -395,5 +423,10 @@ func _animate(_delta: float) -> void:
 			(kk2[0] as Node3D).position.y = float(kk2[1]) - 6.0 * press
 
 func _paint_top(_full: Vector2, _bottom: float) -> void:
-	title("Typit", "How fast and accurate can you type?", Color(1.0, 0.88, 0.60), Color(0.10, 0.06, 0.04),
+	title("Night Wire", "Type the telegrams before the last train leaves", Color(1.0, 0.88, 0.60), Color(0.10, 0.06, 0.04),
 		Color(1.0, 0.8, 0.5, 0.22))
+
+# THE LIFT, on a phone: half of what the extra menu row asks (2026-12-05) -- the typing line clear of the Level row, the
+# page short of the pitch line under the title. A desktop's scene stays put.
+func set_scene_lift(lift: float) -> void:
+	scene_lift = lift * 0.5 if mobile else 0.0       # a desktop's page already reaches up to the pitch

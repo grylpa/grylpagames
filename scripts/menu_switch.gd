@@ -2,20 +2,25 @@ extends Control
 class_name MenuSwitch
 
 # AN ON/OFF SWITCH for a main-menu row (main_menu.gd add_switch_entry), drawn in the menu's own
-# colors: a pill track that is a light slate when off and the menu's gold when on, with a knob
+# colors: a pill track, dark when off and the menu's gold when on, with a shaded ball for a knob
 # that slides across. A yes/no setting used to be a dropdown with "Off"/"On" in it, or a two-step
 # slider -- neither of which reads as a switch.
 
 signal toggled(is_on: bool)
 
 const SLIDE_TIME: float = 0.14
-# OFF reads on a phone too (the user, 2026-11-17: the menu's contrast was too low): the track a lighter
-# slate than the panel with a clear edge, the knob near white -- it was a near-black track and a grey knob
-const TRACK_OFF: Color = Color(0.30, 0.31, 0.36)
-const TRACK_EDGE: Color = Color(1.0, 1.0, 1.0, 0.40)
-const KNOB_OFF: Color = Color(0.97, 0.97, 0.99)
+# THE STATS SCREEN'S "by date" SWITCH, live (2026-12-04, the user: "much nicer than the switches in the main menu"):
+# a grooved track with a rim and a shaded BALL for a knob -- ON a gold track with a deep navy ball, OFF a dark track
+# with a dimmed gold ball. OFF must still read on a phone over a poster (2026-11-17: the menu's contrast was too
+# low), so its rim is brighter than the stats screen's.
+const TRACK_OFF: Color = Color(0.11, 0.12, 0.17, 0.95)
 const TRACK_ON: Color = Color(0.976, 0.792, 0.353)   # main_menu.gd ACCENT
-const KNOB_ON: Color = Color(0.153, 0.118, 0.043)    # main_menu.gd INK
+const RIM_OFF: Color = Color(1.0, 1.0, 1.0, 0.42)
+const RIM_ON: Color = Color(0.70, 0.55, 0.22)
+const BALL_OFF: Color = Color(0.70, 0.56, 0.24)
+const BALL_OFF_LIT: Color = Color(1.0, 0.88, 0.55)
+const BALL_ON: Color = Color(0.09, 0.12, 0.21)
+const BALL_ON_LIT: Color = Color(0.34, 0.42, 0.64)
 
 var on: bool = false
 var _k: float = 0.0          # 0 = off .. 1 = on, animated
@@ -55,15 +60,38 @@ func _draw() -> void:
 	var r: float = h * 0.5
 	var w: float = size.x
 	var track: Color = TRACK_OFF.lerp(TRACK_ON, _k)
-	draw_circle(Vector2(r, r), r, track)
-	draw_circle(Vector2(w - r, r), r, track)
-	draw_rect(Rect2(r, 0.0, w - 2.0 * r, h), track)
-	# a hairline round the track, so the dark "off" pill still has an edge on the dark card
-	draw_arc(Vector2(r, r), r - 1.0, PI * 0.5, PI * 1.5, 24, TRACK_EDGE.lerp(Color(0, 0, 0, 0), _k), 2.0, true)
-	draw_arc(Vector2(w - r, r), r - 1.0, -PI * 0.5, PI * 0.5, 24, TRACK_EDGE.lerp(Color(0, 0, 0, 0), _k), 2.0, true)
-	draw_line(Vector2(r, 1.0), Vector2(w - r, 1.0), TRACK_EDGE.lerp(Color(0, 0, 0, 0), _k), 2.0)
-	draw_line(Vector2(r, h - 1.0), Vector2(w - r, h - 1.0), TRACK_EDGE.lerp(Color(0, 0, 0, 0), _k), 2.0)
-	var kr: float = r - 5.0
-	var kx: float = lerpf(r, w - r, _k)
-	draw_circle(Vector2(kx, r + 2.0), kr, Color(0, 0, 0, 0.25))      # its shadow
-	draw_circle(Vector2(kx, r), kr, KNOB_OFF.lerp(KNOB_ON, _k))
+	_capsule(Rect2(0, 0, w, h), track)
+	# the groove: the track's lower part a touch lighter, so its top edge sits in shade
+	_capsule(Rect2(2.0, 3.5, w - 4.0, h - 5.0), track.lightened(0.07))
+	_capsule(Rect2(2.0, 5.0, w - 4.0, h - 7.0), track)
+	# the rim
+	var rim: Color = RIM_OFF.lerp(RIM_ON, _k)
+	var rb: StyleBoxFlat = StyleBoxFlat.new()
+	rb.draw_center = false
+	rb.border_color = rim
+	rb.set_border_width_all(2)
+	rb.set_corner_radius_all(int(r))
+	rb.anti_aliasing = true
+	draw_style_box(rb, Rect2(0, 0, w, h))
+	# the ball: a soft shadow on the track, then shaded from its dark edge to the lit upper left, a rim and a glint
+	var kr: float = r - 4.5
+	var kc: Vector2 = Vector2(lerpf(r, w - r, _k), r)
+	for k: int in 3:
+		draw_circle(kc + Vector2(0, 2.0), kr + 2.0 - float(k), Color(0, 0, 0, 0.12), true, -1.0, true)
+	var ball: Color = BALL_OFF.lerp(BALL_ON, _k)
+	var lit: Color = BALL_OFF_LIT.lerp(BALL_ON_LIT, _k)
+	var steps: int = 10
+	for k: int in steps:
+		var f: float = float(k) / float(steps)
+		draw_circle(kc + Vector2(-0.22, -0.28) * kr * f, kr * (1.0 - f * 0.72), ball.lerp(lit, f * f), true, -1.0, true)
+	draw_arc(kc, kr - 0.6, 0.0, TAU, 40, ball.darkened(0.35), 1.2, true)
+	var gl: Vector2 = kc + Vector2(-0.34, -0.40) * kr
+	for k: int in 4:
+		draw_circle(gl, kr * (0.30 - float(k) * 0.06), Color(1, 1, 1, 0.10 + float(k) * 0.08), true, -1.0, true)
+
+func _capsule(rc: Rect2, col: Color) -> void:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(int(rc.size.y * 0.5 + 0.5))
+	sb.anti_aliasing = true
+	draw_style_box(sb, rc)

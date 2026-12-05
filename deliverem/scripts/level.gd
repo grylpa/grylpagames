@@ -324,12 +324,26 @@ func create_board() -> void:
 	game.create_fill_screen_camera(self)
 	start_dispatch = true
 		
+# AN ORDER ERROR (2026-12-03): the truck came to a stop it carries a packet for, but not the one due
+# next. Nothing comes off -- the game's one rule -- and nothing used to be recorded either. Counted
+# once per truck and stop (it stands beside the dock for a tick or two).
+func _note_stop_visit(agent, stop_id: int) -> void:
+	if not agent.body_ids.has(stop_id) or int(agent.body_ids[0]) == stop_id:
+		return
+	var key: String = "%d:%d" % [int(agent.get_instance_id()), stop_id]
+	if _order_errors_seen.has(key):
+		return
+	_order_errors_seen[key] = true
+	game.record_count("order_errors")
+	game.record_trial({"kind": "out_of_order", "due": int(agent.body_ids[0]), "at": stop_id,
+		"place": agent.body_ids.find(stop_id)})
+
+var _order_errors_seen: Dictionary = {}
+
 func _record_answer_time():
 	var t = MainGlobals.timems() - _round_start_ms
 	if t > 0 and t < 60000:
 		times_to_answer.append(t)
-		while times_to_answer.size() > 20:
-			times_to_answer.remove_at(0)
 
 func mean_time_to_answer_ms() -> int:
 	if times_to_answer.is_empty(): return 9999
@@ -399,6 +413,7 @@ func on_clicked_door(pos: Vector2i):
 			break
 	if any_changed:
 		game.play_sound("door")
+		game.record_count("door_actions")
 		game.tutorial_notify("door_turned")
 
 func can_go_to(p):
@@ -441,11 +456,13 @@ func tick():
 		var adj_tar_id = get_adjacent_target_id(p)
 		var _removed_body_part = false
 		if adj_tar_id >= 0:
+			_note_stop_visit(agent, adj_tar_id)
 			_removed_body_part = agent.remove_body_if_first(adj_tar_id, game.board_to_px(_target_pos_of(adj_tar_id)), game.board_to_px(p))
 			if _removed_body_part:
 				game.play_sound("delivery")
 				game.delivered_one()
 				game.tutorial_notify("packet_delivered")
+				game.record_count("deliveries")
 				if agent.body_ids.is_empty():
 					_record_answer_time()
 		if game.in_board(p):
@@ -568,7 +585,7 @@ func _on_game_popup_closed() -> void:
 func increase_difficulty(increase=true):
 	if increase:
 		level += 1
-	var cfg: Dictionary = DeliveremLevelConfig.get_level(level)
+	var cfg: Dictionary = game.endless_cfg(DeliveremLevelConfig.get_level(level), DeliveremLevelConfig.LEVELS, DeliveremLevelConfig.ENDLESS)
 	var s: int = int(cfg["board_size"])
 	game.max_board_size = Vector2i(s,s)
 	num_more_packets = int(cfg["num_more_packets"])

@@ -647,7 +647,6 @@ func level_is_done(didwin: bool):
 	if didwin:
 		MainGlobals.global_level_is_done(true)
 		game.need_to_increase_level = true
-		num_of_taxis += 1
 		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 		game.show_level_done_popup(self, "","", level)
@@ -658,38 +657,16 @@ func level_is_done(didwin: bool):
 func increase_difficulty(increase=true):
 	if game == null:
 		return
-	if increase and level < 9:
+	if increase and level < TaxiLevelConfig.LEVELS.size():
 		level += 1
-	var s = 29 + level * 2
-	game.max_board_size = Vector2i(s,s)
-	if level == 1:
-		time_between_dispatches_ms = 5000
-		game.forced_board_size = Vector2i(21,21)
-		num_of_taxis = 4
-	elif level == 2:
-		time_between_dispatches_ms = 2500
-		game.forced_board_size = Vector2i(23,23)
-	elif level == 3:
-		time_between_dispatches_ms = 3500
-		game.forced_board_size = Vector2i(25,25)
-	elif level == 4:
-		time_between_dispatches_ms = 2500
-		game.forced_board_size = Vector2i(27,27)
-	elif level == 5:
-		time_between_dispatches_ms = 3000
-		game.forced_board_size = Vector2i(29,29)
-	elif level == 6:
-		time_between_dispatches_ms = 3000
-		game.forced_board_size = Vector2i(31,31)
-	elif level == 7:
-		time_between_dispatches_ms = 3000
-		game.forced_board_size = Vector2i(31,31)
-	elif level == 8:
-		time_between_dispatches_ms = 2000
-		game.forced_board_size = Vector2i(31,31)
-	elif level >= 9:
-		time_between_dispatches_ms = 2000
-		game.forced_board_size = Vector2i(31,31)
+	# every value from the table (level_config.gd)
+	var cfg: Dictionary = game.endless_cfg(TaxiLevelConfig.get_level(level), TaxiLevelConfig.LEVELS, TaxiLevelConfig.ENDLESS)
+	var ms: int = int(cfg["max_board"])
+	var bs: int = int(cfg["board_size"])
+	game.max_board_size = Vector2i(ms, ms)
+	game.forced_board_size = Vector2i(bs, bs)
+	time_between_dispatches_ms = int(cfg["dispatch_ms"])
+	num_of_taxis = int(cfg["num_taxis"])
 	if MainGlobals.is_mobile():
 		var bsh = 10
 		var bsv = 6
@@ -845,9 +822,8 @@ func tutorial_gas_station():
 			return t
 	return null
 
-# increase_difficulty() only resets num_of_taxis on level 1, so a tutorial that leaves it at 1
-# hands the player a one-taxi city on their next real game. Stashed here and put back by
-# tutorial_restore(), which main.gd calls on both exit paths.
+# The tutorial plays with ONE taxi; the player's fleet is stashed here and put back by tutorial_restore(), which
+# main.gd calls on both exit paths (increase_difficulty() also sets it from the table on the next board).
 var _tutorial_saved_num_taxis: int = -1
 
 func tutorial_restore() -> void:
@@ -985,6 +961,7 @@ func finish_pick_up(taxi, agent):
 	taxi.dropoff_pos = agent.dropoff_pos
 	agent.set_rot(taxi.direction)
 	score_picked_passenger()
+	game.record_list("pickup_wait_ms", int(game.game_time - float(agent.time_created_ms)))
 	game.tutorial_notify("picked_up")           # no-op outside tutorial mode
 	agent.being_carried = true
 	taxi.passangers.append(agent)
@@ -1077,6 +1054,11 @@ func on_agent_pressed(agent):
 
 func move_taxi_to_agent(taxi, agent):
 	game.record_count("jobs_assigned")
+	# How long the passenger stood before a taxi was sent for them: the planning reading (2026-12-03).
+	# Only the first assignment counts; a re-send after a cancel is the same passenger's wait.
+	if not agent.has_meta("assigned_once"):
+		agent.set_meta("assigned_once", true)
+		game.record_list("assign_wait_ms", int(game.game_time - float(agent.time_created_ms)))
 	agent.assign_taxi(taxi)
 	taxi.assign_customer(agent)
 	var trans_id = agent.transaction_id
@@ -1184,6 +1166,7 @@ func _on_agent_timeout(_agent):
 		if t.transaction_id == _agent.transaction_id:
 			t.reset_sender_receiver()
 	game.play_sound("customer_gaveup")
+	game.record_count("passengers_lost")
 	score_passenger_gave_up()
 
 func _is_cell_empty(_board_pos):

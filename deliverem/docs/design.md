@@ -175,6 +175,14 @@ explicit table makes obvious: it set `num_more_agents` at levels 1, 6, 7, 8 and 
 at 2-5, so the value CARRIED whatever it happened to be — which depended on what the player had
 played before, not on the level. Every level now states its own.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`num_more_packets` +1 every 2 steps (to 6), `board_size` +1 a step (to 21). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." Level 5 is now one packet more than level 4 (the two were identical until 2026-12-05).
+
 ## Rounds and levels
 
 **A round is one board. A level is `rounds_per_level` of them** (`rounds` in `DeliveremLevelConfig`, 5 for every
@@ -289,6 +297,12 @@ Session records are the v6 named-dictionary format (see `scripts/generic_game_ut
 and `scripts/session_stats.gd`). Metrics reset centrally in `reset(from_scratch)`.
 
 Response times are handed to the shared session record as a whole distribution, not just a mean: `game.record_times()` in `main.gd::get_game_score()` stores spread, median, within-session slope and lapse count beside the mean. The spread is the point — it moves before the mean does.
+
+**Answer times are per level** (2026-12-03): `times_to_answer` was a rolling window of the last 20 that was
+never cleared, so a level's saved times were partly earlier levels' and even earlier plays'. `main.gd`
+clears it when each level's record is saved and when a new play starts, and the cap is gone.
+
+**Order errors (2026-12-03).** A truck beside a stop it carries a packet for, but not the one due next, is an order error: nothing comes off (the game's one rule) and `_note_stop_visit` counts `order_errors` once per truck and stop, with a trial `{kind, due, at, place}` (`place`: how far down the truck's list that stop was). `deliveries` counts packets delivered and `door_actions` door turns; the record derives `order_errors_per_delivery` (the Progress tab's own reading) and `doors_per_delivery`.
 
 ## The chooser tile
 

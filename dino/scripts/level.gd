@@ -396,7 +396,7 @@ func stop_level() -> void:
 		_bar_fill.visible = false
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = DinoLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(DinoLevelConfig.get_level(id), DinoLevelConfig.LEVELS, DinoLevelConfig.ENDLESS)
 	card_size_key = str(def.get("card_size", "med"))
 	card_time_ms = float(def.get("card_time_sec", 5.0)) * 1000.0
 	_pace_base_ms = card_time_ms

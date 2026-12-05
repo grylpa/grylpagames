@@ -87,6 +87,12 @@ var level: int = 1
 var _flash_ms: float = 500.0              # the current display time (adapts)
 var _flash_start_ms: float = 500.0        # this level's starting display time
 var _streak: int = 0
+# The staircase's turning points this level: the display time each time it turned from shortening to
+# lengthening or back. Their geometric mean is the player's THRESHOLD -- the flash they get about 80%
+# right at -- which is this game's real measurement: the staircase holds accuracy near 80% on purpose,
+# so the percentage says little and the time it settles at says it all.
+var _reversals: Array = []
+var _last_step: int = 0                   # -1 shortened, +1 lengthened, 0 not yet moved
 var _clutter: int = 0
 var _rotate: bool = false                 # corner umbrellas may be turned unlike the courier's
 var _model_spin: float = 0.0
@@ -221,7 +227,7 @@ func new_game(from_scratch: bool = true) -> void:
 		# coach is the first thing the player would have to dismiss.
 		_on_game_popup_closed()
 		return
-	var lvl: Dictionary = DidiLevelConfig.get_level(level)
+	var lvl: Dictionary = game.endless_cfg(DidiLevelConfig.get_level(level), DidiLevelConfig.LEVELS, DidiLevelConfig.ENDLESS)
 	game.show_game_popup(self, "Level %d" % level,
 		"Umbrellas per corner: %d\nPassers-by: %d\nTime to answer: %.1f s\nRounds: %d" % [
 			lvl["num_options"], lvl.get("clutter", 0),
@@ -235,10 +241,12 @@ func _load_cfg(increase: bool = false) -> void:
 	game.max_board_size = Vector2i(s, s)
 	game.forced_board_size = Vector2i(s, s)
 	game.init_sizes()
-	var lvl: Dictionary = DidiLevelConfig.get_level(level)
+	var lvl: Dictionary = game.endless_cfg(DidiLevelConfig.get_level(level), DidiLevelConfig.LEVELS, DidiLevelConfig.ENDLESS)
 	_flash_start_ms = float(lvl["flash_ms"])
 	_flash_ms = _flash_start_ms
 	_streak = 0
+	_reversals.clear()
+	_last_step = 0
 	_clutter = int(lvl.get("clutter", 0))
 	_rotate = bool(lvl.get("rotate", false))
 	_num_same = lvl["num_same"]
@@ -456,10 +464,33 @@ func _adapt(right: bool) -> void:
 		_streak += 1
 		if _streak >= STREAK_TO_STEP:
 			_streak = 0
+			_note_step(-1)
 			_flash_ms = maxf(MIN_FLASH_MS, _flash_ms * STEP_DOWN)
 	else:
 		_streak = 0
+		_note_step(1)
 		_flash_ms = minf(_flash_start_ms * FLASH_CEILING, _flash_ms * STEP_UP)
+
+func _note_step(dir: int) -> void:
+	if _last_step != 0 and dir != _last_step:
+		_reversals.append(_flash_ms)
+	_last_step = dir
+
+# The flash this player gets about 80% right at, this level: the geometric mean of the last six
+# turning points, leaving out the first two (the staircase walking down from the level's start).
+# 0 when it has not turned at least three times -- too few to call a threshold.
+func flash_threshold_ms() -> int:
+	var usable: Array = _reversals.slice(2) if _reversals.size() > 2 else []
+	if usable.size() < 1 or _reversals.size() < 3:
+		return 0
+	var tail: Array = usable.slice(maxi(0, usable.size() - 6))
+	var log_sum: float = 0.0
+	for v in tail:
+		log_sum += log(float(v))
+	return roundi(exp(log_sum / float(tail.size())))
+
+func flash_now_ms() -> int:
+	return roundi(_flash_ms)
 
 # The answer is in: the tapped umbrella ringed green or red, and after a miss the right one ringed
 # gold and the lookout shown again where they stood, so the player sees what they lost. The umbrellas

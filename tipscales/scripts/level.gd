@@ -208,7 +208,7 @@ func new_game(from_scratch: bool = true) -> void:
 	game.need_to_increase_level = false
 	game.corrects = 0
 	game.mistakes = 0
-	_cfg = TipscalesLevelConfig.TUTORIAL if game.tutorial_mode else TipscalesLevelConfig.get_level(current_level_id)
+	_cfg = TipscalesLevelConfig.TUTORIAL if game.tutorial_mode else game.endless_cfg(TipscalesLevelConfig.get_level(current_level_id), TipscalesLevelConfig.LEVELS, TipscalesLevelConfig.ENDLESS)
 	# short in the HUD strip ("7 • Weighmaster": its box is 200 wide and "Level 7: Weighmaster" ran off
 	# its left edge); the briefing card has the full title
 	game.level_label_changed("Tutorial" if game.tutorial_mode else "%d • %s" % [current_level_id, str(_cfg.get("name", ""))])
@@ -360,7 +360,7 @@ func _level_done() -> void:
 		clean_done, puzzles_done, TipscalesLevelConfig.CLEAN_MISTAKES,
 		"" if TipscalesLevelConfig.CLEAN_MISTAKES == 1 else "s",
 		("Level passed. On to level %d." % (current_level_id + 1)) if passed and current_level_id < TipscalesLevelConfig.max_level()
-			else ("The last level: well weighed." if passed else "Solve at least %d%% of the puzzles cleanly to move on." % need)]
+			else ("Level passed. This is the top level: the next one is a step harder." if passed else "Solve at least %d%% of the puzzles cleanly to move on." % need)]
 	game.show_level_done_popup(self, "", "", current_level_id, extra, passed)
 
 func _on_level_done_popup_closed() -> void:

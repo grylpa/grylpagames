@@ -439,7 +439,7 @@ func increase_difficulty(increase=true):
 	if increase:
 		level += 1
 	level = clamp(level, 1, max_difficulty)
-	var cfg: Dictionary = FriendsLevelConfig.get_level(level)
+	var cfg: Dictionary = game.endless_cfg(FriendsLevelConfig.get_level(level), FriendsLevelConfig.LEVELS, FriendsLevelConfig.ENDLESS)
 	num_friends = (cfg["num_friends"] as Array).duplicate()
 	num_corrects_for_next_level = int(cfg["rounds"])
 	dtime_to_show_all_friends_ms = int(cfg["study_ms"])

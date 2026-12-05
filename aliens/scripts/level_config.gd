@@ -29,6 +29,8 @@ extends Node
 #   name               display name (level label / scores)
 #   level_time_sec     how long the level lasts; it completes when this elapses
 #   pass_pct           accuracy (%) needed to move on; below it the SAME level is played again
+#   gate_pass_pct      optional: the accuracy each gate must reach (default pass_pct) -- 70 at levels 9-10,
+#                      where 85% at EVERY gate failed a player right 90% of the time about half the time
 #   rules              pool of MODALITY names (see above); [] = any modality
 #   num_areas          number of target areas, 2 to 4 -- NEVER 1 (2026-11-15: one gate leaves
 #                      nothing to switch between). 2 go in OPPOSING corners; 3 and 4 fill the
@@ -167,7 +169,7 @@ const LEVELS: Array = [
 	 "colors": [0, 1, 3], "park_patience_sec": 15.0,
 	 "gate_change_sec": 32.0,
 	 "priority_every_sec": 18.0, "priority_window_sec": 7.5,
-	 "compound_chance": 1.0, "compound_ops": ["and", "or"], "pass_pct": 85},
+	 "compound_chance": 1.0, "compound_ops": ["and", "or"], "pass_pct": 80, "gate_pass_pct": 70},
 
 	# 10 — everything at once: all four operators, deny on whichever gates stay simple, 3 gates.
 	{"id": 10, "name": "10", "level_time_sec": 180, "rules": [],
@@ -175,8 +177,12 @@ const LEVELS: Array = [
 	 "colors": [0, 1, 2, 3], "park_patience_sec": 13.0,
 	 "gate_change_sec": 26.0, "deny_chance": 0.5,
 	 "priority_every_sec": 14.0, "priority_window_sec": 6.5,
-	 "compound_chance": 0.6, "pass_pct": 85},
+	 "compound_chance": 0.6, "pass_pct": 80, "gate_pass_pct": 70},
 ]
+
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"alien_speed": ["mul", 1.05, 0.32], "num_free_aliens": ["add", 1, 18], "park_patience_sec": ["mul", 0.94, 8.0], "priority_window_sec": ["mul", 0.94, 4.0], "gate_change_sec": ["mul", 0.94, 16.0]}
 
 # LEVEL_PROGRESSION_ORDER: the level play order; may repeat ids. When the list runs out it
 #   cycles back to the start. End the list with -1 instead to REPEAT THE LAST LEVEL forever

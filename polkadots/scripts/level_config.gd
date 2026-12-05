@@ -34,6 +34,10 @@ const LEVELS: Array = [
 	{"level": 8, "num_options": 5, "dot_density": 0.5, "dot_radius":  8.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 2.5, "letter_size": 80, "pass_pct": 75},
 ]
 
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"timeout_sec": ["mul", 0.94, 1.2], "option_display_sec": ["mul", 0.94, 1.5]}
+
 const default_bk_color: Color = Color(0.99, 0.79, 0.3, 1.0)
 const default_letters_color: Color = Color.BLACK
 const default_dots_color: Color = Color.BLACK

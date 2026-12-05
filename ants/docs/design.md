@@ -1116,6 +1116,14 @@ stay flat. And the `level` column in `score_columns`, which in every other game 
 difficulty **reached**, here recorded a preference — so any chart reading it was comparing settings,
 not performance.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`ants_per_colony` +2 a step (to 32), `spray_presses` -1 every 2 steps (to 5). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." The briefing reads the wrapped config too.
+
 ## What it measures
 
 **The problem this game had.** A level is one continuous run — no rounds, no prompts, nothing that

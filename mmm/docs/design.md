@@ -312,6 +312,14 @@ that:
 Where neither the floor nor the object marks a found room any more, tapping it again is simply a wrong
 room. The tutorial gets level 1's help.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`bombs` +1 a step (to 8), `agent_speed` x1.05 a step (to 2.6). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." Rooms (12) and the monsters' speed (2) reach their caps by level 10, so level 12 states the two things that can still rise -- `bombs` (monsters added, 3) and `agent_speed` (2.0) -- and `_apply_level` reads them from the wrapped config.
+
 ## Passing a level
 
 A level is `rounds_per_level` rounds (`rounds` in `MmmLevelConfig`, read by `_apply_level()`), and
@@ -557,6 +565,12 @@ Session records are the v6 named-dictionary format (see `scripts/generic_game_ut
 and `scripts/session_stats.gd`). Metrics reset centrally in `reset(from_scratch)`.
 
 Response times are handed to the shared session record as a whole distribution, not just a mean: `game.record_times()` in `main.gd::get_game_score()` stores spread, median, within-session slope and lapse count beside the mean. The spread is the point — it moves before the mean does.
+
+**Answer times are per level** (2026-12-03): `times_to_answer` was a rolling window of the last 20 that was
+never cleared, so a level's saved times were partly earlier levels' and even earlier plays'. `main.gd`
+clears it when each level's record is saved and when a new play starts, and the cap is gone.
+
+**Wrong rooms (2026-12-03).** A tap on the wrong room counts `wrong_rooms`; every question, answered or timed out, files a trial `{found, wrong_taps, ms}` and counts `questions`; the record derives `wrong_rooms_per_q`, how good the map in the head is -- the Progress tab's own reading.
 
 ## The chooser tile
 

@@ -1572,8 +1572,6 @@ func _record_response_ms(ms: int) -> void:
 	if ms <= 0:
 		return
 	times_to_answer.append(float(ms))
-	while times_to_answer.size() > 20:
-		times_to_answer.remove_at(0)
 
 func get_num_sheep_left():
 	var n = 0
@@ -1658,7 +1656,7 @@ func _progress_line(passed: bool, need: int, is_last: bool) -> String:
 	if not passed:
 		return "You need to keep at least %d%% of the flock to pass to the next level." % need
 	if is_last:
-		return "Level passed. This is the last level, so you'll play it again."
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (level + 1)
 
 func _advance_if_needed() -> void:
@@ -1773,7 +1771,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _load_cfg() -> void:
 	var n_levels: int = WolvesLevelConfig.LEVELS.size()
 	var clamped_level: int = min(level, n_levels)
-	_cfg = WolvesLevelConfig.LEVELS[clamped_level - 1]
+	_cfg = game.endless_cfg(WolvesLevelConfig.LEVELS[clamped_level - 1], WolvesLevelConfig.LEVELS, WolvesLevelConfig.ENDLESS)
 	_dist_to_scare = _cfg.get("dist_to_scare", 3)
 	var _level_time = _cfg.get("level_time", 300)
 	game.set_reset_time_left(_level_time)

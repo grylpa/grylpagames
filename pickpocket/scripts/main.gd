@@ -170,6 +170,11 @@ func _on_level_show_main_menu() -> void:
 func get_game_score(_didwin, _wasaborted):
 	# Keep the WHOLE distribution, not just its mean: spread and drift are what move first.
 	game.record_times($Level.times_to_answer, "rt")
+	# The ball and the street as two percentages (from the counts the level keeps per level).
+	var n: int = int($Level.total_rounds)
+	if n > 0:
+		game.record_metric("cup_pct", roundi(100.0 * float($Level.cup_corrects) / float(n)))
+		game.record_metric("street_pct", roundi(100.0 * float($Level.person_corrects) / float(n)))
 	return [_didwin, _wasaborted, $Level.current_level_id,
 		$Level.mean_response_time_ms(), $Level.pct_correct()]
 

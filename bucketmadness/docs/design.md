@@ -81,7 +81,7 @@ After `rounds_before_hide` rounds, both rule labels fade to alpha=0.
 
 ## Levels
 
-5 levels, cycling via `LEVEL_PROGRESSION_ORDER = [1,2,3,4,5,3,4,5]`:
+7 levels, played in the order `LEVEL_PROGRESSION_ORDER = [1, 2, 3, 4, 5, 3, 4, 5, 6, -1]` (the `-1` holds on the last one reached):
 
 Each level defines a **`rules` pool**, not a fixed left/right pair. On every level load, `_pick_pair_from_pool()` shuffles the pool and takes the first two **distinct, non-confusable** keys, so which rules appear — and which bucket each one lands on — varies from play to play. `_are_confusable()` (via `_CONFUSABLE_WITH`) keeps overlapping rules apart (see below).
 
@@ -91,17 +91,31 @@ An **empty** `rules` list means "use every rule". Overlapping rules may safely s
 
 **Rule overlap (`_CONFUSABLE_WITH`).** Two rules may only be shown together if **no single object can satisfy both**, otherwise an item legitimately belongs to both sides and the "correct" answer is arbitrary. Overlapping sets: `digit`/`even_odd`/`prime` ("4" is a digit and even; "3" is a digit, prime and odd), `vowel`/`lines` (A, E, I are vowels and straight-line letters), and `square`/`filled`/`color_shape` (a ■ is a square and filled; colored shapes are all filled glyphs). `hollow` is deliberately unconstrained — hollow glyphs are disjoint from square, filled and color_shape. `_pick_pair_from_pool` searches **all** pairs in the shuffled pool for a legal combination, so a pool may safely list overlapping rules as long as some legal pair exists.
 
-| ID | Name   | Rules pool | Hide after | Rounds | Fall duration |
-|----|--------|-----------|-----------|--------|--------------|
-| 1 | Green | digit, square | 6 | 10 | 2.5s |
-| 2 | Blue | even_odd, vowel, hollow | 5 | 12 | 2.2s |
-| 3 | Red | hollow, even_odd, vowel, square | 4 | 12 | 2.0s |
-| 4 | Cyan | prime, filled, vowel, lines, color_shape | 3 | 15 | 1.8s |
-| 5 | Orange | lines, hollow, prime, color_shape, stroop, vowel | 2 | 15 | 1.5s |
+| ID | Rules pool | Hide after | Rounds | Roll time | Preview | Pass |
+|----|-----------|-----------|--------|-----------|---------|------|
+| 1 | digit, square | 11 | 10 | 5.5 s | 4 s | 60% |
+| 2 | color_shape, digit | 6 | 10 | 3.5 s | 4 s | 65% |
+| 3 | even_odd, vowel, hollow | 5 | 12 | 3.0 s | 4 s | 70% |
+| 4 | hollow, even_odd, vowel, square | 4 | 12 | 3.5 s | 3 s | 70% |
+| 5 | prime, filled, vowel, lines, color_shape | 3 | 15 | 2.8 s | 3 s | 75% |
+| 6 | lines, hollow, prime, color_shape, stroop, vowel | 2 | 15 | 2.5 s | 2 s | 75% |
+| 7 | every rule | 2 | 15 | 2.0 s | 2 s | 80% |
+
+**Level 7's roll is 2.0 s** (2026-12-05; it was 1.5). Measured with a person's timings -- read the ball, recall the hidden
+rules, pick a pocket, swipe; answer times spread 30% around their mean: at 1.5 s a player answering in ~1.3 s passed 28%
+of the time and a careful one (~1.5 s) 3%; at 2.0 s, 93% and 71%. A fast one (~0.9 s) passes either way.
 
 **Repeating the last level.** `LEVEL_PROGRESSION_ORDER` normally cycles back to its first entry once exhausted. Ending it with `-1` (`REPEAT_LAST`) instead makes the run **hold on the last level forever** — e.g. `[1, 2, 3, 4, 5, -1]` plays 1..5 then stays on 5. With the sentinel present `reset_queue_from` does **not** wrap the tail around, so picking a mid-list starting level still ends on the final level rather than making an earlier one repeat. `-1` is only a sentinel and is never handed out as a level id. Since the rules are re-picked on every level load (and the previous pair is avoided), a repeated level still plays different rules each time.
 
-If accuracy < 70%, level is replayed.
+Below the level's pass mark the level is played again.
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`fall_duration` x0.95 a step (to 1.4). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
 
 ## Modalities
 

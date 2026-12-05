@@ -185,16 +185,28 @@ Defined in `level_config.gd` as `class_name WolvesLevelConfig`.
 
 | Level | Room | Compound fence (ms) | Farm fence (ms) | Sheep speed | Pct sheep | Wolves interval | Dist to scare |
 |-------|------|---------------------|-----------------|-------------|-----------|-----------------|---------------|
-| 1 | 9×9 | 4000 | 8000 | 0.3× | 30% | 20 | 3 |
-| 2 | 11×11 | 2000 | 8000 | 0.3× | 30% | 10000 | 3 |
-| 3 | 11×11 | 2000 | 7000 | 0.4× | 40% | 4000 | 3 |
-| 4 | 11×11 | 1500 | 5000 | 0.5× | 50% | 3000 | 2 |
-| 5 | 11×11 | 1000 | 1000 | 0.5× | 80% | 1000 | 2 |
+| 1 | 7×7 | 5000 | 8000 | 0.2× | 30% | 5000 | 3 |
+| 2 | 9×9 | 4200 | 7500 | 0.3× | 35% | 4500 | 3 |
+| 3 | 9×9 | 3500 | 6500 | 0.35× | 40% | 4000 | 3 |
+| 4 | 9×9 | 2800 | 5500 | 0.42× | 45% | 3500 | 2 |
+| 5 | 9×9 | 2200 | 4500 | 0.5× | 50% | 3000 | 2 |
+
+Max wolves 3, 4, 5, 6, 7; time 120, 150, 180, 180, 180 s; pass 50, 55, 60, 65, 70%. **Levels 2-5 were retuned into an
+even climb on 2026-12-05**: level 2 had wolves half as often as level 1 and ran 300 s, levels 3-5 stated no time (and
+fell back to 300 s), and level 5 set every interval to 1 s with 80% of the field in sheep and 9 wolves -- a cliff.
 
 `dogs` (1-3, default 1) sets how many dogs a level has; every level has two.
 
 `pct_sheep` x room area = number of sheep placed. Color per level is set in `_cfg["color"]`.
 `pass_pct` is the share of the flock that must survive: 50, 60, 65, 70, 75 for levels 1-5.
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`wolves_interval` x0.93 a step (to 1800), `max_wolves` +1 a step (to 10), `compund_fence_interval` x0.93 a step (to 1300), `farm_fence_interval` x0.93 a step (to 2800), `sheep_speed` x1.04 a step (to 0.65). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
 
 ## Passing a level
 
@@ -220,7 +232,7 @@ there reads an empty flock. (It did: the probe measured 0 sheep.)
 Losing the whole flock (`check_if_no_sheep_left`) is the same failure arriving early: it clears
 `need_to_increase_level` and rolls the score back, then shows the "Oh no!" panel it always did.
 
-The last level (5) is judged the same way but never promotes.
+The last level (5) is judged the same way; it never promotes, but each pass makes the next one a step harder (see "The top level is endless").
 
 ## "complete!" only when it was
 
@@ -430,6 +442,10 @@ worse than no Speed row at all.
 getting out to the player reaching it. That is what a vigilance game is about — long quiet
 stretches, then how fast you respond — and `times_to_answer` exists to hold it. The
 `record_times` call is left in place for when it is filled.
+
+**Answer times are per level** (2026-12-03): `times_to_answer` was a rolling window of the last 20 that was
+never cleared, so a level's saved times were partly earlier levels' and even earlier plays'. `main.gd`
+clears it when each level's record is saved and when a new play starts, and the cap is gone.
 
 ## The chooser tile
 

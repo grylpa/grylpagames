@@ -227,6 +227,10 @@ func briefing_text() -> String:
 	lines.append("Rounds: %d" % max_rounds)
 	lines.append("Pieces: %d x %d" % [cols, rows])
 	lines.append("Picture: " + picture_kind.capitalize())
+	# a quilt level has FEWER pieces than the one before it (levels 5 and 8), which read as a step back: say why it is
+	# not (2026-12-05)
+	if picture_kind == "quilt":
+		lines.append("Note: fewer pieces, but they look alike")
 	lines.append("Each round: %d s" % int(round_ms / 1000.0))
 	lines.append("Rotated pieces: " + ("Yes" if rotation_on else "No"))
 	lines.append("To pass: %d%% of rounds" % pass_pct)
@@ -269,7 +273,7 @@ func pick_picture(def: Dictionary) -> String:
 	return str(kinds[_rng.randi_range(0, kinds.size() - 1)])
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = MosaicLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(MosaicLevelConfig.get_level(id), MosaicLevelConfig.LEVELS, MosaicLevelConfig.ENDLESS)
 	cols = maxi(2, int(def.get("cols", 3)))
 	rows = maxi(2, int(def.get("rows", 3)))
 	picture_kind = pick_picture(def)
@@ -735,7 +739,7 @@ func result_text(didwin: bool) -> String:
 	if not didwin:
 		lines.append("To pass, rebuild the picture in the last round and in at least %d percent of the rounds. Play this level again." % pass_pct)
 	elif current_level_id >= MosaicLevelConfig.max_level():
-		lines.append("Level passed. This is the last level, so you'll play it again.")
+		lines.append("Level passed. This is the top level: the next one is a step harder.")
 	else:
 		lines.append("Level passed. On to level %d." % MosaicLevelConfig.next_id(current_level_id))
 	return "\n".join(lines)

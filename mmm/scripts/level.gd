@@ -2025,7 +2025,7 @@ func _progress_line(passed: bool, need: int, is_last: bool) -> String:
 	if not passed:
 		return "You need at least %d%% of the rounds fully right to pass to the next level." % need
 	if is_last:
-		return "Level passed. This is the last level, so you'll play it again."
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (level + 1)
 
 # Counting the rounds is level_is_done's job now; this only acts on the gate's verdict, and
@@ -2060,16 +2060,18 @@ func _apply_level() -> void:
 	var s: int = 51 + level * 2
 	# How many rounds this level is judged over — the gate reads it, so it has to come from the
 	# config rather than staying at whatever the member was initialised to.
+	var cfg: Dictionary = {}
 	for lv: Dictionary in MmmLevelConfig.LEVELS:
 		if int(lv["level"]) == level:
-			rounds_per_level = int(lv["rounds"])
+			cfg = game.endless_cfg(lv, MmmLevelConfig.LEVELS, MmmLevelConfig.ENDLESS)
+			rounds_per_level = int(cfg["rounds"])
 			break
 	num_rooms = min(MAX_POSSIBLE_ROOMS, MAX_COLORS_TO_USE, OBJECTS.size(), 2 + level)
 	game.forced_board_size = Vector2i(s, s)
 	num_more_packets = 0
 	player_max_speed_scale = 1.5
-	agent_max_speed_scale = min(0.4 + 0.2 * (level - 1), 2)
-	num_bomb_agents_to_add = 3
+	agent_max_speed_scale = float(cfg.get("agent_speed", min(0.4 + 0.2 * (level - 1), 2)))
+	num_bomb_agents_to_add = int(cfg.get("bombs", 3))
 	num_bricks_per_room = 2
 	game.init_sizes()
 
@@ -2504,6 +2506,9 @@ func _question_ran_out() -> void:
 			rid = r
 	_answer_limit_ms = minf(ANSWER_MAX_MS, _answer_limit_ms * ANSWER_LOOSEN)
 	game.record_count("answer_timeouts")
+	game.record_trial({"found": false, "wrong_taps": _wrong_this_q})
+	game.record_count("questions")
+	_wrong_this_q = 0
 	game.add_score_and_time(-1, 0)
 	game.add_correct_or_mistake(0, 1)
 	game.play_sound("gaveup")
@@ -2536,6 +2541,10 @@ func _question_ran_out() -> void:
 	if _to_ask.is_empty():
 		_reveal_all(game.tutorial_mode)
 
+# Wrong rooms tapped for the question now asked (2026-12-03): how good the map in the head is. Each
+# question files a trial {found, wrong_taps, ms}; `wrong_rooms` counts them for the level.
+var _wrong_this_q: int = 0
+
 # A tap on the map: which room is it?
 func _on_floor_tapped(cell_pos: Vector2i) -> void:
 	if not _on_map or _request < 0 or not game.in_board(cell_pos):
@@ -2559,8 +2568,9 @@ func _on_floor_tapped(cell_pos: Vector2i) -> void:
 			if _req_used_ms < _answer_limit_ms * ANSWER_QUICK:
 				_answer_limit_ms = maxf(ANSWER_MIN_MS, _answer_limit_ms * ANSWER_TIGHTEN)
 		times_to_answer.append(took)
-		while times_to_answer.size() > 20:
-			times_to_answer.remove_at(0)
+		game.record_trial({"found": true, "wrong_taps": _wrong_this_q, "ms": took})
+		game.record_count("questions")
+		_wrong_this_q = 0
 		var pts: int = 5 + maxi(0, 5 - took / 2000)
 		game.add_score_and_time(pts, 0)
 		game.add_correct_or_mistake(1, 0)
@@ -2597,6 +2607,8 @@ func _on_floor_tapped(cell_pos: Vector2i) -> void:
 			_reveal_all(during_tutorial)
 	else:
 		# WRONG: that room's pedestal opens on what is really there, then covers again
+		game.record_count("wrong_rooms")
+		_wrong_this_q += 1
 		game.add_score_and_time(-1, 0)
 		game.add_correct_or_mistake(0, 1)
 		game.play_sound("gaveup")

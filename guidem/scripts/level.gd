@@ -249,8 +249,6 @@ func _record_answer_time():
 	var t := MainGlobals.timems() - _round_start_ms
 	if t > 0 and t < 60000:
 		times_to_answer.append(t)
-		while times_to_answer.size() > 20:
-			times_to_answer.remove_at(0)
 
 func mean_time_to_answer_ms() -> int:
 	if times_to_answer.is_empty(): return 9999
@@ -309,6 +307,7 @@ func on_clicked_door(pos: Vector2i):
 			board[pos.y][pos.x].door_type = newdir
 			game.stop_sound("door")
 			game.play_sound("door")
+			game.record_count("door_actions")
 			game.tutorial_notify("door_turned")   # no-op outside tutorial mode
 			break
 
@@ -350,6 +349,7 @@ func tick():
 					game.play_sound("delivery")
 				if game.packets_left == 0:
 					_record_answer_time()
+					game.record_count("cars_parked")
 					level_is_done(true)
 					return
 				# removed_agents.append(iagent)
@@ -469,7 +469,7 @@ func increase_difficulty(increase=true):
 		level += 1
 		# MainGlobals.global_level_is_done(true)
 		game.add_life()
-	var cfg: Dictionary = GuidemLevelConfig.get_level(level)
+	var cfg: Dictionary = game.endless_cfg(GuidemLevelConfig.get_level(level), GuidemLevelConfig.LEVELS, GuidemLevelConfig.ENDLESS)
 	time_between_dispatches_ms = int(cfg["dispatch_ms"])
 	num_more_packets = int(cfg["num_more_packets"])
 	max_speed_scale = float(cfg["max_speed_scale"])

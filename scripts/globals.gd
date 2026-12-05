@@ -157,6 +157,9 @@ func global_start_countdown(start_from):
 func global_countdown_finished():
 	sig_global_countdown_finished.emit()
 func global_level_is_done(didwin:bool):
+	# Every game reports its level's verdict here: it goes on that level's saved record.
+	if GenericGameUtil.current != null:
+		GenericGameUtil.current.note_level_result(didwin)
 	if didwin:
 		sig_global_level_is_done.emit(didwin)
 func global_update_hud():
@@ -916,17 +919,22 @@ func migrate_scores_to_user_key(old_key: String) -> void:
 		var old_uploaded: String = gu.get_uploaded_scores_fname()
 		var old_settings: String = gu.get_settings_fname()
 		var old_new_best: String = gu._new_best_flag_path()
+		# the per-round logs the Details charts are drawn from (2026-12-04: a renamed profile left
+		# them behind, and its charts went blank)
+		var old_trials: String = gu.get_trials_fname()
 		user_file_key = saved_key
 		var new_scores: String = gu.get_scores_fname()
 		var new_ongoing: String = gu.get_ongoing_score_fname()
 		var new_uploaded: String = gu.get_uploaded_scores_fname()
 		var new_settings: String = gu.get_settings_fname()
 		var new_new_best: String = gu._new_best_flag_path()
+		var new_trials: String = gu.get_trials_fname()
 		_rename_user_file_if_needed(dir, old_scores, new_scores)
 		_rename_user_file_if_needed(dir, old_ongoing, new_ongoing)
 		_rename_user_file_if_needed(dir, old_uploaded, new_uploaded)
 		_rename_user_file_if_needed(dir, old_settings, new_settings)
 		_rename_user_file_if_needed(dir, old_new_best, new_new_best)
+		_rename_user_file_if_needed(dir, old_trials, new_trials)
 
 # ---------- Backend score sync ----------
 

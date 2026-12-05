@@ -94,6 +94,10 @@ const LEVELS: Array = [
 		"player_speed": 1.5, "corridor_run": 3.0, "blackout_every_sec": [10, 20]},
 ]
 
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"fill_rate": ["mul", 1.05, 2.3], "room_ruin": ["mul", 1.05, 0.6], "blackout_every_sec": ["mul", 0.94, 6], "leak_every_ms": ["mul", 0.94, 2500]}
+
 # The row for a level, holding at the last row for any level past the end of the table (the game
 # keeps going at the top level).
 static func get_level(level: int) -> Dictionary:

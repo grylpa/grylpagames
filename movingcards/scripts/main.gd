@@ -20,7 +20,7 @@ func _ready() -> void:
 	refresh_menu()
 	show_main_menu()
 	$Help.set_texts({
-		"C": "Clue",
+		"C": ["Clue", "Peek at the next card to tap"],
 		"N": "New game",
 	})
 	$Help.close_help.connect(_on_help_close_help)
@@ -94,7 +94,7 @@ func _progress_line(passed: bool, need: int) -> String:
 	if not passed:
 		return "You need at least %d%% accuracy to pass to the next level." % need
 	if $Level.is_last_level():
-		return "Level passed."
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % ($Level.level_name() + 1)
 
 var _last_level_passed: bool = false

@@ -21,10 +21,20 @@ taxi/scripts/
 
 ## Board and difficulty
 
-`increase_difficulty()` is the whole progression: level 1 is a 21×21 board with 4 taxis and a
-customer every 5 s; by level 6 it is 31×31, and dispatch intervals tighten to 2 s. On mobile the
-board is cut by (10, 6) tiles. `game.max_board_size` grows with the level even where
-`forced_board_size` is pinned.
+`TaxiLevelConfig.LEVELS` (`level_config.gd`) is the whole progression, read by `increase_difficulty()` (since
+2026-12-05; the values sat in an `if level ==` ladder there while the table said only "1 round"): `board_size`,
+`max_board`, `dispatch_ms` and `num_taxis` per level. Level 1 is a 21×21 board with 4 taxis and a customer every 5 s;
+by level 6 it is 31×31, and dispatch intervals tighten to 2 s. The fleet is the table's (4 at level 1, one more a
+level); it used to be set at level 1 and grown by one per pass, so a level started from the menu could get a
+different fleet than the same level reached by playing up. On mobile the board is cut by (10, 6) tiles.
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`dispatch_ms` x0.94 a step (to 1300). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." The level table holds every value since 2026-12-05 (see "Board and difficulty").
 
 ## The loop
 
@@ -184,6 +194,9 @@ Jobs assigned against jobs canceled. Canceling an assigned taxi that has not pic
 **Its counts are now metrics.** `jobs_cancelled` is registered in `StatsOverview.METRICS` as a plan revised after it was made, lower being better. Before that this game recorded two counts that nothing could read, and had no Summary rows.
 
 A raw count is only comparable against the same task, which is exactly what a baseline is built from — the same reasoning that already let Crack the Safe's `cycles_opened` work.
+
+**The passengers' waits (2026-12-03).** `pickup_wait_ms` lists, per passenger picked up, the time from appearing to being picked up, kept as a distribution (`wait_mean`, `wait_sd`, ... via `record_times`); `assign_wait_ms` is the time to the first taxi sent for them (a re-send after a cancel is the same wait); `passengers_lost` counts those who gave up. The waits are the planning reading -- did the right taxi go early -- and `wait_mean` is the Progress tab's own reading.
+
 ## The chooser tile
 
 `art/game_screen_200.png` (400 x 400, the size this game has always shipped) is **drawn**

@@ -216,7 +216,7 @@ func _level_briefing() -> String:
 	text += "\nRounds: %d x %d\nPass mark: %d%%" % [
 		rounds_per_level, targets_in_round, WhackLevelConfig.pass_pct_for(level)]
 	if level >= max_difficulty:
-		text += "\n\nThis is the last level. You'll play it again however well you do."
+		text += "\n\nThe top level: each pass makes the next one a step harder."
 	return text
 
 # The radius in pixels is a number the player cannot act on and cannot picture — it told them
@@ -269,7 +269,7 @@ func tutorial_stage_now(spec: Dictionary) -> void:
 
 func _apply_difficulty() -> void:
 	var idx: int = clamp(level - 1, 0, WhackLevelConfig.LEVELS.size() - 1)
-	var cfg: Dictionary = WhackLevelConfig.LEVELS[idx]
+	var cfg: Dictionary = game.endless_cfg(WhackLevelConfig.LEVELS[idx], WhackLevelConfig.LEVELS, WhackLevelConfig.ENDLESS)
 	target_radius = cfg["radius"]
 	show_target_ms = cfg["show_ms"]
 	interval_min_ms = cfg["interval_min_ms"]
@@ -526,21 +526,46 @@ func _on_draw_area_input(event: InputEvent) -> void:
 		return
 	_round_was_tapped = true
 
-	# Check decoys first
+	# A FINGER GETS A FAIR TARGET (2026-12-05): on a touchscreen a tap counts within max(drawn radius, ~4.5 mm), so
+	# the targets still shrink on screen but a fingertip (8-10 mm) can land on one -- levels 5-7 (circles of ~3.5 and
+	# ~2 mm) could not be won with a finger. The tap goes to the NEAREST circle in reach, so a larger reach never
+	# lets a neighbor take it. The mouse keeps the drawn radius.
+	var reach: float = _tap_reach()
+	var best_i: int = -2               # -1 = the real target, >= 0 a decoy
+	var best_d: float = INF
 	for i in range(_decoys.size()):
-		var d: Dictionary = _decoys[i]
-		if tap_pos.distance_to(d["pos"]) <= target_radius:
-			_on_decoy_hit(tap_pos, i)
-			return
-
-	# Check real target
+		var dd: float = tap_pos.distance_to((_decoys[i] as Dictionary)["pos"])
+		if dd <= reach and dd < best_d:
+			best_d = dd
+			best_i = i
 	if _target_active:
-		var dist: float = tap_pos.distance_to(_target_pos)
-		if dist <= target_radius:
-			_on_hit(tap_pos, dist)
-		else:
-			_on_miss_tap(tap_pos)
+		var dt: float = tap_pos.distance_to(_target_pos)
+		if dt <= reach and dt < best_d:
+			best_d = dt
+			best_i = -1
+	if best_i >= 0:
+		_on_decoy_hit(tap_pos, best_i)
+	elif best_i == -1:
+		_on_hit(tap_pos, best_d)
+	elif _target_active:
+		_on_miss_tap(tap_pos)
 	# Tapping empty space in a no-real round: no penalty
+
+const TOUCH_REACH_MM: float = 4.5
+
+# How far from a circle's center a tap still counts, in canvas units.
+func _tap_reach() -> float:
+	if not MainGlobals.is_mobile():
+		return target_radius
+	var dpi: float = float(DisplayServer.screen_get_dpi())
+	if dpi < 100.0:
+		dpi = 400.0                    # a phone that does not say: a typical one
+	var win_px: float = float(get_viewport().get_visible_rect().size.x)
+	var screen_px: float = float(DisplayServer.window_get_size().x)
+	if win_px <= 0.0 or screen_px <= 0.0:
+		return target_radius
+	var units_per_px: float = win_px / screen_px
+	return maxf(target_radius, TOUCH_REACH_MM / 25.4 * dpi * units_per_px)
 
 func _on_hit(tap_pos: Vector2, dist: float) -> void:
 	game.record_answer(true, true)          # tapped, and it was real
@@ -609,7 +634,9 @@ func _level_done(didwin: bool) -> void:
 	var need: int = WhackLevelConfig.pass_pct_for(level)
 	var pct: int = game.session_pct_correct()
 	var passed: bool = true
-	if didwin and level < max_difficulty:
+	# the top level is judged too (2026-12-05): it is endless and a step harder after every PASS, so a poor run
+	# must not count as one
+	if didwin:
 		passed = pct >= need
 		_rollback_score_on_next_level = not passed
 	if passed:
@@ -625,16 +652,14 @@ func _level_done(didwin: bool) -> void:
 	if didwin:
 		# No fanfare for a level that was not passed.
 		MainGlobals.global_level_is_done(passed)
-		if level >= max_difficulty:
-			sig_level_is_done.emit(true)
-		else:
-			game.need_to_increase_level = passed
-			if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
-				MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
-			var avg_ms: int = mean_reaction_ms()
-			var avg_dist: int = mean_distance_px()
-			var textadd = "\n\nAvg reaction: %d ms\nAvg distance: %d px\nAccuracy: %d%%\n\n%s" % [avg_ms, avg_dist, pct, _progress_line(passed, need)]
-			game.show_level_done_popup(self, "", "", level, textadd, passed)
+		# every level ends on its card now, the top included (it used to go straight on, unjudged)
+		game.need_to_increase_level = passed
+		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
+			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
+		# plain words (2026-12-05): seconds, not "ms"; the distance in pixels was a number nobody could picture
+		var textadd: String = "\n\nTypical reaction: %.2f s\nAccuracy: %d%%\n\n%s" % [
+			float(mean_reaction_ms()) / 1000.0, pct, _progress_line(passed, need)]
+		game.show_level_done_popup(self, "", "", level, textadd, passed)
 	else:
 		sig_level_is_done.emit(false)
 
@@ -748,4 +773,6 @@ func mean_distance_px(exclude_last: bool = false) -> int:
 func _progress_line(passed: bool, need: int) -> String:
 	if not passed:
 		return "You need at least %d%% accuracy to pass to the next level." % need
+	if level >= max_difficulty:
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (level + 1)

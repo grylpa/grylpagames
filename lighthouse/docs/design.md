@@ -61,6 +61,14 @@ round.)
 | 7 | 16 / 20 | 30 / 140 | 95 / 135 | 4 / 70 s | yes | 2 | 3 |
 | 8 | 18 / 18 | 28 / 130 | 90 / 140 | 5 / 70 s | no | 2 | 3 |
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`obstacles` +1 a step (to 26), `boat_speed` x1.04 a step (to 190). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
+
 ## The dark and the light -- `level.gd`
 
 **Lighting does the hiding.** The sea, the obstacles and the pier are drawn in their own CanvasLayer

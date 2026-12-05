@@ -39,6 +39,10 @@ var LEVELS: Array = [
 	{"id": 8, "name": "8", "cups": 5, "swaps": 10, "swap_ms": 380, "crowd": 9, "lift_ms": 900, "tail_ms": 300, "cue": false, "thief_q": 0.4,  "empty_p": 0.2,  "fake_p": 0.3, "far_thefts": true,  "rounds": 8, "pass_pct": 75},
 ]
 
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"swaps": ["add", 1, 16], "swap_ms": ["mul", 0.95, 260], "lift_ms": ["mul", 0.95, 600]}
+
 func max_level() -> int:
 	return int(LEVELS[LEVELS.size() - 1]["id"])
 

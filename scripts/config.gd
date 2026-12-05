@@ -35,7 +35,7 @@ var games = [
 	
 	["whack",         "Whack",          "Tap quickly and accurately. Avoid decoys",               "Reflexes"],
 	["ptbits",        "Nudge",          "Nudge every ball into its own basket",     			  "Reflexes"],
-	["typit",         "Typit",          "How fast and accurate can you type?",                    "Reflexes", false, true, true],
+	["typit",         "Night Wire",     "Type the telegrams before the last train leaves",        "Reflexes", false, true, true],
 
 	["breathe",       "Breathe",        "Track your breathing rhythm and consistency",            "Serenity"],
 	["udbr",          "Buoy",           "Float up and down with your breath",                     "Serenity"],

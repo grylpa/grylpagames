@@ -60,6 +60,10 @@ const LEVELS: Array = [
 	"babies": 3, "baby_far": 0.75, "hunt_ms": 3500, "hunt_chance": 0.90, "bananas": 4, "banana_ms": 3500},
 ]
 
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"round_sec": ["mul", 0.96, 70], "num_inside_monsters": ["add", 0.5, 10], "agent_speed_max": ["mul", 1.03, 1.6]}
+
 const DEFAULT_PASS_PCT: int = 66
 
 # Falls back rather than failing, so adding a level without a pass_pct cannot silently make it

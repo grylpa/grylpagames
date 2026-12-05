@@ -55,8 +55,12 @@ const LEVELS: Array = [
 	{"level": 6, "rounds": 1, "board_size": 19, "dispatch_ms": 3000, "num_more_packets": 3, "max_speed_scale": 3.0, "cars_to_park": 4},
 	{"level": 7, "rounds": 1, "board_size": 21, "dispatch_ms": 3000, "num_more_packets": 4, "max_speed_scale": 3.0, "cars_to_park": 4},
 	{"level": 8, "rounds": 1, "board_size": 23, "dispatch_ms": 2000, "num_more_packets": 5, "max_speed_scale": 3.0, "cars_to_park": 5},
-	{"level": 9, "rounds": 1, "board_size": 25, "dispatch_ms": 2000, "num_more_packets": 6, "max_speed_scale": 4.0, "cars_to_park": 200},
+	{"level": 9, "rounds": 1, "board_size": 25, "dispatch_ms": 2000, "num_more_packets": 6, "max_speed_scale": 4.0, "cars_to_park": 6},
 ]
+
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"dispatch_ms": ["mul", 0.94, 1300], "cars_to_park": ["add", 1, 12], "max_speed_scale": ["mul", 1.04, 5.0]}
 
 # Past the last level, the last level.
 static func get_level(level_id: int) -> Dictionary:

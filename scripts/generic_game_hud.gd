@@ -201,12 +201,29 @@ func reminder(text, autohide=true):
 			$Reminder.append_text("[color=%s]%s[/color]\n" % [hex_color, line[0]])
 	else:
 		$Reminder.text = text
+		_fit_line_font($Reminder, "normal_font_size", str(text))
 	$Reminder.visible = !$Reminder.visible
 	if autohide and $Reminder.visible:
 		$ReminderTimer.start()
 	_sync_top_strip()
 	return $Reminder.visible		
 		
+# A one-line message (the dispatch line, the reminder) steps its type down until it fits the screen's width: with
+# 14 docks Headlights' "Deliver to 3,6,9,12,..." ran off both edges (2026-12-05). The scene's size is the most.
+func _fit_line_font(lbl: Control, key: String, line: String) -> void:
+	if not lbl.has_meta("base_fs"):
+		lbl.set_meta("base_fs", lbl.get_theme_font_size(key))
+	var fs: int = int(lbl.get_meta("base_fs"))
+	var font: Font = lbl.get_theme_font("normal_font" if key == "normal_font_size" else "font")
+	var room: float = get_viewport().get_visible_rect().size.x - 28.0
+	if font != null:
+		while fs > 16 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			fs -= 2
+	lbl.add_theme_font_size_override(key, fs)
+	if key == "normal_font_size":
+		for k2: String in ["bold_font_size", "bold_italics_font_size", "italics_font_size", "mono_font_size"]:
+			lbl.add_theme_font_size_override(k2, fs)
+
 # `col` tints the line in the color of whatever it is about — the truck a delivery list belongs
 # to, for instance. Games with several actors on screen at once need it to say WHICH one the order
 # is for; the clue list has always done this (see reminder()), and the dispatch line reading a
@@ -218,6 +235,7 @@ func dispatch(text, autohide=true, col=null):
 		_dispatch_default_col = $Dispatch.get_theme_color("font_color")
 	$Reminder.visible = false
 	$Dispatch.text = text
+	_fit_line_font($Dispatch, "font_size", str(text))
 	$Dispatch.add_theme_color_override("font_color", col if col != null else _dispatch_default_col)
 	$Dispatch.show()
 	_sync_top_strip()

@@ -257,6 +257,11 @@ func _on_hud_start_game() -> void:
 	new_game(true)
 
 func get_game_score(_didwin, _wasaborted):
+	# The passengers' waits as a distribution: `wait_mean` is the time from a passenger appearing to
+	# being picked up -- the planning reading (did the right taxi go early?).
+	var waits: Array = game.session_metrics.get("pickup_wait_ms", [])
+	if not waits.is_empty():
+		game.record_times(waits, "wait")
 	return [_didwin, _wasaborted, $Level.level]
 
 func on_game_is_done(_didwin:bool, _wasaborted:bool):

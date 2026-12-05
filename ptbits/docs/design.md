@@ -43,6 +43,14 @@ falls straight in). `_resolve_ball(ball, scored)` scores 15 plus a speed bonus, 
 a ball lost out of the bottom. The level ends after `rounds` balls are resolved or `time_sec` runs
 out. Levels add colors (2 → 4), raise gravity and shorten the spawn interval.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`gravity_scale` x1.05 a step (to 0.8), `spawn_interval` x0.95 a step (to 1.3). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
+
 ## Pause
 
 `_update_pause_freeze()` sets `freeze` on every ball whenever `game.paused()`, so a tutorial caption
@@ -180,6 +188,8 @@ Session records are the v6 named-dictionary format (see `scripts/generic_game_ut
 and `scripts/session_stats.gd`). Metrics reset centrally in `reset(from_scratch)`.
 
 Response times are handed to the shared session record as a whole distribution, not just a mean: `game.record_times()` in `main.gd::get_game_score()` stores spread, median, within-session slope and lapse count beside the mean. The spread is the point — it moves before the mean does.
+
+**Every ball (2026-12-03).** Each ball resolved files a trial `{color, scored, ms}` and counts `balls_scored` / `balls_lost`; the record derives `balls_lost_pct`. Lost balls by color say whether one tool is the trouble.
 
 ## The chooser tile
 

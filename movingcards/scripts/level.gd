@@ -94,7 +94,7 @@ func new_game(from_scratch: bool = true) -> void:
 
 func _load_level_cfg() -> void:
 	var idx: int = clamp(level - 1, 0, MovingCardsLevelConfig.LEVELS.size() - 1)
-	current_level_cfg = MovingCardsLevelConfig.LEVELS[idx]
+	current_level_cfg = game.endless_cfg(MovingCardsLevelConfig.LEVELS[idx], MovingCardsLevelConfig.LEVELS, MovingCardsLevelConfig.ENDLESS)
 	num_cards = int(current_level_cfg["num_cards"])
 	MovingCardsG.card_move_speed = 200.0 * float(current_level_cfg["speed_scale"])
 	score_if_successful = 5 + 2 * level

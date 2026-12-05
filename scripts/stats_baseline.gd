@@ -47,6 +47,12 @@ const RECENT_TRIGGER: int = 3
 # other way -- it sees a 1.5 sigma drift only 8% of the time, and a slow drift is the entire point.
 # The pair above is the operating point in between, stated in the conventional unit.
 #
+# 2026-12-03: "LOWER THAN USUAL" NEEDS A RUN. The audit's rule (docs/game-audit-2026-12.md 4.2):
+# the bad-news state needs the LAST RECENT_TRIGGER sessions ALL below the band -- in a row, not 3
+# scattered over 6 -- since the screens now check many more metrics per game and a worried
+# player should be told only what keeps happening. Nominally 1 in 80,000 per check by chance
+# (0.023^3), so a few hundred checks a visit stay under 1%. The good-news state keeps 3 of 6.
+#
 # Both figures are NOMINAL. They assume sessions are normal and independent; response times have a
 # long slow tail, and sleep, mood and illness arrive in streaks, so the real false-alarm rate runs
 # above the table for any choice here.
@@ -153,8 +159,17 @@ static func state_for(sessions: Array, metric: String, higher_is_better: bool) -
 			worse += 1
 		elif (higher_is_better and above) or ((not higher_is_better) and below):
 			better += 1
-	if worse >= RECENT_TRIGGER:
-		return {"state": State.WATCH, "band": b, "count": worse, "of": recent.size()}
+	# the run of worse sessions at the newest end
+	var run: int = 0
+	for i in range(recent.size() - 1, -1, -1):
+		var v2: float = float(recent[i])
+		var low: bool = (higher_is_better and v2 < float(b["lo"])) \
+			or ((not higher_is_better) and v2 > float(b["hi"]))
+		if not low:
+			break
+		run += 1
+	if run >= RECENT_TRIGGER:
+		return {"state": State.WATCH, "band": b, "count": run, "of": run}
 	if better >= RECENT_TRIGGER:
 		return {"state": State.IMPROVING, "band": b, "count": better, "of": recent.size()}
 	return {"state": State.STEADY, "band": b}
@@ -164,15 +179,15 @@ static func state_for(sessions: Array, metric: String, higher_is_better: bool) -
 static func state_text(st: Dictionary, game_title: String) -> String:
 	match int(st.get("state", State.UNKNOWN)):
 		State.WATCH:
-			return "%s has been outside your usual range in %d of the last %d sessions." % [
-				game_title, int(st.get("count", 0)), int(st.get("of", 0))]
+			return "%s has been below your usual for your last %d plays." % [
+				game_title, int(st.get("count", 0))]
 		State.IMPROVING:
-			return "%s has been better than your usual range in %d of the last %d sessions." % [
+			return "%s has been better than your usual range in %d of the last %d plays." % [
 				game_title, int(st.get("count", 0)), int(st.get("of", 0))]
 		State.STEADY:
 			return "%s is in your usual range." % game_title
 		_:
-			return "%s needs a few more sessions before there is anything to compare." % game_title
+			return "%s needs a few more plays before there is anything to compare." % game_title
 
 # --- the per-game verdict -----------------------------------------------------------------------
 
@@ -181,7 +196,7 @@ static func state_text(st: Dictionary, game_title: String) -> String:
 const VERDICT_METRICS: Array = [
 	["rt_cv", false], ["react_cv", false], ["pct_correct", true],
 	["rt_mean", false], ["react_mean", false], ["session_ps", true],
-	["missed_breaths", false], ["missed_cycles", false], ["speed_cpm", true],
+	["missed_breaths", false], ["missed_cycles", false], ["wpm", true], ["speed_cpm", true],
 ]
 
 # Two separate questions, which is why this returns two lines.
@@ -191,7 +206,7 @@ const VERDICT_METRICS: Array = [
 #
 # They are not the same, and a player can be steady at a level that stopped stretching them months
 # ago — which is the case a single trend line will never surface.
-static func verdict(sessions: Array) -> Dictionary:
+static func verdict(sessions: Array, where: String = "") -> Dictionary:
 	var out: Dictionary = {"state": State.UNKNOWN, "trend": "", "challenge": "", "metric": ""}
 	if sessions.is_empty():
 		out["trend"] = "No sessions yet."
@@ -206,24 +221,24 @@ static func verdict(sessions: Array) -> Dictionary:
 		out["metric"] = metric
 		match int(st["state"]):
 			State.WATCH:
-				out["trend"] = "Outside your usual range in %d of the last %d sessions." % [
-					int(st.get("count", 0)), int(st.get("of", 0))]
+				out["trend"] = "Your last %d plays were below your usual." % int(st.get("count", 0))
 			State.IMPROVING:
-				out["trend"] = "Better than your usual range in %d of the last %d sessions." % [
+				out["trend"] = "%d of your last %d plays were better than your usual." % [
 					int(st.get("count", 0)), int(st.get("of", 0))]
 			_:
-				out["trend"] = "Holding steady, in your usual range."
+				out["trend"] = "Steady: your last few plays were about as good as usual."
 		break
 	if str(out["trend"]) == "":
-		out["trend"] = "A few more sessions and there will be something to compare."
+		out["trend"] = "Play a few more times and you will see how you are doing."
 
-	out["challenge"] = _challenge_text(sessions)
+	out["challenge"] = _challenge_text(sessions, where)
 	return out
 
 # Whether the game is still hard enough — the other half of the point, and the half a trend cannot
 # answer. The aim is roughly three or four right out of five: comfortably above that and the game
 # has stopped being exercise, well below and it is only discouraging.
-static func _challenge_text(sessions: Array) -> String:
+# `where` names the level these sessions are of ("Level 4"), so "a harder level" has something to be harder than.
+static func _challenge_text(sessions: Array, where: String = "") -> String:
 	var pcts: Array = []
 	var start: int = maxi(0, sessions.size() - RECENT_WINDOW)
 	for i in range(start, sessions.size()):
@@ -231,11 +246,13 @@ static func _challenge_text(sessions: Array) -> String:
 			pcts.append(float(sessions[i]["pct_correct"]))
 	if pcts.size() < 3:
 		return ""
+	# said with the NUMBER it is about: "Difficulty looks about right" meant nothing to a player (2026-12-04)
 	var m: float = SessionStats.mean(pcts)
+	var got: String = "Lately you get %d%% of the answers right%s." % [int(round(m)), (" at " + where) if where != "" else ""]
 	if m >= 88.0:
-		return "You're getting almost everything right. Try a harder level."
+		return got + " A harder level would be more of a challenge."
 	if m >= 80.0:
-		return "Comfortable. A harder level would give you more to work with."
+		return got + " You could try a harder level."
 	if m < 55.0:
-		return "This looks hard for you. An easier level may suit you better."
-	return "Difficulty looks about right."
+		return got + " An easier level may be more fun."
+	return got + " This level is a good fit for you."

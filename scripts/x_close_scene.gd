@@ -60,6 +60,8 @@ func _update_theme():
 
 	if close_icon:
 		button_node.icon = close_icon
+	if not Engine.is_editor_hint():
+		_use_drawn_glyph()
 	button_node.add_theme_color_override("icon_normal_color", icon_color)
 	button_node.add_theme_color_override("icon_hover_color", icon_color)
 	button_node.add_theme_color_override("icon_pressed_color", icon_color)
@@ -76,3 +78,54 @@ func _on_button_x_pressed() -> void:
 func _on_margin_container_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		button_node.pressed.emit()
+
+
+# THE X IS DRAWN, not the 32-px icon (2026-12-04, the user: "not very nice" -- a blocky bitmap X, a little soft
+# when scaled up): a round button, a faint disc with a hairline ring in the accent, and two strokes with round
+# ends, crisp at any size. It brightens under the pointer and sinks a little while pressed.
+var _glyph: Control = null
+
+func _use_drawn_glyph() -> void:
+	button_node.icon = null
+	button_node.text = ""
+	if _glyph == null:
+		_glyph = XGlyph.new()
+		_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_glyph.set_anchors_preset(Control.PRESET_FULL_RECT)
+		button_node.add_child(_glyph)
+		_glyph.btn = button_node
+		button_node.mouse_entered.connect(_glyph.queue_redraw)
+		button_node.mouse_exited.connect(_glyph.queue_redraw)
+		button_node.button_down.connect(_glyph.queue_redraw)
+		button_node.button_up.connect(_glyph.queue_redraw)
+	(_glyph as XGlyph).ink = icon_color
+	_glyph.queue_redraw()
+
+
+class XGlyph extends Control:
+	var ink: Color = Color.WHITE
+	var btn: Button = null
+
+	func _draw() -> void:
+		var hot: bool = btn != null and btn.is_hovered()
+		var down: bool = btn != null and btn.is_pressed()
+		var c: Vector2 = size * 0.5 + (Vector2(0, 1) if down else Vector2.ZERO)
+		var r: float = minf(size.x, size.y) * 0.5 - 3.0
+		if r <= 4.0:
+			return
+		# a soft shadow, the disc, a lighter top half, the ring
+		draw_circle(c + Vector2(0, 1.5), r + 1.0, Color(0, 0, 0, 0.28), true, -1.0, true)
+		var disc: Color = Color(0.10, 0.12, 0.17, 0.82) if not hot else Color(0.16, 0.18, 0.24, 0.92)
+		draw_circle(c, r, disc, true, -1.0, true)
+		draw_arc(c, r - 1.5, PI * 1.08, PI * 1.92, 24, Color(1, 1, 1, 0.07), 2.0, true)
+		draw_arc(c, r, 0.0, TAU, 48, Color(ink.r, ink.g, ink.b, 0.75 if hot else 0.45), 1.5, true)
+		# the X
+		var arm: float = r * 0.38
+		var w: float = maxf(2.0, r * 0.14)
+		var col: Color = ink if not down else ink.darkened(0.25)
+		for d: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+			var a: Vector2 = c - d * arm
+			var b: Vector2 = c + d * arm
+			draw_line(a, b, col, w, true)
+			draw_circle(a, w * 0.5, col, true, -1.0, true)
+			draw_circle(b, w * 0.5, col, true, -1.0, true)

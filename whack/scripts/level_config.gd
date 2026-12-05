@@ -121,6 +121,10 @@ const LEVELS: Array = [
 	},
 ]
 
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"show_ms": ["mul", 0.95, 320], "interval_min_ms": ["mul", 0.95, 300], "interval_max_ms": ["mul", 0.95, 600], "num_decoys": ["add", 1, 28]}
+
 const DEFAULT_PASS_PCT: int = 70
 
 # Falls back rather than failing, so adding a level without a pass_pct cannot silently make it

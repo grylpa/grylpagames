@@ -331,6 +331,14 @@ Retuned 2026-11-11 (`level_config.gd`):
 
 `game.game_over_on_time_out = false`: time-over ends the round.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`round_sec` x0.96 a step (to 70), `num_inside_monsters` +1 every 2 steps (to 10), `agent_speed_max` x1.03 a step (to 1.6). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
+
 ## Settings
 
 - `starting_difficulty` (1–10): slider in main menu

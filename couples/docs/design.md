@@ -42,8 +42,20 @@ put on opposite edges (`burn_side`), so the frames give nothing away.
 | `id` / `name` | level id (monotonic) / display name |
 | `nc` / `nr` | grid columns / rows |
 | `show_time_sec` | seconds a board stays up before a non-answer = miss |
+
+`show_time_sec` is about 0.75 s a card from level 5 on (16 cards 12 s, 20 cards 15 s, 24 cards 18 s, 28 cards
+21 s, 32 cards 24 s; 2026-12-05). Levels 6-9 were 12, 12, 12 and 15 s while the grid grew, and level 6 was
+not passed once in ten plays.
 | `gap_sec` | blank pause between boards |
 | `duration_sec` | level length; the level completes when it elapses |
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`show_time_sec` x0.94 a step (to 8). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
 
 ## Gameplay flow
 - **Pre-level popup** (`game.show_game_popup`, the shared briefing card — see "The level intro" below; facts only since 2026-11-12, "Find the two matching cards" is the instructions screen's): level, grid size, board time,

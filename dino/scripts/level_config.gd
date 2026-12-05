@@ -45,8 +45,12 @@ var LEVELS: Array = [
 	{"id": 6, "name": "6 D", "menu_name": " 6 Dinos, fast",  "card_size": "small", "card_time_sec": 2.0, "gap_sec": 0.5, "start_cards": 6, "new_after": 2, "duration_sec": 120, "source": "dinos", "pass_pct": 75},
 	{"id": 7, "name": "7 DP", "menu_name": " 7 Dinos+faces, fast", "card_size": "small", "card_time_sec": 2.0, "gap_sec": 0.5, "start_cards": 6, "new_after": 2, "duration_sec": 120, "source": "dinos,people", "border_colors": [WHITE, PEOPLE_YELLOW], "pass_pct": 75},
 	{"id": 8, "name": "8 D", "menu_name": " 8 Dinos, fastest",  "card_size": "small", "card_time_sec": 1.0, "gap_sec": 0.5, "start_cards": 6, "new_after": 2, "duration_sec": 300, "source": "dinos", "pass_pct": 75},
-	{"id": 9, "name": "9 DP", "menu_name": " 9 Dinos+faces, long", "card_size": "small", "card_time_sec": 1.0, "gap_sec": 0.5, "start_cards": 6, "new_after": 2, "duration_sec": 30*60, "source": "dinos,people", "border_colors": [WHITE, PEOPLE_YELLOW], "pass_pct": 75},
+	{"id": 9, "name": "9 DP", "menu_name": " 9 Dinos+faces", "card_size": "small", "card_time_sec": 1.0, "gap_sec": 0.5, "start_cards": 6, "new_after": 2, "duration_sec": 300, "source": "dinos,people", "border_colors": [WHITE, PEOPLE_YELLOW], "pass_pct": 75},
 ]
+
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"card_time_sec": ["mul", 0.94, 0.6], "gap_sec": ["mul", 0.94, 0.3]}
 
 func max_level() -> int:
 	return int(LEVELS[LEVELS.size() - 1]["id"])

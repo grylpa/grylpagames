@@ -40,6 +40,10 @@ const LEVELS: Array = [
 	{"id": 8, "name": "8", "obstacles": 18, "obstacle_size": 18, "beam_turn_deg": 28, "beam_width": 130, "boat_light": 90,  "boat_speed": 140, "rounds": 5, "round_sec": 70, "same_sea": false, "max_crashes": 2, "boats": 3},
 ]
 
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"obstacles": ["add", 1, 26], "boat_speed": ["mul", 1.04, 190]}
+
 func max_level() -> int:
 	return int(LEVELS[LEVELS.size() - 1]["id"])
 

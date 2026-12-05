@@ -465,7 +465,7 @@ func stop_level() -> void:
 	_wallet.queue_redraw()
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = PickpocketLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(PickpocketLevelConfig.get_level(id), PickpocketLevelConfig.LEVELS, PickpocketLevelConfig.ENDLESS)
 	n_cups = int(def.get("cups", 3))
 	n_swaps = int(def.get("swaps", 4))
 	swap_ms = float(def.get("swap_ms", 700))
@@ -1427,6 +1427,15 @@ func _resolve(person_right: bool, picked, now: float) -> void:
 		cup_corrects += 1
 	if person_right:
 		person_corrects += 1
+	# The two halves of the task, kept apart: losing the ball and missing the theft are different
+	# failures, and one percentage for "both right" hid which one it was.
+	game.record_count("rounds")
+	if _cup_right:
+		game.record_count("cup_right")
+	if person_right:
+		game.record_count("street_right")
+	game.record_trial({"cup": _cup_right, "street": person_right, "empty": _empty_round,
+		"thief_q": _ask_thief, "ms": int(maxf(0.0, now - _ask_t0))})
 	var both: bool = _cup_right and person_right
 	var pts: int = (5 if _cup_right else 0) + (10 if person_right else 0) + (5 if both else 0)
 	if pts > 0:

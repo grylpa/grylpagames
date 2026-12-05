@@ -195,6 +195,11 @@ func _on_hud_start_game() -> void:
 func get_game_score(_didwin, _wasaborted) -> Array:
 	# Keep the WHOLE distribution, not just its mean: spread and drift are what move first.
 	game.record_times($Level._times_to_answer, "rt")
+	# The staircase's reading: the flash this player gets about 80% right at (0 = too few turns yet).
+	var threshold: int = $Level.flash_threshold_ms()
+	if threshold > 0:
+		game.record_metric("flash_threshold_ms", threshold)
+	game.record_metric("flash_end_ms", $Level.flash_now_ms())
 	var last_level: int = $Level.level
 	var total: int = game.corrects + game.mistakes
 	var pct: int = 100 if total == 0 else int(100.0 * game.corrects / total)

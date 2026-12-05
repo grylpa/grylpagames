@@ -222,6 +222,14 @@ The popup says what happens next, either way — "Accuracy: 55% (need 70%)" plus
 
 Thresholds ramp with difficulty rather than sitting flat.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`belt_spd` x1.05 a step (to 190), `swap_sec` x0.93 a step (to 10). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
+
 ## "complete!" only when it was
 
 This game can END a level without PASSING it, so `show_level_done_popup` is called with the gate

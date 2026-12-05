@@ -420,7 +420,7 @@ func stop_level() -> void:
 		_bar_fill.visible = false
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = DinobackLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(DinobackLevelConfig.get_level(id), DinobackLevelConfig.LEVELS, DinobackLevelConfig.ENDLESS)
 	n_back = maxi(1, int(def.get("n_back", 1)))
 	rule = str(def.get("rule", "symbol"))
 	pool_size = maxi(2, int(def.get("pool_size", 4)))
@@ -642,6 +642,11 @@ func _show_next_card() -> void:
 	_seq.append(t)
 	_cur_priming = idx < n_back
 	_cur_is_target = (not _cur_priming) and _rule_match(t, _seq[idx - n_back])
+	_cur_is_lure = false
+	if not _cur_priming and not _cur_is_target:
+		for d in [n_back - 1, n_back + 1]:
+			if d >= 1 and idx - d >= 0 and _rule_match(t, _seq[idx - d]):
+				_cur_is_lure = true
 	_answered = false
 
 	var item: Dictionary = _pool[int(t["item"])]
@@ -738,6 +743,11 @@ func _fit_line(lbl: Label, desktop_size: int) -> void:
 		fs -= 1
 	lbl.add_theme_font_size_override("font_size", fs)
 
+# A non-match that DOES match the card one place nearer or further back (N-1 or N+1): the classic
+# n-back lure. A "match" on it is a lure error -- interference, not lost capacity -- counted apart
+# (2026-12-03, `lures` shown / `lure_errors` taken) since the four answer counts fold it into false alarms.
+var _cur_is_lure: bool = false
+
 func _register_answer(said_match) -> void:
 	# said_match: true (right/"Match"), false (left/"No"), or null (timed out)
 	if phase != Phase.SHOW or _answered or _cur_priming:
@@ -751,6 +761,10 @@ func _register_answer(said_match) -> void:
 		game.record_no_answer()
 	else:
 		game.record_answer(bool(said_match), _cur_is_target)
+		if _cur_is_lure:
+			game.record_count("lures")
+			if bool(said_match):
+				game.record_count("lure_errors")
 	total_rounds += 1
 	if _cur_is_target:
 		targets_total += 1

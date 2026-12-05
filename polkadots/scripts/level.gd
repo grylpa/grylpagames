@@ -191,7 +191,7 @@ func _apply_layout() -> void:
 
 func _load_cfg() -> void:
 	var diff: int = clamp(_level - 1, 0, PolkadotsLevelConfig.LEVELS.size() - 1)
-	_cfg = PolkadotsLevelConfig.LEVELS[diff]	
+	_cfg = PolkadotsG.game.endless_cfg(PolkadotsLevelConfig.LEVELS[diff], PolkadotsLevelConfig.LEVELS, PolkadotsLevelConfig.ENDLESS)	
 	_pace = 1.0                       # the adaptive pace starts afresh with every level
 	_pace_streak = 0
 	_panels_bk_color = _cfg.get("bk_color", PolkadotsLevelConfig.default_bk_color)

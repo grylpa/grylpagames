@@ -37,6 +37,10 @@ const LEVELS: Array = [
 	{"id": 8, "flash_ms": 160, "clutter": 10, "num_same": 6, "num_options": 3, "rotate": true,  "two_colors": true,  "same_color_alts": true,  "rounds": 10, "time_to_consider_fail": 2500},
 ]
 
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"flash_ms": ["mul", 0.94, 100], "time_to_consider_fail": ["mul", 0.95, 1600], "clutter": ["add", 1, 16]}
+
 static func get_level(id: int) -> Dictionary:
 	for lvl in LEVELS:
 		if lvl["id"] == id:

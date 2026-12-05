@@ -104,6 +104,10 @@ var LEVELS: Array = [
 		"tell_world": true, "tell_colonies": true, "tell_food": true, "spray_presses": 9, "erasers": 6, "allowance": 1005, "time_sec": 115, "rocks": 32},
 ]
 
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"ants_per_colony": ["add", 2, 32], "spray_presses": ["add", -0.5, 5]}
+
 func max_level() -> int:
 	return int(LEVELS[LEVELS.size() - 1]["id"])
 

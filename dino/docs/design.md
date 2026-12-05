@@ -55,6 +55,14 @@ card first picks a **folder with equal probability**, then a random unused image
 that folder. Each card carries its own border color (its folder's). Background = dino bg
 if any folder is `dinos`, else grass.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`card_time_sec` x0.94 a step (to 0.6), `gap_sec` x0.94 a step (to 0.3). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." Level 9 was a 30-minute level ("Dinos+faces, long"); it is a normal 300 s level now.
+
 ## Gameplay flow
 - **Pre-level popup** (`game.show_game_popup`, the shared briefing card (see "The level intro" below; was the Storm-style "tap anywhere to
   start" panel), built by `_intro_text()`. It opens with **what you are about to be shown**

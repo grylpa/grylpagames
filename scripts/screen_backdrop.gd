@@ -60,7 +60,9 @@ static func attach(parent: Control) -> Control:
 		parent.move_child(bg, 0)
 	return bg
 
-static func draw(bg: Control, t: float, top: Color, bot: Color, accent: Color) -> void:
+# `motes` false leaves out the drifting specks: on the stats screen they passed under the tabs' words and read as
+# stray marks beside them ("Charts." -- 2026-12-04).
+static func draw(bg: Control, t: float, top: Color, bot: Color, accent: Color, motes: bool = true) -> void:
 	var w: float = bg.size.x
 	var h: float = bg.size.y
 	if w < 4.0 or h < 4.0:
@@ -74,7 +76,7 @@ static func draw(bg: Control, t: float, top: Color, bot: Color, accent: Color) -
 		bg.draw_texture_rect(glow, Rect2(w * 0.5 - gw * 0.5, -gw * 0.30, gw, gw * 0.75), false,
 			Color(accent.r, accent.g, accent.b, 0.14))
 
-	for i in 18:
+	for i in (18 if motes else 0):
 		var seed_f: float = float(i) * 1.6180339
 		var speed: float = 5.0 + fmod(seed_f * 31.0, 7.0)
 		var y: float = h - fposmod(fmod(seed_f * 197.0, h) + t * speed, h)
@@ -174,13 +176,13 @@ static func stats_row_cells(row_name: String, values: Array, state: int) -> Arra
 	MainGlobals.set_font_size(state_lbl, 15)
 	match state:
 		StatsBaseline.State.WATCH:
-			state_lbl.text = "getting worse"
+			state_lbl.text = "lower than usual"     # never "getting worse" (the user, 2026-12)
 			state_lbl.add_theme_color_override("font_color", STATS_MARK)
 		StatsBaseline.State.STEADY:
 			state_lbl.text = "steady"
 			state_lbl.add_theme_color_override("font_color", STATS_STEADY)
 		StatsBaseline.State.IMPROVING:
-			state_lbl.text = "improving"
+			state_lbl.text = "up"
 			state_lbl.add_theme_color_override("font_color", STATS_STEADY)
 		_:
 			state_lbl.text = "not yet"
@@ -261,5 +263,9 @@ static func style_caption(label: Label, muted: bool = false) -> void:
 static func style_close(x_close: Node, accent: Color) -> void:
 	if x_close == null or not is_instance_valid(x_close):
 		return
+	# EXACTLY the title's color: a tint left on the node in a scene (help.tscn carried a yellow modulate)
+	# multiplied over it and the X stopped matching the title beside it (2026-12-04).
+	(x_close as CanvasItem).modulate = Color.WHITE
+	(x_close as CanvasItem).self_modulate = Color.WHITE
 	x_close.icon_color = accent
 	x_close.text_color = accent

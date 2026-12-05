@@ -599,7 +599,7 @@ func level_is_done(didwin: bool):
 	})
 	start_dispatch = false
 	if didwin:
-		var cfg: Dictionary = PneumoLevelConfig.get_level(level)
+		var cfg: Dictionary = game.endless_cfg(PneumoLevelConfig.get_level(level), PneumoLevelConfig.LEVELS, PneumoLevelConfig.ENDLESS)
 		var allowed: int = int(cfg["allowed_collisions"])
 		var need: int = int(cfg["min_deliveries"])
 		# Lasting the level is not the same as PASSING it. Reaching the end of the clock is what ends
@@ -639,7 +639,7 @@ func increase_difficulty(increase=true):
 		game.add_life()
 	var s = 9 + level * 2
 	game.max_board_size = Vector2i(s,s)
-	var cfg: Dictionary = PneumoLevelConfig.get_level(level)
+	var cfg: Dictionary = game.endless_cfg(PneumoLevelConfig.get_level(level), PneumoLevelConfig.LEVELS, PneumoLevelConfig.ENDLESS)
 	time_between_dispatches_ms = int(cfg["time_between_dispatches_ms"])
 	num_more_packets = int(cfg["num_more_packets"])
 	max_speed_scale = float(cfg["max_speed_scale"])

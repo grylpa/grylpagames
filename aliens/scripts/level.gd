@@ -940,6 +940,33 @@ func _update_rules_visibility(now: float) -> void:
 # A rotation (not a shuffle) because it is guaranteed to be a derangement: NO gate keeps its pass,
 # so there is never a swap where nothing observable happened.
 
+# EVERY CALL, logged (2026-12-03): which gate, whether its pass is a DENY or two traits joined, how
+# long after the last gate change, whether the alien was the called one, and right or wrong. The
+# level's one percentage could not say what costs the errors -- a fresh swap, a deny, a compound.
+var _last_gate_change_ms: float = -1.0
+
+func _log_call(al, area_idx: int, said_yes: bool, matched: bool, now: float) -> void:
+	game.record_answer(said_yes, matched)
+	var ps: Dictionary = _areas[area_idx].get("pass", {}) if area_idx >= 0 and area_idx < _areas.size() else {}
+	var deny: bool = area_idx >= 0 and area_idx < _areas.size() and bool(_areas[area_idx].get("deny", false))
+	var compound: bool = str(ps.get("op", "atom")) != "atom"
+	var since: float = -1.0 if _last_gate_change_ms < 0.0 else (now - _last_gate_change_ms) / 1000.0
+	var right: bool = said_yes == matched
+	game.record_trial({"gate": area_idx, "deny": deny, "compound": compound,
+		"secs_since_change": snappedf(since, 0.1), "called": al == _called_al, "right": right})
+	if since >= 0.0 and since < 10.0:
+		game.record_count("calls_after_change")
+		if not right:
+			game.record_count("errors_after_change")
+	if deny:
+		game.record_count("calls_deny")
+		if not right:
+			game.record_count("errors_deny")
+	if compound:
+		game.record_count("calls_compound")
+		if not right:
+			game.record_count("errors_compound")
+
 func _schedule_gate_change(now: float) -> void:
 	if gate_change_ms <= 0.0:
 		_next_gate_change_ms = 1e18
@@ -967,6 +994,7 @@ func _maybe_gate_change(now: float) -> void:
 		_areas[i]["pass"] = passes[src]
 		_areas[i]["deny"] = denies[src]      # the whole pass travels, polarity included
 	gate_changes += 1
+	_last_gate_change_ms = now
 	_reveal_until_ms = now + GATE_CHANGE_REVEAL_MS
 	_chips_visible = true
 	_refresh_rule_labels()
@@ -1826,7 +1854,7 @@ func _commit_flick(al, board: bool, now: float) -> void:
 	var ar: Dictionary = _areas[home]
 	var c: Vector2 = Vector2(ar["center"])
 	if board:
-		game.record_answer(true, matched)
+		_log_call(al, home, true, matched, now)
 		_accept_into_inner(al, now, not matched)
 		if not matched:
 			return                       # a mistake already glides onto its inner slot
@@ -1834,7 +1862,7 @@ func _commit_flick(al, board: bool, now: float) -> void:
 		al.fade_from = al.sim_pos
 		al.fade_to = c + (al.sim_pos - c).normalized() * float(ar["r_in"]) * 0.45
 		return
-	game.record_answer(false, matched)
+	_log_call(al, home, false, matched, now)
 	_send_to_field(al, now, matched)
 	var away: Vector2 = (al.sim_pos - c).normalized()
 	var lo: Vector2 = _field.position + Vector2(al.radius, al.radius)
@@ -1919,10 +1947,10 @@ func _drop_dragged(now: float) -> void:
 		# Both judgments COMMIT. A wrong call is scored against the player, not undone.
 		if kind == Region.INNER and idx == home:
 			# Boarding is the "yes"; _gate_wants is whether the gate really wanted this alien.
-			game.record_answer(true, matched)
+			_log_call(al, home, true, matched, now)
 			_accept_into_inner(al, now, not matched)
 		elif kind == Region.FIELD:
-			game.record_answer(false, matched)
+			_log_call(al, home, false, matched, now)
 			_send_to_field(al, now, matched)
 		else:
 			_reject(al, now)                 # OUTER(home) is a silent no-op; other areas illegal
@@ -2385,6 +2413,7 @@ func new_game(from_scratch: bool = true) -> void:
 	_called_al = null
 	_last_called_area = -1
 	gate_changes = 0
+	_last_gate_change_ms = -1.0
 	calls_made = 0
 	calls_missed = 0
 	_clear_world()
@@ -2574,7 +2603,7 @@ func stop_level() -> void:
 	_clear_world()
 
 func _load_level(id: int) -> void:
-	var def: Dictionary = AliensLevelConfig.get_level(id)
+	var def: Dictionary = game.endless_cfg(AliensLevelConfig.get_level(id), AliensLevelConfig.LEVELS, AliensLevelConfig.ENDLESS)
 	level_time_sec = int(def.get("level_time_sec", 70))
 	rules_pool = def.get("rules", []).duplicate()
 	num_areas = maxi(1, int(def.get("num_areas", 1)))
@@ -2625,7 +2654,9 @@ func _level_done() -> void:
 	var worst: int = weakest_gate_pct()
 	# Passing is now a RESULT, not a formality: below the level's own accuracy the same
 	# level comes round again instead of the next one -- overall AND at every gate.
-	var passed: bool = AliensG.record_level_result(current_level_id, pct if worst < 0 else mini(pct, worst))
+	# Levels 9-10 ask less of the weakest gate than overall (2026-12-05, measured: with 85% at EVERY gate a player
+	# right 90% of the time passed level 10 only about half the time): `gate_pass_pct` in the table.
+	var passed: bool = AliensG.record_level_result(current_level_id, pct, worst)
 	# A failed level earns nothing — but the player does not see it vanish while the summary is
 	# still up. The score row IS written now (sig_level_is_done saves it), and it has to record the
 	# score actually kept or failing repeatedly would farm the score list. So the kept value is put
@@ -2661,10 +2692,14 @@ func _level_done() -> void:
 # What the player gets next, in words.
 func _progress_line(passed: bool, need: int) -> String:
 	if not passed:
+		var gate_need: int = AliensG.gate_pass_pct_for(current_level_id)
+		if gate_need < need:
+			return "You need at least %d%% accuracy overall, and %d%% at every gate, to pass to the next level." % [
+				need, gate_need]
 		return "You need at least %d%% accuracy, at every gate, to pass to the next level." % need
 	var nxt: int = AliensG.peek_next_level_id()
 	if nxt <= 0 or nxt == current_level_id:
-		return "Level passed."
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %s." % AliensG.level_name_for(nxt)
 
 func _on_level_done_popup_closed() -> void:

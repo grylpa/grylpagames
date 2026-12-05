@@ -225,6 +225,14 @@ moonlight slab across the glass, flat frames -- "strange and plain", the user.) 
 - Score row: `[didwin, aborted, level, mean seconds per puzzle, % clean]`; the puzzle times are recorded
   whole (`record_times(..., "puzzle")`), and mistakes, hints and puzzles solved are counted.
 
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`tries` +1 a step (to 8). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." `tries` is how many puzzles are generated before the one needing the most rounds of deduction is kept, so MORE tries is harder.
+
 ## Published
 
 In the games document (`docs/the-nomizo-games.md`, Brain twisters) and on the site: the descriptions page

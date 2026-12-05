@@ -122,16 +122,21 @@ var LEVELS: Array = [
 	# --- the top of the ramp ---------------------------------------------------------------------
 	{"id": 17, "name": "17 N3", "menu_name": "17 N3 Shape+color", "n_back": 3, "source": "shapes", "rule": "both",
 	 "pool_size": 4, "num_colors": 3, "card_size": "small", "card_time_sec": 2.5, "gap_sec": 0.4,
-	 "duration_sec": 140, "lure_rate": 0.22},
+	 "duration_sec": 140, "lure_rate": 0.22, "pass_pct": 75},
 	# same cards as 15, but small, faster and a bigger pool — hence "fast" in the name
 	{"id": 18, "name": "18 N3", "menu_name": "18 N3 Dinos fast", "n_back": 3, "source": "dinos", "rule": "symbol",
 	 "pool_size": 7, "num_colors": 1, "card_size": "small", "card_time_sec": 2.5, "gap_sec": 0.4,
-	 "duration_sec": 150, "lure_rate": 0.22},
-	# endless practice level: same as 18 but faster, mixed, and it never advances
+	 "duration_sec": 150, "lure_rate": 0.22, "pass_pct": 75},
+	# the top: same as 18 but faster and mixed; a normal-length level (was 20 minutes) that is endless the shared way --
+	# each pass makes the next one a step harder (ENDLESS below, GenericGameUtil.endless_cfg)
 	{"id": 19, "name": "19 N3", "menu_name": "19 N3 Dino/face", "n_back": 3, "source": "dinos,people", "rule": "symbol",
 	 "pool_size": 8, "num_colors": 1, "card_size": "small", "card_time_sec": 2.0, "gap_sec": 0.4,
-	 "duration_sec": 20 * 60, "lure_rate": 0.25},
+	 "duration_sec": 160, "lure_rate": 0.25, "pass_pct": 75},
 ]
+
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"card_time_sec": ["mul", 0.95, 1.2], "lure_rate": ["add", 0.02, 0.4]}
 
 func max_level() -> int:
 	return int(LEVELS[LEVELS.size() - 1]["id"])

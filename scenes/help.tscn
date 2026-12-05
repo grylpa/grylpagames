@@ -94,7 +94,6 @@ theme_override_constants/v_separation = 12
 columns = 2
 
 [node name="XCloseScene" parent="BackgroundPanel" unique_id=1004084007 instance=ExtResource("4_hy4f4")]
-modulate = Color(0.9843137, 0.85490197, 0.1882353, 1)
 layout_mode = 2
 size_flags_horizontal = 8
 font_size = 40

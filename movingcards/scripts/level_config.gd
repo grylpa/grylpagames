@@ -89,7 +89,7 @@ const LEVELS: Array = [
 	},
 	{
 		"level":            7,
-		"num_cards":        6,
+		"num_cards":        7,
 		"moving_cards":     true,
 		"random_order":     true,
 		"num_rounds":       10,
@@ -100,7 +100,7 @@ const LEVELS: Array = [
 	},
 	{
 		"level":            8,
-		"num_cards":        6,
+		"num_cards":        8,
 		"moving_cards":     true,
 		"random_order":     true,
 		"num_rounds":       10,
@@ -110,3 +110,7 @@ const LEVELS: Array = [
 		"movement_style":   "random",
 	},
 ]
+
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"display_time_ms": ["mul", 0.94, 1800], "speed_scale": ["mul", 1.05, 3.6], "num_cards": ["add", 0.5, 9]}

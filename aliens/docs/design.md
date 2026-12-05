@@ -859,7 +859,15 @@ Thresholds ramp with difficulty rather than sitting flat.
 **Every gate must reach it, not only the total** (`weakest_gate_pct`, `_gate_tally`, 2026-11-15):
 `record_level_result` is given the lower of the overall accuracy and the weakest gate's, and a gate
 never touched counts as 0%. The card adds a `Weakest gate: NN%` row, and a failed level's line
-reads "...at least NN% accuracy, at every gate...".
+reads "...at least NN% accuracy, at every gate..." -- or, where a level asks less of each gate (`gate_pass_pct`, levels 9-10), "...at least 80% accuracy overall, and 70% at every gate...".
+
+### The top level is endless (2026-12-05)
+
+The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
+longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
+(`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
+`alien_speed` x1.05 a step (to 0.32), `num_free_aliens` +1 a step (to 18), `park_patience_sec` x0.94 a step (to 8), `priority_window_sec` x0.94 a step (to 4), `gate_change_sec` x0.94 a step (to 16). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder."
 
 ## Every gate must be worked
 
@@ -876,7 +884,9 @@ three fixes:
    41/40 on level 1, 49/49/50/50 on level 8.
 2. **Waiting cost little.** See `park_patience_sec`: every alien that times out is now a miss, and
    the wait is shorter.
-3. **Passing read the total only.** Now every gate must reach `pass_pct` (above).
+3. **Passing read the total only.** Now every gate must reach `pass_pct` (above) -- or the level's `gate_pass_pct`
+   where it has one: levels 9-10 pass at 80% overall and 70% at every gate (2026-12-05; they were 85% at every gate, and
+   measured, a player right 90% of the time passed level 10 only about half the time).
 
 Bot, after: both gates worked -- 100% on every level; one gate worked -- weakest gate 0%, level
 failed (overall 60-71% on the 2-gate levels, 27-38% on the 3- and 4-gate ones).
@@ -963,6 +973,8 @@ Response times are handed to the shared session record as a whole distribution, 
 Accuracy is stored as four counts, not a percentage: `game.record_answer(said_yes, was_yes)` at the decision point. A percentage cannot separate how well the player tells the cases apart from how willing they are to say yes, and someone compensating for a slip by guessing more holds the percentage steady while both hits and false alarms rise. Unanswered trials go to `record_no_answer()` and never into the four counts — no decision was made, so calling it a "no" would invent one.
 
 Boarding is the yes and `_gate_wants()` the truth, recorded in the drag resolution.
+
+**Every call, logged (2026-12-03).** `_log_call` (called wherever a call is committed, drag or flick) files a trial `{gate, deny, compound, secs_since_change, called, right}` and counts calls and errors in three kinds: within 10 s of a gate change (`calls_after_change` / `errors_after_change`), at a DENY gate (`calls_deny` / `errors_deny`) and at a two-part pass (`calls_compound` / `errors_compound`). The record derives `after_change_pct`, `deny_error_pct` and `compound_error_pct`; the first, the cost of a switch, is the Progress tab's own reading. The level's one percentage could not say which of the twists the errors came from.
 
 ## The chooser tile
 

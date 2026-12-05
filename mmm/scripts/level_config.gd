@@ -25,8 +25,15 @@ const LEVELS: Array = [
 	{"level": 9, "rounds": 3, "pass_pct": 60, "reveal_wrong": false, "color_found": false, "keep_found": false},
 	{"level": 10, "rounds": 3, "pass_pct": 60, "reveal_wrong": false, "color_found": false, "keep_found": false},
 	{"level": 11, "rounds": 3, "pass_pct": 60, "reveal_wrong": false, "color_found": false, "keep_found": false},
-	{"level": 12, "rounds": 3, "pass_pct": 60, "reveal_wrong": false, "color_found": false, "keep_found": false},
+	# 12 states the two things the endless rule raises (12 rooms and a monster speed of 2 are reached by level 10):
+	# bombs = monsters added to the castle, agent_speed = their top speed.
+	{"level": 12, "rounds": 3, "pass_pct": 60, "reveal_wrong": false, "color_found": false, "keep_found": false,
+	 "bombs": 3, "agent_speed": 2.0},
 ]
+
+# THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
+# harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
+const ENDLESS: Dictionary = {"bombs": ["add", 1, 8], "agent_speed": ["mul", 1.05, 2.6]}
 
 const DEFAULT_PASS_PCT: int = 60
 
