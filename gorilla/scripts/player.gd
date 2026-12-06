@@ -297,14 +297,27 @@ func set_target_pos(p):
 	if reached_target_pos and _pending_speed_scale_to_use > 0:
 		game.time_scale = _pending_speed_scale_to_use
 		_pending_speed_scale_to_use = -1.0
+	# CHAINED STEPS (2026-12-06, Wolves' way): a step that follows on from the last one starts where and WHEN that one
+	# ended -- its cell's center, its end time -- so a run is one even glide. It started at the moment the level got
+	# round to it, from wherever the gorilla then was: a pause at every cell.
+	var now_ms: int = MainGlobals.timems()
+	var prev_end: int = time_set_target_pos + int(time_from_start_to_target_ms / speed_scale)
+	if set_target_once and now_ms >= prev_end and now_ms - prev_end < 100 and not was_hit:
+		position = target_position
+		time_set_target_pos = prev_end
+	else:
+		time_set_target_pos = now_ms
 	target_position = p
 	starting_position = position
-	time_set_target_pos = MainGlobals.timems()
 	time_from_start_to_target_ms = game.major_tick_time_ms * game.time_scale * \
 	 	p.distance_to(position) / GorillaG.game.tile_size
 	# abs_time_supposed_to_reach_target_ms = time_set_target_pos + time_from_start_to_target_ms
 	set_target_once = true
 	reached_target_pos = false
+	# already under way: where the step puts it NOW (it began at the last one's end, a moment ago), not a frame behind
+	if time_set_target_pos != now_ms and time_from_start_to_target_ms > 0.0:
+		position = starting_position + (p - starting_position) * clampf(float(now_ms - time_set_target_pos) \
+			/ (time_from_start_to_target_ms / speed_scale), 0.0, 1.0)
 	return time_from_start_to_target_ms
 
 # func get_time_to_reach_target_sec():
@@ -348,6 +361,8 @@ func _process(_delta: float) -> void:
 		var should_halt = dt > time_from_start_to_target_ms / speed_scale or was_hit
 		if should_halt:
 			hide_hand()
+			if not reached_target_pos and not was_hit:
+				position = target_position      # the step ends ON the cell (it stopped up to a frame's walk short)
 			reached_target_pos = true
 			if is_really_moving:
 				if time_to_turn_feet_off == 0:
@@ -375,10 +390,10 @@ func set_rots():
 
 func mark_arrived():
 	arrived = true
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	tween_color.tween_property(self, "rotation", 6.28*4, 1.2)
 	# tween_color.tween_property(self, "modulate", Color(1.0,1.0,1.0,0.2), 0.7)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = scale
 	# tween_scale.tween_property(self, "scale", oldscale * 0.5, 0.6)
 	tween_scale.tween_property(self, "scale", oldscale * 0.0, 1.2)
@@ -389,12 +404,12 @@ func mark_hit():
 	# set_color(Color(0,0,0))
 	was_hit = true
 	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	# tween_color.tween_property(self, "modulate", Color(1,1,1,0.4), 0.65)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
 	oldscale = scale
@@ -437,13 +452,13 @@ func warp_to(q:Vector2i, board):
 	game.play_sound("swoosh")
 	ppipe.set_warping(true, true)
 	qpipe.set_warping(true, false)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	tween_scale.tween_property(nd, "scale", orig_head_scale * 0.2, 0.8)
 	tween_scale.tween_callback(func(): 
 		game.play_sound("swoosh")
 		set_board_pos(q, board)
 		position = game.board_to_px(q)
-		var tween_scale2 = MainGlobals.make_tween()
+		var tween_scale2 = MainGlobals.make_tween().bind_node(self)
 		tween_scale2.tween_property(nd, "scale", orig_head_scale, 0.8)
 		tween_scale2.tween_callback(func(): 
 			ppipe.set_warping(false)

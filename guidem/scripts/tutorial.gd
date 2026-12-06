@@ -58,7 +58,7 @@ static func steps(level: Node, _game) -> Array:
 		},
 		{
 			"title": "Keep them apart",
-			"text": "Two cars that run into each other crash, and it costs you.\n\nA door set right for one car can send the next one into it.",
+			"text": "Two cars that run into each other crash. The number beside the two crashing cars at the top counts the crashes a level can still take: when it reaches 0, the level is lost.\n\nA door set right for one car can send the next one into it.",
 		},
 		{
 			"title": "Ready",

@@ -195,6 +195,11 @@ func _ease_turn(delta: float) -> void:
 	
 var eaten := false
 
+# EVERY TWEEN HERE IS BOUND TO THE ANIMAL (bind_node, 2026-12-06): they run on the root (MainGlobals.make_tween), and
+# their closing lambdas touch the animal ($Head.set_process, _in_scared_tween). A sheep eaten or a wolf chased off the
+# farm in the middle of one was freed under it, and the lambda then ran on freed memory: the engine CRASHED (signal 11,
+# after "slot >= slot_max" errors), every time a quick dog herded levels 3-5 for a minute (the Wolves bot player). A
+# bound tween dies with its node.
 func mark_eaten(pos_to):
 	if eaten:
 		return
@@ -202,16 +207,16 @@ func mark_eaten(pos_to):
 	var node_to_shake = $Head
 	angles[0] = pos_to.angle_to_point(position)
 	node_to_shake.rotation = angles[0]
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	tween_color.tween_property(self, "modulate", Color(1.0,0.4,0.4,1), 0.3)
 	# tween_color.tween_property(self, "modulate", Color(1.0,1.0,1.0,1), 0.3)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 1.3, 0.2)
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 0.5, 0.2)
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 0.1, 0.2)
 
-	var tween_pos = MainGlobals.make_tween()
+	var tween_pos = MainGlobals.make_tween().bind_node(self)
 	tween_pos.tween_property(self, "position", pos_to, 0.6)
 
 	tween_scale.tween_callback(func(): remove_agent.emit(agent_id, false))
@@ -231,7 +236,7 @@ func mark_eating(pos_to):
 	if (pos_to - position).length() > 0.5:
 		angles[0] = position.angle_to_point(pos_to)
 	$Head.set_process(false)
-	eating_tween_scale = MainGlobals.make_tween()
+	eating_tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	eating_tween_scale.tween_interval(0.15)
 	eating_tween_scale.tween_property(node_to_shake, "scale", oldscale * 1.2, 0.15)
@@ -248,11 +253,11 @@ func mark_removed():
 	# set_color(Color(0,0,0))
 	was_removed = true
 	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 2.0, 0.3)
 	oldscale = scale
@@ -273,10 +278,10 @@ func mark_scared(_scared:bool = true):
 				eating_tween_scale = null
 		_in_scared_tween = true
 		var node_to_shake = $Head
-		scared_tween_color = MainGlobals.make_tween()
+		scared_tween_color = MainGlobals.make_tween().bind_node(self)
 		scared_tween_color.tween_property(self, "modulate", Color(1.0,0.7,0.7,1), 0.3)
 		# scared_tween_color.tween_property(self, "modulate", Color(1.0,1.0,1.0,1), 0.3)
-		var tween_scale = MainGlobals.make_tween()
+		var tween_scale = MainGlobals.make_tween().bind_node(self)
 		var oldscale = node_to_shake.scale
 		tween_scale.tween_property(node_to_shake, "scale", oldscale * 1.3, 0.3)
 		tween_scale.tween_property(node_to_shake, "scale", oldscale * 1, 0.3)

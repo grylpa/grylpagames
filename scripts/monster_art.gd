@@ -41,7 +41,8 @@ var _turned_once: bool = false
 var _in_head: bool = false          # drawn as the head's first child (see _attach)
 var _gas: Sprite2D = null           # taxi's fuel overlay, read for the fuel level and hidden
 var _hid: bool = false
-var _gait: float = 0.0              # leg phase, advanced by the distance traveled
+var _walk: float = 0.0              # the distance traveled, in this drawing's own units: where a planted foot is
+var _moving: float = 0.0            # 1 while it travels, easing to 0 once it stands (a foot in the air comes down)
 var _last_gp: Vector2 = Vector2.INF
 var _path: PathSmoother = PathSmoother.new(18.0)
 const BODY_TURN_RATE: float = PI * 0.5 / 0.10
@@ -168,7 +169,7 @@ func _follow() -> void:
 	modulate = Color(1, 1, 1, carrier.modulate.a)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_instance_valid(sprite) or not is_instance_valid(carrier):
 		queue_free()
 		return
@@ -176,7 +177,9 @@ func _process(_delta: float) -> void:
 	if is_visible_in_tree():
 		var gp: Vector2 = global_position
 		if _last_gp != Vector2.INF:
-			_gait += gp.distance_to(_last_gp) / maxf(absf(global_scale.x), 0.01) * 0.15   # an unhurried gait: faster was distracting
+			var moved: float = gp.distance_to(_last_gp) / maxf(absf(global_scale.x), 0.01)
+			_walk += moved
+			_moving = move_toward(_moving, 1.0 if moved > 0.01 else 0.0, delta / 0.15)
 		_last_gp = gp
 		queue_redraw()
 
@@ -303,9 +306,11 @@ func _draw_head(hue: Color, light: Vector2, ofs: Vector2, t: float) -> void:
 	for k in 3:
 		var x: float = 5.0 - 6.5 * float(k)
 		for sy: float in [-1.0, 1.0]:
-			var ph: float = _gait + float(k) * 2.1 + (0.0 if sy > 0.0 else PI)
-			var swing: float = sin(ph) * 4.0 + sin(t * 3.0 + float(k)) * 0.6
-			var lift: float = maxf(0.0, cos(ph)) * 1.5
+			# planted, then swung (_step): the feet of a pair in turn, the pairs a third of a cycle apart; a small twitch
+			# only while it stands
+			var st: Vector2 = _step(_walk, float(k) / 3.0 + (0.0 if sy > 0.0 else 0.5), 5.0)
+			var swing: float = st.x + sin(t * 3.0 + float(k)) * 0.6 * (1.0 - _moving)
+			var lift: float = st.y * 1.5
 			var knee: Vector2 = Vector2(x + 1.5 + swing * 0.5, (15.5 + lift) * sy)
 			var foot: Vector2 = Vector2(x - 3.0 + swing, (20.0 - lift * 0.5) * sy)
 			var leg: PackedVector2Array = PackedVector2Array([Vector2(x, 8.0 * sy), knee, foot])
@@ -392,6 +397,39 @@ func _draw_body(hue: Color, light: Vector2, ofs: Vector2, t: float) -> void:
 	_outline(plate, ink, 1.6)
 
 
+# A FOOT THAT IS PLANTED (2026-12-06; the user: the feet looked "like those circling feet of games that children pull").
+# Each foot stands on the ground for the `stance` share of its cycle -- moving back under the body exactly as fast as the
+# body goes forward, so it stays put on the board -- then is lifted and brought forward quickly to plant again. `d` is
+# the distance traveled in the units the foot is drawn in, `phase` the foot's place in the cycle (0-1), `a` half its
+# stride. Returns its offset along the way of travel, and how high it is lifted (0-1).
+func _step(d: float, phase: float, a: float, stance: float = 0.5) -> Vector2:
+	var cycle: float = 2.0 * a / stance
+	var u: float = fposmod(d / cycle + phase, 1.0)
+	if u < stance:
+		return Vector2(a - 2.0 * a * u / stance, 0.0)          # planted: +a to -a over 2a of ground
+	var sw: float = (u - stance) / (1.0 - stance)
+	var e: float = sw * sw * (3.0 - 2.0 * sw)
+	return Vector2(-a + 2.0 * a * e, sin(PI * sw) * _moving)   # in the air: forward again, lifted
+
+
+const FOOT_STRIDE: float = 9.5     # half a stride: the planted foot shows ahead of the body, then behind it
+
+# One foot from above, toes forward: a rounded sole in the body's darker tone with its ink edge, three toe pads at its
+# front, a sheen on top from the light. Lifted, it is a touch larger and its shadow falls apart from it.
+func _draw_foot(f: Vector2, lift: float, hue: Color, ink: Color, ofs: Vector2) -> void:
+	var k: float = 1.0 + 0.08 * lift
+	if lift > 0.02:
+		draw_colored_polygon(_ellipse(f + ofs * 0.6 * lift, Vector2(4.4, 3.0)), Color(0, 0, 0, 0.20 * lift))
+	var sole: PackedVector2Array = _ellipse(f, Vector2(5.0, 3.5) * k, 24)
+	draw_colored_polygon(sole, ink)
+	draw_colored_polygon(_ellipse(f, Vector2(4.1, 2.7) * k, 24), hue.darkened(0.30))
+	draw_colored_polygon(_ellipse(f + Vector2(-0.4, -0.6) * k, Vector2(2.8, 1.5) * k, 18), hue.darkened(0.06).lightened(0.06 * lift))
+	for tk in 3:
+		var tp: Vector2 = f + Vector2(4.6 - absf(float(tk) - 1.0) * 0.6, (float(tk) - 1.0) * 2.1) * k
+		draw_circle(tp, 1.45 * k, ink, true, -1.0, true)
+		draw_circle(tp + Vector2(-0.25, -0.25), 0.9 * k, hue.darkened(0.12), true, -1.0, true)
+
+
 # The PLAYER: a friendly round creature, deliberately unlike the menacing monsters. A glossy ball
 # in its color, big eyes looking the way it is heading (the head faces +x), a blink now and then,
 # and little feet that paddle with the distance it travels.
@@ -401,12 +439,20 @@ func _draw_player(hue: Color, light: Vector2, ofs: Vector2, t: float) -> void:
 	var r: float = 12.0
 	var ink: Color = hue.darkened(0.75)
 	draw_circle(ofs * 1.1, r + 0.5, Color(0, 0, 0, 0.28), true, -1.0, true)
-	# feet, under the body, paddling
+	# THE FEET WALK (2026-12-06): two feet under the body, side by side, stepping STRAIGHT along the way it goes -- each
+	# planted on the board while the body passes over it (_step), then brought forward quickly -- so one shows ahead of
+	# the body while the other is behind it. They used to be nubs at its sides sliding to and fro round its rim, which
+	# read as the wheel-feet of a pull toy. The body leans a little toward the foot that is ahead, as a waddle.
+	var feet: Array[Vector2] = []
 	for sy: float in [-1.0, 1.0]:
-		var ph: float = _gait * 1.6 + (0.0 if sy > 0.0 else PI)
-		var f: Vector2 = Vector2(-1.0 + sin(ph) * 3.0, (r - 1.0) * sy)
-		draw_circle(f, 3.4, ink, true, -1.0, true)
-		draw_circle(f, 2.5, hue.darkened(0.25), true, -1.0, true)
+		feet.append(_step(_walk / 1.3, 0.0 if sy > 0.0 else 0.5, FOOT_STRIDE, 0.62))
+	for fi in 2:
+		var sy: float = -1.0 if fi == 0 else 1.0
+		var st: Vector2 = feet[fi]
+		var f: Vector2 = Vector2(st.x, 6.6 * sy)
+		_draw_foot(f, st.y, hue, ink, ofs)
+	var twist: float = (feet[1].x - feet[0].x) / (2.0 * FOOT_STRIDE) * 0.07 * _moving
+	draw_set_transform(Vector2.ZERO, twist, Vector2(1.3, 1.3))
 	# the body: shaded toward the light, with a glossy highlight
 	# a light edge shading only: a dark rim made it read less clearly against the board
 	draw_circle(Vector2.ZERO, r, hue.darkened(0.14), true, -1.0, true)

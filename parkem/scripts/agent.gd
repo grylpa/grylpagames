@@ -172,9 +172,19 @@ func _place_bodies() -> void:
 var time_set_target_pos = MainGlobals.timems()
 
 func set_target_pos(p):
+	# CHAINED STEPS (2026-12-06, the user: actors "not very responsive" -- Gorilla's and Wolves' fix): a step that
+	# follows on from the last one starts at that one's end point and END TIME, and the next is due a step after that
+	# (last_major_tick_ms); it started when the level got round to it, a frame or more late -- a held frame at every cell.
+	var now_ms: int = MainGlobals.timems()
+	var prev_end: int = time_set_target_pos + int(time_from_start_to_target_ms * game.time_scale / speed_scale)
+	if set_target_once and now_ms >= prev_end and now_ms - prev_end < 100 and not was_hit:
+		position = target_position
+		time_set_target_pos = prev_end
+		last_major_tick_ms = prev_end
+	else:
+		time_set_target_pos = now_ms
 	target_position = p
 	starting_position = position
-	time_set_target_pos = MainGlobals.timems()
 	time_from_start_to_target_ms = game.major_tick_time_ms
 	set_target_once = true
 	# time_created_ms = MainGlobals.timems()
@@ -213,9 +223,9 @@ func _process(delta: float) -> void:
 	if set_target_once and is_moving:
 		var dv = target_position - starting_position
 		var dt = now - time_set_target_pos
-		var should_halt = dt > time_from_start_to_target_ms * game.time_scale / speed_scale or was_hit
+		var should_halt = (dt > time_from_start_to_target_ms * game.time_scale / speed_scale and position == target_position) or was_hit
 		if !should_halt:
-			var sf = dt / float(time_from_start_to_target_ms * game.time_scale / speed_scale)
+			var sf = minf(1.0, dt / float(time_from_start_to_target_ms * game.time_scale / speed_scale))   # the last frame lands ON the cell
 			var v = dv * sf
 			var last = position
 			position = starting_position + v
@@ -303,9 +313,9 @@ func remove_body(id):
 	var idx = body_ids.find(id)
 	if idx >= 0:
 		var body = bodies[idx]
-		var tween_color = MainGlobals.make_tween()
+		var tween_color = MainGlobals.make_tween().bind_node(self)
 		tween_color.tween_property(body, "modulate", color.darkened(0.4), 0.45)
-		var tween_scale = MainGlobals.make_tween()
+		var tween_scale = MainGlobals.make_tween().bind_node(self)
 		var oldscale = body.scale
 		tween_scale.tween_property(body, "scale", oldscale * 2, 0.2)
 		tween_scale.tween_property(body, "scale", Vector2(0.0,0.0), 0.3)
@@ -398,11 +408,11 @@ func mark_hit():
 	# set_color(Color(0,0,0))
 	was_hit = true
 	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
 	oldscale = scale
@@ -410,9 +420,9 @@ func mark_hit():
 	tween_scale.tween_callback(func(): remove_agent.emit(agent_id, false))
 
 func mark_timeout():
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.7), 2.0)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = scale
 	tween_scale.tween_property(self, "scale", oldscale * 0.4, 1.5)
 	tween_scale.tween_callback(end_agent_timeout)

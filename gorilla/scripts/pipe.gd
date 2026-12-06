@@ -203,7 +203,7 @@ func deactivate_wormhole():
 		_deactivated_sprite.z_index = 9
 	_deactivated_sprite.show()
 	coin.modulate = Color(1, 1, 1, 0.8)
-	var t = MainGlobals.make_tween()
+	var t = MainGlobals.make_tween().bind_node(self)
 	coin.modulate = Color(1,1,1,0.2)
 	t.tween_property(coin, "modulate", Color(1, 1, 1, 1), 5)
 	t.tween_callback(func(): 

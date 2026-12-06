@@ -8,6 +8,7 @@ var _did_per_level_save: bool = false
 
 func _ready() -> void:
 	game = GorillaG.game
+	process_priority = 100
 	game.game_over_on_time_out = false
 	randomize()
 	RenderingServer.set_default_clear_color(Color.hex(0x3C5D3EFF))
@@ -140,10 +141,18 @@ func _on_level_started_playing() -> void:
 	game.playing = true
 	hud.restart_time_left_timer()
 
-func _on_game_tick_timeout() -> void:
-	game.tick_game_time()
+# THE LEVEL'S MOVES RUN EVERY FRAME (2026-12-06, the user: "gorilla has become jittery ... not very responsive"): they ran
+# on the 50 ms GameTick, so the gorilla and every monster stood at each cell until the next tick (up to 50 ms) before
+# starting the next one, and a turn waited for it too. Wolves was fixed the same way on 2026-11-13. The timer now
+# only keeps the game clock and the saves.
+# It runs AFTER the animals' own updates (process_priority, set in _ready): a step ends in the animal's _process, and
+# when the level ran first the next step began a frame late -- a held frame and then a jump at every cell.
+func _process(_delta: float) -> void:
 	if game.playing and not game.paused():
 		$Level.tick()
+
+func _on_game_tick_timeout() -> void:
+	game.tick_game_time()
 	if game.time_since_saved_ongoing_score_sec() >= 60:
 		_save_ongoing_score()
 
@@ -181,8 +190,10 @@ func _on_level_pressed_esc() -> void:
 		game.pause(false)
 		$Help.hide()
 
+# A catch costs ONE life, in the level's own _lose_life (2026-12-06). This called hud.collided(), which takes a life
+# too (check_killed_and_lives_run_out): every catch cost two, and the third life was never played.
 func _on_level_collision() -> void:
-	hud.collided()
+	hud.update_all()
 
 func _on_level_update_score(_score_add: int):
 	hud.update_all()

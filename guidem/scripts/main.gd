@@ -5,7 +5,10 @@ var game:GenericGameUtil
 var main_menu
 var _did_per_level_save: bool = false
 
+const STRIP_PAIR_SHIFT: float = 62.0
+
 func _ready() -> void:
+	process_priority = 100
 	game = GuidemG.game
 	randomize()
 	RenderingServer.set_default_clear_color(Color.hex(0x3C5D3EFF))
@@ -30,6 +33,19 @@ func _ready() -> void:
 	# the count is of cars still to park: the engine the board draws (devtools/make_thumbs.py hud_icons)
 	hud.set_packets_icon(preload("res://art/engine_icon.png"), 0.2, Color.WHITE)
 	hud.show_packets()
+	# THE CRASH ALLOWANCE beside it (2026-12-06): crashes the level can still take, under two of the game's cars hitting head-on
+	# (crash_icon.gd, Pneumo's crash icon adapted, baked at 64 px and shown at 40, the size of the car beside it). The crash's own cost is now only
+	# that and a point: it took 10 s off the clock too, which nobody saw.
+	var crash_icon: GDScript = load("res://guidem/scripts/crash_icon.gd")
+	hud.set_lives_icon(crash_icon.call("bake"), Vector2.ONE * (40.0 / float(crash_icon.get("ICON_PX"))), Color.WHITE)
+	hud.show_tally(func() -> int: return $Level.crashes_left)
+	# the two counters share the strip's center in the HUD scene: the cars to park go left of it, the crashes right
+	for pair: Array in [["PacketsContainer", -STRIP_PAIR_SHIFT], ["LivesContainer", STRIP_PAIR_SHIFT]]:
+		var box: Control = hud.get_node(str(pair[0]))
+		box.offset_left += float(pair[1])
+		box.offset_right += float(pair[1])
+	game.score_for_collision = [-1, 0]
+	$Level.sig_crashes_used_up.connect(_on_level_crashes_used_up)
 	hud.show()
 	game.sig_game_is_done.connect(on_game_is_done)
 	game.sig_no_more_packets.connect(on_game_no_more_packets)
@@ -38,7 +54,7 @@ func _ready() -> void:
 
 	game.set_instructions("Valet", 
 		"Deliver all the cars to the parking spots\n\n" + 
-		"Do not allow the cars to collide with each other\n\n" + 
+		"Do not let the cars crash into each other: the number beside the two crashing cars at the top counts the crashes the level can still take, and at 0 the level is lost\n\n" + 
 		"Click on any junction to change its door")
 	if !game.shown_instructions:
 		game.show_instructions(self)
@@ -131,10 +147,16 @@ func _on_level_started_playing() -> void:
 	game.playing = true
 	hud.restart_time_left_timer()
 
-func _on_game_tick_timeout() -> void:
-	game.tick_game_time()
+# THE LEVEL'S MOVES RUN EVERY FRAME (2026-12-06; Gorilla's fix): on the 50 ms GameTick a step that ended between two
+# ticks waited for the next, a held frame at every cell. And AFTER the actors' own updates (process_priority, in
+# _ready): a step ends in the actor's _process, and with the level first the next began a frame late. The timer only
+# keeps the game clock and the saves now.
+func _process(_delta: float) -> void:
 	if game.playing and not game.paused():
 		$Level.tick()
+
+func _on_game_tick_timeout() -> void:
+	game.tick_game_time()
 	if game.time_since_saved_ongoing_score_sec() >= 60:
 		_save_ongoing_score()
 
@@ -206,6 +228,12 @@ func on_game_is_done(_didwin:bool, _wasaborted:bool):
 
 func _save_ongoing_score():
 	game.save_ongoing_score(get_game_score(false, false))
+
+# the allowance is gone: the level is failed and the play ends, as when the clock runs out
+func _on_level_crashes_used_up() -> void:
+	hud.update_all()
+	game.playing = false
+	game.game_is_done(false, false)
 
 func on_game_no_more_packets():
 	hud.update_all()

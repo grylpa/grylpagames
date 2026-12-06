@@ -6,6 +6,7 @@ var main_menu
 var _did_per_level_save: bool = false
 
 func _ready() -> void:
+	process_priority = 100
 	game = ParkemG.game
 	# live docks must not look like the idle orange ones (GenericGameUtil.DOCK_LOOKALIKE_COLOR_IDXS)
 	game.skip_color_idxs = GenericGameUtil.DOCK_LOOKALIKE_COLOR_IDXS.duplicate()
@@ -129,10 +130,16 @@ func _on_level_started_playing() -> void:
 	game.playing = true
 	hud.restart_time_left_timer()
 
-func _on_game_tick_timeout() -> void:
-	game.tick_game_time()
+# THE LEVEL'S MOVES RUN EVERY FRAME (2026-12-06; Gorilla's fix): on the 50 ms GameTick a step that ended between two
+# ticks waited for the next, a held frame at every cell. And AFTER the actors' own updates (process_priority, in
+# _ready): a step ends in the actor's _process, and with the level first the next began a frame late. The timer only
+# keeps the game clock and the saves now.
+func _process(_delta: float) -> void:
 	if game.playing and not game.paused():
 		$Level.tick()
+
+func _on_game_tick_timeout() -> void:
+	game.tick_game_time()
 	if game.time_since_saved_ongoing_score_sec() >= 60:
 		_save_ongoing_score()
 

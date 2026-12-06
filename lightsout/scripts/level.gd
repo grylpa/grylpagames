@@ -318,6 +318,23 @@ func show_hide_walls():
 
 var agent_cam = null
 
+# THE GROUND IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# the garden's lawn (GrassField, with what lies on it) or the mine's rock never changes while a board is played, but was drawn again every frame -- the lawn alone is a quarter of a
+# million blades and more. scripts/still_ground.gd draws it once per board, after the camera is set (and again if the
+# view or a part of it changes), and shows the picture; everything else stays live, above it.
+var _still: StillGround = null
+
+func _bake_ground() -> void:
+	if not is_inside_tree():
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	var nodes: Array = []
+	for n: Node in [get_node_or_null("GrassField"), _rock]:
+		if n != null and is_instance_valid(n):
+			nodes.append(n)
+	_still.bake(nodes)
+
 func create_camera(camscale):
 	if agent_cam == null:
 		agent_cam = Camera2D.new()
@@ -438,6 +455,7 @@ func create_board() -> void:
 		MainGlobals.global_start_countdown(5)
 
 	create_camera(min(2.0, 1.0 / game.get_board_part_of_width(), 1.0 / game.get_board_part_of_height()))
+	_bake_ground.call_deferred()
 	game.level_is_ready = true
 		
 func find_path_to_target():

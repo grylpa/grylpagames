@@ -382,7 +382,30 @@ func create_board() -> void:
 	if game.tutorial_mode:
 		_tutorial_setup()
 	game.create_fill_screen_camera(self)
+	_bake_ground.call_deferred()
 	game.level_is_ready = true
+
+# THE GROUND IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# the courtyard's lawn (GrassField, with what lies on it) or the dungeon's walls, and every floor tile with its kerb,
+# never changes while a board is played, but was drawn again every frame -- the lawn alone is a quarter of a
+# million blades and more. scripts/still_ground.gd draws it once per board, after the camera is set (and again if the
+# view or a part of it changes), and shows the picture; everything else stays live, above it.
+var _still: StillGround = null
+
+func _bake_ground() -> void:
+	if not is_inside_tree():
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	var nodes: Array = []
+	var parts: Array = [get_node_or_null("GrassField"), _walls]
+	for pipe in pipes:
+		if is_instance_valid(pipe):
+			parts.append_array(pipe.still_parts())     # the floor and its kerb, ~2,000 draws a frame
+	for n: Node in parts:
+		if n != null and is_instance_valid(n):
+			nodes.append(n)
+	_still.bake(nodes)
 
 func add_door_at(p, door_type):
 	if board[p.y][p.x].door_type >= 0:

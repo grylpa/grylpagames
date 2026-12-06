@@ -135,33 +135,94 @@ static func draw(bg: Control, _seed_i: int = 1) -> void:
 
 # Builds the blades. Call once, when the board's extent is known — it is the expensive part, and it
 # belongs where the game already says "building board".
+#
+# IN CHUNKS (2026-12-06, the user: "all games need to be fast on phones, too, and certainly on intels"): the field was
+# ONE MultiMesh of up to 900,000 blades, drawn whole every frame wherever the screen was -- 12 of Storm's 22 ms a frame
+# on a laptop's Intel graphics, its lawn mostly under the house or off screen. Now the blades are dealt into squares of
+# CHUNK units, a MultiMesh each, which the engine leaves out when off screen (and a StillGround tile draws only its own).
+# The same blades in the same places from the same random sequence; only the order two blades from neighboring chunks
+# overlap in can differ.
+const CHUNK: float = 256.0
+
 static func sow(bg: Control, seed_i: int = 1) -> void:
 	var w: float = bg.size.x
 	var h: float = bg.size.y
 	if w < 4.0 or h < 4.0:
 		return
-	var mmi: MultiMeshInstance2D = bg.get_node_or_null("Blades") as MultiMeshInstance2D
-	if mmi == null:
-		mmi = MultiMeshInstance2D.new()
-		mmi.name = "Blades"
-		bg.add_child(mmi)
-	var mm: MultiMesh = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_2D
-	mm.use_colors = true
-	mm.mesh = _blade_mesh()
+	# the chunks go under ONE node, "Blades", which games hide to lay their own floor (Gorilla, Pneumo); its visibility
+	# is kept across a new sowing
+	var holder: Node2D = bg.get_node_or_null("Blades") as Node2D
+	if holder == null:
+		holder = Node2D.new()
+		holder.name = "Blades"
+		bg.add_child(holder)
+	for c: Node in holder.get_children():
+		holder.remove_child(c)
+		c.queue_free()
 	var n: int = int(clampf(w * h / BLADE_AREA, 1000.0, float(MAX_BLADES)))
-	mm.instance_count = n
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 0x9E3779B9 + seed_i * 2654435761
+	var cols: int = maxi(1, ceili(w / CHUNK))
+	var rows: int = maxi(1, ceili(h / CHUNK))
+	var pos: PackedVector2Array = PackedVector2Array()
+	var lean: PackedFloat32Array = PackedFloat32Array()
+	var size_k: PackedFloat32Array = PackedFloat32Array()
+	var col_k: PackedFloat32Array = PackedFloat32Array()
+	var chunk_of: PackedInt32Array = PackedInt32Array()
+	pos.resize(n)
+	lean.resize(n)
+	size_k.resize(n)
+	col_k.resize(n)
+	chunk_of.resize(n)
+	var counts: PackedInt32Array = PackedInt32Array()
+	counts.resize(cols * rows)
 	for i in n:
 		var p: Vector2 = Vector2(rng.randf() * w, rng.randf() * h)
-		var lean: float = rng.randf_range(-0.4, 0.4)
-		var s: float = rng.randf_range(0.7, 1.3)
-		mm.set_instance_transform_2d(i, Transform2D(lean, Vector2(s, s), 0.0, p))
+		pos[i] = p
+		lean[i] = rng.randf_range(-0.4, 0.4)
+		size_k[i] = rng.randf_range(0.7, 1.3)
 		# Darker at the root end of the range, brighter at the tip end, mixed per blade so the field
 		# has depth rather than one flat green.
-		mm.set_instance_color(i, BLADE_LO.lerp(BLADE_HI, rng.randf() * rng.randf()))
-	mmi.multimesh = mm
+		col_k[i] = rng.randf() * rng.randf()
+		var ci: int = mini(int(p.y / CHUNK), rows - 1) * cols + mini(int(p.x / CHUNK), cols - 1)
+		chunk_of[i] = ci
+		counts[ci] += 1
+	var mesh: ArrayMesh = _blade_mesh()
+	var mms: Array = []
+	var fill: PackedInt32Array = PackedInt32Array()
+	fill.resize(cols * rows)
+	for ci in cols * rows:
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_2D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = counts[ci]
+		mms.append(mm)
+	for i in n:
+		var ci: int = chunk_of[i]
+		var mm: MultiMesh = mms[ci]
+		var k: int = fill[ci]
+		fill[ci] = k + 1
+		var sk: float = size_k[i]
+		mm.set_instance_transform_2d(k, Transform2D(lean[i], Vector2(sk, sk), 0.0, pos[i]))
+		mm.set_instance_color(k, BLADE_LO.lerp(BLADE_HI, col_k[i]))
+	for ci in cols * rows:
+		if counts[ci] == 0:
+			continue
+		var mmi: MultiMeshInstance2D = MultiMeshInstance2D.new()
+		mmi.name = "Chunk%d" % ci
+		mmi.multimesh = mms[ci]
+		holder.add_child(mmi)
+
+# how many blades are sown (the probes)
+static func blade_count(bg: Control) -> int:
+	var holder: Node = bg.get_node_or_null("Blades") if bg != null else null
+	var n: int = 0
+	if holder != null:
+		for c: Node in holder.get_children():
+			if c is MultiMeshInstance2D and (c as MultiMeshInstance2D).multimesh != null:
+				n += (c as MultiMeshInstance2D).multimesh.instance_count
+	return n
 
 # One blade: a taper from a base of BLADE_W to a point, with its origin AT THE BASE so an instance
 # leans about the root rather than about its middle.

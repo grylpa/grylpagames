@@ -631,6 +631,8 @@ var _unmarked_save_ms: int = 0
 # factor > 1, stops at `limit`), {key: ["add", per_step, limit]} adds per_step * step (rounded down for an int), stopping at
 # `limit`. A value keeps its type; a range ([min, max]) has each end changed.
 var top_step: int = 0
+# FOR THE BOTS ONLY (devtools/probe_bot_play.gd): a new play starts this many endless steps up. Always 0 in the game.
+static var debug_start_step: int = 0
 var _at_top: bool = false
 
 func endless_cfg(cfg: Dictionary, levels: Array, rules: Dictionary) -> Dictionary:
@@ -723,7 +725,7 @@ func reset(from_scratch:bool):
 		corrects = 0
 		mistakes = 0
 		need_to_increase_level = false
-		top_step = 0
+		top_step = debug_start_step
 		_at_top = false
 		# A new session starts with no carried-over measurements, and its clock starts here. Done
 		# centrally so no game has to remember to do it — the previous session's numbers leaking

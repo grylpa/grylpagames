@@ -3,7 +3,8 @@
 "Deliver all the cars to the parking spots." Cars drive themselves out of the orange docks round the
 edge of a street grid; the player never steers them. What the player controls is the **junctions**:
 tapping one turns its door, and a car driving through a turned door is deflected ninety degrees.
-A car that reaches a teal parking dock is parked. Two cars that meet crash.
+A car that reaches a teal parking dock is parked. Two cars that meet crash, and a level can take only so many
+crashes (the two crashing cars in the top strip).
 
 Display name **Valet** since 2026-09-28; it was "Guidem", which the folder, the autoloads
 (`GuidemG`, `GuidemLevelConfig`), the save files and the backend keys (`"Guidem"` in `BE` calls)
@@ -23,6 +24,7 @@ guidem/
 │   ├── target.gd         a dock: orange = where cars come from, teal = parking
 │   ├── pipe.gd / empty_space.gd   a road tile / a non-road tile (draws walls against roads)
 │   ├── player.gd
+│   ├── crash_icon.gd     the crash allowance's icon in the top strip (two of the game's cars hitting head-on, Pneumo's icon adapted)
 │   └── tutorial.gd       the coached tutorial (see main/docs/tutorials.md)
 └── scenes/
 ```
@@ -50,6 +52,10 @@ by the screen, and if the result is even in either direction takes one off and f
 stays centered). Desktop levels 5-9 are therefore all 17x15; a phone holds 17 columns and up to
 25 rows, so there the board keeps growing in height.
 
+## Moves every frame, steps chained (2026-12-06)
+
+The user: the actors' motion was "not very responsive". Now the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. Held frames (BOT_HELD, idle level 1): 2.8% -> 0%.
+
 ## Driving
 
 `tick()` moves every car one cell per major tick. At a door it turns by the door's position
@@ -57,6 +63,29 @@ stays centered). Desktop levels 5-9 are therefore all 17x15; a phone holds 17 co
 elsewhere it goes straight, or turns where the road turns, or turns back at a dead end. A car next
 to a teal dock of its own type parks (`game.dec_packet()`); when `packets_left` reaches 0 the level
 is won. `check_agent_collisions()` crashes any two moving cars closer than a quarter tile.
+
+**The crash allowance** (2026-12-06, the user: "i dont see a penalty when two cars collide"). A level has
+`allowed_crashes` (3 to 9, growing with the level); the top strip shows what is left beside the cars-to-park counter, under TWO OF THE
+GAME'S CARS HITTING HEAD-ON (`crash_icon.gd`: the strip's own car, `art/engine_icon.png`, twice on a diagonal, one
+repainted red, a burst between their crumpled fronts -- Pneumo's crash icon, `pneumo/scripts/collision_icon.gd`, adapted
+and copied; a road warning sign drawn from scratch came first and the user preferred Pneumo's; baked once in code at 64 px, shown at 40, the car's size, through
+`hud.set_lives_icon` + `hud.show_tally`, Ants' way; the HUD scene puts both counters at the strip's center, so `main.gd`
+moves the cars left and the crashes right by `STRIP_PAIR_SHIFT` -- until then the crash count was hidden under the cars'). Each crash takes one (`level.gd` `_count_crash`, counted BEFORE
+`collision` is emitted so the strip shows the new number); the crash that brings it to 0 ends the level failed --
+dispatch stops, and `main.gd` `_on_level_crashes_used_up` ends the play (`game_is_done(false, false)`, the Game Over
+the clock gives). The tutorial never counts crashes. A crash still costs a point but no longer 10 s of the clock
+(`game.score_for_collision = [-1, 0]`): that cost was the only one, and nobody noticed it.
+Why: the level bot (`devtools/bots/REPORT.md`) found that cars left alone wander into docks, and with 3 to park
+doing nothing passed 20 of 36 runs. With more cars to park and the allowance, doing nothing fails every level
+(78 of 78 runs, idle and random taps; it parks 0-4 cars before the allowance runs out).
+**How the numbers were set** (2026-12-06; nobody had time to play-test them): a steering player
+(`devtools/bot_players/guidem.gd`) that follows every car to its next door and sets it toward the nearest free bay
+played every level at three skills -- good (3 taps a second, looking 6 cells ahead), fair (2, 4), slow (1.2, 3) --
+with crashes NOT counted, to see how many each needed to park them all: the good one 0-1 on levels 1-5 and up to 8 on
+8-9, the fair one 0-2 on 1-5 and 3-9 on 6-9, the slow one up to 15. Each level allows a little more than the fair
+player's usual count: 3, 3, 4, 4, 4, 6, 7, 8, 9. With crashes counting, the good player passed all 16 runs of levels
+6-9, the fair one 7 of 16 there, and doing nothing still failed every level. To rerun: `probe_bot_play.tscn
+-- guidem <level> play` with `BOT_TAPS_PER_S` / `BOT_LOOK_CELLS`, and `BOT_FREE_CRASHES=1` to lift the allowance.
 
 **A door turns whenever it is tapped** (2026-11-12). It used to refuse while anything was in or
 entering its cell (`scripts/door_guard.gd`), and in a busy round a stream of trains could keep the one
@@ -125,7 +154,8 @@ the board size computed beside it as `7 + 2 * level`.
 | `dispatch_ms` | time between two cars being sent out |
 | `num_more_packets` | extra body segments on each car |
 | `max_speed_scale` | each car's speed is picked from 0.8 up to this |
-| `cars_to_park` | cars to park to finish the level; 6 on level 9 (it was 200, a level that never ended, until 2026-12-05: the top is endless the shared way now) |
+| `cars_to_park` | cars to park to pass the level: 5, 6, 6, 7, 7, 8, 8, 9, 10 (2026-12-06; it was 3-6, which luck could park; level 9's was 200, a level that never ended, until 2026-12-05) |
+| `allowed_crashes` | the crash allowance: 3, 3, 4, 4, 4, 6, 7, 8, 9 on levels 1-9 (set with the steering bot, see above) |
 | `rounds` | 1 everywhere; not read by the game -- a level is one board |
 
 ### The top level is endless (2026-12-05)
@@ -133,8 +163,8 @@ the board size computed beside it as `7 + 2 * level`.
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`dispatch_ms` x0.94 a step (to 1300), `cars_to_park` +1 a step (to 12), `max_speed_scale` x1.04 a step (to 5). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
-there says "This is the top level: the next one is a step harder." Level 9 parks 6 cars now; it was 200, a level that never ended.
+`dispatch_ms` x0.94 a step (to 1300), `cars_to_park` +1 a step (to 16), `max_speed_scale` x1.04 a step (to 5). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." Level 9 parks 10 cars now; it was 200, a level that never ended.
 
 ## Scoring
 
@@ -205,3 +235,14 @@ Made up, never the board: the menu also opens mid-game.
 ## Audio (2026-11-19)
 
 its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now names in `menu_ambient_names`; the MENU has its own loop (`art/sounds/guidem_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `guidem_menu`): the game's music with the poster's world in front -- car doors in the concrete echo, keys, the lift, a tire squeal; the GAME loop carries its world too, gentler (`GAME_WORLDS`): traffic far off, a tire squeal (no doors: the tapped doors).
+
+## Animations bound to their node (2026-12-06)
+
+Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
+(`.bind_node(self)`; a car's parts to the car). The tweens run on the scene root, and their closing code touches the animal -- in
+Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
+Nothing visible changed; the game was played after the change by the level bots with no errors.
+
+## The still ground is one picture (2026-12-06)
+
+The user: "all games need to be fast on phones, too, and certainly on intels". The lawn and what lies on it (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (most of ~14 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 11% -> 0.1%.

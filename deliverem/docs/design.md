@@ -36,6 +36,8 @@ stood still for three frames at 60 fps before being handed the next one. That wa
 jump on a straight run. Measured in delemfp: 12-13 frozen frames per 228 in bursts of 3, down to 5
 in bursts of 1.
 
+**Steps are chained (2026-12-06).** The level's clock counts the next step from when the last was DUE (`last_major_tick_ms += step`), not from the frame that noticed it, and a truck's `set_target_pos` starts a step that follows on from the last at that one's end point and end time; a step's last frame lands exactly on the tile. `main.process_priority = 100` runs the level after the trucks' own updates. Held frames (BOT_HELD, idle level 1): 2.6% -> 0%.
+
 **`SkeletonBK`** is a second, thicker, black `Line2D` behind `Skeleton` giving the train an outline.
 It carries `res://scripts/line_backing.gd` and mirrors `Skeleton`'s points and `z_index` every
 frame, so **no game code touches it**. It is the earlier sibling, which is what puts it behind at
@@ -435,3 +437,14 @@ came and snapped shut ("shutter 3 closes abruptly", the user).
 ## Audio (2026-11-19)
 
 its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now names in `menu_ambient_names`; the MENU has its own loop (`art/sounds/deliverem_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `deliverem_menu`): the game's music with the poster's world in front -- a forklift reversing, a roller door, pallets, a truck; the GAME loop carries its world too, gentler (`GAME_WORLDS`): a forklift far off, pallets far off (no doors).
+
+## Animations bound to their node (2026-12-06)
+
+Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
+(`.bind_node(self)`; a cart flying into its dock to its truck). The tweens run on the scene root, and their closing code touches the animal -- in
+Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
+Nothing visible changed; the game was played after the change by the level bots with no errors.
+
+## The still ground is one picture (2026-12-06)
+
+The user: "all games need to be fast on phones, too, and certainly on intels". The lawn and what lies on it (`_bake_ground`, at the end of `create_board`) never changes while a board is played but was drawn every frame (8.3 of ~18 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 29% -> 0.5%.

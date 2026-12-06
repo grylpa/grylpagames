@@ -17,6 +17,15 @@ varying vec4 tint;      // the node's own tint (modulate), taken in vertex(): se
 uniform vec4 round_corners = vec4(0.0);
 uniform float round_r = 8.0;
 uniform vec4 open_sides = vec4(1.0);     // which sides the path runs on through (r, d, l, u); the mine uses it
+// WHERE THE WALLS REALLY ARE, for the mine's shade (2026-12-06; the user: "junction shadows are incorrect"): the
+// shade fell off from each CLOSED SIDE only, so along a pillar it stopped square at the junction tile's edge and the
+// junction had none at the pillar's rounded corner -- a light notch at every pillar corner. Now, from pipe.gd:
+// fillet_corners, the junction's corners with a rounded pillar corner across them (RoadCorners.corners; corner i
+// between side i and side i+1); trim_a / trim_b, a closed side whose end at side i+1 / side i-1 meets a rounded
+// pillar corner (RoadCorners.trims). The shade is measured to the nearest wall, rounded corners included.
+uniform vec4 fillet_corners = vec4(0.0);
+uniform vec4 trim_a = vec4(0.0);
+uniform vec4 trim_b = vec4(0.0);
 // 0 the garden's flagstones; 1 a coal mine's tunnel floor (LightsoutLevelConfig.LOOK, set by pipe.gd)
 uniform int look = 0;
 const vec2 SIDE_DIR[4] = vec2[4](vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0), vec2(0.0, -1.0));
@@ -48,6 +57,37 @@ void vertex() {
 	tint = COLOR;
 }
 
+// The distance from this point to the nearest tunnel wall (see fillet_corners): the closed sides, each rounded off
+// at a trimmed end; this tile's own rounded outer corners; the rounded pillar corners across its junction corners.
+float wall_dist() {
+	float d = 99.0;
+	float rr = round_r;
+	for (int i = 0; i < 4; i++) {
+		if (open_sides[i] < 0.5) {
+			vec2 s = SIDE_DIR[(i + 1) % 4];
+			float un = dot(tile_local, SIDE_DIR[i]);
+			float us = dot(tile_local, s);
+			float w = 20.0 - un;
+			if (trim_a[i] > 0.5 && us > 20.0 - rr) {
+				w = length(vec2(us - (20.0 - rr), 20.0 + rr - un)) - rr;
+			} else if (trim_b[i] > 0.5 && us < rr - 20.0) {
+				w = length(vec2(us + (20.0 - rr), 20.0 + rr - un)) - rr;
+			}
+			d = min(d, w);
+		}
+		if (round_corners[i] > 0.5) {
+			vec2 q = tile_local * CORNER_SIGN[i] - vec2(20.0 - rr);
+			if (q.x > 0.0 && q.y > 0.0) {
+				d = min(d, rr - length(q));
+			}
+		}
+		if (fillet_corners[i] > 0.5) {
+			d = min(d, length(tile_local - CORNER_SIGN[i] * (20.0 + rr)) - rr);
+		}
+	}
+	return d;
+}
+
 // A COAL MINE'S TUNNEL FLOOR: packed earth and gravel, brown-gray, with coal dust in patches, small
 // stones, and the floor falling into shadow toward each tunnel wall (a closed side of the tile).
 vec3 mine_floor() {
@@ -67,15 +107,8 @@ vec3 mine_floor() {
 	float pebble = (1.0 - smoothstep(r - 0.6, r + 0.4, d)) * step(0.78, hash(gi + 9.0));      // sparse
 	vec3 pc = hash(gi + 2.0) > 0.85 ? vec3(0.10, 0.10, 0.11) : vec3(0.40, 0.36, 0.31);
 	earth = mix(earth, pc, pebble * 0.6);
-	// the walls: darker toward every side the tunnel does not continue through
-	float shade = 1.0;
-	for (int i = 0; i < 4; i++) {
-		if (open_sides[i] < 0.5) {
-			float to_wall = 20.0 - dot(tile_local, SIDE_DIR[i]);
-			shade = min(shade, 0.55 + 0.45 * smoothstep(0.0, 9.0, to_wall));
-		}
-	}
-	return earth * shade;
+	// the walls: darker toward the nearest wall
+	return earth * (0.55 + 0.45 * smoothstep(0.0, 9.0, wall_dist()));
 }
 
 void fragment() {

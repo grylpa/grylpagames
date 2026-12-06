@@ -225,6 +225,22 @@ the app. It is now the ruins of a temple in the jungle:
 
 ## Speed
 
+- **The moves run EVERY FRAME** (2026-12-06, the user: "jittery in all levels ... not very responsive"): `main.gd`
+  `_process` calls `level.tick()`; the 50 ms `GameTick` only keeps the game clock and the saves. On the timer the
+  gorilla and every monster stood at each cell until the next tick (up to 50 ms) before setting off again, and a
+  turn waited for it too -- measured, 60 of 79 cell changes had a standstill, 1.1 s in 25 s of play; after, 5 of 72.
+  And **a step that follows on from the last starts where and WHEN that one ended** (`player.gd` / `agent.gd`
+  `set_target_pos`, Wolves' fix of 2026-11-13): it started when the level got round to it, from wherever the
+  animal then was; a monster's next step is due a step after that end too (`last_major_tick_ms`).
+  The level's moves run AFTER the animals' own updates (`main.gd` `process_priority` 100): a step ends in the
+  animal's `_process`, and with the level first the next one began a frame late (a held frame, then a jump, at every
+  cell); a chained step is placed where it is due at once, and a step that stops lands ON its cell.
+- **The still ground is ONE PICTURE** (2026-12-06, `level.gd` `_bake_ground`, `scripts/still_ground.gd`): the forest
+  floor and ferns, every flagstone, the wall shade, the walls, their shadows and the rim are drawn once per board,
+  after the camera is set, and shown as a picture; food, bricks, wormholes and animals stay live above it. They were
+  ~1,500 draw calls a frame -- on a laptop's Intel graphics 15 ms of GPU time and 14.5% of frames over 25 ms, the
+  jitter the user felt; after, 0.2%, and the ground identical pixel for pixel.
+
 - **Player**: `speed_scale = 1.5` (fixed)
 - **Round timer**: `round_sec` (75-95 s), or the round ends early (see Game Flow)
 - **Monster speed tiers** (every level's `agent_speed_max` is under the cap of the player's 1.5 less
@@ -415,6 +431,10 @@ cached in a `static var`) rather than hardcoded, so the patch stays correct if t
 redrawn. It currently measures 2 px, against a 40×40 texture drawn 1:1 over a 40 px tile.
 
 ## Key Implementation Notes
+
+- **Every animation is bound to the node it animates** (2026-12-06, `player.gd`, `agent.gd`, `pipe.gd`:
+  `MainGlobals.make_tween().bind_node(self)`): the tweens run on the scene root and their closing code touches the
+  gorilla, a monster or a portal; in Wolves the same pattern crashed the app when an animal was freed mid-animation.
 
 - `has_player` and `has_agent` are separate fields on `OneCell` — monsters can enter the player's cell (collision by pixel distance), but cannot enter cells already occupied by other monsters
 - `_can_agent_go_to()` checks `has_agent` only; `can_go_to()` (player) checks neither
@@ -630,8 +650,10 @@ whole graphic mean nothing: a gauge that quietly restarts is worse than a tight 
 second pass red did not save it either; the honest way to be kind is a generous allowance, not a
 gauge that lies once.
 
-`HUNGER_BASE_MS` is 5000 and `HUNGER_SLACK` is 3.0, against a walking speed of one tile per
-400ms. Anyone heading for food reaches it; standing still for six seconds does not.
+`HUNGER_BASE_MS` is 9000 and `HUNGER_SLACK` is 4.0, against a walking speed of one tile per
+400ms. Anyone heading for food reaches it, even going round a monster; standing still for ten
+seconds does not. (2026-12-06: it was 5000 and 3.0 -- the user and the bot player both starved on
+nearly every play, with a monster between them and the food.)
 
 **The floor holds FOOD, not coins.** Coins are treasure: you pick them up because they are worth
 something, and leaving one behind costs you a prize. The rule is now "keep eating or starve", and
@@ -702,7 +724,15 @@ through, urgency that is just more of the same gets tuned out.
 
 - A life goes on being caught or on starving, through `_lose_life()`. That round ends, a baby out at
   the time is lost, and `LIFE_PENALTY` comes off the score. The run ends only when the last life
-  goes, through `sig_lives_depleted`.
+  goes, through `sig_lives_depleted` -> `on_lives_depleted`: the level is reported FAILED
+  (`MainGlobals.global_level_is_done(false)`), a baby out is lost, and `game.game_is_done(false, false)` gives the
+  shared Game Over.
+- **Fixed 2026-12-06** (found by the Gorilla bot player, `devtools/bot_players/gorilla.gd`): (1) A CATCH COST TWO LIVES:
+  `main.gd` `_on_level_collision` called `hud.collided()`, which takes a life itself (`check_killed_and_lives_run_out`),
+  and the level's `_lose_life` took another, so the third life was never played. It now only refreshes the HUD.
+  (2) THE LAST LIFE DID NOT END THE RUN: `on_lives_depleted` sent `sig_level_is_done`, whose handler in `main.gd`
+  starts a new game -- starving on the last life restarted the level with no lives left, no verdict on its record, and
+  the next catch froze the game with no card. It ends the run now (above).
 - Nothing hands a life back any more (it used to be an exact count).
 
 `devtools/probe_gorilla.gd` drives the real scene: the tutorial's spotlights (the baby's included),

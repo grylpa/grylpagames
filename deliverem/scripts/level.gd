@@ -274,6 +274,7 @@ func create_board() -> void:
 	show_hide_walls()
 	LawnScatter.scatter(self, board, game, 12)     # a few small things on the lawn
 	_place_weather()                # streetlights at night, rain in the rain
+	_bake_ground.call_deferred()
 				
 	for pipe in pipes:
 		pipe.set_rot(board)
@@ -327,6 +328,23 @@ func create_board() -> void:
 # AN ORDER ERROR (2026-12-03): the truck came to a stop it carries a packet for, but not the one due
 # next. Nothing comes off -- the game's one rule -- and nothing used to be recorded either. Counted
 # once per truck and stop (it stands beside the dock for a tick or two).
+# THE LAWN IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# the lawn (GrassField: a quarter of a million blades and more, and what lies on it) never changes while a board is
+# played, but was drawn again every frame -- 8.3 ms of 18 of GPU time a frame on a laptop's Intel graphics. scripts/still_ground.gd
+# draws it once per board, after the camera is set, and shows the picture; everything else stays live, above it.
+var _still: StillGround = null
+
+func _bake_ground() -> void:
+	if not is_inside_tree():
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	var nodes: Array = []
+	for n: Node in [get_node_or_null("GrassField")]:
+		if n != null and is_instance_valid(n):
+			nodes.append(n)
+	_still.bake(nodes)
+
 func _note_stop_visit(agent, stop_id: int) -> void:
 	if not agent.body_ids.has(stop_id) or int(agent.body_ids[0]) == stop_id:
 		return
@@ -441,9 +459,15 @@ func tick():
 	if tutorial_hold_trucks:
 		return
 	var t = MainGlobals.timems()
-	if t - last_major_tick_ms < game.major_tick_time_ms * game.time_scale:
+	var step_ms: float = game.major_tick_time_ms * game.time_scale
+	if t - last_major_tick_ms < step_ms:
 		return
-	last_major_tick_ms = t
+	# the next step is due a step after this one was DUE, not after the frame that noticed it (2026-12-06, with the
+	# trucks' chained steps, agent.gd set_target_pos): counted from the late frame, every step started late
+	if t - (last_major_tick_ms + step_ms) < 100.0:
+		last_major_tick_ms += step_ms
+	else:
+		last_major_tick_ms = t
 	if all_agents_done():
 		if game.tutorial_mode:
 			return

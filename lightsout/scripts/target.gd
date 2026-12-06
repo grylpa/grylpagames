@@ -67,6 +67,6 @@ func _on_input_event(_viewport:Node, event:InputEvent, _shape_idx:int) -> void:
 		target_pressed.emit(id, board_pos)
 
 func flash():
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	tween_scale.tween_property(self, "scale", Vector2(1.5,1.5), 0.2)
 	tween_scale.tween_property(self, "scale", Vector2(1.0,1.0), 0.3)

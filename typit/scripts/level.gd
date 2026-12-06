@@ -260,7 +260,7 @@ func _next_telegram() -> void:
 	_stamped = false
 	_tele_mistakes = 0
 	_hold_ms = 0.0
-	_deadline_ms = TypitLevelConfig.deadline_sec(_target, float(_cfg["wpm"])) * 1000.0
+	_deadline_ms = TypitLevelConfig.deadline_sec(_target, float(_cfg["wpm"]), _case_sensitive) * 1000.0
 	_show_num_layer = false
 	_shift_on = false
 	_keys.queue_redraw()

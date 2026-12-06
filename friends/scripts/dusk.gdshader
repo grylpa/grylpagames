@@ -14,6 +14,9 @@ float hash(vec2 p) {
 	return fract(p.x * p.y);
 }
 
+// (2026-12-06: the same picture, cheaper -- 14.6 ms a frame on a laptop's Intel graphics, nearly all of it. A cell is
+// left as soon as the pixel is known to be outside its light, before its tint and twinkle are worked out; and the disc
+// is 1 - smoothstep(0.8r, r, d), which is what smoothstep(r, 0.8r, d) gave -- reversed edges are undefined in GLSL.)
 vec3 bokeh(vec2 px, float cell, float seed, float drift) {
 	vec2 p = px / cell + vec2(TIME * drift, -TIME * drift * 0.6);
 	vec2 ip = floor(p);
@@ -28,8 +31,11 @@ vec3 bokeh(vec2 px, float cell, float seed, float drift) {
 			vec2 at = c + vec2(hash(c + seed + 3.1), hash(c + seed + 7.7));
 			float r = 0.18 + 0.30 * hash(c + seed + 11.0);
 			float d = length(p - at);
+			if (d >= r) {
+				continue;
+			}
 			// a soft disc with a slightly brighter rim, as an out-of-focus light is
-			float disc = smoothstep(r, r * 0.80, d);
+			float disc = 1.0 - smoothstep(r * 0.80, r, d);
 			float rim = smoothstep(r * 0.70, r * 0.95, d) * disc;
 			vec3 tint = mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.55, 0.55), hash(c + seed + 5.0));
 			tint = mix(tint, vec3(1.0, 0.88, 0.62), step(0.8, hash(c + seed + 9.0)));

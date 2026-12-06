@@ -51,9 +51,33 @@ static func get_level(level_id: int) -> Dictionary:
 static func max_level() -> int:
 	return LEVELS.size()
 
-# Seconds a telegram allows at a pace.
-static func deadline_sec(text: String, wpm: float) -> float:
-	return float(text.length()) / (maxf(1.0, wpm) * 5.0 / 60.0) + GRACE_SEC
+# Seconds a telegram allows at a pace: the TAPS a perfect typist needs at the level's taps a second, + GRACE_SEC.
+# It counted LETTERS until 2026-12-06, but a capital is Shift + the letter and a digit or a mark means "123" and back
+# ("ABC"): "Nell had a boy, 7 lb. Both well. Love, Sam." is 43 letters and 57 taps, so the marks levels asked some
+# telegrams for a pace up to 8% over the level's (devtools/bots/typit_taps.py). Now every telegram asks exactly it.
+static func deadline_sec(text: String, wpm: float, case_sensitive: bool) -> float:
+	return float(taps_for(text, case_sensitive)) / (maxf(1.0, wpm) * 5.0 / 60.0) + GRACE_SEC
+
+# The keyboard (level.gd): letters on the first layer, digits and marks on the "123" layer, space on both, Shift a
+# single tap that holds for the next letter only, and Send at the end.
+static func taps_for(text: String, case_sensitive: bool) -> int:
+	var on_letters: bool = true
+	var n: int = 0
+	for i in text.length():
+		var ch: String = text[i]
+		if ch == " ":
+			n += 1
+		elif ch.to_lower() != ch.to_upper():
+			if not on_letters:
+				n += 1
+				on_letters = true
+			n += 2 if (case_sensitive and ch == ch.to_upper()) else 1
+		else:
+			if on_letters:
+				n += 1
+				on_letters = false
+			n += 1
+	return n + 1
 
 # TELEGRAMS. Old wire style -- "stop" ends a sentence -- short and everyday; nothing sad, nothing about money owed.
 const SHORT: Array = [

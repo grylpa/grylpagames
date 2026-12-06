@@ -288,7 +288,27 @@ func create_board() -> void:
 		_tutorial_setup()
 	start_dispatch = true
 	game.create_fill_screen_camera(self)
+	_bake_ground.call_deferred()
 	game.level_is_ready = true
+
+# THE BOARD IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels").
+# The lawn, the glass tubes and the empty cells never change while a board is played, but were drawn again every frame:
+# with the doors, ~14,000 draws a frame at level 6, the game at ~32 fps on a laptop's Intel graphics, and a capsule's
+# bounce (a few frames of squash) fell between frames. scripts/still_ground.gd draws them once per board and shows the
+# picture; the doors (each a single quad now, scripts/door_art.gd), gates and capsules stay live above. Baked with the
+# board, every door tap rebuilt the picture: two slow frames a tap.
+var _still: StillGround = null
+
+func _bake_ground() -> void:
+	if not is_inside_tree():
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	var nodes: Array = []
+	for n in [get_node_or_null("GrassField")] + pipes + empties:
+		if n != null and is_instance_valid(n):
+			nodes.append(n)
+	_still.bake(nodes)
 		
 # The closest target to `p`. With only_free the search skips targets that are already the sender
 # or receiver of a live transaction.
@@ -453,7 +473,11 @@ func tick():
 			# backing up, its last tube about to meet its own dispatcher's face within this leg: it bounces
 			# off it (agent.start_tail_bounce, the wave running tail to head) and goes forward again, by the
 			# ordinary rules below (it used to slide into the dispatcher)
-			if game.in_board(p) and agent.reversed and agent.room_to_sender() < float(game.tile_size):
+			# (or whose next cell back IS the dispatcher: one that came out at an angle is off its line until then)
+			# Within half a cell of the face (a leg backing up stops AT the face, agent._rev_leg_len): within a whole cell it
+			# could still be on a door's curve, and the bounce slid it straight off the curve
+			if game.in_board(p) and agent.reversed and (agent.room_to_sender() < float(game.tile_size) * 0.5 \
+					or (agent.cells.size() >= 2 and not can_go_to(agent.cells[-2]))):
 				agent.start_tail_bounce()
 				agent.reversed = false
 				agent.direction = (agent.direction + 2) % 4
@@ -506,6 +530,7 @@ func tick():
 					# Nowhere to go — a wrong receiver, or a wall. It comes back the way it came,
 					# and takes the impact: the agent compresses along the axis it was traveling
 					# and springs out again rather than simply turning round on the spot.
+					var hit_axis: Vector2 = Vector2(game.DirArray[dir])    # the way it was going: a door's cell, the way it turned it
 					dir = (origdir + 2) % 4
 					vdir = game.DirArray[dir]
 					q = p + vdir
@@ -515,9 +540,15 @@ func tick():
 					if agent.reversed:
 						agent.reversed = false
 					elif agent.cells.size() >= 2:
-						agent.start_bounce(Vector2(game.DirArray[origdir]))
+						agent.start_bounce(hit_axis)
 						agent.reversed = true
-						agent.cells.pop_back()      # q is the cell before this one
+						if can_go_to(q):
+							agent.cells.pop_back()      # q is the cell before this one
+						else:
+							# the cell behind it is its own dispatcher (it bounced right outside it): it backs up no
+							# further than here, and next tick its last tube bounces off the dispatcher (above). It used
+							# to back into the dispatcher, to its center (the user, 2026-12-06)
+							q = p
 				agent.direction = dir
 				# Tile CENTERS, with no diagonal offset. The old ±tile/4 nudge at a door put the
 				# capsule off the row it was traveling along, so it ran at odd angles between
@@ -535,9 +566,16 @@ func tick():
 					turn_dir = (dir + 3) % 4 if (dir == 0 or dir == 2) else (dir + 1) % 4
 				# Only if it can actually leave that way; otherwise it will bounce, and a rounded
 				# corner into a wall would just be a wrong prediction drawn on screen.
-				if turn_dir >= 0 and not can_go_to(q + Vector2i(game.DirArray[turn_dir])):
-					turn_dir = -1
-				agent.set_target_pos(new_agent_pos, turn_dir)
+				# The door turns it toward a DEAD END -- a shut side, or one cell before a wall or a gate that is not
+				# its receiver: its flap knocks the capsule round TIGHT, in the door's own cell (agent.set_target_pos,
+				# `knock`), so it runs level into what it bounces off. The wide turn became level only at the next
+				# cell's center, just as it bounced there, and it bounced back still tilted (the user, 2026-12-06).
+				var knock: bool = false
+				if turn_dir >= 0:
+					var t_v: Vector2i = Vector2i(game.DirArray[turn_dir])
+					if not can_go_to(q + t_v):
+						knock = true
+				agent.set_target_pos(new_agent_pos, turn_dir, knock)
 				# entering a door's cell, the capsule is held to the setting it sees now -- the corner
 				# it plans just above (turn_dir) is then always the one it takes (on_clicked_door)
 				agent.set_meta("door_at", q)
@@ -545,8 +583,9 @@ func tick():
 				if not agent.reversed:
 					agent.cells.append(q)
 				agent.board_pos = q
-				board[q.y][q.x].has_agent = true
-				board[p.y][p.x].has_agent = false			
+				if q != p:
+					board[q.y][q.x].has_agent = true
+					board[p.y][p.x].has_agent = false
 
 	for iremove in removed_agents.size():
 		agents[iremove].queue_free()
@@ -777,7 +816,7 @@ func activate_transaction(transaction_id):
 		receiver.flash()
 	if sender:
 		sender.flash()
-		var tween_color = MainGlobals.make_tween()
+		var tween_color = MainGlobals.make_tween().bind_node(sender)
 		# DIMMED, NOT SEE-THROUGH (2026-11-12): faded to 40% alpha, the gate's drawing (scripts/dock_art.gd,
 		# overlapping shapes) showed its inner parts through itself -- a block at the mouth that sat there
 		# long after the capsule had gone. A darker, opaque gate says "spent" just as well.

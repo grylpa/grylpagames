@@ -120,6 +120,21 @@ func _add_backdrop_depth() -> void:
 	move_child(fb, 0)
 	if bg != null:
 		bg.visible = false
+	# THE ROOM IS DRAWN ONCE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on
+	# intels"): wall, floor, rug, props, lamp and vignette never change while a ball rolls, but were drawn again every
+	# frame -- with the table, ~1,150 draw calls and 14 ms of GPU time a frame on a laptop's Intel graphics.
+	# scripts/still_ground.gd shows a picture of it, baked again whenever the room redraws (it follows the table).
+	# The table stays live: its lip is drawn above the balls.
+	_bake_room.call_deferred()
+
+var _still: StillGround = null
+
+func _bake_room() -> void:
+	if _backdrop == null or not is_instance_valid(_backdrop):
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	_still.bake([_backdrop])
 
 func _apply_sleek_chrome() -> void:
 	_add_backdrop_depth()
@@ -139,26 +154,37 @@ func _apply_sleek_chrome() -> void:
 			Sleek.header(lbl as Label)
 			_brass_plaque(lbl as Label)
 
-# The rule under each pocket on a BRASS PLAQUE, as on a billiard table (the parcel games use enamel
-# depot signs, Sleek.header): polished brass, dark engraved lettering, a screw at each end.
+# THE RULE UNDER EACH POCKET IS A BRASS PLAQUE ON A MAHOGANY BOARD, as on a billiard table (2026-12-06; the user: the
+# rule boxes were "too plain" and should match the game's theme -- it was a flat brass-colored box): varnished grain
+# round a brushed brass plate with a sheen, an engraved border and a slotted screw at each end (rule_plaque.gdshader),
+# drawn behind the label as one quad; the lettering ENGRAVED -- dark, with a light lower lip.
+var _plaques: int = 0
+
 func _brass_plaque(lbl: Label) -> void:
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.760, 0.590, 0.280)
-	sb.border_color = Color(0.420, 0.300, 0.110)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(6)
-	sb.shadow_color = Color(0, 0, 0, 0.45)
-	sb.shadow_size = 4
-	sb.shadow_offset = Vector2(0, 2)
-	sb.anti_aliasing = true
-	sb.content_margin_left = 12.0
-	sb.content_margin_right = 12.0
-	sb.content_margin_top = 4.0
-	sb.content_margin_bottom = 4.0
+	var sb: StyleBoxEmpty = StyleBoxEmpty.new()
+	sb.content_margin_left = 20.0        # clear of the screws
+	sb.content_margin_right = 20.0
+	sb.content_margin_top = 15.0
+	sb.content_margin_bottom = 17.0
 	lbl.add_theme_stylebox_override("normal", sb)
-	lbl.add_theme_color_override("font_color", Color(0.150, 0.090, 0.030))
-	lbl.add_theme_color_override("font_outline_color", Color(0.95, 0.82, 0.55, 0.6))
-	lbl.add_theme_constant_override("outline_size", 1)
+	lbl.add_theme_color_override("font_color", Color(0.17, 0.10, 0.03))
+	lbl.add_theme_constant_override("outline_size", 0)
+	lbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.90, 0.62, 0.55))
+	lbl.add_theme_constant_override("shadow_offset_x", 0)
+	lbl.add_theme_constant_override("shadow_offset_y", 1)
+	lbl.add_theme_constant_override("shadow_outline_size", 0)
+	var plate: ColorRect = ColorRect.new()
+	plate.name = "Plaque"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.show_behind_parent = true
+	plate.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = preload("res://bucketmadness/scripts/rule_plaque.gdshader")
+	m.set_shader_parameter("seed", float(_plaques))       # each board its own grain
+	_plaques += 1
+	plate.material = m
+	lbl.add_child(plate)
+	plate.resized.connect(func() -> void: m.set_shader_parameter("size", plate.size))
 
 func _ready() -> void:
 	_apply_sleek_chrome()
@@ -176,10 +202,10 @@ func _ready() -> void:
 		pair_font_size = 48
 		item_w = 230.0
 		item_h = 112.0
-		%LeftRuleLabel.add_theme_font_size_override("font_size", 26)
-		%RightRuleLabel.add_theme_font_size_override("font_size", 26)
-		%DumpsterLabel.add_theme_font_size_override("font_size", 26)
 		%AvgTimeLabel.add_theme_font_size_override("font_size", 36)
+	# the plaques' lettering (2026-12-06, the user: "too narrow vertically and very hard to read" at 16 / 26)
+	for lbl: Label in [%LeftRuleLabel, %RightRuleLabel, %DumpsterLabel]:
+		MainGlobals.set_font_size(lbl, 22)
 	# Prose labels take the NO-FALLBACK face. The symbol font's line box is 2.09x the font size
 	# (the Noto Symbols fallback is very tall and a Font's line height is the MAX over its
 	# fallbacks), which on these WRAPPED rule labels nearly doubles the gap between lines --

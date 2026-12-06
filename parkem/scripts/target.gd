@@ -62,7 +62,7 @@ func set_sender(_is_sender: bool, _color: Color, _transaction_id: int):
 		_kill_fade()
 		modulate.a = 0.0
 		scale = Vector2(0.85, 0.85)
-		_fade_tw = MainGlobals.make_tween()
+		_fade_tw = MainGlobals.make_tween().bind_node(self)
 		_fade_tw.set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_fade_tw.tween_property(self, "modulate:a", 0.8, 0.4)
 		_fade_tw.tween_property(self, "scale", Vector2.ONE, 0.4)
@@ -84,7 +84,7 @@ func _on_input_event(_viewport:Node, event:InputEvent, _shape_idx:int) -> void:
 		target_pressed.emit(id, board_pos)
 
 func flash():
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	tween_scale.tween_property(self, "scale", Vector2(1.5,1.5), 0.2)
 	tween_scale.tween_property(self, "scale", Vector2(1.0,1.0), 0.3)
 
@@ -93,7 +93,7 @@ func flash():
 # used to swell and snap away in half a second.)
 func flash_and_reset():
 	_kill_fade()
-	var tw = MainGlobals.make_tween()
+	var tw = MainGlobals.make_tween().bind_node(self)
 	_fade_tw = tw
 	tw.set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(self, "modulate:a", 0.0, 0.9)

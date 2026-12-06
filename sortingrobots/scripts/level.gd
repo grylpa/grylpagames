@@ -215,6 +215,30 @@ func _apply_sleek_chrome() -> void:
 	for lbl in [%LeftRuleLabel, %RightRuleLabel]:
 		if lbl is Label:
 			Sleek.header(lbl as Label)
+			_rule_sign(lbl as Label)
+
+# THE RULE OVER EACH BELT IS A DEPOT SIGN (2026-12-06; the user: the rule boxes were "too plain" and should match the
+# game's theme): a scuffed gunmetal plate in a bevelled steel frame, rivets, a hazard band along its foot
+# (rule_sign.gdshader), drawn behind the label as one quad; the lettering a stencil white. The label keeps its size.
+func _rule_sign(lbl: Label) -> void:
+	var sb: StyleBoxEmpty = StyleBoxEmpty.new()
+	sb.content_margin_left = 24.0
+	sb.content_margin_right = 24.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 20.0      # above the hazard band
+	lbl.add_theme_stylebox_override("normal", sb)
+	lbl.add_theme_color_override("font_color", Color(0.95, 0.93, 0.86))
+	lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.08, 0.9))
+	var plate: ColorRect = ColorRect.new()
+	plate.name = "Sign"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.show_behind_parent = true
+	plate.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = preload("res://sortingrobots/scripts/rule_sign.gdshader")
+	plate.material = m
+	lbl.add_child(plate)
+	plate.resized.connect(func() -> void: m.set_shader_parameter("size", plate.size))
 
 func _ready() -> void:
 	game = SortingRobotsG.game

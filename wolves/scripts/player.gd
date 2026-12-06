@@ -236,7 +236,7 @@ func bark_towards(pos_to):
 	var node_to_shake = $Head
 	angles[0] = position.angle_to_point(pos_to)
 	node_to_shake.rotation = angles[0]
-	barking_tween_scale = MainGlobals.make_tween()
+	barking_tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	barking_tween_scale.tween_property(node_to_shake, "scale", oldscale * 1.2, 0.15)
 	barking_tween_scale.tween_property(node_to_shake, "scale", oldscale * 0.7, 0.15)

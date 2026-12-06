@@ -285,7 +285,7 @@ func game_over(_didwin: bool, _wasaborted: bool):
 	$Message.pivot_offset = $Message.size / 2
 	$Message.scale = Vector2(0.4, 0.4)
 	$Message.rotation = deg_to_rad(-7.0 if _didwin else 4.0)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	tween_scale.tween_property($Message, "scale", Vector2(1.18, 1.18), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween_scale.parallel().tween_property($Message, "rotation", 0.0, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween_scale.tween_property($Message, "scale", Vector2(1.0, 1.0), 0.16)
@@ -301,7 +301,7 @@ func game_over(_didwin: bool, _wasaborted: bool):
 	# loop running on the same button, and two tweens driving one scale fight each other.
 	if _beat != null and _beat.is_valid():
 		_beat.kill()
-	var rise: Tween = MainGlobals.make_tween()
+	var rise: Tween = MainGlobals.make_tween().bind_node(self)
 	rise.tween_property(btn, "modulate:a", 1.0, 0.22)
 	rise.parallel().tween_property(btn, "position:y", btn.position.y, 0.28).from(btn.position.y + 26.0) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -825,7 +825,7 @@ func _on_countdown_timer_timeout() -> void:
 func update_countdown():
 	$CountdownLabel.text = str(_countdown_value)
 	# $CountdownLabel.pivot_offset = $CountdownLabel.size / 2
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var sf := 1.1
 	tween_scale.tween_property($CountdownLabel, "scale", Vector2(sf,sf), 0.2)
 	tween_scale.tween_property($CountdownLabel, "scale", Vector2(1.0,1.0), 0.05)

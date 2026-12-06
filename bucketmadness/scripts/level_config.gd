@@ -44,7 +44,9 @@ const ENDLESS: Dictionary = {"fall_duration": ["mul", 0.95, 1.4]}
 # LEVEL_PROGRESSION_ORDER: the level play order; may repeat ids. When the list runs out it
 #   cycles back to the start. End the list with -1 instead to REPEAT THE LAST LEVEL forever
 #   (e.g. [1, 2, 3, 4, 5, -1] plays 1..5 then stays on 5). -1 is a sentinel, never a level id.
-const LEVEL_PROGRESSION_ORDER: Array = [1, 2, 3, 4, 5, 3, 4, 5, 6, -1]
+# (7 was missing until 2026-12-05: the menu offered it, but picking it started at level 1 and no play ever got past 6,
+# so the endless top level, 7, never came round -- found by devtools/probe_bot_play.gd)
+const LEVEL_PROGRESSION_ORDER: Array = [1, 2, 3, 4, 5, 3, 4, 5, 6, 7, -1]
 
 func get_level(id: int) -> Dictionary:
 	for lvl in LEVELS:

@@ -22,8 +22,8 @@ class_name BeltTread
 const TROUGH: Color = Color(0.045, 0.036, 0.030, 1.0)
 const ROLL_DARK: Color = Color(0.120, 0.110, 0.100)
 const ROLL_LIT: Color = Color(0.600, 0.570, 0.520)
-const RAIL: Color = Color(0.624, 0.471, 0.259, 1.0)
-const RAIL_DARK: Color = Color(0.300, 0.220, 0.120, 1.0)
+const RAIL: Color = Color(0.500, 0.520, 0.560, 1.0)     # steel, like the rule signs (2026-12-06: gold was "quite a bit of yellow")
+const RAIL_DARK: Color = Color(0.170, 0.180, 0.200, 1.0)
 
 const PITCH: float = 17.0
 const ROLL_H: float = 12.0

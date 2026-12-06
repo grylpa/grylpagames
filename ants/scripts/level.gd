@@ -1445,6 +1445,27 @@ func _redraw_all() -> void:
 		_bg.queue_redraw()
 		_trail_layer.queue_redraw()
 		_fg.queue_redraw()
+		_bake_ground()
+
+# THE GROUND IS DRAWN ONCE, IN WORLD TILES (2026-12-06; the user: "all games need to be fast on phones, too, and
+# certainly on intels"): the soil shader ran over every overlapping ground patch every frame -- 17 ms of GPU time a
+# frame on a laptop's Intel graphics, half the frames over 25 ms. scripts/still_ground.gd draws it once, a tile at a
+# time as the view pans near (bake_world: the world is up to 3x3 screens). Baked again only when what it draws from
+# changes: the world, the zoom, the art seed, or the colonies arriving (_draw_bg draws nothing before them).
+var _still: StillGround = null
+var _ground_key: Array = []
+
+func _bake_ground() -> void:
+	var key: Array = [world, _zoom, _art_seed, colonies.is_empty()]
+	if key == _ground_key:
+		return
+	_ground_key = key
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	if colonies.is_empty():
+		_still.release()
+		return
+	_still.bake_world([_bg], world.grow(AntsArt.WALL_W + 60.0), 512.0)
 
 # Which layers are stale this frame. The ants always; the trail a dozen times a second; the ground
 # only once the camera has moved far enough to be looking past what was drawn for it.

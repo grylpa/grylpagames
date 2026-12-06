@@ -264,6 +264,28 @@ const SIM_MIN_SPEED: float = 260.0       # px per second: the slowest impact the
 const MIN_ALONG: float = 0.6             # the most a part is squashed along its length
 const SIM_MAX_MS: float = 900.0
 const POST_RELAX_MS: float = 160.0       # leftover spacing eases back to normal after
+# A LONE CAPSULE (no tubes, level 1-2) has nothing behind it to keep it pressed to the face: against the tubes' firm
+# CONTACT_K at 260 px/s its whole bounce was ~40 ms at 0.81 of its length -- two frames, "not good" (the user, 2026-12-06).
+# It meets the face AT ITS OWN SPEED (made faster, it lurched into the face and fell back to its pace after: "the tube
+# jumps ahead before the bounce ... some jump after") on a face as soft as that speed needs to squash it to
+# SINGLE_SQUASH_PX -- a slow capsule sinks in slowly (~0.3 s at level 1), a fast one quickly -- its nose exactly at the face.
+const SINGLE_SQUASH_PX: float = 5.2      # how far it is pressed in: 0.65 of its length
+const SINGLE_DAMP: float = 0.0           # none: it comes off exactly as fast as it came in (3.0 lost a quarter, a step after)
+var _face_k: float = CONTACT_K
+var _face_damp: float = CONTACT_DAMP
+# A SLOW CHAIN PLAYS THE SAME BOUNCE IN SLOW MOTION (2026-12-06, the user: "some multi chain tubes also have this jump"):
+# it used to be hit at SIM_MIN_SPEED whatever its own pace, lurching in up to 4x faster at level 6 and dropping back
+# after. Now it meets the face at its own speed, with every stiffness scaled by (v / SIM_MIN_SPEED)^2 and every damping by
+# v / SIM_MIN_SPEED: the same motion exactly -- the same depths, squashes and wave -- only slower. At or above
+# SIM_MIN_SPEED nothing changes.
+var _k2: float = 1.0                       # the stiffness scale
+# THEN IT PICKS UP SPEED, SMOOTHLY (2026-12-06): the dampers soak up much of the rebound, so a chain came off at a third of
+# its pace and the next leg snapped it up to full speed -- the jump after the bounce. Once the chain has settled it
+# speeds up together, over LAUNCH_S, to exactly the speed of the leg it is about to run (_leg_speed), and hands over.
+const LAUNCH_S: float = 0.12
+var _launch: bool = false
+var _launch_to: float = 0.0               # px per second, away from the face (the sim's minus)
+var _k1: float = 1.0                       # the damping scale
 var _sim_on: bool = false
 var _sim_s: PackedFloat32Array = PackedFloat32Array()   # positions along the track, + toward the face
 var _sim_v: PackedFloat32Array = PackedFloat32Array()
@@ -316,7 +338,20 @@ func _start_sim(sign_v: float, wall: float) -> void:
 	_sim_sign = sign_v
 	var n: int = bodies.size()
 	var leg_ms: float = maxf(1.0, game.major_tick_time_ms * game.time_scale / speed_scale)
-	var v0: float = maxf(SIM_MIN_SPEED, float(game.tile_size) / leg_ms * 1000.0)   # px per second
+	var v0: float = float(game.tile_size) / leg_ms * 1000.0      # px per second
+	if n > 0:
+		var slow: float = clampf(v0 / SIM_MIN_SPEED, 0.15, 1.0)
+		v0 = maxf(v0, SIM_MIN_SPEED * 0.15)
+		_k1 = slow
+		_k2 = slow * slow
+		_face_k = CONTACT_K * _k2
+		_face_damp = CONTACT_DAMP * _k1
+	else:
+		v0 = maxf(20.0, v0)
+		_face_k = pow(v0 / SINGLE_SQUASH_PX, 2.0)
+		_face_damp = SINGLE_DAMP
+		_k1 = 1.0
+		_k2 = 1.0
 	_sim_s.resize(n + 1)
 	_sim_v.resize(n + 1)
 	_sim_rest.resize(n + 1)
@@ -331,6 +366,7 @@ func _start_sim(sign_v: float, wall: float) -> void:
 	_sim_t = 0.0
 	_sim_head_at = 0.0
 	_sim_on = true
+	_launch = false
 	_post_ms = -1.0
 
 func _gap(i: int) -> float:              # the spring between parts i-1 and i, its current length
@@ -342,6 +378,13 @@ func _sim_step(delta: float) -> void:
 	var n: int = _sim_s.size()
 	var w: int = 0 if _sim_sign > 0.0 else n - 1        # the part at the face
 	var left: float = minf(delta, 0.05)
+	if _launch:
+		# no springs now: each part from the speed it has to the next leg's (the spacing is settled; what is left of it
+		# eases out after, _post_off)
+		for i in n:
+			_sim_v[i] = move_toward(_sim_v[i], -_launch_to, _launch_to / LAUNCH_S * left)
+			_sim_s[i] += _sim_v[i] * left
+		left = 0.0
 	while left > 0.0:
 		var h: float = minf(left, 0.002)
 		left -= h
@@ -351,15 +394,15 @@ func _sim_step(delta: float) -> void:
 		for i in range(1, n):
 			var g: float = _gap(i)
 			var rv: float = _sim_sign * (_sim_v[i - 1] - _sim_v[i])
-			var f: float = SPRING_K * (g - _sim_rest[i]) + SPRING_DAMP * rv      # < 0 pushes apart
+			var f: float = SPRING_K * _k2 * (g - _sim_rest[i]) + SPRING_DAMP * _k1 * rv      # < 0 pushes apart
 			if g < touch:
-				f -= CONTACT_K * (touch - g) - CONTACT_DAMP * rv
+				f -= CONTACT_K * _k2 * (touch - g) - CONTACT_DAMP * _k1 * rv
 			acc[i - 1] -= _sim_sign * f
 			acc[i] += _sim_sign * f
 		# the face: the part at it is pressed into it
 		var pen: float = _sim_s[w] - _sim_wall
 		if pen > 0.0:
-			acc[w] -= CONTACT_K * pen + CONTACT_DAMP * maxf(0.0, _sim_v[w])
+			acc[w] -= _face_k * pen + _face_damp * maxf(0.0, _sim_v[w])
 		for i in n:
 			_sim_v[i] += acc[i] * h
 			_sim_s[i] += _sim_v[i] * h
@@ -397,11 +440,30 @@ func _sim_step(delta: float) -> void:
 			all_back = false
 		if i >= 1 and absf(_gap(i) - _sim_rest[i]) > 3.0:
 			settled = false
-	if (all_back and settled and _sim_s[w] < _sim_wall - 1.0) or _sim_t > SIM_MAX_MS:
+	if _launch:
+		var up: bool = true
+		for i in n:
+			if absf(_sim_v[i] + _launch_to) > 0.5:
+				up = false
+		if up:
+			_end_sim()
+	elif all_back and settled and _sim_s[w] < _sim_wall - 1.0:
+		_launch = true
+		_launch_to = _leg_speed()
+	elif _sim_t > SIM_MAX_MS / _k1:
 		_end_sim()
+
+# how fast the leg the level set at the bounce will carry the head, px per second: back along the trail, or (out of its
+# own dispatcher) forward to its target
+func _leg_speed() -> float:
+	var leg_ms: float = maxf(1.0, time_from_start_to_target_ms * game.time_scale / speed_scale)
+	if not reversed:
+		return float(game.tile_size) / leg_ms * 1000.0     # forward: the ordinary pace (_end_sim stretches a long leg to it)
+	return _trail_dist_to(target_position) / leg_ms * 1000.0
 
 func _end_sim() -> void:
 	_sim_on = false
+	_launch = false
 	_bounce_ms = -1.0
 	var n: int = _sim_s.size()
 	# leftover spacing eases back to normal (_tube_dist)
@@ -413,7 +475,7 @@ func _end_sim() -> void:
 		_set_squash(i, 0.0)
 	# the leg the level set at the bounce starts now, from where the head is
 	if reversed:
-		_rev_len = _trail_dist_to(target_position)
+		_rev_len = _rev_leg_len(target_position)
 		_rev_done = 0.0
 	else:
 		# planned again from where the head is NOW: planned at the bounce, its curve through a door
@@ -422,6 +484,11 @@ func _end_sim() -> void:
 		_legs_done = maxi(0, _legs_done - 1)
 		set_target_once = false             # so _leg_start_ms does not backdate it
 		set_target_pos(target_position, _last_turn_dir)
+		# out of its own dispatcher the head can be up to two cells short of the target: that leg takes the time its length
+		# needs at the ordinary pace (in one tick it went at double speed, a jump, 2026-12-06)
+		var far: float = position.distance_to(target_position) / float(game.tile_size)
+		if far > 1.0:
+			time_from_start_to_target_ms = int(float(game.major_tick_time_ms) * far)
 	time_set_target_pos = MainGlobals.timems()
 	last_major_tick_ms = time_set_target_pos
 	_leg_done_sent = false
@@ -506,24 +573,47 @@ func back_at_dispatcher() -> void:
 
 # The trail distance from the head back to the trail's nearest point to `p` (a cell center), within
 # a couple of tiles.
+# The nearest point ON the trail's segments, not the nearest SAMPLE: the stretch seeded back through the dispatcher is one
+# long segment, and a capsule backing to the cell beside its dispatcher went on to that segment's far end, into the
+# dispatcher (the user, 2026-12-06: it bounced "after reaching the center of a target instead of on its edge").
 func _trail_dist_to(p: Vector2) -> float:
-	var best: float = INF
-	var best_s: float = 0.0
+	# every point on the trail's segments that passes p, nearest first along the trail: where the trail runs through p
+	# twice (a curve out of the dispatcher, then the straight seeded stretch under it) the FIRST is the one (it took the
+	# exact one, the second, and backed 13 px past the cell)
+	var cands: Array[Vector2] = [Vector2(0.0, position.distance_to(p))]     # (trail distance, how far from p)
+	var best: float = cands[0].y
 	var s_acc: float = 0.0
 	var b: Vector2 = position
-	if b.distance_to(p) < best:
-		best = b.distance_to(p)
 	for i in range(time_back_positions.size() - 1, -1, -1):
 		var a: Vector2 = time_back_positions[i]
-		s_acc += a.distance_to(b)
+		var seg: float = a.distance_to(b)
+		if seg > 0.0001:
+			var t: float = clampf((p - b).dot(a - b) / (seg * seg), 0.0, 1.0)
+			var d: float = b.lerp(a, t).distance_to(p)
+			cands.append(Vector2(s_acc + seg * t, d))
+			best = minf(best, d)
+		s_acc += seg
 		b = a
-		var d: float = a.distance_to(p)
-		if d < best:
-			best = d
-			best_s = s_acc
 		if s_acc > float(game.tile_size) * 2.5:
 			break
-	return best_s
+	for c in cands:
+		if c.y <= best + 2.0:
+			return c.x
+	return 0.0
+
+# How far a leg backing up to `p` goes: along the trail, and never past its own dispatcher's face -- there its last tube
+# bounces (level.gd)
+func _rev_leg_len(p: Vector2) -> float:
+	var len_v: float = _trail_dist_to(p)
+	var room: float = room_to_sender()
+	if room < INF:
+		# a chain still packed up from a bounce spreads out to its ordinary spacing as it goes, its last tube backing that
+		# much further than the head
+		var spread: float = 0.0
+		if not bodies.is_empty():
+			spread = maxf(0.0, _nominal_dist(bodies.size()) - _tube_dist(bodies.size()))
+		len_v = minf(len_v, maxf(0.0, room - spread))
+	return len_v
 
 # Moves the head `dist` back along its own trail, dropping the samples it passes.
 func _retreat(dist: float) -> void:
@@ -539,6 +629,17 @@ func _retreat(dist: float) -> void:
 		else:
 			position = position.move_toward(a, left)
 			left = 0.0
+	# past the end of its trail (one just let out, backing into its own dispatcher): back along the DISPATCHER'S line, the
+	# way it came out, which is the line the bounce's wall is measured along (room_to_sender). It used to stop dead there,
+	# squashing on the spot; sent back the way it faced, one that had turned at a door right outside the gate backed off
+	# the line, diagonally, into the gate (the user, 2026-12-06: "bounce after reaching the center of a target")
+	if left > 0.0 and _dock_center != Vector2.INF:
+		var onto: Vector2 = _dock_center + _out_dir * (position - _dock_center).dot(_out_dir)    # its point on the line
+		var off_line: float = position.distance_to(onto)
+		if off_line >= left:
+			position = position.move_toward(onto, left)
+		else:
+			position = onto - _out_dir * (left - off_line)
 
 
 # NO STOP BETWEEN TILES (2026-11-12, "the whole capsule chain moves in jumps" at level 9). The level
@@ -563,16 +664,32 @@ func _leg_start_ms() -> int:
 
 var _last_turn_dir: int = -1
 
-func set_target_pos(p, turn_dir: int = -1):
+# `knock`: the door turns it toward a side with no pipe at all. The wide turn would end inside the wall, so the door's
+# flap KNOCKS it round, a quarter turn on a tight radius in the door's own cell, and it bounces off that side, along
+# the way it was turned. (Not for a gate one cell on: that keeps the wide turn every door gives -- tried tight on
+# 2026-12-06, it went over the flap and turned nearly on the spot.)
+func set_target_pos(p, turn_dir: int = -1, knock: bool = false):
 	_last_turn_dir = turn_dir
 	if reversed:
 		# backing up: along the trail to its nearest point to p, no arcs of its own
 		_arc_half = 0
 		_arc_frac = 0.0
-		_rev_len = _trail_dist_to(p)
+		_rev_len = _rev_leg_len(p)
 		_rev_done = 0.0
 		_legs_done += 1
 		target_position = p
+		starting_position = position
+		time_set_target_pos = _leg_start_ms()
+		time_from_start_to_target_ms = game.major_tick_time_ms
+		set_target_once = true
+		time_created_ms = MainGlobals.timems()
+		return
+	_path = PackedVector2Array()
+	if knock and turn_dir >= 0 and _knock_path(p, turn_dir):
+		_arc_half = 0
+		_arc_frac = 0.0
+		_legs_done += 1
+		target_position = _path[-1]
 		starting_position = position
 		time_set_target_pos = _leg_start_ms()
 		time_from_start_to_target_ms = game.major_tick_time_ms
@@ -638,6 +755,46 @@ func set_target_pos(p, turn_dir: int = -1):
 	set_target_once = true
 	time_created_ms = MainGlobals.timems()
 
+# The KNOCKED leg as a path of points (it may follow on from a turn's first half, so it can be three pieces: the rest of
+# that arc, a straight run, the quarter turn the flap knocks it round). False when there is no right angle to turn by.
+var _path: PackedVector2Array = PackedVector2Array()
+var _path_len: float = 0.0
+
+func _knock_path(p: Vector2, turn_dir: int) -> bool:
+	var pts: PackedVector2Array = PackedVector2Array([position])
+	var from: Vector2 = position
+	if _arc_half == 1:
+		for k in range(1, 9):
+			pts.append(_arc_center + _arc_from.rotated(_arc_sweep * (0.5 + 0.5 * float(k) / 8.0)))
+		from = pts[-1]
+	# the way it comes into the door's cell (a wide turn ends right on its center, so not from the points)
+	var u_in: Vector2 = (p - from).normalized() if from.distance_to(p) > 1.0 else Vector2(game.DirArray[direction]).normalized()
+	var k_out: Vector2 = Vector2(game.DirArray[turn_dir]).normalized()
+	if u_in == Vector2.ZERO or absf(u_in.dot(k_out)) > 0.01:
+		return false
+	var kr: float = maxf(2.0, float(game.tile_size) * 0.5 - PneumoCapsuleArt.LEN)
+	var k_a: Vector2 = p - u_in * minf(kr, from.distance_to(p))
+	var k_c: Vector2 = k_a + k_out * kr
+	var k_from: Vector2 = k_a - k_c
+	var k_sweep: float = (PI * 0.5) * signf(u_in.cross(k_out))
+	pts.append(k_a)
+	for k in range(1, 11):
+		pts.append(k_c + k_from.rotated(k_sweep * float(k) / 10.0))
+	_path = pts
+	_path_len = 0.0
+	for i in range(1, pts.size()):
+		_path_len += pts[i - 1].distance_to(pts[i])
+	return true
+
+func _path_at(f: float) -> Vector2:
+	var want: float = clampf(f, 0.0, 1.0) * _path_len
+	for i in range(1, _path.size()):
+		var seg: float = _path[i - 1].distance_to(_path[i])
+		if want <= seg:
+			return _path[i - 1].lerp(_path[i], want / maxf(seg, 0.0001))
+		want -= seg
+	return _path[-1]
+
 # Held still by the coach for a step that is about something ELSE — the doors. Behaves exactly
 # like a pause for this capsule: every clock is suspended, so nothing ages while it waits.
 var tutorial_hold: bool = false
@@ -680,6 +837,12 @@ func _process(delta: float) -> void:
 		# not stand still (sig_leg_done -> level.tick() -> set_target_pos, synchronously)
 		_leg_done_sent = true
 		sig_leg_done.emit()
+		# the level may have bounced it just now (start_bounce): the bounce takes this frame, or the ordinary move below
+		# ran on the new leg for a frame and the capsule hitched as the bounce began (2026-12-06)
+		if _sim_on:
+			_bounce_last_ms = now_ms
+			_sim_step(delta)
+			return
 	if set_target_once and is_moving:
 		var dv = target_position - starting_position
 		var now = MainGlobals.timems()
@@ -689,7 +852,9 @@ func _process(delta: float) -> void:
 			var sf = dt / float(time_from_start_to_target_ms * game.time_scale / speed_scale)
 			var v = dv * sf
 			var last = position
-			if _arc_half == 1:
+			if not _path.is_empty() and not reversed:
+				position = _path_at(sf)
+			elif _arc_half == 1:
 				if sf < _arc_frac:
 					# Straight in, along the axis, up to where the arc begins.
 					position = starting_position.lerp(_arc_a, sf / _arc_frac)
@@ -814,9 +979,9 @@ func remove_body(id):
 	var idx = body_ids.find(id)
 	if idx >= 0:
 		var body = bodies[idx]
-		var tween_color = MainGlobals.make_tween()
+		var tween_color = MainGlobals.make_tween().bind_node(self)
 		tween_color.tween_property(body, "modulate", color.darkened(0.4), 0.45)
-		var tween_scale = MainGlobals.make_tween()
+		var tween_scale = MainGlobals.make_tween().bind_node(self)
 		var oldscale = body.scale
 		tween_scale.tween_property(body, "scale", oldscale * 2, 0.2)
 		tween_scale.tween_property(body, "scale", Vector2(0.0,0.0), 0.3)
@@ -909,12 +1074,12 @@ func mark_hit():
 	# set_color(Color(0,0,0))
 	was_hit = true
 	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	# tween_color.tween_property(self, "modulate", Color(1,1,1,0.4), 0.65)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
 	oldscale = scale

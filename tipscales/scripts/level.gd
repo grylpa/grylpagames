@@ -24,6 +24,8 @@ extends CanvasLayer
 # one while the current one is played.
 
 const PUZZLE: Script = preload("res://tipscales/scripts/puzzle.gd")
+const BANK: Script = preload("res://tipscales/scripts/puzzle_bank.gd")
+var _bank_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 const ART: Script = preload("res://tipscales/scripts/scales_art.gd")
 const BG_SHADER: Shader = preload("res://tipscales/scripts/weighhouse.gdshader")
 
@@ -116,6 +118,7 @@ var _dragging: bool = false
 var _drag_last: float = 0.0
 
 func _ready() -> void:
+	_bank_rng.randomize()
 	game = TipscalesG.game
 	# devtools/make_tipscales_sounds.py
 	game.add_sound(self, "pick", preload("res://art/sounds/tipscales_pick.ogg"))
@@ -250,6 +253,11 @@ func _start_generating() -> void:
 	if game.tutorial_mode:
 		_tutorial_gen += 1
 	var p = PUZZLE.new(int(_cfg["colors"]), int(_cfg["crates"]), seed_i)
+	# THE BANK FIRST (puzzle_bank.gd, 2026-12-06): a puzzle made ahead of time, as hard as the hardest of `tries`, at once.
+	# The tutorial's are seeded and small, and a level whose settings the bank was not made for generates as before.
+	if not game.tutorial_mode and BANK.draw_into(p, _cfg, _bank_rng):
+		_next = p
+		return
 	_gen_puzzle = p
 	var cfg: Dictionary = _cfg.duplicate()
 	_gen_task = WorkerThreadPool.add_task(func() -> void:

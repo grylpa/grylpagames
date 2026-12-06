@@ -70,11 +70,25 @@ func set_target_pos(p):
 	if reached_target_pos and _pending_speed_scale_to_use > 0:
 		game.time_scale = _pending_speed_scale_to_use
 		_pending_speed_scale_to_use = -1.0
+	# CHAINED STEPS (2026-12-06, Gorilla's fix; the user: actors "not very responsive"): a step that follows on from
+	# the last one starts where and WHEN that one ended -- its cell's center, its end time -- so a run is one even
+	# glide. It started when the level got round to it, from wherever the player then was: a pause at every cell.
+	var now_ms: int = MainGlobals.timems()
+	var prev_end: int = time_set_target_pos + int(time_from_start_to_target_ms / speed_scale)
+	var chained: bool = set_target_once and now_ms >= prev_end and now_ms - prev_end < 100 and not was_hit
+	if chained:
+		position = target_position
+		time_set_target_pos = prev_end
+	else:
+		time_set_target_pos = now_ms
 	target_position = p
 	starting_position = position
-	time_set_target_pos = MainGlobals.timems()
 	time_from_start_to_target_ms = game.major_tick_time_ms * game.time_scale * \
 	 	p.distance_to(position) / LightsG.game.tile_size
+	# already under way: where the step puts it NOW, not a frame behind
+	if chained and time_from_start_to_target_ms > 0.0:
+		position = starting_position + (p - starting_position) * clampf(float(now_ms - time_set_target_pos) \
+			/ (time_from_start_to_target_ms / speed_scale), 0.0, 1.0)
 	# abs_time_supposed_to_reach_target_ms = time_set_target_pos + time_from_start_to_target_ms
 	set_target_once = true
 	reached_target_pos = false
@@ -108,6 +122,8 @@ func _process(delta: float) -> void:
 		var dt = now - time_set_target_pos
 		var should_halt = dt > time_from_start_to_target_ms / speed_scale or was_hit
 		if should_halt:
+			if not reached_target_pos and not was_hit:
+				position = target_position      # the step ends ON the cell (it stopped up to a frame's walk short)
 			reached_target_pos = true
 			if not was_hit and not _dock_legs.is_empty():
 				position = target_position
@@ -196,12 +212,12 @@ func mark_hit():
 	# set_color(Color(0,0,0))
 	was_hit = true
 	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	# tween_color.tween_property(self, "modulate", Color(1,1,1,0.4), 0.65)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
 	oldscale = scale

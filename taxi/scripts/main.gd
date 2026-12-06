@@ -189,10 +189,16 @@ func _on_level_started_playing() -> void:
 	hud.restart_time_left_timer()
 
 var _last_time_saved_state := MainGlobals.timems()
+# THE LEVEL'S MOVES RUN EVERY FRAME (2026-12-06; the user: actors "not very responsive"): on the 50 ms GameTick a
+# taxi's next step waited for the tick after its last one ended -- with level.gd's strict ">" a whole extra tick, ~50 ms
+# standing at every cell. The timer keeps the clock, the buy button and the saves.
+func _process(_delta: float) -> void:
+	if game.playing and not game.paused():
+		$Level.tick()
+
 func _on_game_tick_timeout() -> void:
 	game.tick_game_time()
 	if game.playing and not game.paused():
-		$Level.tick()
 		check_buy_taxi_button()
 		var now = MainGlobals.timems()
 		if now - _last_time_saved_state > TaxiG.dtime_to_save_state_ms:

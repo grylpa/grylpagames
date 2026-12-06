@@ -20,6 +20,10 @@ lightsout/
 └── scenes/  main, level, player, agent, target, door, pipe, empty_space
 ```
 
+## Moves every frame, steps chained (2026-12-06)
+
+The user: the actors' motion was "not very responsive". Now the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. The player's step is chained the same way (`player.gd` `set_target_pos`), and it snaps onto the cell when a step ends. Held frames of the player (the bot player, level 1): 8.8% -> 0%.
+
 ## The board
 
 `create_board()` carves a pipe maze and places `targets`. Each target is one of three kinds
@@ -314,6 +318,12 @@ rock. (Reproduced by starting a new board mid-fade: the new paths came out at th
 lights on; with the fix, at full light.)
 - **Tunnel floor** (`garden_path.gdshader` `look` 1, `mine_floor`): packed earth and gravel, coal dust
   in patches, sparse small stones, falling into shadow toward each tunnel wall (`open_sides`).
+  The shade is measured to the NEAREST WALL (`wall_dist`, 2026-12-06, the user: "junction shadows are incorrect"):
+  it fell off from each tile's closed sides only, so along a pillar it stopped square at the junction tile's edge and
+  the junction had none at the pillar's rounded corner -- a light notch at every pillar corner. `pipe.gd` now also
+  passes `fillet_corners` (RoadCorners.corners) and `trim_a` / `trim_b` (RoadCorners.trims), so the shade follows
+  each pillar's rounded corners and the tile's own rounded outer corners; the corner fill uses the tile's own
+  material (on the shared one, every side open, it was never shaded).
 - **Rock** where the lawn was (`mine_rock.gdshader` on a ColorRect over the GrassField's area, the lawn
   hidden, no lawn things): dark blocky masses with cracks, broad nearly level coal STRATA (thin wiggly
   bands read as scribbles), a rare mineral fleck. The walls' lip is a dark rock edge catching warm light
@@ -362,3 +372,26 @@ timber set long, since the renderer lights an object with at most eight lights);
 ## Audio (2026-11-19)
 
 its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now names in `menu_ambient_names`; the MENU has its own loop (`art/sounds/lightsout_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `lightsout_menu`): the game's music with the poster's world in front -- an owl, a pick far off in the mine, drips; the GAME loop carries its world too, gentler (`GAME_WORLDS`): drips, an owl.
+
+## Animations bound to their node (2026-12-06)
+
+Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
+(`.bind_node(self)`; the player's, bombs' and receivers' own). The tweens run on the scene root, and their closing code touches the animal -- in
+Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
+Nothing visible changed; the game was played after the change by the level bots with no errors.
+
+## The still ground is one picture (2026-12-06)
+
+The user: "all games need to be fast on phones, too, and certainly on intels". The garden's lawn or the mine's rock (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (most of ~13 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 1.2% -> 0.1%.
+
+## The player's feet walk (2026-12-06)
+
+The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
+two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
+the ground. The player is the shared round creature (`scripts/monster_art.gd` `_draw_player`), so the fix is there, for
+every game that shows it: two feet UNDER the body, side by side, stepping STRAIGHT along the way it goes (`_step`, from
+the distance actually traveled): each is planted on the board for most of its cycle (it stays on its spot while the
+body passes over it, so its toes show ahead of the body, then its heel behind) and is brought forward quickly, hidden
+under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, a sheen; a lifted foot a touch larger,
+its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
+stops.

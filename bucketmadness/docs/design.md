@@ -81,7 +81,7 @@ After `rounds_before_hide` rounds, both rule labels fade to alpha=0.
 
 ## Levels
 
-7 levels, played in the order `LEVEL_PROGRESSION_ORDER = [1, 2, 3, 4, 5, 3, 4, 5, 6, -1]` (the `-1` holds on the last one reached):
+7 levels, played in the order `LEVEL_PROGRESSION_ORDER = [1, 2, 3, 4, 5, 3, 4, 5, 6, 7, -1]` (7 added 2026-12-05: it was missing, so the menu's level 7 started at level 1 and the endless top never came round) (the `-1` holds on the last one reached):
 
 Each level defines a **`rules` pool**, not a fixed left/right pair. On every level load, `_pick_pair_from_pool()` shuffles the pool and takes the first two **distinct, non-confusable** keys, so which rules appear — and which bucket each one lands on — varies from play to play. `_are_confusable()` (via `_CONFUSABLE_WITH`) keeps overlapping rules apart (see below).
 
@@ -501,3 +501,14 @@ Made up, never the board: the menu also opens mid-game.
 ## Audio (2026-11-19)
 
 the MENU has its own loop (`art/sounds/bucketmadness_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `bucketmadness_menu`): the game's music with the poster's world in front -- cue strikes, ball clacks, a pocket, a break, chalk, glasses; the GAME loop carries its world too, gentler (`GAME_WORLDS`): other tables far off, chalk, glasses; new action sounds (`devtools/make_game_sounds.py`): `roll` as a ball sets off down the felt, `drop` into the pocket's leather.
+
+## The rule plaques (2026-12-06)
+
+The user: the rule boxes were "too plain" and should match the game's theme (a flat brass-colored box). Each rule --
+both pockets' and the net's NEITHER -- is now a BRASS PLAQUE ON A MAHOGANY BOARD, as on a billiard table
+(`scripts/rule_plaque.gdshader`, `level.gd` `_brass_plaque`): varnished wood grain with a rolled, lit edge round a
+brushed brass plate with a sheen across it, a little tarnish, an engraved border line and a slotted screw at each end;
+each board its own grain (`seed`). The lettering is ENGRAVED: dark brown with a light lower lip (a 1-unit shadow), no
+outline. One ColorRect behind each label, nothing animated; it fades with the label. Then (the user: "too narrow vertically and very hard to read") the lettering went from 16 (26 on a
+phone) to 22 through `MainGlobals.set_font_size`, with 15 / 17 above and below it and 20 at the sides (the screws moved
+8.5 in from the plate's ends): a short rule fits one line, a long one three.

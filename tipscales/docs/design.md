@@ -33,6 +33,18 @@ this is that game remade for a phone, in Godot. Category: Brain twisters. Folder
   clue true, and a blank board finished by HINTS alone with no wrong step; and times the generator.
   Measured (GDScript, desktop): 1 ms for 2x4 up to about 1.2 s for 6x6 -- so a puzzle is generated on a
   WORKER THREAD (`WorkerThreadPool`), the next one while the current one is played.
+- **THE PUZZLE BANK** (2026-12-06, `scripts/puzzle_bank.gd`, `data/puzzle_bank.tres`): the game no longer generates
+  while playing. 8,700 puzzles made ahead of time by the same generator, one try each (400 / 400 / 600 / 800 / 1000 /
+  1500 / 4000 for levels 1-7), each level's SORTED BY DEPTH and stored with the settings it was made for (`signature`:
+  colors, crates, mix, spare, k_max). A level draws at rank `u^(1/tries)` of its list, which is exactly "the hardest of
+  `tries` puzzles", with its colors (rows) and the crates within each row shuffled -- the logic is unchanged by both --
+  and skips any of the last 60 drawn. Puzzles are short codes (`encode`: the answer, then each clue's type, crates in
+  base 36 and its number). 1.2 MB of text, 570 KB zipped. Why: generating took about 1.4 s a try at level 7 on a desktop,
+  several times that on a phone, and the web build has no threads, so the endless steps (more tries) froze the screen.
+  A level whose settings no longer match its bank generates as before (and the tutorial always does). **Rebuild it
+  whenever a level's colors, crates, mix, spare or k_max change**: `bash devtools/bots/make_tipscales_bank.sh` (about
+  20 minutes on 14 cores; seeded, so a rebuild is the same bank). The depths found, rounds of deduction: level 1 mostly 2-3,
+  level 4 5-9, level 7 9-18 with a median of 13 and a tail to 29.
 
 ## Made for a phone (what changed from Mor's desktop version)
 
@@ -215,8 +227,7 @@ moonlight slab across the glass, flat frames -- "strange and plain", the user.) 
 - THE LEVELS ARE RANKS in the weigh-house (`level_config.gd` "name"): 1 Porter, 2 Clerk, 3 Weigher,
   4 Bookkeeper, 5 Assayer, 6 Warden, 7 Weighmaster -- "3 · Weigher" in the menu, "Level 3: Weigher" on the
   briefing card, "3 · Weigher" in the HUD strip (its box is 200 wide: the long form ran off its edge).
-- WHILE A PUZZLE IS GENERATED (seconds on a phone at level 7, when the player is faster than the worker
-  thread), a card over the dimmed board says so -- "Stacking the crates..." under a small brass balance
+- WHILE A PUZZLE IS GENERATED (only when a level's bank does not match it, or in the tutorial), a card over the dimmed board says so -- "Stacking the crates..." under a small brass balance
   rocking (`_draw_waiting`); it was a line of text, easily missed.
 
 - +1 a crate, +10 a puzzle, both when it balances, +5 more if CLEAN (at most `CLEAN_MISTAKES` (1) mistake and no
@@ -230,8 +241,8 @@ moonlight slab across the glass, flat frames -- "strange and plain", the user.) 
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`tries` +1 a step (to 8). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
-there says "This is the top level: the next one is a step harder." `tries` is how many puzzles are generated before the one needing the most rounds of deduction is kept, so MORE tries is harder.
+`tries` +2 a step (to 40; it was +1 to 8 while every try was generated in front of the player). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." `tries` is how many puzzles the one needing the most rounds of deduction is the hardest of, so MORE tries is harder: drawn from the bank, step 10 (23 tries) gave puzzles of depth 17-23 where step 0 gave 16-19, and at 40 a puzzle comes from the hardest 2.5% of the level-7 bank.
 
 ## Published
 
@@ -251,6 +262,7 @@ counter: big, colorful shapes that read at 200 px.
 ```
 tipscales/
 ├── art/game_screen_200.png     (the chooser tile: devtools/make_tipscales_tile.gd)
+├── data/puzzle_bank.tres       (the puzzle bank: devtools/bots/make_tipscales_bank.sh)
 ├── docs/design.md
 ├── scenes/main.tscn, level.tscn
 └── scripts/
@@ -260,6 +272,7 @@ tipscales/
     ├── menu_world.gd       (the main menu's poster: the name in brass, a balance tipping between pairs of weights)
     ├── level.gd            (the screen, the rules of play, hints, the puzzle flow)
     ├── puzzle.gd           (generator, solver, depth, hint steps; pure logic, thread-safe)
+    ├── puzzle_bank.gd      (draws a puzzle from the shipped bank, by depth; see "THE PUZZLE BANK")
     ├── scales_art.gd       (crates and slates, iron weights, the clue engravings)
     ├── tutorial.gd         (the coached tutorial)
     ├── crate.gdshader      (a crate's painted front, baked per color)

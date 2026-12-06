@@ -21,7 +21,7 @@ class_name FactoryFloor
 const CONCRETE: Color = Color(0.205, 0.190, 0.175)
 const JOINT: Color = Color(0.090, 0.082, 0.075, 0.85)
 const JOINT_LIT: Color = Color(0.330, 0.310, 0.290, 0.35)
-const PAINT: Color = Color(0.840, 0.640, 0.150)
+const PAINT: Color = Color(0.800, 0.800, 0.760)     # worn white lane paint (2026-12-06: it was yellow, one yellow too many)
 const HAZARD: Color = Color(0.580, 0.443, 0.161, 0.38)
 const LAMP: Color = Color(1.0, 0.702, 0.380, 0.17)
 const VIGNETTE: Color = Color(0.0, 0.0, 0.0, 0.48)

@@ -451,3 +451,18 @@ the belt surface, parcels, arm, laser and lamps are live. Made up, never the boa
 ## Audio (2026-11-19)
 
 the MENU has its own loop (`art/sounds/sortingrobots_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `sortingrobots_menu`): the game's music with the poster's world in front -- servos, scanner beeps, air hisses, the conveyor; the GAME loop carries its world too, gentler (`GAME_WORLDS`): the conveyor, air hisses far off (no servos: the arm's "grab"); new action sounds (`devtools/make_game_sounds.py`): `stamp` on a parcel stamped wrong.
+
+## The rule signs (2026-12-06)
+
+The user: the rule boxes were "too plain" and should match the game's theme (they were flat navy enamel boxes,
+`Sleek.header`). Each rule over a belt is now a DEPOT SIGN (`scripts/rule_sign.gdshader`, `level.gd` `_rule_sign`): a
+scuffed, brushed gunmetal plate in a bevelled steel frame with cut corners, a domed rivet in each corner and a worn
+yellow-and-black hazard band along its foot, lit from the top left; the lettering a stencil white with a dark outline.
+One ColorRect behind each label (`show_behind_parent`), nothing animated; the label keeps its two-line height, so the
+belts are sized as before (its padding: 24 at the sides, 20 at the foot, above the band).
+The hazard band is decoration, not a sign of text overflowing. With it the screen had "quite a bit of yellow" (the
+user), so the same day the BELT FRAMES went to steel -- the panel's edge (`Sleek.BELT_EDGE`), the rails
+(`belt_tread.gd` `RAIL`), the housing lips and rivets (`belt_hood.gd` `LIP`) -- and the floor's lane lines to worn white
+paint (`factory_floor.gd` `PAINT`). Yellow now means "look here": the station's hazard strips and amber light round the
+parcel in question, and the signs' bands. (These shared files are also Apprentice's, hidden.)
+

@@ -487,3 +487,10 @@ many 3d ordering bugs"). First frame ~250 ms (the lane is built and its shaders 
 ## Audio (2026-11-19)
 
 its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now names in `menu_ambient_names`; the MENU has its own loop (`art/sounds/delemfp_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `delemfp_menu`): the game's music with the poster's world in front -- an owl, a dog far off, a truck; the GAME loop carries its world too, gentler (`GAME_WORLDS`): an owl, a dog far off.
+
+## Animations bound to their node (2026-12-06)
+
+Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
+(`.bind_node(self)`; a cart flying into its dock to its truck). The tweens run on the scene root, and their closing code touches the animal -- in
+Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
+Nothing visible changed; the game was played after the change by the level bots with no errors.

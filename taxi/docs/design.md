@@ -36,6 +36,10 @@ longer keep up; a failed one comes back at the same step, and a new play starts 
 `dispatch_ms` x0.94 a step (to 1300). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
 there says "This is the top level: the next one is a step harder." The level table holds every value since 2026-12-05 (see "Board and difficulty").
 
+## Moves every frame, steps on time (2026-12-06)
+
+The user: the actors' motion was "not very responsive". The level's `tick()` runs from `main._process` every frame, not from the 50 ms `GameTick` (which keeps the clock, the buy button and the saves). The next step is due a step's time after the last was DUE (`last_major_tick += step`), not after the tick that noticed it -- with the old strict `>` on a 50 ms tick that was a whole tick late, the taxis standing still at every cell; a step that starts a little late is that much shorter (`agent.set_board_pos(q, late_ms)`). Held frames (BOT_HELD with `devtools/bot_players/taxi.gd`, which sends the taxis to random cells): 6.8% -> 0.9%.
+
 ## The loop
 
 - **Select then send.** `on_taxi_pressed()` toggles selection (only one taxi at a time). With a
@@ -275,3 +279,14 @@ its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now
 ## The city round the square (2026-11-19)
 
 `city_surround.gd` draws the blocks round the sidewalk IN PERSPECTIVE from a camera over the square's center (`_proj`, `eye_h` 30 tiles): rows of lots out to the view's edge (`_lay_lots`), far rows first and the lower first in a row; each building shows the walls facing the camera (from the top of whatever stands against it) with floors of windows, a shop front with a striped awning on a street front and neon on some (`_wall`), and a roof with a lit parapet cap, gravel / tar / ribbed metal, moonlight, stains, a drain, and 3-D fixtures with moon shadows -- AC units, stair bulkheads, water tanks on legs, skylights, vents (`_roof`). It was flat colored slabs ("strange big panels", the user) and stopped at the lawn's edge, so with the camera zoomed out on a big board the lawn showed above and below. It is ONE DrawnOnce (`cover_view`): drawn once per level, covering whatever the camera shows.
+
+## Animations bound to their node (2026-12-06)
+
+Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
+(`.bind_node(self)`; the level's pick-up and drop-off tweens to the passenger they move). The tweens run on the scene root, and their closing code touches the animal -- in
+Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
+Nothing visible changed; the game was played after the change by the level bots with no errors.
+
+## The still ground is one picture (2026-12-06)
+
+The user: "all games need to be fast on phones, too, and certainly on intels". The lawn with the sidewalk and shop lights round the square (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (9.3 of ~19 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 30% -> 0.8%.

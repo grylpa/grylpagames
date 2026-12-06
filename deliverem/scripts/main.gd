@@ -7,6 +7,7 @@ var main_menu
 var _did_per_level_save: bool = false
 
 func _ready() -> void:
+	process_priority = 100     # the level ticks AFTER the trucks' own updates (a step ends there; 2026-12-06)
 	game = DeliveremG.game
 	randomize()
 	RenderingServer.set_default_clear_color(Color.hex(0x3C5D3EFF))

@@ -398,6 +398,7 @@ func create_board(force_new_taxis_and_stations:bool) -> void:
 	start_dispatch = true
 	time_last_dispatch = game.game_time
 	create_camera(min(2.0, 1.0 / game.get_board_part_of_width()))
+	_bake_ground.call_deferred()
 	game.level_is_ready = true
 	can_use_state = true
 
@@ -572,10 +573,18 @@ func tick():
 		if !any_active:
 			game.add_score_and_time(-1,-4)
 
-	var is_major_tick = now - last_major_tick > game.major_tick_time_ms * game.time_scale
-	if !is_major_tick:
+	# A step is due a step's time after the last was DUE (2026-12-06): it was counted from the tick that noticed it,
+	# and with ">" on a 50 ms tick that was a whole tick late -- the taxis stood still at every cell. A step that
+	# starts a little late is that much shorter (set_board_pos), so the taxi is where it should be on time.
+	var step_ms: float = game.major_tick_time_ms * game.time_scale
+	if now - last_major_tick < step_ms:
 		return
-	last_major_tick = now
+	var late_ms: float = now - (last_major_tick + step_ms)
+	if late_ms < 100.0:
+		last_major_tick += step_ms
+	else:
+		last_major_tick = now
+		late_ms = 0.0
 	for agent in agents:
 		if agent.is_embarking:
 			continue
@@ -602,7 +611,7 @@ func tick():
 						continue
 					agent.direction = path_dir
 					agent.set_rot(path_dir)
-					agent.set_board_pos(path_q)
+					agent.set_board_pos(path_q, late_ms)
 					board[p.y][p.x].agent = null
 					board[path_q.y][path_q.x].agent = agent
 					score_moved_one_pos()
@@ -905,10 +914,10 @@ func drop_off(taxi, agent):
 			taxi.is_embarking = true
 			agent.is_embarking = true
 			var dt = game.major_tick_time_ms * game.time_scale / 1000.0
-			var tween_pos = MainGlobals.make_tween()
+			var tween_pos = MainGlobals.make_tween().bind_node(agent)
 			tween_pos.tween_property(agent, "position", game.board_to_px(receiver.board_pos), dt)
 			tween_pos.tween_callback(func(): finish_drop_off(taxi,agent))
-			var tween_scale = MainGlobals.make_tween()
+			var tween_scale = MainGlobals.make_tween().bind_node(agent)
 			tween_scale.tween_property(agent, "scale", Vector2(1,1), dt)
 
 func finish_drop_off(taxi, agent):
@@ -939,10 +948,10 @@ func pick_up(taxi, agent):
 	agent.is_embarking = true
 	# finish_pick_up(taxi,agent)
 	var dt = game.major_tick_time_ms * game.time_scale / 1000.0
-	var tween_pos = MainGlobals.make_tween()
+	var tween_pos = MainGlobals.make_tween().bind_node(agent)
 	tween_pos.tween_property(agent, "position", game.board_to_px(taxi.board_pos), dt)
 	tween_pos.tween_callback(func(): finish_pick_up(taxi,agent))
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(agent)
 	var oldscale = agent.scale
 	tween_scale.tween_property(agent, "scale", oldscale * 0.6, dt)
 	game.play_sound("swoosh")
@@ -1108,6 +1117,23 @@ func on_time_over():
 	game.stop_sound("motor")
 
 var agent_cam = null
+
+# THE LAWN IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# the lawn (GrassField: a quarter of a million blades and more, and what lies on it) with the sidewalk and the shop lights round the square never changes while a board is
+# played, but was drawn again every frame -- 9.3 ms of 19 of GPU time a frame on a laptop's Intel graphics. scripts/still_ground.gd
+# draws it once per board, after the camera is set, and shows the picture; everything else stays live, above it.
+var _still: StillGround = null
+
+func _bake_ground() -> void:
+	if not is_inside_tree():
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	var nodes: Array = []
+	for n: Node in [get_node_or_null("GrassField")]:
+		if n != null and is_instance_valid(n):
+			nodes.append(n)
+	_still.bake(nodes)
 
 func create_camera(camscale):
 	follow_viewport_enabled = true

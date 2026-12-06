@@ -39,8 +39,11 @@ typit/
   "Numbers: yes/no"), then 6 telegrams, then a result card.
 - A telegram SLIDES IN from the left (`SLIDE_MS` 420, eased), is typed, and on **Send** slides off to the right; the
   next comes in. Send with nothing typed does nothing.
-- **The deadline**: `deadline_sec(text, wpm) = letters / (wpm * 5 / 60) + GRACE_SEC (4)`, counted only while typing and
-  not paused. The clock's wedge of time left goes from sage green through amber to brick red. **When it runs out the
+- **The deadline**: `deadline_sec(text, wpm, case_sensitive) = taps / (wpm * 5 / 60) + GRACE_SEC (4)`, counted only
+  while typing and not paused. `taps_for` counts the taps a perfect typist needs on this keyboard: a letter 1, a capital
+  2 where the case counts (Shift holds for one letter), a digit or a mark 1 plus 1 to switch to "123" (and 1 to switch
+  back to "ABC" for the next letter), space 1 on either layer, and Send 1. It counted LETTERS until 2026-12-06, which
+  asked a telegram full of capitals and marks for up to 8% more than the level's pace (`devtools/bots/typit_taps.py`). The clock's wedge of time left goes from sage green through amber to brick red. **When it runs out the
   train has left** (`_train_left`, 2026-12-05: "since it's a game now"): the telegram goes as it is, a red MISSED THE
   TRAIN stamp comes down on it (`_draw_stamp`, held `MISSED_HOLD_MS` 900), and the next comes in.
 - **Every telegram is judged and stamped as it goes** (2026-12-05): it PASSES when sent before its train with at most

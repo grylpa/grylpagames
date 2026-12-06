@@ -411,9 +411,9 @@ func remove_body(id, dock_px = null, lobby_px = null):
 		return true
 	if idx >= 0:
 		var body = bodies[idx]
-		var tween_color = MainGlobals.make_tween()
+		var tween_color = MainGlobals.make_tween().bind_node(self)
 		tween_color.tween_property(body, "modulate", Color(0.6, 0.6, 0.6), 0.45)
-		var tween_scale = MainGlobals.make_tween()
+		var tween_scale = MainGlobals.make_tween().bind_node(self)
 		var oldscale = body.scale
 		tween_scale.tween_property(body, "scale", oldscale * 2, 0.2)
 		tween_scale.tween_property(body, "scale", Vector2(0.0,0.0), 0.3)
@@ -433,7 +433,7 @@ func _send_cart_in(cart: Node2D, id, dock_px: Vector2, lobby_px: Vector2) -> voi
 	cart.z_as_relative = false
 	cart.z_index = CART_Z
 	var ring_sent: Array = [false]
-	var fly: Tween = MainGlobals.make_tween()
+	var fly: Tween = MainGlobals.make_tween().bind_node(self)
 	fly.tween_method(func(t: float) -> void:
 		var e: float = t * t * (3.0 - 2.0 * t)
 		# a curve through the lobby: along the road first, then round into the dock

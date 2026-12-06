@@ -74,13 +74,13 @@ func _on_input_event(_viewport:Node, event:InputEvent, _shape_idx:int) -> void:
 		target_pressed.emit(self)
 
 func flash(times := 1):
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	for i in times:
 		tween_scale.tween_property(self, "scale", Vector2(1.5,1.5), 0.2)
 		tween_scale.tween_property(self, "scale", Vector2(1.0,1.0), 0.3)	
 
 func flash_and_reset():
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	tween_scale.tween_property(self, "scale", Vector2(1.5,1.5), 0.2)
 	tween_scale.tween_property(self, "scale", Vector2(1.0,1.0), 0.3)
 	tween_scale.tween_callback(reset_sender_receiver)

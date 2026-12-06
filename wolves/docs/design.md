@@ -230,7 +230,9 @@ in `new_game()`, because `create_board()` awaits and `new_game()` does not await
 there reads an empty flock. (It did: the probe measured 0 sheep.)
 
 Losing the whole flock (`check_if_no_sheep_left`) is the same failure arriving early: it clears
-`need_to_increase_level` and rolls the score back, then shows the "Oh no!" panel it always did.
+`need_to_increase_level` and rolls the score back, reports the level FAILED (`MainGlobals.global_level_is_done(false)`,
+so its record says so -- until 2026-12-06 this path reported nothing and such a record had no verdict), then shows the
+"Oh no!" panel it always did.
 
 The last level (5) is judged the same way; it never promotes, but each pass makes the next one a step harder (see "The top level is endless").
 
@@ -291,6 +293,13 @@ Two camera modes switchable via `zoom_camera(zoom_in)`:
 - `game.initial_score = 100` — player starts with 100 points
 - `BE.upsert_game_state` and `BE.send_event` — backend telemetry calls on new game and level done
 - `game.progress_time_pos = 7` — time shown at HUD position 7
+- **Every tween on an animal is BOUND to it** (`MainGlobals.make_tween().bind_node(self)` in `agent.gd`, `player.gd`,
+  `target.gd`, 2026-12-06). The tweens run on the root, and their closing lambdas touch the animal (a wolf's bite ends
+  with `$Head.set_process(true)`, a scare clears `_in_scared_tween`). A sheep eaten or a wolf chased off the farm in the
+  middle of one was freed under it, the lambda then ran on freed memory, and the ENGINE CRASHED (signal 11, after
+  `Condition "slot >= slot_max"` errors from `ObjectDB::get_instance`). The Wolves bot player hit it in every run of
+  levels 3-5, about 25-40 s in: a quick dog scares many animals while the wolves eat. A bound tween dies with its node.
+  Any new tween on an animal must be bound the same way.
 
 ## Save Files
 
@@ -536,3 +545,19 @@ FAST ON A PHONE (2026-11-17): the lawn and the woods are still layers, baked (`m
 ## Audio (2026-11-19)
 
 the MENU has its own loop (`art/sounds/wolves_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `wolves_menu`): the game's music with the poster's world in front -- barking, wolves howling far off, sheep and their bells (the game's own recordings).
+
+## The still ground is one picture (2026-12-06)
+
+The user: "all games need to be fast on phones, too, and certainly on intels". The lawn and the woods round the farm (`_bake_ground`, after the camera is set) never changes while a board is played but was drawn every frame (8.4 of ~19 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 32.5% -> 0.3%.
+
+## The player's feet walk (2026-12-06)
+
+The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
+two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
+the ground. The player is the shared round creature (`scripts/monster_art.gd` `_draw_player`), so the fix is there, for
+every game that shows it: two feet UNDER the body, side by side, stepping STRAIGHT along the way it goes (`_step`, from
+the distance actually traveled): each is planted on the board for most of its cycle (it stays on its spot while the
+body passes over it, so its toes show ahead of the body, then its heel behind) and is brought forward quickly, hidden
+under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, a sheen; a lifted foot a touch larger,
+its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
+stops.

@@ -320,6 +320,7 @@ func create_board():
 
 	$BuildingLabel.hide()
 	create_camera()
+	_bake_ground.call_deferred()
 	game.level_is_ready = true
 	# The clock starts with the round, not with the first coin: standing still from the word
 	# go has to cost something too.
@@ -1302,9 +1303,10 @@ func _process(_delta: float) -> void:
 # generous instead, which is the honest way to be kind.
 #
 # The player walks a tile in `major_tick_time_ms / speed_scale` = 400ms, and crossing a 7x7 room
-# is a dozen steps. Five seconds plus three times the walking time means anyone heading for food
-# will reach it; standing still for six seconds will not.
-const HUNGER_BASE_MS: int = 5000
+# is a dozen steps. Nine seconds plus four times the walking time means anyone heading for food
+# will reach it, even round a monster; standing still for ten seconds will not. (2026-12-06: it was
+# 5 s plus 3x -- the user and the bot player both starved on nearly every play.)
+const HUNGER_BASE_MS: int = 9000
 # A BANANA fills the ring right up and buys at least this long, so the player can afford a trip far
 # from the apples -- to a lost baby, or to its mother and her sword. (2026-11-09: the bananas were a
 # five-point bonus with no purpose of their own.)
@@ -1312,7 +1314,7 @@ const BANANA_FULL_MS: int = 16000
 # Manhattan distance under-counts a path that has to go round a wall, so the walking time is
 # multiplied out. Generous on purpose: this is meant to keep the player moving, not to catch
 # them out.
-const HUNGER_SLACK: float = 3.0
+const HUNGER_SLACK: float = 4.0
 
 var _hunger_started_ms: int = 0
 var _hunger_window_ms: int = 0
@@ -1655,14 +1657,23 @@ func rescue_pct() -> int:
 	var n: int = game.corrects + game.mistakes
 	return 0 if n == 0 else roundi(100.0 * float(game.corrects) / float(n))
 
+# THE LAST LIFE ENDS THE RUN (2026-12-06): the level is failed (its record says so) and the game is over, the shared
+# Game Over the clock gives. It used to send sig_level_is_done, and main's handler for that STARTS A NEW GAME: a player
+# who starved on their last life found the level starting again with no lives left, and on the next catch the game
+# stopped dead with no card. Found by the Gorilla bot player.
 func on_lives_depleted():
-	_level_done(false)
-
-func _level_done(didwin: bool):
-	last_level_was_a_win = didwin
+	if game.level_is_done and not game.playing:
+		return
+	last_level_was_a_win = false
+	game.record_count("rounds_lost")
+	if baby != null:
+		_baby_lost(game.game_time, false)
+	_clear_events()
 	game.level_is_done = true
 	game.stop_sound("feet")
-	sig_level_is_done.emit(didwin)
+	MainGlobals.global_level_is_done(false)
+	game.playing = false
+	game.game_is_done(false, false)
 
 # Counting the rounds is _on_answer_selected's job now; this only acts on the gate's verdict.
 func _advance_if_needed() -> void:
@@ -1706,6 +1717,30 @@ func _apply_level() -> void:
 	game.init_sizes()
 	game.set_reset_time_left(round_sec)
 	game.set_time_left(0, 0, round_sec)
+
+# THE STILL GROUND IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on
+# intels"): the forest floor and its ferns, every cell's flagstone, the wall shade, the walls, their shadows and the rim
+# never change while a board is played, but were drawn again every frame -- ~1,500 draw calls, most of 15 ms of GPU
+# time a frame on a laptop's Intel graphics, the "something heavy running in the background". scripts/still_ground.gd
+# draws them once per board (after the camera is set) and shows the picture; the food, bricks, wormholes and animals
+# stay live, all above it.
+var _still: StillGround = null
+
+func _bake_ground() -> void:
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	var nodes: Array = [_wall_shade, _rim, _temple_shadow, _temple_walls]
+	var bg: Node = get_node_or_null("BgLayer")
+	if bg != null:
+		for n: Node in bg.get_children():
+			nodes.append(n)
+	for pipe in pipes:
+		if is_instance_valid(pipe):
+			for nm: String in ["PipeFloor1", "PipeFloor2", "PipeFloor3", "PipeImageNoDir"]:
+				var f: Node = pipe.get_node_or_null(nm)
+				if f != null:
+					nodes.append(f)
+	_still.bake(nodes)
 
 var game_cam = null
 func create_camera():

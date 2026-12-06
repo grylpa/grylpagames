@@ -216,6 +216,27 @@ deliberate squash):
   before it: the whole chain closing up at once (read as a train reversing), and a fixed timeline -- each
   tube sliding in at constant speed and stopping dead, the head held a third of a second -- which did not
   look natural. At 2600 the springs compressed 3 px at 150 px/s: a rigid rod.
+- **A lone capsule (no tubes) meets the face at its OWN speed, on a softer face** (2026-12-06, the user: good for the
+  chains, "not for a single level 1 tube"): with nothing behind it to keep it pressed in, the tubes' `CONTACT_K` gave it
+  ~40 ms at 0.81 -- two frames. Raising its impact speed to show it made it lurch into the face and drop back to its
+  pace after ("the tube jumps ahead before the bounce ... some jump after"). Now the face's stiffness is worked out from
+  its speed, `(v / SINGLE_SQUASH_PX)^2`, so it is pressed in 5.2 px (0.65 of its length) at any speed -- ~0.3 s at level
+  1 -- with no damping (`SINGLE_DAMP` 0), so it comes off exactly as fast as it came in. Two more jumps went the same
+  day: the bounce now takes the very frame the level sets it (the ordinary move ran on the new leg for a frame first, a
+  hitch), and a capsule backing past the end of its trail (just let out, into its own dispatcher) goes on straight back
+  (`_retreat`) instead of standing still while it squashed and then jumping. Measured: frame steps of 0.93-1.08 px all
+  through the bounce.
+- **A slow chain plays the same bounce in slow motion** (2026-12-06, the user: "some multi chain tubes also have this
+  jump. not all"): every chain was hit at `SIM_MIN_SPEED` (260 px/s) whatever its pace -- up to 4x its speed at level
+  6, a lurch in; the fast ones, already at or over it, did not jump. Now it meets the face at its own speed, with every
+  stiffness scaled by `(v / SIM_MIN_SPEED)^2` and every damping by `v / SIM_MIN_SPEED` (`_k2`, `_k1`): exactly the same
+  motion -- depths, squashes, the wave down the chain -- only slower. At or over 260 px/s nothing changes.
+- **Then it picks up speed, smoothly** (same day): the dampers soak up much of the rebound, so a chain came off at a
+  third of its pace and the next leg snapped it to full speed -- the jump after. Once the chain has settled, each part
+  speeds up over `LAUNCH_S` (0.12 s) to exactly the next leg's speed (`_leg_speed`) and only then hands over. Out of its
+  own dispatcher the head can be two cells short of its target: that leg is given the time its length needs at the
+  ordinary pace (`_end_sim`); in one tick it went at double speed. Measured over 87 bounces at levels 1-9: the change
+  in speed from one frame to the next through a bounce is no bigger than in ordinary travel.
 - **Then it backs up**: `reversed` is set and the level sends it back through the cells it came by (the
   agent's `cells`, appended on every forward move; no door is read while backing up), its nose still to
   the wall (`angles[0]` faces against the motion) and its last tube leading. The head moves back along
@@ -228,6 +249,27 @@ deliberate squash):
   running tail to head) and turns it to go forward again by the ordinary rules. It first slid into the
   dispatcher and came out again, the tubes passing out past the board's edge. Measured: the leading
   tube stops 1.0-1.5 px short of the face.
+- **It never backs INTO its dispatcher** (2026-12-06, the user: some tubes "only bounce after reaching the center of a
+  target instead of on its edge"). Three ways it did: a leg backing up was as long as the trail to its nearest SAMPLE,
+  and the stretch seeded back through the dispatcher is one long segment -- it went on to that segment's far end
+  (`_trail_dist_to` now finds the nearest point ON the segments, the first along the trail); a leg backing up is never
+  longer than the room to the dispatcher's face (`_rev_leg_len`, at the bounce and again when the bounce ends); and one
+  that bounced RIGHT OUTSIDE its dispatcher was sent back into it (the cell behind was the dispatcher: it now stays
+  in its cell and its last tube bounces off the face next tick). Past the end of its trail it backs along the
+  dispatcher's line (`_retreat`). Where the trail passes a cell twice (a door's curve out of the dispatcher, the seeded
+  stretch under it) the FIRST pass counts; a chain still packed up from a bounce is allowed for (its last tube backs
+  further as it spreads out); and the last tube's bounce starts only within HALF a cell of the face (within a whole
+  cell it could still be on a door's curve, and the bounce slid it straight off the curve). Measured over 212 bounces
+  at levels 1, 2, 3, 4 and 6: every one meets the face at its edge (the squash's own 3.6-5.2 px the deepest).
+- **A door that turns it toward a gate one cell on takes the SAME wide turn as every door** (2026-12-06). A tight turn
+  inside the door's own cell was tried that day for these (the corner doors) and taken back: the capsule went over the
+  flap and turned nearly on the spot ("for other doors, the tubes slide smoothly ... on one side of the diagonal without
+  ever touching it"). With one cell of room there is no space to come out level BEFORE the wall: the wide turn (radius a
+  tile) is level exactly as it touches -- traced: the heading follows the curve within 1 degree and is 0 in the frame the
+  bounce starts -- and a tighter one would scrape the flap (at a tile's radius the capsule, 21 wide, clears the flap's
+  line by ~6 px). After the bounce it backs round the same curve. Only a door that turns it into a side with NO pipe at
+  all (`knock`, level `tick`) gets the tight quarter turn in its own cell (`_knock_path`), since the wide one would end
+  inside the wall.
 - **After a bounce, the leg is planned again from where the head is** (`_end_sim`): planned at the
   bounce, a curve through a door started from where the head stood then; and when the rebound carried
   the head PAST the leg's target, that leg is counted done and the next asked for at once -- driven back
@@ -597,3 +639,19 @@ To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the over
 Each capsule is ONE mesh per hue (`_capsule_mesh(hue)`: the shaded body, caps and label band as an ArrayMesh built once), drawn with the capsule's transform (`draw_set_transform_matrix(Transform2D(dir, n, p))`), not its few dozen shapes every frame.
 
 The junction dial's marks and pointer use a FIXED FAN (`_branch_angle`: the leftmost receiver's branch at seven o'clock, the middle at six, the rightmost at five, by the receivers' x). It took each branch's heading 60 units out of the junction; on the phone's taller layout all three still run straight down there, so the marks overlapped and the pointer barely moved (2026-11-19). The marks are in the still layer: re-bake the stills (`make_menu_stills.gd`) after changing them.
+
+## Animations bound to their node (2026-12-06)
+
+Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
+(`.bind_node(self)`; the level's dimming of a spent sender to that sender). The tweens run on the scene root, and their closing code touches the animal -- in
+Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
+Nothing visible changed; the game was played after the change by the level bots with no errors.
+
+## Speed (2026-12-06)
+
+At level 6 the game ran at ~32 fps on a laptop's Intel graphics (14,100 draws a frame, 86% of frames over 25 ms), and the
+bounce's few frames of squash fell between frames -- "the squishing is gone". The lawn, the glass tubes and the empty
+cells are now drawn once per board (`level.gd` `_bake_ground`, `scripts/still_ground.gd`), and each door is one quad
+(`scripts/door_art.gd` draws each look once). The doors stay LIVE: baked with the board, every tap rebuilt the picture,
+two slow frames a tap. Now ~900 draws, 0.3% slow frames, none at a tap. `devtools/bot_players/pneumo.gd` taps a random
+door every 1.5 s for the harness's play mode.

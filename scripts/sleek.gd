@@ -199,7 +199,7 @@ static func style_text(lbl: Label, color: Color = PALETTE["WHITE"]) -> void:
 # objects on them could never fix that, which is why the first two passes barely showed.
 
 const BELT_FILL: Color = Color(0.098, 0.075, 0.063, 0.92)
-const BELT_EDGE: Color = Color(0.780, 0.584, 0.298, 0.95)
+const BELT_EDGE: Color = Color(0.560, 0.590, 0.640, 0.95)     # steel, like the rule signs (2026-12-06: gold was "quite a bit of yellow")
 
 # The machine a belt runs on: dark and slightly glassy, lifted off the background by a shadow, with
 # a lit top edge so it reads as a surface catching the light rather than a hole cut in the scene.

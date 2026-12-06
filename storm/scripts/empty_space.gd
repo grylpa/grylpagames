@@ -1,4 +1,7 @@
-extends Area2D
+extends Node2D
+
+# A NODE2D, NOT AN AREA2D (2026-12-06): nothing ever tested a wall cell for touches or overlaps, and ~2,700 Area2D
+# cells on a board made one frame in six take ~45 ms on any GPU (engine work between the physics step and _process).
 
 var board_pos := Vector2i.ZERO
 

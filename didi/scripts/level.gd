@@ -755,7 +755,9 @@ func _level_done(didwin: bool) -> void:
 	var need: int = mini(60 + 2 * (level - 1), 70)
 	var pct: int = game.session_pct_correct()
 	var passed: bool = true
-	if didwin and level < DidiLevelConfig.MAX_LEVEL:
+	# THE TOP LEVEL IS JUDGED TOO (2026-12-05, found by devtools/probe_bot_play.gd): it was exempt (`level < MAX_LEVEL`),
+	# so every finished top-level run counted as a pass and the endless steps climbed whatever the accuracy
+	if didwin:
 		passed = pct >= need
 		_rollback_score_on_next_level = not passed
 	if passed:
@@ -772,14 +774,12 @@ func _level_done(didwin: bool) -> void:
 	if didwin:
 		# No fanfare for a level that was not passed.
 		MainGlobals.global_level_is_done(passed)
-		if level >= DidiLevelConfig.MAX_LEVEL:
-			sig_level_is_done.emit(true)
-		else:
-			game.need_to_increase_level = passed
-			if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
-				MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
-			var textadd: String = "\n\nAverage time: %d ms\nAccuracy: %d%%\n\n%s" % [mean_time_to_answer_ms(), pct, _progress_line(passed, need)]
-			game.show_level_done_popup(self, "", "", level, textadd, passed)
+		# the top level gets its card too (it went straight on with none, so a pass there never said "a step harder")
+		game.need_to_increase_level = passed and level < DidiLevelConfig.MAX_LEVEL
+		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
+			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
+		var textadd: String = "\n\nAverage time: %d ms\nAccuracy: %d%%\n\n%s" % [mean_time_to_answer_ms(), pct, _progress_line(passed, need)]
+		game.show_level_done_popup(self, "", "", level, textadd, passed)
 	else:
 		sig_level_is_done.emit(didwin)
 
@@ -845,8 +845,13 @@ func _create_camera() -> void:
 # What the player gets next, in words. An accuracy figure alone does not say whether they are
 # moving on, which is the only thing they want to know at that moment.
 func _progress_line(passed: bool, need: int) -> String:
+	var top: bool = level >= DidiLevelConfig.MAX_LEVEL
 	if not passed:
+		if top:
+			return "You need at least %d%% accuracy to pass this level." % need
 		return "You need at least %d%% accuracy to pass to the next level." % need
+	if top:
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (level + 1)
 
 # THE SQUARE (plaza.gdshader) under everything: a ColorRect first in the layer, covering the board

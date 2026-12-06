@@ -168,8 +168,14 @@ dino9 (middle); the script prints which files it used.
   so a player who always answered "No" would otherwise bank most of the level's score for free.
 - Wrong / timeout: `-min(3, score)`. Feedback distinguishes **Missed** (a target answered "No")
   from **Wrong** (a false alarm).
-- Level-done popup shows accuracy **and `Matches found: k/m`** — plain accuracy flatters an n-back
-  player because "No" is right by default about 70% of the time.
+- **Accuracy is the AVERAGE OF TWO RATES** (2026-12-06, `level.gd` `pct_correct`): the share of the matches caught
+  and the share of the non-matches let go. It was the share of all answers right, and with only ~30% of cards
+  matches, answering "no" to everything scored ~70% and passed about one level in four (the level bots' blind
+  guesser). Now always "no", always "match" and coin-flipping all score about 50% and fail every level (checked at
+  levels 1, 11 and 18). A player equally good on both kinds scores within ~3 points of the old number (the bot
+  player at 80% and 90% right, `devtools/bot_players/dinoback.gd`), so the pass marks stay. An unanswered card is
+  wrong in its own kind; a level that showed only one kind uses that rate alone, and no answers at all is 0 (never
+  a division by zero). The popup still shows `Matches found: k/m` beside it.
 - Score row `[didwin, wasaborted, level_id, mean_response_time_ms, pct_correct]`
   (`POS_SCORE_LEVEL_ID=6`, `MEAN_TIME=7`, `PCT=8`).
 

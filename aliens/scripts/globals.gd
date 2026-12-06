@@ -39,6 +39,11 @@ func reset_queue_from(start_id: int) -> void:
 	_last_level_id = 0
 	var base: Array = _progression()
 	var idx: int = base.find(start_id)
+	if idx < 0 and start_id > 0:
+		# a level the order never names (the menu offers every level): start THERE, then go on as from the
+		# order's last level -- it used to start the whole order from level 1
+		level_queue = [start_id] if _repeats_last() else [start_id] + base
+		return
 	if _repeats_last():
 		# No wrap-around tail: the run plays through to the final level and then stays there,
 		# so starting mid-list never makes an earlier level the one that repeats.

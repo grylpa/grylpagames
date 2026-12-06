@@ -924,7 +924,25 @@ func zoom_camera(zoom_in: bool):
 			create_game_camera(game_camscale, game_center)
 		# the lawn has to reach as far as the zoomed-out camera sees, down behind the button bar
 		_fit_ground_to_board()
+		_bake_ground.call_deferred()
 	
+
+# THE LAWN IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# the lawn (GrassField: a quarter of a million blades and more, and what lies on it) and the woods round the farm never changes while a board is
+# played, but was drawn again every frame -- 8.4 ms of 19 of GPU time a frame on a laptop's Intel graphics. scripts/still_ground.gd
+# draws it once per board, after the camera is set, and shows the picture; everything else stays live, above it.
+var _still: StillGround = null
+
+func _bake_ground() -> void:
+	if not is_inside_tree():
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	var nodes: Array = []
+	for n: Node in [get_node_or_null("GrassField"), _forest]:
+		if n != null and is_instance_valid(n):
+			nodes.append(n)
+	_still.bake(nodes)
 
 func create_game_camera(game_camscale, game_center):
 	game_cam = Camera2D.new()
@@ -1636,6 +1654,9 @@ func level_is_done(didwin: bool):
 		# The flock is gone, which is the same failure the gate catches — it just happened early.
 		game.need_to_increase_level = false
 		_rollback_score_on_next_level = true
+		# the verdict goes on the level's record like any other (2026-12-06: this path never reported one, so a
+		# level lost with its whole flock was saved with no pass or fail -- found by the Wolves bot player)
+		MainGlobals.global_level_is_done(false)
 		game.show_game_popup(self, "Oh no!", "Level %d\n\nnot completed" % [level])
 		return
 

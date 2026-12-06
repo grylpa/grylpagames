@@ -84,9 +84,18 @@ func set_pos(p, dir):
 var time_set_target_pos: int = MainGlobals.timems()
 
 func set_target_pos(p):
+	# CHAINED STEPS (2026-12-06, the user: actors "not very responsive" -- Gorilla's and Wolves' fix): a step that
+	# follows on from the last one starts at that one's end point and END TIME (the level's clock is chained the same
+	# way, level.gd tick); it started when the level got round to it, a frame or more late -- a held frame at every cell.
+	var now_ms: int = MainGlobals.timems()
+	var prev_end: int = time_set_target_pos + int(time_from_start_to_target_ms * DeliveremG.game.time_scale)
+	if set_target_once and now_ms >= prev_end and now_ms - prev_end < 100:
+		position = target_position
+		time_set_target_pos = prev_end
+	else:
+		time_set_target_pos = now_ms
 	target_position = p
 	starting_position = position
-	time_set_target_pos = MainGlobals.timems()
 	time_from_start_to_target_ms = DeliveremG.game.major_tick_time_ms
 	set_target_once = true
 	
@@ -115,9 +124,9 @@ func _process(_delta: float) -> void:
 		# 	return
 		var now = MainGlobals.timems()
 		var dt = now - time_set_target_pos
-		var should_halt = dt > time_from_start_to_target_ms * DeliveremG.game.time_scale
+		var should_halt = (dt > time_from_start_to_target_ms * DeliveremG.game.time_scale and position == target_position)
 		if !should_halt:
-			var sf = dt / float(time_from_start_to_target_ms * DeliveremG.game.time_scale)
+			var sf = minf(1.0, dt / float(time_from_start_to_target_ms * DeliveremG.game.time_scale))   # the last frame lands ON the cell
 			var v = dv * sf
 			var last = position
 			position = starting_position + v
@@ -359,9 +368,9 @@ func remove_body(id, dock_px = null, lobby_px = null):
 		if body_ids.size() == 1:
 			can_move = false
 		var body = bodies[idx]
-		var tween_color = MainGlobals.make_tween()
+		var tween_color = MainGlobals.make_tween().bind_node(self)
 		tween_color.tween_property(body, "modulate", Color(0.6, 0.6, 0.6), 0.45)
-		var tween_scale = MainGlobals.make_tween()
+		var tween_scale = MainGlobals.make_tween().bind_node(self)
 		var oldscale = body.scale
 		tween_scale.tween_property(body, "scale", oldscale * 2, 0.2)
 		tween_scale.tween_property(body, "scale", Vector2(0.0,0.0), 0.3)
@@ -384,7 +393,7 @@ func _send_cart_in(cart: Node2D, id, dock_px: Vector2, lobby_px: Vector2) -> voi
 	cart.z_as_relative = false
 	cart.z_index = CART_Z
 	var ring_sent: Array = [false]
-	var fly: Tween = MainGlobals.make_tween()
+	var fly: Tween = MainGlobals.make_tween().bind_node(self)
 	fly.tween_method(func(t: float) -> void:
 		var e: float = t * t * (3.0 - 2.0 * t)
 		# a curve through the lobby: along the road first, then round into the dock

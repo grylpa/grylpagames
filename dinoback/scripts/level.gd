@@ -967,8 +967,7 @@ func _level_done(didwin: bool) -> void:
 	game.need_to_increase_level = passed   # a failed level is played again
 	if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 		MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
-	# Plain accuracy flatters an n-back player, because ~70% of cards are not matches and "No" is
-	# right by default. The hit count is the honest number, so it is shown next to it.
+	# accuracy is the average of matches caught and non-matches let go (pct_correct); the matches found are shown too
 	var extra: String = "\n\nAccuracy: %d%%\nMatches found: %d/%d\nMean time: %s\n\n%s" % [
 		pct_correct(), targets_hit, targets_total,
 		("%d ms" % mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A",
@@ -994,10 +993,23 @@ func mean_response_time_ms() -> int:
 		s += t
 	return roundi(s / times_to_answer.size())
 
+# ACCURACY IS THE AVERAGE OF TWO RATES (2026-12-06): the share of the MATCHES caught and the share of the NON-MATCHES
+# let go. It was the share of all answers right, and since only ~30% of cards are matches, answering "no match" to
+# everything scored ~70% and passed about one level in four (the level bots' guesser). Now that scores 50%, as does
+# always answering "match"; a real player scores about what they did (80% caught and 90% let go: 85%, was 87%).
+# A card left unanswered counts as wrong in its own kind. A kind the level never showed is left out (the other rate
+# alone), and a level with no answers at all is 0 -- never a division by zero.
 func pct_correct() -> int:
-	if total_rounds == 0:
+	var matches: int = targets_total
+	var others: int = total_rounds - targets_total
+	var others_right: int = total_corrects - targets_hit
+	if matches <= 0 and others <= 0:
 		return 0
-	return roundi(100.0 * float(total_corrects) / float(total_rounds))
+	if matches <= 0:
+		return roundi(100.0 * float(others_right) / float(others))
+	if others <= 0:
+		return roundi(100.0 * float(targets_hit) / float(matches))
+	return roundi(50.0 * (float(targets_hit) / float(matches) + float(others_right) / float(others)))
 
 func _fmt_secs(s: float) -> String:
 	var t: int = int(round(s))

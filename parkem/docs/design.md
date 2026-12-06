@@ -52,6 +52,8 @@ frame, so **no game code touches it**. It is the earlier sibling, which is what 
 equal `z_index`. Do not add, move or remove its points by hand: that duplicates every skeleton call
 and drifts out of sync the moment one is missed.
 
+**Moves every frame, steps chained (2026-12-06).** the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. Held frames (BOT_HELD, idle level 1): 3.2% -> 0.1%.
+
 ## Files
 
 ```
@@ -410,3 +412,14 @@ To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): `_proj` 
 The chest and the heap of gold are drawn once (`_gold_heap`, over the doorway's glow, under the live layer): the torchlight is steady, so they never change.
 Each torch's glow is ONE ready picture (`_flame_glow()`: a 128 px ImageTexture of the old 14-disc stack, made once) drawn at the flame's flicker alpha; it was 14 translucent discs per torch per frame. The faint outer rings come out a little smoother, nothing else changes.
 The live layer's remaining work was mostly LIGHT (2026-11-20): `_light` runs for every corner of every live shape, so the torches' places are worked out once (`_tps`) and each falloff is taken from the squared distance (the same sums). The live layer `_life` is now a STACK OF SMALL LAYERS put in depth order each frame by `_arrange_life` (`move_child`), by the same rules the one layer drew by: the creatures beyond the door's plane, the torches beyond it, the door, then creatures and torches far to near, and last `_rest_node` (the far torch in the side passage, the dust, the dark edges). Each torch HOLDER is its own layer drawn once per camera (`_fix_nodes`, its shapes from `_build_fixture`) -- the engine keeps its shapes, so no script runs for it per frame -- under its live FLAME (`_flame_nodes`); each creature has a layer (`_cr_nodes`, four, its state in the `st` meta); the DOOR's layer is redrawn only when its swing or the camera changes (`_door_node`, still most of the time). The creatures' body parts use the analytic outline (as Ants'). Frozen frames match; the script's drawing per frame went from 1.94 to 0.78 ms on a desktop.
+
+## Animations bound to their node (2026-12-06)
+
+Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
+(`.bind_node(self)`; the parts' fade and burst to the creature they belong to). The tweens run on the scene root, and their closing code touches the animal -- in
+Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
+Nothing visible changed; the game was played after the change by the level bots with no errors.
+
+## The still ground is one picture (2026-12-06)
+
+The user: "all games need to be fast on phones, too, and certainly on intels". The lawn (or the dungeon's walls) and every floor tile with its kerb (`_bake_ground`; `pipe.gd` `still_parts()`) never changes while a board is played but was drawn every frame (~2,000 draws a frame of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 7.6% -> 0.2%. The flagstone shader places its pattern by `MODEL_MATRIX`, which this renderer's batching changes: a few edge tiles show different (equally good) cracks in the picture than live -- and the picture keeps them steady.

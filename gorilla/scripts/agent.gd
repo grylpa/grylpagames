@@ -82,12 +82,26 @@ func set_pos(p, dir):
 var time_set_target_pos := MainGlobals.timems()
 
 func set_target_pos(p):
+	# CHAINED STEPS (2026-12-06, as the gorilla's): a step that follows on from the last starts at that one's end point
+	# and end time, and the next step is due a step's time after THAT (last_major_tick_ms), not after the moment the
+	# level got round to it -- the monsters stood at every cell too.
+	var now_ms: int = MainGlobals.timems()
+	var prev_end: int = time_set_target_pos + int(time_from_start_to_target_ms * game.time_scale / speed_scale)
+	if set_target_once and now_ms >= prev_end and now_ms - prev_end < 100 and not was_hit:
+		position = target_position
+		time_set_target_pos = prev_end
+		last_major_tick_ms = prev_end
+	else:
+		time_set_target_pos = now_ms
 	target_position = p
 	starting_position = position
-	time_set_target_pos = MainGlobals.timems()
 	time_from_start_to_target_ms = game.major_tick_time_ms
 	set_target_once = true
 	time_created_ms = MainGlobals.timems()
+	# already under way: where the step puts it NOW, not a frame behind (see the player's)
+	if time_set_target_pos != now_ms and is_moving:
+		position = starting_position + (p - starting_position) * clampf(float(now_ms - time_set_target_pos) \
+			/ (float(time_from_start_to_target_ms) * game.time_scale / speed_scale), 0.0, 1.0)
 
 func _process(_delta: float) -> void:
 	_ease_head_angle(_delta)
@@ -118,9 +132,9 @@ func set_rots():
 
 func mark_arrived():
 	arrived = true
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	tween_color.tween_property(self, "modulate", Color(1.0,1.0,1.0,0.2), 0.7)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = scale
 	tween_scale.tween_property(self, "scale", oldscale * 0.5, 0.4)
 	tween_scale.tween_property(self, "scale", oldscale * 0.1, 0.5)
@@ -130,11 +144,11 @@ func mark_hit():
 	# set_color(Color(0,0,0))
 	was_hit = true
 	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
 	oldscale = scale

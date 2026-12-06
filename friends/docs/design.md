@@ -160,7 +160,10 @@ passing, so a player could get every single answer wrong and still be moved up, 
 accuracy on the summary card decorative.
 
 The bar is stated to the player as "at least NN%", so the test is `>=`. The last level
-(`max_difficulty`) is exempt: there is nothing to be promoted to, so it ends as it always did.
+(`max_difficulty`) is judged too, and shows the same card (2026-12-05: it was exempt and went straight on with no
+card, so every finished top-level run counted as a pass and the endless steps climbed whatever the accuracy -- found by
+`devtools/probe_bot_play.gd`, which passed it doing nothing). Passed there, the card says "Level passed. This is the top
+level: the next one is a step harder."; failed, "You need at least NN% accuracy to pass this level."
 
 ## "complete!" only when it was
 
@@ -370,3 +373,7 @@ new action sounds (`devtools/make_game_sounds.py`): `steps` as a stranger walks 
 ## Menu poster frame rate (2026-11-19)
 
 To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the rooms are drawn once (`_layer` is a DrawnOnce); the fronts of the SHUT windows are drawn once (`_shut_fronts`, a child of `_front`, redrawn only when a window opens or shuts); `_draw_fronts(d, live)` draws the shut or the open ones.
+
+## Speed (2026-12-06)
+
+The evening backdrop (`dusk.gdshader`) was 14.6 ms of GPU time a frame on a laptop's Intel graphics: every pixel worked out 27 light cells in full. A cell is now left as soon as the pixel is outside its light, and the disc is written `1 - smoothstep(0.8r, r, d)` (the same curve; reversed edges are undefined in GLSL). The same picture; slow frames 28% -> 2%.

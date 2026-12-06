@@ -31,6 +31,10 @@ var time_increased_difficulty_ms = 0
 var level := 0
 var num_more_packets = 0
 var max_speed_scale = 1.0
+# THE CRASH ALLOWANCE (2026-12-06): crashes the level can still take; the one that brings it to 0 fails the level
+# (main.gd ends the play, like the clock running out). Shown in the top strip. A crash used to cost only a point and
+# 10 s of the 5-minute clock, which no one noticed, and a level could be passed by doing nothing.
+var crashes_left: int = 3
 @export var pipe_scene: PackedScene = load("res://guidem/scenes/pipe.tscn")
 @export var empty_scene: PackedScene = load("res://guidem/scenes/empty_space.tscn")
 @export var agent_scene: PackedScene = load("res://guidem/scenes/agent.tscn")
@@ -54,6 +58,7 @@ signal started_playing
 signal sig_level_is_done(didwin:bool)
 signal delivered_one
 signal collision
+signal sig_crashes_used_up
 
 func _ready() -> void:
 	game = GuidemG.game
@@ -242,6 +247,7 @@ func create_board() -> void:
 					
 	start_dispatch = true
 	create_camera(min(2.0, 1.0 / game.get_board_part_of_width()))
+	_bake_ground.call_deferred()
 	game.level_is_ready = true
 		
 var next_agent_id := 1
@@ -474,6 +480,7 @@ func increase_difficulty(increase=true):
 	num_more_packets = int(cfg["num_more_packets"])
 	max_speed_scale = float(cfg["max_speed_scale"])
 	game.set_num_packets(int(cfg["cars_to_park"]))
+	crashes_left = int(cfg["allowed_crashes"])
 	_fit_board_to_screen(int(cfg["board_size"]))
 
 # The level's board, capped by the screen -- and the cap made ODD. The roads run on the even rows and
@@ -547,12 +554,46 @@ func check_agent_collisions():
 							a1.mark_hit()
 							a2.mark_hit()
 							game.play_sound("explosion")
+							# counted first, so the strip the collision updates shows the new count; the level ends after
+							var used_up: bool = _count_crash()
 							collision.emit()
+							if used_up:
+								sig_crashes_used_up.emit()
 				
+# The tutorial teaches with crashes allowed; a level whose allowance is gone stops at once (no more cars sent).
+func _count_crash() -> bool:
+	if game.tutorial_mode or game.level_is_done or crashes_left <= 0:
+		return false
+	crashes_left -= 1
+	if crashes_left <= 0:
+		game.level_is_done = true
+		game.level_is_ready = false
+		start_dispatch = false
+		game.stop_sound("motor")
+		return true
+	return false
+
 func on_time_over():
 	game.stop_sound("motor")
 
 var agent_cam = null
+
+# THE GROUND IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# the lawn (GrassField, with what lies on it) never changes while a board is played, but was drawn again every frame -- the lawn alone is a quarter of a
+# million blades and more. scripts/still_ground.gd draws it once per board, after the camera is set (and again if the
+# view or a part of it changes), and shows the picture; everything else stays live, above it.
+var _still: StillGround = null
+
+func _bake_ground() -> void:
+	if not is_inside_tree():
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	var nodes: Array = []
+	for n: Node in [get_node_or_null("GrassField")]:
+		if n != null and is_instance_valid(n):
+			nodes.append(n)
+	_still.bake(nodes)
 
 func create_camera(camscale):
 	follow_viewport_enabled = true

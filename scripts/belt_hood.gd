@@ -16,7 +16,7 @@ class_name BeltHood
 const HOUSING_H: float = 24.0
 const HOUSING_TOP: Color = Color(0.300, 0.235, 0.185)
 const HOUSING_BOT: Color = Color(0.105, 0.080, 0.065)
-const LIP: Color = Color(0.780, 0.584, 0.298)
+const LIP: Color = Color(0.620, 0.640, 0.680)     # steel, like the rule signs (2026-12-06: gold was "quite a bit of yellow")
 const SHADOW_H: float = 24.0
 
 func _init() -> void:
@@ -38,7 +38,7 @@ func _draw() -> void:
 	draw_polygon(PackedVector2Array([Vector2(0, HOUSING_H), Vector2(w, HOUSING_H), Vector2(w, HOUSING_H + SHADOW_H), Vector2(0, HOUSING_H + SHADOW_H)]),
 		PackedColorArray([shade, shade, clear, clear]))
 	draw_line(Vector2(0, HOUSING_H - 1.5), Vector2(w, HOUSING_H - 1.5), LIP, 3.0)
-	draw_line(Vector2(0, 1.0), Vector2(w, 1.0), Color(1.0, 0.85, 0.6, 0.35), 1.5)
+	draw_line(Vector2(0, 1.0), Vector2(w, 1.0), Color(0.90, 0.93, 1.0, 0.30), 1.5)
 	# bottom housing, mirrored: the shadow falls on the belt above it
 	var by: float = h - HOUSING_H
 	draw_polygon(PackedVector2Array([Vector2(0, by - SHADOW_H), Vector2(w, by - SHADOW_H), Vector2(w, by), Vector2(0, by)]),

@@ -112,6 +112,8 @@ signal sig_generic_game_hud_new_game()
 signal sig_generic_game_hud_show(_show)
 
 signal sig_global_level_is_done(didwin)
+# every verdict, passed or not (sig_global_level_is_done carries only the passes): the bots in devtools listen here
+signal sig_level_verdict(passed: bool)
 signal sig_global_update_hud
 signal sig_global_start_countdown(start_from)
 signal sig_global_countdown_finished
@@ -158,6 +160,7 @@ func global_countdown_finished():
 	sig_global_countdown_finished.emit()
 func global_level_is_done(didwin:bool):
 	# Every game reports its level's verdict here: it goes on that level's saved record.
+	sig_level_verdict.emit(didwin)
 	if GenericGameUtil.current != null:
 		GenericGameUtil.current.note_level_result(didwin)
 	if didwin:

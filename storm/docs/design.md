@@ -472,7 +472,7 @@ Drain tiles are special pipes (`is_drain = true`). When a filled tool is placed 
   at the next 50 ms game tick, and the level processes after the player (`process_priority = 1`), so it
   sees the arrival that frame. At 2x and on the tick, running measured only 1.3x as fast as walking
   (175 against 234 ms a tile): the tick's wait was a third of every step. Now 110 against 235 ms, at
-  60 fps. Rooms keep the tick's pace. The ladder in "Tuning with a bot" was measured before this,
+  60 fps. Since 2026-12-06 rooms step on any frame too (the user: the actors' motion "not very responsive"; a step that ended between two ticks stood still until the next, 1.6% of the moving frames, now 0%). The ladder in "Tuning with a bot" was measured before this,
   walking; running only makes a level easier.
 - **A corridor's tiles are listed in walking order** (`_try_corridor_L()`). A straight run going up
   or left used to be listed low to high whatever its direction, so its path jumped from its start to
@@ -822,7 +822,7 @@ at the START of `create_board()`, for a level that changes the board's size, and
 re-sows only when the rect actually changed, because the field is a `MultiMeshInstance2D` of tens to
 hundreds of thousands of blades and building it is not something to redo between rounds.
 
-Every empty cell used to carry its own 40x40 `grass.png`; `empty_space.gd`'s `_ready()` now hides it.
+Every empty cell used to carry its own 40x40 `grass.png`; `empty_space.gd`'s `_ready()` now hides it. The cell is a plain Node2D since 2026-12-06 (it was an Area2D with a collision shape, ~2,700 of them on a board, though nothing ever tested one for a touch or an overlap); its wall sprites are unchanged.
 That per-cell sprite was the real reason the board looked tiled — the background alone was never
 it — and the per-cell random rotation some of these games applied made it worse, because the tile
 wraps seamlessly and turning a cell breaks the wrap.
@@ -1032,3 +1032,26 @@ was seven short white streaks in a tight cone: "a bunsen blow torch instead of w
 ## Menu poster frame rate (2026-11-19)
 
 To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): `live_title = true`: its name brightens with the lightning and the rain is drawn over it, so it is not drawn once like the other posters' titles.
+
+## Animations bound to their node (2026-12-06)
+
+Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
+(`.bind_node(self)`; the agents' and targets' own). The tweens run on the scene root, and their closing code touches the animal -- in
+Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
+Nothing visible changed; the game was played after the change by the level bots with no errors.
+
+## Speed (2026-12-06)
+
+The lawn under the house was 12 of Storm's 22 ms of GPU time a frame on a laptop's Intel graphics -- one MultiMesh of every blade, drawn whole wherever the camera was. GrassField now sows it in 256-unit chunks and the engine skips those off screen: zoomed into a room, nearly all of them. Slow frames 46.6% -> 0%.
+
+## The player's feet walk (2026-12-06)
+
+The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
+two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
+the ground. The player is the shared round creature (`scripts/monster_art.gd` `_draw_player`), so the fix is there, for
+every game that shows it: two feet UNDER the body, side by side, stepping STRAIGHT along the way it goes (`_step`, from
+the distance actually traveled): each is planted on the board for most of its cycle (it stays on its spot while the
+body passes over it, so its toes show ahead of the body, then its heel behind) and is brought forward quickly, hidden
+under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, a sheen; a lifted foot a touch larger,
+its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
+stops.

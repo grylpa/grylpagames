@@ -37,6 +37,18 @@ func set_rot(board):
 		_mat.set_shader_parameter("round_r", RoadCorners.R)
 		_mat.set_shader_parameter("open_sides", Vector4(1.0 if r else 0.0, 1.0 if d else 0.0,
 			1.0 if l else 0.0, 1.0 if u else 0.0))
+		# where the walls really are, for the mine's shade (garden_path.gdshader wall_dist)
+		var fc: Vector4 = Vector4.ZERO
+		for i: int in _fillets:
+			fc[i] = 1.0
+		var ta: Vector4 = Vector4.ZERO
+		var tb: Vector4 = Vector4.ZERO
+		for i in 4:
+			ta[i] = 1.0 if _trim[i][0] else 0.0
+			tb[i] = 1.0 if _trim[i][1] else 0.0
+		_mat.set_shader_parameter("fillet_corners", fc)
+		_mat.set_shader_parameter("trim_a", ta)
+		_mat.set_shader_parameter("trim_b", tb)
 	if _curb != null:
 		_curb.queue_redraw()
 	if _fill != null:
@@ -118,7 +130,9 @@ func _dress_road() -> void:
 	_curb.z_index = 1
 	# the asphalt a rounded inside corner adds (scripts/road_corners.gd), in the road's own material
 	_fill = Node2D.new()
-	_fill.material = _asphalt
+	# the tile's own material: its corner fill darkens toward the pillar like the rest of the floor (on the shared
+	# one, every side open, it had no shade at all)
+	_fill.material = _mat
 	_fill.draw.connect(_draw_fillets)
 	add_child(_fill)
 	move_child(_fill, _curb.get_index())

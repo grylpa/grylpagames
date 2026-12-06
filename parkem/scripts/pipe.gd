@@ -79,6 +79,11 @@ func _draw_kerb() -> void:
 		_kerb.draw_line(p1, pin, lit, 1.0)
 		_kerb.draw_line(p2, pin, lit, 1.0)
 
+# what of this tile never changes while a board is played -- the floor and its kerb -- for the level's baked ground
+# (level.gd _bake_ground, 2026-12-06); the path flash and the bricks stay live, above it
+func still_parts() -> Array:
+	return [$PipeImageLR, $PipeImage4, $PipeImageURD, $PipeImageRD, _kerb]
+
 func show_path(_timeout_ms := 3000):
 	$PipePathImage.show()
 	await MainGlobals.sleep(_timeout_ms / 1000)

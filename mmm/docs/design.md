@@ -64,6 +64,10 @@ mmm/scripts/
 ├── pipe.gd          one floor tile: holds `has_brick` and the room color (`has_coin` is no longer used)
 ```
 
+## Moves every frame, steps chained (2026-12-06)
+
+The user: the actors' motion was "not very responsive". Now the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. Held frames between steps (BOT_HELD, idle level 1): 5.6% -> 0.1%.
+
 ## A round
 
 1. The level's briefing goes up at once, held, and `create_board()` builds the castle behind it (see
@@ -211,7 +215,7 @@ for the corridors, and the road games' lawn outside -- and was redrawn over seve
   against the floor, and a shadow falling outward on its own node one z lower. Each end of a wall is an
   OUTSIDE corner (strip and line run on by the wall's width), STRAIGHT (stop), or INSIDE (the line stops
   a wall's width short) -- the strips' lines used to run on and cross at the corners. They were cold gray
-  first. The empty cells' old wall sprites are hidden (`empty_space.gd`).
+  first. Cells off the floor get NO node since 2026-12-06: each was an `empty_space` Area2D with ten hidden sprites (walls and grass), ~2,600 of them on level 1 and nothing reading them (`add_empty()` is kept, unused).
 - **Doorways are plain** -- the walls' own joints -- and their corners CONTINUE: `_draw_castle_walls`
   draws the stone of every wall first and every edge line after. Drawn wall by wall, the next strip's
   stone covered the end of the last one's lines, so each doorway corner lost a stretch of its line ("the
@@ -529,7 +533,7 @@ built, and at the START of `create_board()`, for a level that changes the board'
 re-sows only when the rect actually changed, because the field is a `MultiMeshInstance2D` of tens to
 hundreds of thousands of blades and building it is not something to redo between rounds.
 
-Every empty cell used to carry its own 40x40 `grass.png`; `empty_space.gd`'s `_ready()` now hides it.
+Every empty cell used to carry its own 40x40 `grass.png` (hidden, then -- 2026-12-06 -- the empty cells were dropped altogether).
 That per-cell sprite was the real reason the board looked tiled — the background alone was never
 it — and the per-cell random rotation some of these games applied made it worse, because the tile
 wraps seamlessly and turning a cell breaks the wrap.
@@ -624,3 +628,22 @@ its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now
 ## Menu poster frame rate (2026-11-19)
 
 To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the 110 faint stars are one batched draw (`sprinkle`); the 14 flaring stars stay live (`_draw_back`); the moon and the violet glow are drawn once (`_moon_glow`, `_draw_moon`).
+
+## Animations bound to their node (2026-12-06)
+
+Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
+(`.bind_node(self)`; the player's, monsters' and pedestals' own). The tweens run on the scene root, and their closing code touches the animal -- in
+Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
+Nothing visible changed; the game was played after the change by the level bots with no errors.
+
+## The player's feet walk (2026-12-06)
+
+The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
+two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
+the ground. The player is the shared round creature (`scripts/monster_art.gd` `_draw_player`), so the fix is there, for
+every game that shows it: two feet UNDER the body, side by side, stepping STRAIGHT along the way it goes (`_step`, from
+the distance actually traveled): each is planted on the board for most of its cycle (it stays on its spot while the
+body passes over it, so its toes show ahead of the body, then its heel behind) and is brought forward quickly, hidden
+under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, a sheen; a lifted foot a touch larger,
+its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
+stops.

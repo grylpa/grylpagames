@@ -1020,13 +1020,10 @@ func create_board() -> void:
 	# 	for col in range(board_margin,game.board_size.x-board_margin):
 	# 		add_pipe(Vector2i(col,row))
 	
-	for row in game.board_size.y:
-		await _breathe()
-		for col in game.board_size.x:
-			if !board[row][col].ispipe:
-				add_empty(Vector2i(col,row))
-				
-	await show_hide_walls()
+	# NO CELL NODES OFF THE FLOOR (2026-12-06): every cell that was not floor got an `empty_space` node -- an Area2D
+	# with ten sprites, all hidden (the walls are drawn by _draw_castle_walls, the ground by the lawn), nothing reading
+	# it. ~2,600 of them on level 1, and with them in the tree one frame in six took ~45 ms on any GPU (the engine's
+	# deferred work between the physics step and _process): the user's "pretty bad" motion. add_empty() is kept, unused.
 				
 	for pipe in pipes:
 		await _breathe()

@@ -41,8 +41,10 @@ var LEVELS: Array = [
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
 # harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
-# (tries: more puzzles generated, the hardest kept)
-const ENDLESS: Dictionary = {"tries": ["add", 1, 8]}
+# (tries: the hardest of that many puzzles. Since 2026-12-06 they are DRAWN from the shipped bank, puzzle_bank.gd, at no
+# cost: two more a step, to 40 -- the hardest 2.5% of the 4000 level-7 puzzles, which need 20-29 rounds of deduction
+# against a typical 13. It was one a step to 8, each try generated while the player waited.)
+const ENDLESS: Dictionary = {"tries": ["add", 2, 40]}
 
 func max_level() -> int:
 	return int(LEVELS[LEVELS.size() - 1]["id"])

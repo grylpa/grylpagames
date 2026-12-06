@@ -149,15 +149,16 @@ func _turn_head_to(target: float) -> void:
 	if absf(to - _head_angle) < 0.01:
 		_head_angle = to
 		return
-	_turn_tween = MainGlobals.make_tween()
+	_turn_tween = MainGlobals.make_tween().bind_node(self)
 	_turn_tween.tween_property(self, "_head_angle", to, TURN_TIME_SEC)
 
 var time_set_target_pos := 0.0
 
-func set_board_pos(bp):
+func set_board_pos(bp, late_ms: float = 0.0):
 	board_pos = bp
-	var dt = game.major_tick_time_ms * game.time_scale / 1000.0
-	var tween_pos = MainGlobals.make_tween()
+	# a step started late (by up to a frame) is that much shorter: it ends when the next one is due
+	var dt = maxf(0.01, (game.major_tick_time_ms * game.time_scale - late_ms) / 1000.0)
+	var tween_pos = MainGlobals.make_tween().bind_node(self)
 	tween_pos.tween_property(self, "position", game.board_to_px(bp), dt)
 	# position = game.board_to_px(bp)
 
@@ -245,9 +246,9 @@ func set_rots():
 
 func mark_arrived():
 	arrived = true
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	tween_color.tween_property(self, "modulate", Color(1.0,1.0,1.0,0.2), 0.7)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = scale
 	tween_scale.tween_property(self, "scale", oldscale * 0.5, 0.4)
 	tween_scale.tween_property(self, "scale", oldscale * 0.1, 0.5)
@@ -261,12 +262,12 @@ func mark_hit():
 	# set_color(Color(0,0,0))
 	was_hit = true
 	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	# tween_color.tween_property(self, "modulate", Color(1,1,1,0.4), 0.65)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
 	oldscale = scale
@@ -274,9 +275,9 @@ func mark_hit():
 	tween_scale.tween_callback(func(): remove_agent.emit(agent_id, false))
 
 func mark_timeout():
-	var tween_color = MainGlobals.make_tween()
+	var tween_color = MainGlobals.make_tween().bind_node(self)
 	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.7), 2.0)
-	var tween_scale = MainGlobals.make_tween()
+	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = scale
 	tween_scale.tween_property(self, "scale", oldscale * 0.4, 1.5)
 	tween_scale.tween_callback(end_agent_timeout)
@@ -392,7 +393,7 @@ func activate_gas_station_anim(_gas_station):
 	# _tween_gas_station.tween_property(_gas_station, "modulate", Color(0,1,0,1), 2.0)
 	# _tween_gas_station.tween_property(_gas_station, "modulate", Color(1,1,1,1), 2.0)
 
-	_tween_taxi_filling_gas = MainGlobals.make_tween()
+	_tween_taxi_filling_gas = MainGlobals.make_tween().bind_node(self)
 	_tween_taxi_filling_gas.set_loops() # loops forever
 	# _tween_taxi_filling_gas.tween_property($Head, "scale", Vector2(1.1,1.1), 2.0)
 	# _tween_taxi_filling_gas.tween_property($Head, "scale", Vector2(0.9,0.9), 2.0)
