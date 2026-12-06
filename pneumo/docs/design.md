@@ -270,8 +270,14 @@ deliberate squash):
   line by ~6 px). After the bounce it backs round the same curve. Only a door that turns it into a side with NO pipe at
   all (`knock`, level `tick`) gets the tight quarter turn in its own cell (`_knock_path`), since the wide one would end
   inside the wall.
-- **After a bounce, the leg is planned again from where the head is** (`_end_sim`): planned at the
-  bounce, a curve through a door started from where the head stood then; and when the rebound carried
+- **After a bounce, the leg is planned again from where the head is** (`_end_sim`) -- toward the CELL the level asked
+  for (`_leg_p`, with its turn and knock), and with the way it travels taken from its direction, not the exact line to
+  the cell's center (2026-12-06; the user set the four corner doors of level 1 to close their corners and followed one
+  capsule shuttling: one trip took the curve, the next ran two straight diagonals and hit the wall tilted 22 degrees,
+  the next went straight over the door and turned on the spot. The plan was made again toward the curve's MIDPOINT, and
+  a head half a pixel off its line failed the right-angle test and took no curve). Now ten trips in a row follow the
+  same path within half a pixel, the heading follows the way it goes, and it is level as it meets each gate.
+  Planned at the bounce, a curve through a door started from where the head stood then; and when the rebound carried
   the head PAST the leg's target, that leg is counted done and the next asked for at once -- driven back
   to it, the head turned round to face it and round again for the leg after. A frame with no movement
   sets no heading (`angle_to_point` of a point to itself is 0, which swung the head toward the right).

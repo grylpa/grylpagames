@@ -483,7 +483,7 @@ func _end_sim() -> void:
 		_arc_half = 0
 		_legs_done = maxi(0, _legs_done - 1)
 		set_target_once = false             # so _leg_start_ms does not backdate it
-		set_target_pos(target_position, _last_turn_dir)
+		set_target_pos(_leg_p, _last_turn_dir, _last_knock)
 		# out of its own dispatcher the head can be up to two cells short of the target: that leg takes the time its length
 		# needs at the ordinary pace (in one tick it went at double speed, a jump, 2026-12-06)
 		var far: float = position.distance_to(target_position) / float(game.tile_size)
@@ -596,9 +596,14 @@ func _trail_dist_to(p: Vector2) -> float:
 		b = a
 		if s_acc > float(game.tile_size) * 2.5:
 			break
-	for c in cands:
-		if c.y <= best + 2.0:
-			return c.x
+	# the first stretch that comes within 2 px of the nearest, followed to where it is nearest (on a curve that passes p
+	# at a distance, the first point within 2 px of that distance is short of the curve's nearest point)
+	for ci in cands.size():
+		if cands[ci].y <= best + 2.0:
+			var k: int = ci
+			while k + 1 < cands.size() and cands[k + 1].y <= cands[k].y:
+				k += 1
+			return cands[k].x
 	return 0.0
 
 # How far a leg backing up to `p` goes: along the trail, and never past its own dispatcher's face -- there its last tube
@@ -670,6 +675,11 @@ var _last_turn_dir: int = -1
 # 2026-12-06, it went over the flap and turned nearly on the spot.)
 func set_target_pos(p, turn_dir: int = -1, knock: bool = false):
 	_last_turn_dir = turn_dir
+	if not reversed:
+		# the leg as the level asked for it (the CELL, not where an arc's first half ends): a bounce plans it again
+		# from here (_end_sim); planned again toward the arc's midpoint, it ran in straight diagonals or over the door
+		_leg_p = p
+		_last_knock = knock
 	if reversed:
 		# backing up: along the trail to its nearest point to p, no arcs of its own
 		_arc_half = 0
@@ -721,6 +731,11 @@ func set_target_pos(p, turn_dir: int = -1, knock: bool = false):
 	_arc_half = 0
 	_arc_frac = 0.0
 	var u_in: Vector2 = (p - position).normalized()
+	# the way it travels into the cell, not the exact line to its center: a head half a pixel off the line (after a
+	# bounce) failed the right-angle test below and took no curve at all
+	var axis_in: Vector2 = Vector2(game.DirArray[direction]).normalized()
+	if u_in.dot(axis_in) > 0.9:
+		u_in = axis_in
 	if turn_dir >= 0 and u_in != Vector2.ZERO:
 		var u_out: Vector2 = Vector2(game.DirArray[turn_dir]).normalized()
 		# A right angle and nothing else: this is the only shape a door makes.
@@ -754,6 +769,9 @@ func set_target_pos(p, turn_dir: int = -1, knock: bool = false):
 	time_from_start_to_target_ms = game.major_tick_time_ms
 	set_target_once = true
 	time_created_ms = MainGlobals.timems()
+
+var _leg_p: Vector2 = Vector2.ZERO
+var _last_knock: bool = false
 
 # The KNOCKED leg as a path of points (it may follow on from a turn's first half, so it can be three pieces: the rest of
 # that arc, a straight run, the quarter turn the flap knocks it round). False when there is no right angle to turn by.
