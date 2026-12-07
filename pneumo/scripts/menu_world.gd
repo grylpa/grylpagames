@@ -676,5 +676,5 @@ func _ell(d: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
 	d.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _paint_top(_full: Vector2, _bottom: float) -> void:
-	title("Pneumo", "Manage your pneumatic tubes deliveries", Color(1.0, 0.86, 0.52), Color(0.10, 0.06, 0.02),
+	title("Air Tubes", "Route every capsule to its gate without a crash", Color(1.0, 0.86, 0.52), Color(0.10, 0.06, 0.02),
 		Color(1.0, 0.80, 0.40, 0.25))

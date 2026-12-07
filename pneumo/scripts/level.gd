@@ -10,7 +10,6 @@ var game: GenericGameUtil
 class OneCell:
 	var ispipe: bool = false
 	var door_type: int = -1
-	var has_agent: bool = false
 	var istarget: bool = false
 	
 var start_dispatch: bool = false
@@ -46,7 +45,6 @@ var agent_start_directions = []
 var time_started_level_ms = 0
 var time_increased_difficulty_ms = 0
 var level: int = 0
-var num_more_packets = 0
 var max_speed_scale = 1.0
 @export var pipe_scene: PackedScene = load("res://pneumo/scenes/pipe.tscn")
 @export var empty_scene: PackedScene = load("res://pneumo/scenes/empty_space.tscn")
@@ -126,7 +124,7 @@ func _input(event) -> void:
 
 func _process(_delta: float) -> void:
 	check_agent_collisions()
-	
+
 func add_pipe(p):
 	# A dock's lobby cell is added by add_target() AND again by the grid loop when it lies on a
 	# grid line; a second tube there drew its glass twice, so the lobbies came out lighter.
@@ -298,14 +296,73 @@ func create_board() -> void:
 # picture; the doors (each a single quad now, scripts/door_art.gd), gates and capsules stay live above. Baked with the
 # board, every door tap rebuilt the picture: two slow frames a tap.
 var _still: StillGround = null
+var _tube_net: ColorRect = null
+var _tube_top: DrawnOnce = null
+const TUBE_TOP_Z: int = 150        # over the capsules (110), the gates (100) and the doors (10)
+const TUBE_NET_SHADER: Shader = preload("res://pneumo/scripts/tube_net.gdshader")
+
+# THE TUBES, ALL AT ONCE (2026-12-07), as worn clear plastic by tube_net.gdshader -- see its header. Each cell's outline
+# goes to it as one texel (pipe.gd net_bits; a gate is 2, empty floor 0). TWO LAYERS, so the capsules ride INSIDE: the
+# tube's bottom is a rect just above the floor, baked with it (_bake_ground); its top -- body, walls, scratches, shine --
+# is drawn once into a picture (DrawnOnce) shown OVER the capsules and doors, one quad a frame. A new board gets new
+# scratches.
+func _build_tube_net() -> void:
+	var bs: Vector2i = game.board_size
+	var img: Image = Image.create(bs.x, bs.y, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for by in mini(bs.y, board.size()):
+		for bx in mini(bs.x, board[by].size()):
+			if board[by][bx].istarget:
+				img.set_pixel(bx, by, Color8(2, 0, 0, 0))
+	for pipe in pipes:
+		if is_instance_valid(pipe):
+			img.set_pixel(pipe.board_pos.x, pipe.board_pos.y, pipe.net_bits())
+	if _tube_net == null or not is_instance_valid(_tube_net):
+		_tube_net = ColorRect.new()
+		_tube_net.name = "TubeNet"
+		_tube_net.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mat: ShaderMaterial = ShaderMaterial.new()
+		mat.shader = TUBE_NET_SHADER
+		_tube_net.material = mat
+		add_child(_tube_net)
+	var ground: Node = get_node_or_null("GrassField")
+	move_child(_tube_net, ground.get_index() + 1 if ground != null else 0)
+	var tsz: float = float(game.tile_size)
+	_tube_net.position = game.board_to_px(Vector2i.ZERO) - Vector2(tsz, tsz) * 0.5
+	_tube_net.size = Vector2(bs) * tsz
+	var m: ShaderMaterial = _tube_net.material as ShaderMaterial
+	m.set_shader_parameter("cells", ImageTexture.create_from_image(img))
+	m.set_shader_parameter("board_cells", bs)
+	m.set_shader_parameter("tile", tsz)
+	m.set_shader_parameter("fillet_r", PneumoPipe.FILLET_R)
+	m.set_shader_parameter("seed", float(randi() % 1000))
+	m.set_shader_parameter("origin", Vector2.ZERO)
+	m.set_shader_parameter("layer", 0)
+	var top_mat: ShaderMaterial = m.duplicate() as ShaderMaterial
+	var area: Rect2 = Rect2(_tube_net.position, _tube_net.size)
+	top_mat.set_shader_parameter("origin", area.position)
+	top_mat.set_shader_parameter("layer", 1)
+	if _tube_top != null and is_instance_valid(_tube_top):
+		_tube_top.queue_free()
+	_tube_top = DrawnOnce.make(func(d: Control) -> void: d.draw_rect(area, Color.WHITE))
+	_tube_top.name = "TubeTop"
+	_tube_top.inner_material = top_mat
+	_tube_top.area = area
+	_tube_top.z_index = TUBE_TOP_Z
+	_tube_top.set_anchors_preset(Control.PRESET_TOP_LEFT)    # under a Node2D: sized by hand
+	add_child(_tube_top)
+	_tube_top.position = Vector2.ZERO
+	_tube_top.size = area.end
+
 
 func _bake_ground() -> void:
 	if not is_inside_tree():
 		return
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
+	_build_tube_net()
 	var nodes: Array = []
-	for n in [get_node_or_null("GrassField")] + pipes + empties:
+	for n in [get_node_or_null("GrassField"), _tube_net] + pipes + empties:
 		if n != null and is_instance_valid(n):
 			nodes.append(n)
 	_still.bake(nodes)
@@ -333,7 +390,7 @@ func find_closest_target(p, only_free: bool = false):
 var next_agent_id: int = 1
 func add_agent_at(p: Vector2i, direction: int, agent_type: int = 1):
 	var agent = agent_scene.instantiate()
-	agent.body_ids = range(1, PneumoG.num_packets+1+num_more_packets)
+	agent.body_ids = []       # one capsule, no chain of tubes behind it (level_config.gd)
 	agent.direction = direction
 	agent.board_pos = p
 	# var rng = RandomNumberGenerator.new()
@@ -344,22 +401,8 @@ func add_agent_at(p: Vector2i, direction: int, agent_type: int = 1):
 	next_agent_id += 1
 	agent.agent_pressed.connect(on_agent_pressed)
 	agent.sig_agent_started_moving.connect(on_agent_started_moving)
-	agent.sig_leg_done.connect(_on_agent_leg_done)
-	board[p.y][p.x].has_agent = true
-	# agent.hit.connect(on_agent_hit)
 	agent.remove_agent.connect(on_agent_remove_agent)
 	agents.append(agent)
-	# At the cell's center, on the board — where the capsule is mostly OUT of the gate with just
-	# its tail overlapping. The agent draws itself behind the gates until it is clear (see
-	# Z_IN_GATE), so that tail is hidden by the gate rather than drawn on top of it. Dispatching it
-	# half a tile further back was tried, to buy the first turn more run-up: it put most of the
-	# capsule inside the gate, which is not what a capsule about to be thrown should look like.
-	agent.set_pos(game.board_to_px(p), direction)
-	agent.cells.clear()
-	agent.cells.append(p)
-	# the capsule starts coiled inside the dispatcher behind it and comes out tube by tube
-	var out_v: Vector2 = Vector2(game.DirArray[direction])
-	agent.seed_in_dock(game.board_to_px(p) - out_v * float(game.tile_size), out_v)
 	var sender = find_closest_target(p, true)
 	var receiver = null
 	var taridxs = range(0, targets.size())
@@ -378,6 +421,9 @@ func add_agent_at(p: Vector2i, direction: int, agent_type: int = 1):
 		receiver.modulate = Color(1,1,1,1)
 		agent.transaction_id = transaction_id
 		agent.set_color(color)
+	# At the lobby's center, on the board -- mostly OUT of the gate, its tubes coiled back inside it (agent.start_at). It
+	# draws itself behind the gates until it is clear (agent Z_IN_GATE).
+	agent.start_at(p, direction)
 	if !game.is_sound_playing("dispatch"):
 		game.play_sound("dispatch")
 			
@@ -391,22 +437,99 @@ func reset_sender_receiver(transaction_id):
 func on_clicked_door(pos: Vector2i):
 	# A DOOR TURNS WHENEVER IT IS TAPPED (2026-11-12, as in Valet). It used to refuse while anything
 	# was in or entering its cell (scripts/door_guard.gd), and a steady stream could keep the one door
-	# that mattered locked, leaving a round unsolvable. Now an actor COMMITS to the door's setting as it
-	# enters the cell (the "door_at" / "door_type" metas, set in tick()) and leaves by it, so turning
-	# the door under it no longer re-routes it mid-cell: only those that enter afterwards take the new way.
+	# that mattered locked, leaving a round unsolvable. A capsule decides a cell as its leading end reaches
+	# the cell before it, and takes a door turned after that only while it can still go the new way smoothly
+	# (agent._replan_lead).
 	# Door turns per capsule is the look-ahead measure: it climbs when planning turns into
 	# firefighting, well before the delivery count itself suffers.
 	game.record_count("door_actions")
 	for i in doors.size():
 		var door = doors[i]
 		if door.board_pos == pos:
-			var current = door.rot_idx
-			var newdir = (current + 1) % 3
-			door.set_rot(newdir)
-			board[pos.y][pos.x].door_type = newdir
+			_set_door(door, (door.rot_idx + 1) % 3)
 			game.stop_sound("door")
 			game.play_sound("door")
 			game.tutorial_notify("door_turned")   # no-op outside tutorial mode
+			break
+
+# Sets a door (a tap, or a door that opens again after use) and tells the capsules: each one's leading end takes the new
+# setting if it still can (agent.door_changed).
+func _set_door(door, newdir: int) -> void:
+	var pos: Vector2i = door.board_pos
+	door.set_rot(newdir)
+	board[pos.y][pos.x].door_type = newdir
+	for agent in agents:
+		if is_instance_valid(agent):
+			agent.door_changed(pos)
+
+# THE ONE RULE FOR WHERE A CAPSULE GOES (2026-12-07), asked by its LEADING end -- the head going forward, the last tube
+# backing up -- for each cell as it comes to it (agent._lay): `din` is the way it enters `c`. A turned door turns it
+# (1: right/left -> down/up ..., 2 the other way), anything else lets it carry straight on. Then: a pipe ahead -> it
+# goes on (KIND_GO); its own receiver ahead and its head leading -> it is delivered (KIND_DELIVER); anything else -- a
+# wall, a gate that is not its receiver, its own dispatcher -> it bounces in this cell (KIND_BOUNCE). A door is mirror-
+# symmetric, so a capsule backing through a door nobody has touched leaves it the way it came in.
+func decide(c: Vector2i, din: int, by_head: bool, agent) -> Dictionary:
+	var ex: int = din
+	var dtype: int = -1
+	if game.in_board(c):
+		var cell = board[c.y][c.x]
+		if cell.door_type >= 0:
+			dtype = cell.door_type
+			ex = _door_turn(din, dtype)
+		elif not can_go_to(c + Vector2i(game.DirArray[din])):
+			for diradd in [1, 3]:
+				var side: int = (din + diradd) % 4
+				if can_go_to(c + Vector2i(game.DirArray[side])):
+					ex = side
+					break
+	var q: Vector2i = c + Vector2i(game.DirArray[ex])
+	if can_go_to(q):
+		return {"exit": ex, "kind": agent.KIND_GO, "dtype": dtype}
+	if by_head and ex == din and _is_receiver_of(q, agent):
+		return {"exit": ex, "kind": agent.KIND_DELIVER, "dtype": dtype}
+	return {"exit": ex, "kind": agent.KIND_BOUNCE, "dtype": dtype}
+
+static func _door_turn(din: int, dtype: int) -> int:
+	if dtype == 1:
+		return (din + 1) % 4 if (din == 0 or din == 2) else (din + 3) % 4
+	if dtype == 2:
+		return (din + 3) % 4 if (din == 0 or din == 2) else (din + 1) % 4
+	return din
+
+func _is_receiver_of(q: Vector2i, agent) -> bool:
+	for i in target_positions.size():
+		if target_positions[i] == q:
+			var t = targets[i]
+			return t.is_receiver and t.transaction_id >= 0 and t.transaction_id == agent.transaction_id
+	return false
+
+# A capsule's head has reached its receiver's lobby and is driving in (agent._arrive). A delivery is what the player is
+# HERE for, and it pays (delivered_one), but it does not touch the crash allowance and does not end the level.
+func on_capsule_delivered(agent, _gate: Vector2i) -> void:
+	_deliveries += 1
+	game.record_count("deliveries")
+	delivered_transaction(agent.transaction_id)
+	var aid: int = agent.transaction_id
+	MainGlobals.do_after(2, func(): reset_sender_receiver(aid))
+	if !game.is_sound_playing("delivery"):
+		game.play_sound("delivery")
+	game.tutorial_notify("delivered")
+	delivered_one.emit()
+
+# DOORS THAT OPEN AFTER USE (2026-12-07, the user's idea; a level's `doors_reset` in level_config.gd). A door that has
+# turned a capsule's LEADING part -- its head, or its last tube when it backs up after a bounce (with no tubes, they are
+# one) -- opens again as soon as that part has left its cell (agent._check_door_use); the rest of the capsule follows the
+# track the leading part laid, so it still goes round the turn. Only a turn counts: straight through an open door uses
+# nothing. Not if the player has turned the door again meanwhile (it is opened only while it still shows the setting
+# that turned the capsule).
+var doors_reset: bool = false
+
+func door_used(c: Vector2i, dtype: int) -> void:
+	if not doors_reset or not game.in_board(c) or board[c.y][c.x].door_type != dtype:
+		return
+	for door in doors:
+		if door.board_pos == c:
+			_set_door(door, 0)
 			break
 
 func can_go_to(p):
@@ -424,174 +547,6 @@ func all_agents_done():
 			return false
 	return true
 	
-var last_major_tick_ms = -10000.0
-func tick():
-	if game.level_is_done:
-		return
-	if tutorial_hold_capsules:
-		return
-	var now = MainGlobals.timems()
-	# if now - last_major_tick_ms < game.major_tick_time_ms * game.time_scale:
-	# 	return
-	last_major_tick_ms = now
-	# if now - time_increased_difficulty_ms > PneumoG.time_to_increase_difficulty_s * 1000:
-	# 	increase_difficulty()
-	# 	time_increased_difficulty_ms = now
-
-	# if all_agents_done():
-	# 	level_is_done(true)
-	# 	return
-
-	if !game.level_is_ready:
-		return
-
-	var removed_agents = []
-	for agent in agents:
-		if agent.need_to_major_tick():
-			agent.set_major_tick_now()
-			var p = agent.board_pos
-			if agent.arrived or agent.was_hit:
-				continue
-			var adj_tar_id = get_adjacent_target_id(p, agent)
-			if adj_tar_id >= 0:
-				# A delivery is what the player is HERE for, and it pays (delivered_one), but it does
-				# not touch the crash allowance and does not end the level — the clock does that.
-				_deliveries += 1
-				game.record_count("deliveries")
-				delivered_transaction(agent.transaction_id)
-				var aid = agent.transaction_id
-				MainGlobals.do_after(2, func(): reset_sender_receiver(aid))
-				agent.drive_into_dock(game.board_to_px(p), game.board_to_px(_target_pos_of(adj_tar_id)))
-				if !game.is_sound_playing("delivery"):
-					game.play_sound("delivery")
-				game.tutorial_notify("delivered")
-				delivered_one.emit()
-				continue
-			# var _removed_body_part = false
-			# if adj_tar_id >= 0:
-			# 	_removed_body_part = agent.remove_body_if_first(adj_tar_id)
-			# backing up, its last tube about to meet its own dispatcher's face within this leg: it bounces
-			# off it (agent.start_tail_bounce, the wave running tail to head) and goes forward again, by the
-			# ordinary rules below (it used to slide into the dispatcher)
-			# (or whose next cell back IS the dispatcher: one that came out at an angle is off its line until then)
-			# Within half a cell of the face (a leg backing up stops AT the face, agent._rev_leg_len): within a whole cell it
-			# could still be on a door's curve, and the bounce slid it straight off the curve
-			if game.in_board(p) and agent.reversed and (agent.room_to_sender() < float(game.tile_size) * 0.5 \
-					or (agent.cells.size() >= 2 and not can_go_to(agent.cells[-2]))):
-				agent.start_tail_bounce()
-				agent.reversed = false
-				agent.direction = (agent.direction + 2) % 4
-			if game.in_board(p) and agent.reversed and agent.cells.size() >= 2:
-				# BACKING UP after a bounce (2026-11-12): the capsule goes back through the cells it
-				# came by, its last tube leading and its nose still to the wall -- no door is read, the
-				# train follows its own track (agent.gd, "NO TURN AT A BOUNCE").
-				var back_q: Vector2i = agent.cells[-2]
-				agent.cells.pop_back()
-				agent.direction = game.dt_to_dir(back_q - p)
-				agent.set_target_pos(game.board_to_px(back_q))
-				agent.board_pos = back_q
-				board[back_q.y][back_q.x].has_agent = true
-				board[p.y][p.x].has_agent = false
-				if agent.cells.size() == 1:
-					agent.back_at_dispatcher()
-				continue
-			if game.in_board(p):
-				var dir = agent.direction
-				var origdir = dir
-				var vdir = game.DirArray[dir]
-				var door_type = board[p.y][p.x].door_type
-				# the setting this capsule entered the cell by, not the door's setting now
-				if door_type >= 0 and agent.has_meta("door_at") and agent.get_meta("door_at") == p:
-					door_type = int(agent.get_meta("door_type"))
-				var q = p + vdir
-				if door_type >= 0:
-					if door_type == 1:
-						if dir == 0 or dir == 2:
-							dir += 1
-						elif dir == 1 or dir == 3:
-							dir = (dir + 3) % 4
-					elif door_type == 2:
-						if dir == 0 or dir == 2:
-							dir = (dir + 3) % 4						
-						elif dir == 1 or dir == 3:
-							dir = (dir + 1) % 4
-				else:		# if not a door
-					if !can_go_to(q):
-						for diradd in [1,3]:
-							var nextdir = (dir + diradd) % 4
-							var nextvdir = game.DirArray[nextdir]
-							q = p + nextvdir
-							if can_go_to(q):
-								dir = nextdir
-								break
-				vdir = game.DirArray[dir]
-				q = p + vdir
-				if !can_go_to(q):
-					# Nowhere to go — a wrong receiver, or a wall. It comes back the way it came,
-					# and takes the impact: the agent compresses along the axis it was traveling
-					# and springs out again rather than simply turning round on the spot.
-					var hit_axis: Vector2 = Vector2(game.DirArray[dir])    # the way it was going: a door's cell, the way it turned it
-					dir = (origdir + 2) % 4
-					vdir = game.DirArray[dir]
-					q = p + vdir
-					# it does not turn round: it bounces off the face elastically and backs up the way it
-					# came (see the branch above); one backing up into its own dispatcher simply comes
-					# out forward again, no bounce
-					if agent.reversed:
-						agent.reversed = false
-					elif agent.cells.size() >= 2:
-						agent.start_bounce(hit_axis)
-						agent.reversed = true
-						if can_go_to(q):
-							agent.cells.pop_back()      # q is the cell before this one
-						else:
-							# the cell behind it is its own dispatcher (it bounced right outside it): it backs up no
-							# further than here, and next tick its last tube bounces off the dispatcher (above). It used
-							# to back into the dispatcher, to its center (the user, 2026-12-06)
-							q = p
-				agent.direction = dir
-				# Tile CENTERS, with no diagonal offset. The old ±tile/4 nudge at a door put the
-				# capsule off the row it was traveling along, so it ran at odd angles between
-				# doors and every corner became three joints instead of one.
-				var new_agent_pos = game.board_to_px(q)
-				var cell = board[q.y][q.x]
-				# What the door in q will do to this capsule when it arrives, worked out HERE so
-				# the agent can take the whole corner as one arc through the door tile instead of
-				# turning on the spot. Same rules as the deflection above, applied to `dir` — the
-				# direction it will be traveling in when it gets there.
-				var turn_dir: int = -1
-				if cell.door_type == 1:
-					turn_dir = (dir + 1) % 4 if (dir == 0 or dir == 2) else (dir + 3) % 4
-				elif cell.door_type == 2:
-					turn_dir = (dir + 3) % 4 if (dir == 0 or dir == 2) else (dir + 1) % 4
-				# Only if it can actually leave that way; otherwise it will bounce, and a rounded
-				# corner into a wall would just be a wrong prediction drawn on screen.
-				# The door turns it toward a DEAD END -- a shut side, or one cell before a wall or a gate that is not
-				# its receiver: its flap knocks the capsule round TIGHT, in the door's own cell (agent.set_target_pos,
-				# `knock`), so it runs level into what it bounces off. The wide turn became level only at the next
-				# cell's center, just as it bounced there, and it bounced back still tilted (the user, 2026-12-06).
-				var knock: bool = false
-				if turn_dir >= 0:
-					var t_v: Vector2i = Vector2i(game.DirArray[turn_dir])
-					if not can_go_to(q + t_v):
-						knock = true
-				agent.set_target_pos(new_agent_pos, turn_dir, knock)
-				# entering a door's cell, the capsule is held to the setting it sees now -- the corner
-				# it plans just above (turn_dir) is then always the one it takes (on_clicked_door)
-				agent.set_meta("door_at", q)
-				agent.set_meta("door_type", cell.door_type)
-				if not agent.reversed:
-					agent.cells.append(q)
-				agent.board_pos = q
-				if q != p:
-					board[q.y][q.x].has_agent = true
-					board[p.y][p.x].has_agent = false
-
-	for iremove in removed_agents.size():
-		agents[iremove].queue_free()
-		agents.remove_at(iremove)
-		delivered_one.emit()
-
 func delivered_transaction(transaction_id):
 	for t in targets:
 		if t.transaction_id == transaction_id:
@@ -600,27 +555,6 @@ func delivered_transaction(transaction_id):
 			elif t.is_sender:
 				t.set_sender(false, Color.WHITE, transaction_id)
 				
-# The board cell of the target with this id (the receiver an arriving capsule goes into).
-func _target_pos_of(target_id: int) -> Vector2i:
-	for i in targets.size():
-		if targets[i].id == target_id:
-			return target_positions[i]
-	return Vector2i.ZERO
-
-func get_adjacent_target_id(q, agent):
-	for i in target_positions.size():
-		var target = targets[i]
-		if target.transaction_id >= 0 and target.is_receiver:
-			var p = target_positions[i]
-			var d = (p-q).length()
-			if abs(d-1) < 1e-3:
-				if agent.transaction_id == target.transaction_id:
-					var target_id = target.id
-					return target_id
-				else:
-					break
-	return -1
-			
 func _on_level_done_popup_closed():
 	sig_level_is_done.emit(true)
 
@@ -680,8 +614,8 @@ func increase_difficulty(increase=true):
 	game.max_board_size = Vector2i(s,s)
 	var cfg: Dictionary = game.endless_cfg(PneumoLevelConfig.get_level(level), PneumoLevelConfig.LEVELS, PneumoLevelConfig.ENDLESS)
 	time_between_dispatches_ms = int(cfg["time_between_dispatches_ms"])
-	num_more_packets = int(cfg["num_more_packets"])
 	max_speed_scale = float(cfg["max_speed_scale"])
+	doors_reset = bool(cfg.get("doors_reset", false))
 	# The counter at the top of the screen is an ALLOWANCE of crashes, not a delivery quota. It
 	# ticks DOWN with every collision, and the session is over when it runs out.
 	game.set_num_packets(int(cfg["allowed_collisions"]))
@@ -724,7 +658,7 @@ func _on_agent_dispatch_timer_timeout() -> void:
 				# var idx = rng.randi_range(0,agent_start_positions.size()-1)
 				p = agent_start_positions[idx]
 				dir = agent_start_directions[idx]
-				if board[p.y][p.x].has_agent:
+				if not _lobby_clear(p):
 					continue
 				if (pos_last_dispatch - p).length() > 4:
 					var t = find_closest_target(p)
@@ -736,10 +670,25 @@ func _on_agent_dispatch_timer_timeout() -> void:
 				pos_last_dispatch = p
 				add_agent_at(p, dir, 1)
 		
+# NO CAPSULE IS SENT INTO A LOBBY ANYTHING IS IN (2026-12-07): every part of every capsule still on the board must be more
+# than a cell and a bit from the lobby's center (the cells used to be flagged by where each HEAD was going, and a
+# capsule's tubes, or one backing in tail first, could lie in a lobby flagged free).
+func _lobby_clear(p: Vector2i) -> bool:
+	var cp: Vector2 = game.board_to_px(p)
+	var reach: float = float(game.tile_size) * 1.25
+	for agent in agents:
+		if not is_instance_valid(agent) or agent.arrived:
+			continue
+		if agent.position.distance_to(cp) < reach:
+			return false
+		for b in agent.bodies:
+			if is_instance_valid(b) and (agent.position + (b as Node2D).position).distance_to(cp) < reach:
+				return false
+	return true
+
 func on_agent_remove_agent(agent_id):
 	for i in agents.size():
 		if agents[i].agent_id == agent_id:
-			board[agents[i].board_pos.y][agents[i].board_pos.x].has_agent = false
 			agents[i].queue_free()
 			agents.remove_at(i)
 			break
@@ -761,6 +710,14 @@ func on_agent_remove_agent(agent_id):
 # 				ref_agent.mark_hit()
 # 				break
 	
+func _overlap_frac(a1, a2) -> float:
+	var o1: PackedVector2Array = a1.outline()
+	var o2: PackedVector2Array = a2.outline()
+	var common: float = 0.0
+	for poly in Geometry2D.intersect_polygons(o1, o2):
+		common += a1.polygon_area(poly)
+	return common / maxf(1.0, minf(a1.polygon_area(o1), a2.polygon_area(o2)))
+
 func check_agent_collisions():
 	for i in agents.size():
 		var a1 = agents[i]
@@ -769,8 +726,10 @@ func check_agent_collisions():
 				if i != j:
 					var a2 = agents[j]
 					if !a2.was_hit and !a2.arrived:
-						var d = a1.distance_to(a2)
-						if d < game.tile_size/4.0:
+						# A CRASH IS AN OVERLAP OF MORE THAN HALF A CAPSULE (2026-12-07, the user): the two outlines'
+						# common area against the smaller one's. (It was the centers within a quarter tile: capsules could
+						# lie half over each other and pass.)
+						if a1.position.distance_to(a2.position) < game.tile_size and _overlap_frac(a1, a2) > 0.5:
 							# print("agent %d hit %d" % [a1.agent_id, a2.agent_id])
 							var tid1 = a1.transaction_id
 							var tid2 = a2.transaction_id
@@ -793,12 +752,6 @@ func check_agent_collisions():
 								reset_sender_receiver(tid2)
 							)
 
-# A capsule finished its leg: hand out the next one now, not on the next 50 ms tick (agent.gd,
-# "NO STOP BETWEEN TILES"). Same guard as main.gd's tick.
-func _on_agent_leg_done() -> void:
-	if game.playing and not game.paused():
-		tick()
-
 func on_agent_started_moving(transaction_id):	
 	activate_transaction(transaction_id)
 	
@@ -816,11 +769,11 @@ func activate_transaction(transaction_id):
 		receiver.flash()
 	if sender:
 		sender.flash()
-		var tween_color = MainGlobals.make_tween().bind_node(sender)
 		# DIMMED, NOT SEE-THROUGH (2026-11-12): faded to 40% alpha, the gate's drawing (scripts/dock_art.gd,
 		# overlapping shapes) showed its inner parts through itself -- a block at the mouth that sat there
-		# long after the capsule had gone. A darker, opaque gate says "spent" just as well.
-		tween_color.tween_property(sender, "modulate", Color(0.5, 0.5, 0.5, 1.0), 1.7)
+		# long after the capsule had gone. A darker, opaque gate says "spent" just as well. The gate runs it, and
+		# stops it when it takes a new role (target.gd dim_spent).
+		sender.dim_spent(1.7)
 		# tween_color.tween_callback(func(): sender.hide())
 	for agent in agents:
 		if agent.transaction_id == transaction_id:
@@ -924,6 +877,59 @@ func tutorial_next_door_pos() -> Vector2:
 			best = d2
 	return _screen_of(best)
 
+# The first door on the tutorial capsule's way to its receiver that is set WRONG (ZERO: none, the way is set). The way is
+# found by the rules `decide` applies -- a door can send it on or either way round, any other cell takes it where the
+# tube goes, and it is delivered only running straight from the lobby into its own gate. The probe taps this one.
+func tutorial_route_door_pos() -> Vector2:
+	var a = tutorial_capsule()
+	if a == null:
+		return Vector2.ZERO
+	var din0: int = int(a.direction)
+	var start: Vector2i = a.board_pos + Vector2i(game.DirArray[din0])
+	if not can_go_to(start):
+		return Vector2.ZERO
+	var key0: Vector3i = Vector3i(start.x, start.y, din0)
+	var came: Dictionary = {key0: null}
+	var queue: Array = [key0]
+	var goal = null
+	while not queue.is_empty() and goal == null:
+		var k: Vector3i = queue.pop_front()
+		var c: Vector2i = Vector2i(k.x, k.y)
+		var din: int = k.z
+		var exits: Array = []
+		if board[c.y][c.x].door_type >= 0:
+			for dt in [0, 1, 2]:
+				exits.append([_door_turn(din, dt), dt])
+		else:
+			exits.append([int(decide(c, din, true, a)["exit"]), -1])
+		for e in exits:
+			var ex: int = e[0]
+			var q: Vector2i = c + Vector2i(game.DirArray[ex])
+			if ex == din and _is_receiver_of(q, a):
+				goal = [k, e[1]]
+				break
+			var nk: Vector3i = Vector3i(q.x, q.y, ex)
+			if can_go_to(q) and not came.has(nk):
+				came[nk] = [k, e[1]]
+				queue.append(nk)
+	if goal == null:
+		return Vector2.ZERO
+	# walk back from the goal, keeping each door's needed setting; the first wrong one from the capsule's end wins
+	var need: Array = []
+	var step = goal
+	while step != null:
+		var sk: Vector3i = step[0]
+		if int(step[1]) >= 0:
+			need.push_front([Vector2i(sk.x, sk.y), int(step[1])])
+		step = came[sk]
+	for n in need:
+		var cell_p: Vector2i = n[0]
+		if board[cell_p.y][cell_p.x].door_type != int(n[1]):
+			for d in doors:
+				if is_instance_valid(d) and d.board_pos == cell_p:
+					return _screen_of(d)
+	return Vector2.ZERO
+
 func tutorial_has_door() -> bool:
 	return tutorial_next_door_pos() != Vector2.ZERO
 
@@ -952,52 +958,19 @@ func _fit_ground_to_board() -> void:
 	f.draw.connect(func() -> void: _draw_plant_floor(f))
 	f.queue_redraw()
 
-const FLOOR_STEEL: Color = Color(0.20, 0.23, 0.27)
-const FLOOR_SEAM: Color = Color(0.09, 0.10, 0.12)
-const FLOOR_LIT: Color = Color(0.36, 0.40, 0.46)
-const FLOOR_PLATE: float = 80.0
+const PLANT_FLOOR_SHADER: Shader = preload("res://pneumo/scripts/plant_floor.gdshader")
 
+# THE FLOOR IS ONE SHADER (2026-12-07, plant_floor.gdshader: brushed, bevelled steel plates, domed rivets, scuffs and
+# stains, a soft warm light from the top left), after the chooser tile's floor, which the user liked. It runs UNDER THE
+# TUBES too, which are see-through: their plates and seams show through the plastic (tube_net.gdshader). Until then the
+# floor was drawn shape by shape, with one plain plate under every tube and gate cell -- seams through the clear glass
+# read as cross-sections inside it (2026-10-25); in the darker, tinted plastic ducts they read as the floor below.
 func _draw_plant_floor(f: Control) -> void:
-	var sz: Vector2 = f.size
-	f.draw_rect(Rect2(Vector2.ZERO, sz), FLOOR_STEEL, true)
-	var floor_rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	floor_rng.seed = 17
-	var y: float = 0.0
-	var row: int = 0
-	while y < sz.y:
-		var x: float = -FLOOR_PLATE * 0.5 * float(row % 2)
-		while x < sz.x:
-			var r: Rect2 = Rect2(x, y, FLOOR_PLATE, FLOOR_PLATE)
-			# each plate a shade lighter or darker, and lit along its top-left edge
-			var k: float = floor_rng.randf_range(-0.035, 0.035)
-			f.draw_rect(r.grow(-1.0), Color(FLOOR_STEEL.r + k, FLOOR_STEEL.g + k, FLOOR_STEEL.b + k), true)
-			f.draw_line(r.position + Vector2(2, 2), r.position + Vector2(FLOOR_PLATE - 2, 2), Color(FLOOR_LIT, 0.35), 1.0)
-			f.draw_line(r.position + Vector2(2, 2), r.position + Vector2(2, FLOOR_PLATE - 2), Color(FLOOR_LIT, 0.25), 1.0)
-			f.draw_rect(r, FLOOR_SEAM, false, 1.5)
-			for c2: Vector2 in [Vector2(7, 7), Vector2(FLOOR_PLATE - 7, 7), Vector2(7, FLOOR_PLATE - 7), Vector2(FLOOR_PLATE - 7, FLOOR_PLATE - 7)]:
-				f.draw_circle(r.position + c2 + Vector2(0.6, 0.8), 2.0, Color(0, 0, 0, 0.45), true, -1.0, true)
-				f.draw_circle(r.position + c2, 2.0, FLOOR_LIT, true, -1.0, true)
-			x += FLOOR_PLATE
-		y += FLOOR_PLATE
-		row += 1
-	# NO SEAMS INSIDE THE DUCTS: under every tube cell the floor is one plain plate, so the glass shows
-	# clean steel through it -- plate lines and rivets crossing the transparent tubes read as
-	# cross-sections inside them, which was confusing. The plating shows only in the gaps.
-	var tsz: float = float(game.tile_size)
-	for by in board.size():
-		for bx in board[by].size():
-			if board[by][bx].ispipe or board[by][bx].istarget:
-				var c: Vector2 = game.board_to_px(Vector2i(bx, by)) - f.position
-				f.draw_rect(Rect2(c - Vector2(tsz, tsz) * 0.5, Vector2(tsz, tsz)).grow(0.5), FLOOR_STEEL, true)
-				# and under the bit a rounded inside corner adds to the tube (pipe.gd)
-				if board[by][bx].ispipe:
-					for ci: int in PneumoPipe.fillet_corners(board, Vector2i(bx, by)):
-						var poly: PackedVector2Array = PneumoPipe.fillet_polygon(ci, tsz * 0.5 + 0.5)
-						for k in poly.size():
-							poly[k] += c
-						f.draw_colored_polygon(poly, FLOOR_STEEL)
-	# a faint brushed sheen across the floor, from the top left
-	var steps: int = 24
-	for k2 in steps:
-		var t: float = float(k2) / float(steps)
-		f.draw_line(Vector2(sz.x * t * 2.0 - sz.x, 0.0), Vector2(sz.x * t * 2.0, sz.y), Color(1, 1, 1, 0.012), 18.0)
+	var mat: ShaderMaterial = f.material as ShaderMaterial
+	if mat == null or mat.shader != PLANT_FLOOR_SHADER:
+		mat = ShaderMaterial.new()
+		mat.shader = PLANT_FLOOR_SHADER
+		mat.set_shader_parameter("seed", float(randi() % 1000))
+		f.material = mat
+	mat.set_shader_parameter("area", f.size)
+	f.draw_rect(Rect2(Vector2.ZERO, f.size), Color.WHITE, true)

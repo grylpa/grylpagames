@@ -29,7 +29,7 @@ var games = [
 	["taxi",          "Taxi",           "Be a station manager and owner",                         "Planning"],
 	["storm",         "Storm",          "Save your house from the storm",                         "Planning"],
 	["guidem",        "Valet",          "Help your players reach their targets",                  "Planning"],
-	["pneumo",        "Pneumo",         "Manage your pneumatic tubes deliveries",                 "Planning"],
+	["pneumo",        "Air Tubes",      "Route every capsule to its gate without a crash",        "Planning"],
 	["parkem",        "Detour",         "Don't allow the monsters to reach their goals",          "Planning"],
 	["ants",          "Ants",           "Keep the colony from carrying the food home",            "Planning"],
 	

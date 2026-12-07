@@ -3,7 +3,7 @@ extends Node
 var num_packets: int = 0
 var starting_level: int = 1
 
-var game = GenericGameUtil.new("Pneumo", "pneumo", 0,5,0)
+var game = GenericGameUtil.new("Air Tubes", "pneumo", 0,5,0)  # was "Pneumo" (renamed 2026-12-07; folder and save key stay)
 
 func init_globals():
 	game.init_sizes()

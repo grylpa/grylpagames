@@ -1,93 +1,147 @@
 extends Area2D
 
-# signal hit(id)
+# A CAPSULE AND ITS TUBES ON ONE TRACK (rebuilt 2026-12-07).
+#
+# SINCE THE SAME DAY EVERY CAPSULE IS SINGLE: the level gives it no tubes (body_ids = []), because a chain across doors
+# that change under it cannot be kept consistent. The tube code below still works for a chain and is kept, unused.
+#
+# The capsule is a TRACK -- one smooth line through the board's cells, sampled every couple of pixels (`_tp`, its
+# forward tangent `_ta`, its length so far `_ts`) -- and the distance along it of the head (`_head_s`). Every part sits
+# on the track: the head at `_head_s`, tube i a fixed spacing behind it (or, while it bounces, where the elastic chain
+# has it). Nothing else says where the capsule is: the cell it is in, the way it faces, whether it is in a lobby or
+# touching another capsule, are all read from the parts' places on the track.
+#
+# The track is laid a cell at a time by whichever end LEADS -- the head going forward, the last tube backing up after a
+# bounce -- with the same rule both ways (level.decide): a door turns it, a wall or a gate that is not its receiver
+# makes it bounce, its own receiver takes it in. A cell is decided as the leading end reaches the center of the cell
+# before it (the turn's arc begins there), and stays decided -- unless a door changes while the leading end is still
+# far enough out to take the new way smoothly (`_replan_lead`: at least RELAY_MIN_FRAC of a cell from the door's
+# center for a turn, and still running straight in). Everything between the two ends only follows the track, so the
+# tubes always go round the turns the leading end took. When the capsule reverses (a bounce), the new leading end
+# decides again from the next cell on: the track it came by is never retraced blindly.
+#
+# The old capsule (until 2026-12-07) kept two separate records -- the level's cells and the head's own trail of
+# points -- and a dozen special cases to keep them in step; whenever they parted, a capsule crossed a door against its
+# setting, backed the way it came, or stood frozen and uncounted. That is why it was rebuilt.
+
 signal remove_agent(id)
 signal agent_pressed(_transaction_id, _board_pos)
 signal sig_agent_started_moving(_transaction_id)
-# A leg is done and the next is due NOW (see _process): the level hands it out at once instead of on
-# its 50 ms tick.
-signal sig_leg_done
 
-var board_pos: Vector2i
-var direction: int
-var target_position: Vector2
-var starting_position: Vector2
-var time_from_start_to_target_ms: int = 0
-var set_target_once: bool = false
+var board_pos: Vector2i          # the cell the head is in (read from the track every frame)
+var direction: int = 0           # the way the head travels, 0 right, 1 down, 2 left, 3 up
 var arrived: bool = false
 var was_hit: bool = false
 var agent_type: int = 1
 var agent_id: int = 0
-var last_major_tick_ms: int = -10000
 var speed_scale: float = 1.0
 var is_moving: bool = false
 var transaction_id: int = -1
 var time_created_ms: int = 0
+# Held still by the coach for a step that is about something ELSE -- the doors. Behaves exactly like a pause.
+var tutorial_hold: bool = false
 
-var nbody_parts = 0
-var bodies = []
-var time_back_positions = []
-var back_total_len = 0
-var body_dist = 34
-var head_dist = 34
-var tail_dist_back = body_dist
-var angles = []
-var body_ids = [1,2,3]
+var nbody_parts: int = 0
+var bodies: Array = []
+var body_ids = [1, 2, 3]
+var body_dist: float = 34.0
+var head_dist: float = 34.0
 var body_scene: PackedScene = load("res://pneumo/scenes/tube_animation.tscn")
-
 var color
-var isready = false
+var isready: bool = false
+var game: GenericGameUtil
 
-var game:GenericGameUtil
+const KIND_GO: int = 0           # it passes on to the next cell
+const KIND_BOUNCE: int = 1       # it meets a face in this cell and bounces
+const KIND_DELIVER: int = 2      # its own receiver: it goes in
+const KIND_COIL: int = 3         # the stretch back inside its own dispatcher, at spawn (backing up, a face)
+
+# A turn is ONE quarter circle through the door's cell, from the center of the cell before to the center of the cell
+# after (TURN_RADIUS_FRAC of a tile): it passes 0.41 tiles from the door's center, round the flap, not over it. A
+# circle, not a Bezier: constant curvature reads as one movement. The first turn out of a dispatcher has only a tile
+# of run-up and starts at rest: FIRST_LEG_RADIUS_FRAC, so it runs a quarter tile straight first.
+const TURN_RADIUS_FRAC: float = 1.0
+const FIRST_LEG_RADIUS_FRAC: float = 0.75
+# A door changed under the leading end is taken while that end is at least this far from the door's center (a turn;
+# straight on, RELAY_STRAIGHT_MIN_FRAC) and still running within RELAY_MAX_TILT_DEG of straight in. Closer, the flap
+# would strike it, and it keeps the setting it has.
+const RELAY_MIN_FRAC: float = 0.6
+const RELAY_STRAIGHT_MIN_FRAC: float = 0.25
+const RELAY_MAX_TILT_DEG: float = 10.0
+const KEEP_BEHIND_TILES: float = 2.0     # track kept behind the trailing end
+const WALL_EXTRA_TILES: float = 0.5      # track laid past a face, for the squash to press into
+# Arriving drives INTO the dock at twice the speed (as in Valet); each part fades only as it crosses the dock's mouth.
+const DOCK_SPEED_K: float = 2.0
+# Gates are drawn at z 100. A capsule in a gate's mouth is drawn under them, then over them once clear.
+const Z_IN_GATE: int = 90
+const Z_ON_BOARD: int = 110
+const EMERGED_FRAC: float = 0.33
+# A right angle in 0.12 s at most, for the head and every tube's drawing.
+const TURN_SPEED: float = PI * 0.5 / 0.12
+
+# --- the track -----------------------------------------------------------------------------------------------------
+var _tp: PackedVector2Array = PackedVector2Array()
+var _ta: PackedFloat32Array = PackedFloat32Array()     # the FORWARD tangent's angle at each sample
+var _ts: PackedFloat64Array = PackedFloat64Array()     # length along the track, increasing
+# The cells the track passes through, in order: {cell, din, dout (forward), kind, dir (+1 laid by the head going
+# forward, -1 by the last tube backing), dtype (the door setting it was laid by, -1 none), turn, s_lo, s_mid, s_hi
+# (its stretch of track), s_wall (KIND_BOUNCE / KIND_COIL: where the leading part's center meets the face)}
+var _nodes: Array = []
+var _fwd_next: Dictionary = {}       # {cell, din}: the next cell the head decides, going forward
+var _back_next: Dictionary = {}      # {cell, din (the way the last tube travels)}: backing up
+var _head_s: float = 0.0
+var _dir: int = 1                    # +1 forward (the head leads), -1 backing up (the last tube leads)
+var _first_leg: bool = true
+var _lobby_s: float = 0.0
+var _last_ms: int = 0
+
+# --- its own dispatcher -----------------------------------------------------------------------------------------------
+var _dock_center: Vector2 = Vector2.INF
+var _out_dir: Vector2 = Vector2.ZERO
+var _out_of_dock: bool = false       # the last tube has come out past the lobby's center: the dispatcher is behind it
+var _spawn_pos: Vector2 = Vector2.ZERO
+var _emerged: bool = false           # far enough out to be drawn over the gates
+
+# --- drawing -----------------------------------------------------------------------------------------------------------
+var _head_angle: float = 0.0
+var _gone_sent: bool = false
+
 
 func _ready() -> void:
 	game = PneumoG.game
-	# color = game.next_color()
 	set_type(agent_type)
 	$Head.set_modulate(color)
-	$Head.rotation = PI/2
 	$Head.play("HeadEyes")
 	$Head.speed_scale = 0.5
 	$Skeleton.modulate = color.darkened(0.1)
 	$Skeleton.add_point(Vector2.ZERO)
-	angles.append(0)
-	angles.append(0)
 	nbody_parts = body_ids.size()
-	tail_dist_back = body_dist * nbody_parts + head_dist
-	# Starts BEHIND the gates and rises above them once it has left the mouth (see _rise_above).
+	# Starts BEHIND the gates and rises above them once it has left the mouth (_rise_above_gate_once_clear).
 	z_index = Z_IN_GATE
-	# z_index is RELATIVE here, so a child's effective z is the agent's plus its own. The
-	# head keeps the 1 the scene gives it (effective 91 in the gate), which is what keeps it
-	# under the dispatchers at 100. The skeleton used to be set to z_index-10, i.e. 80
-	# relative -- effective 170, straight over the head and over the dispatchers. It has to
-	# be NEGATIVE to sit under the train without lifting anything else.
+	# z_index is RELATIVE here: the skeleton must be negative to sit under the train without lifting anything else.
 	$Skeleton.z_index = -20
-	# var dsc = (1.0 - 0.4) / nbody_parts
 	for i in nbody_parts:
 		var body = body_scene.instantiate()
 		var anim = body.get_node("animation")
 		body.mouse_click.connect(_on_body_input_event)
 		anim.play("main")
-		# Stagger each tube a third of a cycle apart, as the old 3-frame animation did with
-		# (i+2)%3. The sheet is 24 frames now, so a third of it is 8.
-		anim.frame = ((i+2) % 3) * 8
-		# anim.speed_scale = 1.0 - dsc * (i + 1)
+		# a third of the 24-frame cycle apart, as the old 3-frame animation did with (i+2)%3
+		anim.frame = ((i + 2) % 3) * 8
 		anim.speed_scale = 0.5
 		body.modulate = color
-		# Relative, like the head: -(i+1) puts tube i just behind the head (effective 89, 88,
-		# ...) and still above the skeleton. The old z_index-i-1 was 89 RELATIVE, i.e.
-		# effective 179, which drew the tubes over the dispatchers at 100.
-		body.z_index = -(i+1)
+		# relative, like the head: just behind the head, still above the skeleton
+		body.z_index = -(i + 1)
 		add_child(body)
 		bodies.append(body)
 		body.hide()
-		angles.append(0)
+		$Skeleton.add_point(Vector2.ZERO)
 		PneumoCapsuleArt.attach(body, anim, false)
 	# the drawn canisters (capsule_art.gd): the lead capsule's own, with its nose
 	PneumoCapsuleArt.attach($Head, $Head, true)
 	$Skeleton.width = 3.0
 	isready = true
 	time_created_ms = MainGlobals.timems()
+	_last_ms = time_created_ms
 
 func set_id(_id):
 	agent_id = _id
@@ -101,9 +155,8 @@ func set_color(_color):
 
 func set_type(_agent_type):
 	agent_type = _agent_type
-	var coloridx = agent_type-1
-	# the color tells the speed band; the bands follow the speeds' range (0.8 .. 2.2 since 2026-11-12,
-	# when the top speed came down from 4.0 -- they were 1.8 and 2.6, and the third color would never show)
+	# the color tells the speed band (0.8 .. 2.2)
+	var coloridx: int = 0
 	if speed_scale < 1.3:
 		coloridx = 0
 	elif speed_scale < 1.75:
@@ -112,233 +165,480 @@ func set_type(_agent_type):
 		coloridx = 2
 	color = game.color_by_index(coloridx)
 	set_color(color)
-	
-# THE WHOLE CAPSULE EXISTS FROM THE START, coiled back inside its dispatcher (2026-11-12, after Detour):
-# the trail is laid straight back through the dispatcher at spawn (seed_in_dock), so every tube has its
-# place and heading from the first move and slides out in turn; a tube still behind the dispatcher's
-# center waits there, hidden. Before, a tube only appeared once the capsule had moved far enough to lay
-# a trail for it -- a gap, then the tube popping in with its link. The waiting stops for good once the
-# whole capsule has come out (_out_of_dock): "behind" is measured across the dispatcher's whole edge
-# line, and a capsule going into a receiver on the same edge would otherwise count as back inside.
-var _dock_center: Vector2 = Vector2.INF
-var _out_dir: Vector2 = Vector2.ZERO
-var _out_of_dock: bool = false
 
-func seed_in_dock(dock_px: Vector2, out_dir: Vector2) -> void:
-	_dock_center = dock_px
-	_out_dir = out_dir
-	var back: float = float(tail_dist_back) * 1.5 + float(game.tile_size)
-	time_back_positions = [position - out_dir * back, position]
-	back_total_len = back
+func _lv() -> Node:
+	return get_parent()
 
-# EACH TUBE STAYS UNDER THE DISPATCHER UNTIL IT HAS ITSELF PASSED ITS MOUTH: the capsule rises above the
-# gates once the HEAD is clear (_rise_above_gate_once_clear), which lifted the tubes still in the mouth
-# over the dispatcher too. A tube in the mouth keeps an effective z under the gates' 100.
-func _hide_in_dock() -> void:
-	# BACKING UP, its last tube leads it home: the tubes go back INTO the dispatcher and must hide there
-	# all the while (they used to be re-hidden only once the head was back at the mouth, by when the
-	# leading tubes had driven out through the dispatcher and past the board's edge)
-	if (_out_of_dock and not reversed) or _dock_center == Vector2.INF or bodies.is_empty():
+func _tile() -> float:
+	return float(game.tile_size)
+
+static func _rev(d: int) -> int:
+	return (d + 2) % 4
+
+func _dvec(d: int) -> Vector2:
+	return Vector2(game.DirArray[d])
+
+# --- the pieces of track ---------------------------------------------------------------------------------------------
+
+# A stretch of track in the order the leading part will travel it: points, the travel tangent at each, and the length
+# from the start.
+class Piece:
+	const STEP: float = 2.0
+	var pts: PackedVector2Array = PackedVector2Array()
+	var angs: PackedFloat32Array = PackedFloat32Array()
+	var lens: PackedFloat64Array = PackedFloat64Array()
+
+	func _init(p0: Vector2, a0: float) -> void:
+		pts.append(p0)
+		angs.append(a0)
+		lens.append(0.0)
+
+	func total() -> float:
+		return lens[lens.size() - 1]
+
+	func last_pt() -> Vector2:
+		return pts[pts.size() - 1]
+
+	func last_ang() -> float:
+		return angs[angs.size() - 1]
+
+	func add(p: Vector2, a: float) -> void:
+		var d: float = last_pt().distance_to(p)
+		if d < 0.001:
+			angs[angs.size() - 1] = a
+			return
+		lens.append(total() + d)
+		pts.append(p)
+		angs.append(a)
+
+	func line(to: Vector2) -> void:
+		var p_from: Vector2 = last_pt()
+		var d: float = p_from.distance_to(to)
+		if d < 0.001:
+			return
+		var a: float = (to - p_from).angle()
+		var n: int = maxi(1, ceili(d / STEP))
+		for k in range(1, n + 1):
+			add(p_from.lerp(to, float(k) / float(n)), a)
+
+	func arc(center: Vector2, sweep: float) -> void:
+		var from_v: Vector2 = last_pt() - center
+		var rad: float = from_v.length()
+		var n: int = maxi(2, ceili(absf(sweep) * rad / STEP))
+		var side: float = PI * 0.5 * signf(sweep)
+		for k in range(1, n + 1):
+			var v: Vector2 = from_v.rotated(sweep * float(k) / float(n))
+			add(center + v, v.angle() + side)
+
+	func cubic(c1: Vector2, c2: Vector2, p3: Vector2) -> void:
+		var p0: Vector2 = last_pt()
+		var n: int = maxi(6, ceili((p0.distance_to(c1) + c1.distance_to(c2) + c2.distance_to(p3)) / STEP))
+		for k in range(1, n + 1):
+			var u: float = float(k) / float(n)
+			var w: float = 1.0 - u
+			var p: Vector2 = p0 * (w * w * w) + c1 * (3.0 * w * w * u) + c2 * (3.0 * w * u * u) + p3 * (u * u * u)
+			var dp: Vector2 = (c1 - p0) * (3.0 * w * w) + (c2 - c1) * (6.0 * w * u) + (p3 - c2) * (3.0 * u * u)
+			add(p, dp.angle() if dp.length() > 0.0001 else last_ang())
+
+# Onto the line into a cell: straight when already on it, else a smooth curve from the way it is going now.
+func _link(pc: Piece, to: Vector2, dv: Vector2) -> void:
+	var p0: Vector2 = pc.last_pt()
+	var d: float = p0.distance_to(to)
+	if d < 0.01:
 		return
-	var tile: float = float(game.tile_size)
-	if not reversed and (position + (bodies[-1] as Node2D).position - _dock_center).dot(_out_dir) > tile * 0.9:
-		_out_of_dock = true
-		for i in bodies.size():
-			bodies[i].z_index = -(i + 1)
-			bodies[i].modulate.a = 1.0
+	var u: Vector2 = (to - p0) / d
+	if u.dot(dv) > 0.99995 and absf(angle_difference(pc.last_ang(), dv.angle())) < 0.01:
+		pc.line(to)
+	else:
+		pc.cubic(p0 + Vector2.from_angle(pc.last_ang()) * d * 0.4, to - dv * d * 0.4, to)
+
+func _idx(s: float) -> int:
+	var n: int = _ts.size()
+	if n < 2:
+		return 0
+	return clampi(_ts.bsearch(s, true) - 1, 0, n - 2)
+
+func _frac(i: int, s: float) -> float:
+	var seg: float = _ts[i + 1] - _ts[i]
+	return clampf((s - _ts[i]) / seg, 0.0, 1.0) if seg > 0.000001 else 0.0
+
+func _pos_at(s: float) -> Vector2:
+	if _ts.size() < 2:
+		return _tp[0] if not _tp.is_empty() else position
+	var i: int = _idx(s)
+	return _tp[i].lerp(_tp[i + 1], _frac(i, s))
+
+func _ang_at(s: float) -> float:
+	if _ts.size() < 2:
+		return _ta[0] if not _ta.is_empty() else 0.0
+	var i: int = _idx(s)
+	return lerp_angle(_ta[i], _ta[i + 1], _frac(i, s))
+
+func _end_s() -> float:
+	return _ts[_ts.size() - 1]
+
+# Adds a piece at the far end (forward) and returns the length its start lies at.
+func _append(pc: Piece) -> float:
+	var s0: float = _end_s()
+	for k in range(1, pc.pts.size()):
+		_tp.append(pc.pts[k])
+		_ta.append(pc.angs[k])
+		_ts.append(s0 + pc.lens[k])
+	return s0
+
+# Adds a piece, laid in the order the last tube travels backing up, at the near end.
+func _prepend(pc: Piece) -> float:
+	var s0: float = _ts[0]
+	var np: PackedVector2Array = PackedVector2Array()
+	var na: PackedFloat32Array = PackedFloat32Array()
+	var ns: PackedFloat64Array = PackedFloat64Array()
+	for k in range(pc.pts.size() - 1, 0, -1):
+		np.append(pc.pts[k])
+		na.append(wrapf(pc.angs[k] + PI, -PI, PI))
+		ns.append(s0 - pc.lens[k])
+	_tp = np + _tp
+	_ta = na + _ta
+	_ts = ns + _ts
+	return s0
+
+# Drops the track beyond `s` (it then ends exactly there).
+func _cut_after(s: float) -> void:
+	if _ts.size() < 2 or s >= _end_s():
 		return
-	var parked: Vector2 = _dock_center - position
-	var mouth: float = tile * 0.5
-	# the mouth's edge on the capsule's axis, local: the link line starts here, never inside
-	var lip: Vector2 = _dock_center + _out_dir * mouth - position
-	for i in bodies.size():
-		var depth: float = (position + (bodies[i] as Node2D).position - _dock_center).dot(_out_dir)
-		var inside: bool = depth < 0.0
-		bodies[i].visible = not inside      # the tube's drawing follows its carrier's visibility
-		# in the mouth (center .. a half tile out, and a tube's half length more): under the gate
-		var in_mouth: bool = depth < mouth + float(body_dist) * 0.5
-		bodies[i].z_index = (Z_IN_GATE - z_index - (i + 1)) if in_mouth else -(i + 1)
-		# AND FADED IN across the mouth: once the capsule is thrown, its dispatcher fades to 40%
-		# (level.activate_transaction), and a tube under it showed straight through, a ghost on the
-		# chevrons with its link across them (the level 9 run, 2026-11-12)
-		var a: float = clampf(depth / mouth, 0.0, 1.0)
-		bodies[i].modulate.a = a * a * (3.0 - 2.0 * a)
-		if inside:
-			bodies[i].position = parked
-		if depth < mouth and i + 1 < $Skeleton.get_point_count():
-			$Skeleton.set_point_position(i + 1, lip)
+	var p: Vector2 = _pos_at(s)
+	var a: float = _ang_at(s)
+	var keep: int = maxi(1, _ts.bsearch(s, false))
+	_tp = _tp.slice(0, keep)
+	_ta = _ta.slice(0, keep)
+	_ts = _ts.slice(0, keep)
+	if s - _end_s() > 0.001:
+		_tp.append(p)
+		_ta.append(a)
+		_ts.append(s)
 
-func set_pos(p, dir):
-	direction = dir
-	_spawn_pos = p
-	_emerged = false
-	angles[0] = dir * PI/2
-	if not _head_angle_set:
-		# The heading a capsule is BORN with is not a turn — face that way at once, or it swings
-		# into place in full view the moment it appears.
-		_head_angle = angles[0]
-		_head_angle_set = true
-	set_rots()
-	if !isready:
+# Drops the track before `s` (it then starts exactly there).
+func _cut_before(s: float) -> void:
+	if _ts.size() < 2 or s <= _ts[0]:
 		return
-	position = p
-			
-var time_set_target_pos = MainGlobals.timems()
+	var p: Vector2 = _pos_at(s)
+	var a: float = _ang_at(s)
+	var first: int = mini(_ts.bsearch(s, true), _ts.size() - 1)
+	_tp = _tp.slice(first)
+	_ta = _ta.slice(first)
+	_ts = _ts.slice(first)
+	if _ts[0] - s > 0.001:
+		_tp = PackedVector2Array([p]) + _tp
+		_ta = PackedFloat32Array([a]) + _ta
+		_ts = PackedFloat64Array([s]) + _ts
 
-# --- One arc through the door ------------------------------------------------------------------
-#
-# The capsule runs dead straight — horizontal or vertical, never anything else — right up to
-# `TURN_RADIUS` short of the door's center, takes ONE quarter-arc through the door tile, and leaves
-# straight along the new axis. The leg deliberately ENDS past the door center, at the far end of
-# the arc, so the next leg is a plain axis-aligned run to the next tile center.
-#
-# Two earlier attempts are worth remembering, because both looked wrong in ways the numbers did
-# not show at first:
-#   1. Curving the WHOLE leg (control point a tile away) took the capsule off the straight run
-#      entirely and set it oscillating.
-#   2. Rounding each joint of the level's own three-leg turn — it used to aim at a point offset a
-#      quarter tile DIAGONALLY inside the door — gave three small arcs curving alternate ways: a
-#      harsh turn, a correction back, then another. The offsets are gone from level.gd now, which
-#      is what makes a single arc possible.
-#
-# The level says a turn is coming (`turn_dir`) when it sets the target, one tick BEFORE the capsule
-# reaches the door, because an arc has to begin before the corner.
-# Of a tile, the arc's reach either side of the door's center. At 1.0 the turn is a single quarter
-# circle from one tile center to the next, which is as wide as the geometry allows: it passes
-# 0.414 tiles from the door's center (a circular arc of radius R clears the corner it rounds by
-# 0.414 R), so a capsule swings around the flap rather than over it, and two capsules turning at
-# the same door from opposite sides keep about 0.83 tiles between their paths.
-const TURN_RADIUS_FRAC: float = 1.0
+# --- the parts on the track ------------------------------------------------------------------------------------------
 
-# The arc is deliberately split across the TWO legs of the turn — into the door and out of it —
-# rather than crammed into one. Each leg then carries half of it and is the same length as the
-# other, so the capsule holds one speed all the way round. Packed into a single leg (the first
-# attempt at this) the leg into the door was 1.49 tiles and the one out of it 0.15, both given a
-# tick apiece: the capsule sprinted through the turn and then crawled.
-#
-# A CIRCLE, not a Bezier: constant curvature is what makes the whole thing read as one movement.
-# A quadratic Bezier bends hardest in its middle — the "harsh, then correcting" look — and passes
-# closer to the corner (0.354 R) for the same reach.
-var _arc_center: Vector2 = Vector2.ZERO
-var _arc_from: Vector2 = Vector2.ZERO    # the arc's start, relative to its center
-var _arc_sweep: float = 0.0              # +/- PI/2 for the whole turn; each leg takes half
-var _arc_a: Vector2 = Vector2.ZERO       # where the straight run ends and the arc begins
-var _arc_frac: float = 0.0               # share of THIS leg spent on the straight part
-var _arc_half: int = 0                   # 0 = no arc, 1 = first half of one, 2 = second half
-var _legs_done: int = 0                  # how many targets this capsule has been given
+func _nominal(i: int) -> float:          # part i's distance behind the head (0 the head, 1 the first tube)
+	return 0.0 if i == 0 else head_dist + float(i - 1) * body_dist
 
-# --- Bouncing off a wrong receiver ----------------------------------------------------------
-#
-# A capsule that arrives somewhere it cannot go is sent back the way it came. Turning round on the
-# spot read as a mistake rather than as an impact, so it now takes the hit: it COMPRESSES along the
-# axis it was traveling, holds for an instant, then springs back out and leaves in the other
-# direction. The squash is drawn only — `direction` has already been reversed by the level, and the
-# level's tick keeps its own time.
-const BOUNCE_SQUASH: float = 0.55        # how far it compresses, as a share of its length
-const BOUNCE_BULGE: float = 0.5          # how much of that it gives back across the axis
-
-var _bounce_ms: float = -1.0
-var _bounce_last_ms: float = 0.0
-
-# THE BOUNCE IS AN ELASTIC CHAIN (2026-11-12). The capsule runs on until its NOSE meets the face it hit
-# (the cell's edge), and from there it is a small simulation along the track (_sim_step): the head and
-# each tube are equal masses joined by springs at their usual spacing, all coming on at the capsule's
-# speed; the head stops against the face and rebounds, the compression runs down the chain -- each tube
-# decelerating into the one in front and squashing by how compressed its springs are -- and the chain
-# springs back out, the last tube leading as it backs away. Nothing turns and nothing passes through
-# anything. A first version was a fixed timeline (each tube slid in at constant speed and stopped dead,
-# the head held a third of a second) and did not look natural.
-# The head holds the level's clock while the chain is in the air (_process), and the backing-up leg the
-# level has already set is started fresh when the simulation ends.
-# TWO KINDS OF SPRING (2026-11-12, "more compressed -- you don't compress the links"). The LINKS are soft
-# (SPRING_K): the chain closes up until the tubes TOUCH end to end, every link gone. The TUBES are firm
-# but squishy (CONTACT_K): past touching a part is squashed only by how far it is pressed into its
-# neighbor (or into the face), so the ends stay together. Squashing a tube by its springs' compression,
-# as before, shortened it while its center closed up only a quarter of the spacing, so the gaps -- the
-# links -- came out no shorter than at rest. (Stiffer still, at 2600, the chain was a rigid rod.)
-const SPRING_K: float = 500.0            # the links, per unit mass
-const SPRING_DAMP: float = 5.0
-const CONTACT_K: float = 4000.0          # a tube pressed into its neighbor or the face
-const CONTACT_DAMP: float = 14.0
-const SIM_MIN_SPEED: float = 260.0       # px per second: the slowest impact the chain is given
-const MIN_ALONG: float = 0.6             # the most a part is squashed along its length
-const SIM_MAX_MS: float = 900.0
-const POST_RELAX_MS: float = 160.0       # leftover spacing eases back to normal after
-# A LONE CAPSULE (no tubes, level 1-2) has nothing behind it to keep it pressed to the face: against the tubes' firm
-# CONTACT_K at 260 px/s its whole bounce was ~40 ms at 0.81 of its length -- two frames, "not good" (the user, 2026-12-06).
-# It meets the face AT ITS OWN SPEED (made faster, it lurched into the face and fell back to its pace after: "the tube
-# jumps ahead before the bounce ... some jump after") on a face as soft as that speed needs to squash it to
-# SINGLE_SQUASH_PX -- a slow capsule sinks in slowly (~0.3 s at level 1), a fast one quickly -- its nose exactly at the face.
-const SINGLE_SQUASH_PX: float = 5.2      # how far it is pressed in: 0.65 of its length
-const SINGLE_DAMP: float = 0.0           # none: it comes off exactly as fast as it came in (3.0 lost a quarter, a step after)
-var _face_k: float = CONTACT_K
-var _face_damp: float = CONTACT_DAMP
-# A SLOW CHAIN PLAYS THE SAME BOUNCE IN SLOW MOTION (2026-12-06, the user: "some multi chain tubes also have this jump"):
-# it used to be hit at SIM_MIN_SPEED whatever its own pace, lurching in up to 4x faster at level 6 and dropping back
-# after. Now it meets the face at its own speed, with every stiffness scaled by (v / SIM_MIN_SPEED)^2 and every damping by
-# v / SIM_MIN_SPEED: the same motion exactly -- the same depths, squashes and wave -- only slower. At or above
-# SIM_MIN_SPEED nothing changes.
-var _k2: float = 1.0                       # the stiffness scale
-# THEN IT PICKS UP SPEED, SMOOTHLY (2026-12-06): the dampers soak up much of the rebound, so a chain came off at a third of
-# its pace and the next leg snapped it up to full speed -- the jump after the bounce. Once the chain has settled it
-# speeds up together, over LAUNCH_S, to exactly the speed of the leg it is about to run (_leg_speed), and hands over.
-const LAUNCH_S: float = 0.12
-var _launch: bool = false
-var _launch_to: float = 0.0               # px per second, away from the face (the sim's minus)
-var _k1: float = 1.0                       # the damping scale
-var _sim_on: bool = false
-var _sim_s: PackedFloat32Array = PackedFloat32Array()   # positions along the track, + toward the face
-var _sim_v: PackedFloat32Array = PackedFloat32Array()
-var _sim_rest: PackedFloat32Array = PackedFloat32Array()
-var _sim_wall: float = 0.0
-var _sim_t: float = 0.0
-var _sim_head_at: float = 0.0           # how far the head has been moved along the track so far
-var _sim_dir: Vector2 = Vector2.RIGHT
-var _post_off: PackedFloat32Array = PackedFloat32Array()
+# Leftover spacing from a bounce eases back to normal over POST_RELAX_MS.
+const POST_RELAX_MS: float = 160.0
+var _post_off: PackedFloat64Array = PackedFloat64Array()
 var _post_ms: float = -1.0
 
-# Called by the level the moment it turns a capsule back (and only when it starts backing up).
-func start_bounce(axis: Vector2) -> void:
-	_sim_dir = axis.normalized() if axis != Vector2.ZERO else Vector2.RIGHT
-	# the face: the cell's edge ahead of the cell the head is in, less the nose
-	var cell_c: Vector2 = game.board_to_px(board_pos)
-	var wall: float = (cell_c + _sim_dir * float(game.tile_size) * 0.5 - position).dot(_sim_dir) \
-		- PneumoCapsuleArt.LEN
-	_start_sim(1.0, maxf(0.0, wall))
+func _part_s(i: int) -> float:
+	if _sim_on and i < _sim_s.size():
+		return _sim_s[i]
+	var off: float = _nominal(i)
+	if _post_ms >= 0.0 and i < _post_off.size():
+		var u: float = clampf((MainGlobals.timems() - _post_ms) / POST_RELAX_MS, 0.0, 1.0)
+		if u < 1.0:
+			off += _post_off[i] * (1.0 - u * u * (3.0 - 2.0 * u))
+	return _head_s - off
 
-# BACKING UP INTO ITS OWN DISPATCHER IT BOUNCES OFF ITS EDGE (2026-11-12): its last tube leads, so that is
-# what meets the dispatcher's face, and the wave runs the other way, tail to head; then it goes forward
-# again (the level turns it round: level.gd, tail_at_sender). It used to slide into the dispatcher.
-# How far the leading part (the last tube, or the head with none) still has to go to meet the
-# dispatcher's face, along the way it is backing; INF when it is not on the dispatcher's line.
-func room_to_sender() -> float:
-	if _dock_center == Vector2.INF:
-		return INF
-	var lead: Vector2 = position + ((bodies[-1] as Node2D).position if not bodies.is_empty() else Vector2.ZERO)
-	var face: Vector2 = _dock_center + _out_dir * float(game.tile_size) * 0.5
-	var rel: Vector2 = lead - face
-	if absf(rel.cross(_out_dir)) > float(game.tile_size) * 0.5:
-		return INF
-	return rel.dot(_out_dir) - PneumoCapsuleArt.LEN
+func _tail_s() -> float:
+	return _part_s(bodies.size())
 
-func start_tail_bounce() -> void:
-	var lead_d: float = _tube_dist(bodies.size()) if not bodies.is_empty() else 0.0
-	_sim_dir = -_out_dir                      # the way it is backing, toward the face
-	_start_sim(-1.0, lead_d + maxf(0.0, room_to_sender()))
+func _lead_s() -> float:
+	return _part_s(0) if _dir > 0 else _tail_s()
 
-# THE ELASTIC CHAIN, either way round. Positions run along the track, + toward the face. `sign` +1: the
-# face is ahead of the HEAD (it hit something going forward) and the head leads, s_0 > s_1 > ...; -1: the
-# face is ahead of the LAST TUBE (it backed into its dispatcher), s_n > ... > s_0. The part at the face is
-# index 0 or n.
-var _sim_sign: float = 1.0
+func _speed_px_ms() -> float:
+	return _tile() * speed_scale / maxf(1.0, float(game.major_tick_time_ms) * game.time_scale)
 
-func _start_sim(sign_v: float, wall: float) -> void:
-	_bounce_ms = MainGlobals.timems()
-	_bounce_last_ms = _bounce_ms
-	_sim_sign = sign_v
+# Where the last tube (or, with none, the head) is.
+func tail_point() -> Vector2:
+	return _pos_at(_tail_s())
+
+var reversed: bool:
+	get:
+		return _dir < 0
+
+# --- spawn ---------------------------------------------------------------------------------------------------------------
+
+# THE WHOLE CAPSULE EXISTS FROM THE START, coiled back inside its dispatcher: the track runs straight back through it, so
+# every tube has its place and slides out in turn. Backing up before it is all out, it goes back in no further than it
+# came from (the KIND_COIL face, where its last tube started).
+func start_at(cell: Vector2i, dir: int) -> void:
+	var tile: float = _tile()
+	var ctr: Vector2 = game.board_to_px(cell)
+	var ov: Vector2 = _dvec(dir)
+	_dock_center = ctr - ov * tile
+	_out_dir = ov
+	_spawn_pos = ctr
+	_emerged = false
 	var n: int = bodies.size()
-	var leg_ms: float = maxf(1.0, game.major_tick_time_ms * game.time_scale / speed_scale)
-	var v0: float = float(game.tile_size) / leg_ms * 1000.0      # px per second
+	var coil: float = _nominal(n) * 1.5 + tile * 2.0
+	var pc: Piece = Piece.new(ctr - ov * coil, ov.angle())
+	pc.line(ctr)
+	_tp = pc.pts
+	_ta = pc.angs
+	_ts = pc.lens
+	_head_s = _end_s()
+	_lobby_s = _head_s
+	_nodes = []
+	if n > 0:
+		var w: float = _lobby_s - _nominal(n)
+		_nodes.append({"cell": cell - Vector2i(game.DirArray[dir]), "din": dir, "dout": dir, "kind": KIND_COIL, "dir": -1,
+			"dtype": -1, "turn": false, "s_lo": _ts[0], "s_mid": w, "s_hi": w, "s_wall": w})
+	_nodes.append({"cell": cell, "din": dir, "dout": dir, "kind": KIND_GO, "dir": 1, "dtype": -1, "turn": false,
+		"s_lo": _lobby_s, "s_mid": _lobby_s, "s_hi": _lobby_s, "s_wall": 0.0})
+	_fwd_next = {"cell": cell + Vector2i(game.DirArray[dir]), "din": dir}
+	_back_next = {}
+	_dir = 1
+	_first_leg = true
+	_out_of_dock = n == 0
+	direction = dir
+	_head_angle = ov.angle()
+	position = ctr
+	z_index = Z_IN_GATE
+	_extend()
+	_place(0.0)
+
+# --- laying the track -----------------------------------------------------------------------------------------------------
+
+# Lays cell `c`, entered the way `din` (the leading end's travel), as the level decided it (`dec`: exit, kind, dtype), from
+# the leading end of the track on: the far end going forward (`sg` +1), the near end backing up (-1).
+func _lay(sg: int, c: Vector2i, din: int, dec: Dictionary) -> void:
+	var tile: float = _tile()
+	var ctr: Vector2 = game.board_to_px(c)
+	var dv: Vector2 = _dvec(din)
+	var ex: int = int(dec["exit"])
+	var ev: Vector2 = _dvec(ex)
+	var kind: int = int(dec["kind"])
+	var p0: Vector2 = _tp[_tp.size() - 1] if sg > 0 else _tp[0]
+	var a0: float = _ta[_ta.size() - 1] if sg > 0 else wrapf(_ta[0] + PI, -PI, PI)
+	var pc: Piece = Piece.new(p0, a0)
+	var turn: bool = ex != din
+	var l_lo: float = 0.0
+	var l_mid: float = 0.0
+	var l_wall: float = 0.0
+	if not turn:
+		_link(pc, ctr, dv)
+		l_lo = pc.total()
+		l_mid = l_lo
+		if kind == KIND_BOUNCE:
+			pc.line(ctr + dv * (tile * 0.5 - PneumoCapsuleArt.LEN))
+			l_wall = pc.total()
+			pc.line(ctr + dv * tile * (0.5 + WALL_EXTRA_TILES))
+		elif kind == KIND_DELIVER:
+			pc.line(ctr + dv * (tile * 3.0 + _nominal(bodies.size())))
+	elif kind == KIND_GO:
+		var room: float = (ctr - p0).dot(dv)
+		var rad: float = clampf(tile * (FIRST_LEG_RADIUS_FRAC if (_first_leg and sg > 0) else TURN_RADIUS_FRAC), 1.0, maxf(1.0, room))
+		var a_pt: Vector2 = ctr - dv * rad
+		_link(pc, a_pt, dv)
+		l_lo = pc.total()
+		pc.arc(a_pt + ev * rad, PI * 0.5 * signf(dv.cross(ev)))
+		l_mid = l_lo + rad * PI * 0.25
+	else:
+		# KNOCKED round toward a side it cannot go: a quarter turn on a tight radius in the door's own cell, ending with
+		# its nose at that side's face, which it then bounces off
+		var kr: float = clampf(tile * 0.5 - PneumoCapsuleArt.LEN, 2.0, maxf(2.0, (ctr - p0).dot(dv)))
+		var k_a: Vector2 = ctr - dv * kr
+		_link(pc, k_a, dv)
+		l_lo = pc.total()
+		pc.arc(k_a + ev * kr, PI * 0.5 * signf(dv.cross(ev)))
+		l_mid = l_lo + kr * PI * 0.25
+		l_wall = pc.total()
+		pc.line(ctr + ev * tile * (0.5 + WALL_EXTRA_TILES))
+	var l_hi: float = pc.total()
+	var nd: Dictionary = {"cell": c, "kind": kind, "dir": sg, "dtype": int(dec.get("dtype", -1)), "turn": turn}
+	if sg > 0:
+		var s0: float = _append(pc)
+		nd["din"] = din
+		nd["dout"] = ex
+		nd["s_lo"] = s0 + l_lo
+		nd["s_mid"] = s0 + l_mid
+		nd["s_hi"] = s0 + l_hi
+		nd["s_wall"] = s0 + l_wall
+		_nodes.append(nd)
+		_fwd_next = {"cell": c + Vector2i(game.DirArray[ex]), "din": ex} if kind == KIND_GO else {}
+		_first_leg = false
+	else:
+		var s1: float = _prepend(pc)
+		nd["din"] = _rev(ex)
+		nd["dout"] = _rev(din)
+		nd["s_lo"] = s1 - l_hi
+		nd["s_mid"] = s1 - l_mid
+		nd["s_hi"] = s1 - l_lo
+		nd["s_wall"] = s1 - l_wall
+		_nodes.push_front(nd)
+		_back_next = {"cell": c + Vector2i(game.DirArray[ex]), "din": ex} if kind == KIND_GO else {}
+
+# The leading end lays the next cell once it reaches the end of what is laid.
+func _extend() -> void:
+	var guard: int = 0
+	if _dir > 0:
+		while not _fwd_next.is_empty() and _head_s >= _end_s() - 0.01 and guard < 8:
+			guard += 1
+			var nx: Dictionary = _fwd_next
+			_fwd_next = {}
+			_lay(1, nx["cell"], int(nx["din"]), _lv().decide(nx["cell"], int(nx["din"]), true, self))
+	else:
+		while not _back_next.is_empty() and _tail_s() <= _ts[0] + 0.01 and guard < 8:
+			guard += 1
+			var nx: Dictionary = _back_next
+			_back_next = {}
+			_lay(-1, nx["cell"], int(nx["din"]), _lv().decide(nx["cell"], int(nx["din"]), false, self))
+
+# The first cell ahead of the leading end that it has not yet passed.
+func _next_node_idx(sg: int, ls: float) -> int:
+	if sg > 0:
+		for i in _nodes.size():
+			if float(_nodes[i]["s_hi"]) > ls + 0.01:
+				return i
+	else:
+		for i in range(_nodes.size() - 1, -1, -1):
+			if float(_nodes[i]["s_lo"]) < ls - 0.01:
+				return i
+	return -1
+
+# Can the leading end still take a new way at this cell? Not yet in the cell's turn, running straight in, and far enough
+# from its center.
+func _can_relay(nd: Dictionary, sg: int, ls: float, din: int, dec: Dictionary) -> bool:
+	var dv: Vector2 = _dvec(din)
+	var travel: Vector2 = Vector2.from_angle(_ang_at(ls) + (0.0 if sg > 0 else PI))
+	if travel.dot(dv) < cos(deg_to_rad(RELAY_MAX_TILT_DEG)):
+		return false
+	var room: float = (game.board_to_px(nd["cell"]) - _pos_at(ls)).dot(dv)
+	var need: float = RELAY_MIN_FRAC if int(dec["exit"]) != din else RELAY_STRAIGHT_MIN_FRAC
+	return room >= _tile() * need
+
+# THE LEADING END READS THE DOORS AGAIN: after a door has changed, and whenever the capsule reverses (then it also sets
+# which cell the new leading end decides next). The next cell ahead is laid again if the doors now say otherwise and it
+# can still go that way; else what is laid stands.
+func _replan_lead(reversal: bool) -> void:
+	var sg: int = _dir
+	var ls: float = _lead_s()
+	if reversal:
+		if sg > 0:
+			_back_next = {}
+		else:
+			_fwd_next = {}
+	var i: int = _next_node_idx(sg, ls)
+	if i < 0:
+		if reversal:
+			# nothing laid ahead (it turned round at the very end of its track): it decides from the cell it is in
+			var c: Vector2i = game.px_to_board(_pos_at(ls))
+			var din: int = game.dt_to_dir(Vector2i(Vector2.from_angle(_ang_at(ls) + (0.0 if sg > 0 else PI)).round()))
+			if din >= 0:
+				if sg > 0:
+					_cut_after(ls)
+				else:
+					_cut_before(ls)
+				_lay(sg, c, din, _lv().decide(c, din, sg > 0, self))
+		return
+	var nd: Dictionary = _nodes[i]
+	if int(nd["kind"]) == KIND_COIL:
+		return
+	var din_t: int = int(nd["din"]) if sg > 0 else _rev(int(nd["dout"]))
+	var old_exit: int = int(nd["dout"]) if sg > 0 else _rev(int(nd["din"]))
+	var old_kind: int = int(nd["kind"])
+	if int(nd["dir"]) != sg:
+		# crossed against the way it was laid, any cell lets it back out the way it came in (a bounce's cell too)
+		old_kind = KIND_GO
+	var dec: Dictionary = _lv().decide(nd["cell"], din_t, sg > 0, self)
+	var same: bool = int(dec["exit"]) == old_exit and int(dec["kind"]) == old_kind
+	if not same and _can_relay(nd, sg, ls, din_t, dec):
+		if sg > 0:
+			_nodes = _nodes.slice(0, i)
+			_cut_after(ls)
+		else:
+			_nodes = _nodes.slice(i + 1)
+			_cut_before(ls)
+		_lay(sg, nd["cell"], din_t, dec)
+		return
+	if not reversal:
+		return
+	# keeps this cell as laid; the cell after it is decided when the leading end gets there
+	if sg > 0:
+		_cut_after(float(nd["s_hi"]))
+		_nodes = _nodes.slice(0, i + 1)
+		_fwd_next = {"cell": nd["cell"] + Vector2i(game.DirArray[old_exit]), "din": old_exit} if old_kind == KIND_GO else {}
+	else:
+		_cut_before(float(nd["s_lo"]))
+		_nodes = _nodes.slice(i)
+		_back_next = {"cell": nd["cell"] + Vector2i(game.DirArray[old_exit]), "din": old_exit} if old_kind == KIND_GO else {}
+
+# A door was turned (by the player, or opened after use): the leading end takes it if it still can.
+func door_changed(_cell: Vector2i) -> void:
+	if was_hit or arrived or _ts.size() < 2:
+		return
+	_replan_lead(false)
+
+# Old track behind the trailing end is dropped (kept KEEP_BEHIND_TILES, never the dispatcher's stretch while a tube is in it).
+func _trim() -> void:
+	var keep: float = _tile() * KEEP_BEHIND_TILES
+	if _dir > 0:
+		if not _out_of_dock:
+			return
+		var lim: float = _tail_s() - keep
+		if _ts[0] < lim - _tile():
+			_cut_before(lim)
+			while _nodes.size() > 1 and float(_nodes[0]["s_hi"]) < lim:
+				_nodes.pop_front()
+	else:
+		var lim2: float = _head_s + keep
+		if _end_s() > lim2 + _tile():
+			_cut_after(lim2)
+			while _nodes.size() > 1 and float(_nodes[_nodes.size() - 1]["s_lo"]) > lim2:
+				_nodes.pop_back()
+
+# --- the bounce --------------------------------------------------------------------------------------------------------------
+#
+# THE BOUNCE IS AN ELASTIC CHAIN (2026-11-12): the head and each tube are equal masses joined by springs at their usual
+# spacing, all coming on at the capsule's speed, along the track; the part at the face stops against it and rebounds,
+# the compression runs down the chain -- each tube squashing by how far it is pressed into its neighbor -- and the chain
+# springs back out the other way, the other end now leading. Nothing turns round and nothing passes through anything.
+# The LINKS are soft (SPRING_K): the chain closes up until the tubes touch. The TUBES are firm but squishy (CONTACT_K).
+# A LONE CAPSULE (no tubes) meets the face at its own speed on a face as soft as that speed needs to squash it to
+# SINGLE_SQUASH_PX, and comes off as fast as it came in. A slow chain plays the same bounce in slow motion (every
+# stiffness scaled by (v / SIM_MIN_SPEED)^2, every damping by v / SIM_MIN_SPEED). Once settled it picks up speed together,
+# over LAUNCH_S, to exactly its running speed.
+const BOUNCE_SQUASH: float = 0.55
+const BOUNCE_BULGE: float = 0.5
+const SPRING_K: float = 500.0
+const SPRING_DAMP: float = 5.0
+const CONTACT_K: float = 4000.0
+const CONTACT_DAMP: float = 14.0
+const SIM_MIN_SPEED: float = 260.0
+const MIN_ALONG: float = 0.6
+const SIM_MAX_MS: float = 900.0
+const SINGLE_SQUASH_PX: float = 5.2
+const SINGLE_DAMP: float = 0.0
+const LAUNCH_S: float = 0.12
+var _face_k: float = CONTACT_K
+var _face_damp: float = CONTACT_DAMP
+var _k1: float = 1.0
+var _k2: float = 1.0
+var _launch: bool = false
+var _launch_to: float = 0.0
+var _sim_on: bool = false
+var _sim_sign: int = 1                    # +1 the face is ahead of the head; -1 behind the last tube
+var _sim_s: PackedFloat64Array = PackedFloat64Array()   # each part's place on the track
+var _sim_v: PackedFloat64Array = PackedFloat64Array()   # px per second, + forward
+var _sim_rest: PackedFloat64Array = PackedFloat64Array()
+var _sim_wall: float = 0.0
+var _sim_t: float = 0.0
+
+func _start_sim(sg: int, wall: float) -> void:
+	var n: int = bodies.size()
+	var v0: float = _speed_px_ms() * 1000.0
 	if n > 0:
 		var slow: float = clampf(v0 / SIM_MIN_SPEED, 0.15, 1.0)
 		v0 = maxf(v0, SIM_MIN_SPEED * 0.15)
@@ -355,157 +655,97 @@ func _start_sim(sign_v: float, wall: float) -> void:
 	_sim_s.resize(n + 1)
 	_sim_v.resize(n + 1)
 	_sim_rest.resize(n + 1)
-	_sim_s[0] = 0.0
-	_sim_v[0] = v0
-	_sim_rest[0] = 0.0
-	for i in range(1, n + 1):
-		_sim_rest[i] = float(head_dist) if i == 1 else float(body_dist)
-		_sim_s[i] = -sign_v * _tube_dist(i)          # where the tubes are now
-		_sim_v[i] = v0
+	for i in n + 1:
+		_sim_s[i] = _part_s(i)
+		_sim_v[i] = float(sg) * v0
+		_sim_rest[i] = 0.0 if i == 0 else (head_dist if i == 1 else body_dist)
+	_sim_sign = sg
 	_sim_wall = wall
 	_sim_t = 0.0
-	_sim_head_at = 0.0
-	_sim_on = true
 	_launch = false
 	_post_ms = -1.0
+	_sim_on = true
+	# the other end leads from here: it reads the doors from the next cell on
+	_dir = -sg
+	_replan_lead(true)
 
-func _gap(i: int) -> float:              # the spring between parts i-1 and i, its current length
-	return _sim_sign * (_sim_s[i - 1] - _sim_s[i])
-
-# One frame of the elastic chain, in small steps; then the head moved along the track, the tubes placed
-# at the simulated distances, and every part squashed by its springs' compression.
 func _sim_step(delta: float) -> void:
 	var n: int = _sim_s.size()
-	var w: int = 0 if _sim_sign > 0.0 else n - 1        # the part at the face
+	var w: int = 0 if _sim_sign > 0 else n - 1      # the part at the face
+	var sg: float = float(_sim_sign)
 	var left: float = minf(delta, 0.05)
+	var touch: float = 2.0 * PneumoCapsuleArt.LEN
 	if _launch:
-		# no springs now: each part from the speed it has to the next leg's (the spacing is settled; what is left of it
-		# eases out after, _post_off)
 		for i in n:
-			_sim_v[i] = move_toward(_sim_v[i], -_launch_to, _launch_to / LAUNCH_S * left)
+			_sim_v[i] = move_toward(_sim_v[i], -sg * _launch_to, _launch_to / LAUNCH_S * left)
 			_sim_s[i] += _sim_v[i] * left
 		left = 0.0
+	var acc: PackedFloat64Array = PackedFloat64Array()
+	acc.resize(n)
 	while left > 0.0:
 		var h: float = minf(left, 0.002)
 		left -= h
-		var acc: PackedFloat32Array = PackedFloat32Array()
-		acc.resize(n)
-		var touch: float = 2.0 * PneumoCapsuleArt.LEN
+		acc.fill(0.0)
 		for i in range(1, n):
-			var g: float = _gap(i)
-			var rv: float = _sim_sign * (_sim_v[i - 1] - _sim_v[i])
-			var f: float = SPRING_K * _k2 * (g - _sim_rest[i]) + SPRING_DAMP * _k1 * rv      # < 0 pushes apart
+			var g: float = _sim_s[i - 1] - _sim_s[i]
+			var rv: float = _sim_v[i - 1] - _sim_v[i]
+			var f: float = SPRING_K * _k2 * (g - _sim_rest[i]) + SPRING_DAMP * _k1 * rv
 			if g < touch:
 				f -= CONTACT_K * _k2 * (touch - g) - CONTACT_DAMP * _k1 * rv
-			acc[i - 1] -= _sim_sign * f
-			acc[i] += _sim_sign * f
-		# the face: the part at it is pressed into it
-		var pen: float = _sim_s[w] - _sim_wall
+			acc[i - 1] -= f
+			acc[i] += f
+		var pen: float = sg * (_sim_s[w] - _sim_wall)
 		if pen > 0.0:
-			acc[w] -= _face_k * pen + _face_damp * maxf(0.0, _sim_v[w])
+			acc[w] -= sg * (_face_k * pen + _face_damp * maxf(0.0, sg * _sim_v[w]))
 		for i in n:
 			_sim_v[i] += acc[i] * h
 			_sim_s[i] += _sim_v[i] * h
 	_sim_t += delta * 1000.0
-	# the head along the track. Head at the face: forward (laying trail) up to it, back along its own
-	# trail after. Tail at the face: + is the way it backs, so the reverse.
-	var ds: float = (_sim_s[0] - _sim_head_at) * _sim_sign
-	if ds > 0.0:
-		# forward: toward the face, or (tail at the face) the way the head points
-		position += (_sim_dir if _sim_sign > 0.0 else Vector2.from_angle(_head_angle)) * ds
-		time_back_positions.push_back(position)
-		if time_back_positions.size() > 1:
-			back_total_len += (time_back_positions[-1] - time_back_positions[-2]).length()
-	elif ds < 0.0:
-		_retreat(-ds)
-	_sim_head_at = _sim_s[0]
+	_head_s = _sim_s[0]
 	# squash: each part by how far it is pressed into what it touches (its neighbors, the face)
-	var touch_l: float = 2.0 * PneumoCapsuleArt.LEN
 	for i in n:
 		var p_in: float = 0.0
 		if i >= 1:
-			p_in = maxf(p_in, touch_l - _gap(i))
+			p_in = maxf(p_in, touch - (_sim_s[i - 1] - _sim_s[i]))
 		if i + 1 < n:
-			p_in = maxf(p_in, touch_l - _gap(i + 1))
+			p_in = maxf(p_in, touch - (_sim_s[i] - _sim_s[i + 1]))
 		if i == w:
-			p_in = maxf(p_in, 2.0 * (_sim_s[w] - _sim_wall))
-		var along: float = maxf(MIN_ALONG, 1.0 - maxf(0.0, p_in) / touch_l)
+			p_in = maxf(p_in, 2.0 * sg * (_sim_s[w] - _sim_wall))
+		var along: float = maxf(MIN_ALONG, 1.0 - maxf(0.0, p_in) / touch)
 		_set_squash(i, (1.0 - along) / (1.0 - BOUNCE_SQUASH))
-	_place_tubes()
-	# done once every part is moving away from the face and the spacing has settled, or after SIM_MAX_MS
 	var all_back: bool = true
 	var settled: bool = true
 	for i in n:
-		if _sim_v[i] >= 0.0:
+		if sg * _sim_v[i] >= 0.0:
 			all_back = false
-		if i >= 1 and absf(_gap(i) - _sim_rest[i]) > 3.0:
+		if i >= 1 and absf((_sim_s[i - 1] - _sim_s[i]) - _sim_rest[i]) > 3.0:
 			settled = false
 	if _launch:
 		var up: bool = true
 		for i in n:
-			if absf(_sim_v[i] + _launch_to) > 0.5:
+			if absf(_sim_v[i] + sg * _launch_to) > 0.5:
 				up = false
 		if up:
 			_end_sim()
-	elif all_back and settled and _sim_s[w] < _sim_wall - 1.0:
+	elif all_back and settled and sg * (_sim_s[w] - _sim_wall) < -1.0:
 		_launch = true
-		_launch_to = _leg_speed()
+		_launch_to = _speed_px_ms() * 1000.0
 	elif _sim_t > SIM_MAX_MS / _k1:
 		_end_sim()
-
-# how fast the leg the level set at the bounce will carry the head, px per second: back along the trail, or (out of its
-# own dispatcher) forward to its target
-func _leg_speed() -> float:
-	var leg_ms: float = maxf(1.0, time_from_start_to_target_ms * game.time_scale / speed_scale)
-	if not reversed:
-		return float(game.tile_size) / leg_ms * 1000.0     # forward: the ordinary pace (_end_sim stretches a long leg to it)
-	return _trail_dist_to(target_position) / leg_ms * 1000.0
 
 func _end_sim() -> void:
 	_sim_on = false
 	_launch = false
-	_bounce_ms = -1.0
 	var n: int = _sim_s.size()
-	# leftover spacing eases back to normal (_tube_dist)
+	_head_s = _sim_s[0]
 	_post_off.resize(n)
-	for i in range(1, n):
-		_post_off[i] = _sim_sign * (_sim_s[0] - _sim_s[i]) - _nominal_dist(i)
-	_post_ms = float(MainGlobals.timems())
 	for i in n:
+		_post_off[i] = (_sim_s[0] - _sim_s[i]) - _nominal(i)
 		_set_squash(i, 0.0)
-	# the leg the level set at the bounce starts now, from where the head is
-	if reversed:
-		_rev_len = _rev_leg_len(target_position)
-		_rev_done = 0.0
-	else:
-		# planned again from where the head is NOW: planned at the bounce, its curve through a door
-		# started from where the head stood then and steered it off its line for a moment
-		_arc_half = 0
-		_legs_done = maxi(0, _legs_done - 1)
-		set_target_once = false             # so _leg_start_ms does not backdate it
-		set_target_pos(_leg_p, _last_turn_dir, _last_knock)
-		# out of its own dispatcher the head can be up to two cells short of the target: that leg takes the time its length
-		# needs at the ordinary pace (in one tick it went at double speed, a jump, 2026-12-06)
-		var far: float = position.distance_to(target_position) / float(game.tile_size)
-		if far > 1.0:
-			time_from_start_to_target_ms = int(float(game.major_tick_time_ms) * far)
-	time_set_target_pos = MainGlobals.timems()
-	last_major_tick_ms = time_set_target_pos
-	_leg_done_sent = false
-	# the rebound can carry the head PAST the leg's target: that leg is then done, and the next is asked
-	# for at once from where the head is (driven back to the target it turned round to face it, and
-	# turned round again for the leg after)
-	if not reversed and (target_position - position).dot(Vector2.from_angle(_head_angle)) <= 0.5:
-		target_position = position
-		starting_position = position
-		var leg: int = int(time_from_start_to_target_ms * game.time_scale / speed_scale)
-		time_set_target_pos = MainGlobals.timems() - leg - 1
-		last_major_tick_ms = time_set_target_pos
+	_post_ms = float(MainGlobals.timems())
 
-# A part is squashed in its OWN frame: it is rotated to point along the track, so local x is always the
-# axis of the impact (compress x, bulge y). The squash is on the parts, never the agent: scaling the agent
-# scales every child's position too and telescoped the whole train toward the head. (Choosing the axis
-# from a WORLD vector once compressed 382 of 435 frames across the tube instead of along it.)
+# A part is squashed in its OWN frame (local x is the track's way), never the agent: scaling the agent scales every
+# child's position too.
 func _set_squash(i: int, amt: float) -> void:
 	var along: float = 1.0 - (1.0 - BOUNCE_SQUASH) * amt
 	var across: float = 1.0 + (1.0 - BOUNCE_SQUASH) * amt * BOUNCE_BULGE
@@ -518,555 +758,178 @@ func _set_squash(i: int, amt: float) -> void:
 	var base: Vector2 = b.get_meta("base_scale")
 	b.scale = Vector2(base.x * along, base.y * across)
 
-func _nominal_dist(i: int) -> float:      # tube i is 1-based here: 1 = the one behind the head
-	return float((i - 1) * body_dist + head_dist)
+# --- every frame ---------------------------------------------------------------------------------------------------------
 
-# Tube i's distance from the head along the track right now (1-based).
-func _tube_dist(i: int) -> float:
-	if _sim_on and i < _sim_s.size():
-		return _sim_sign * (_sim_s[0] - _sim_s[i])
-	var nominal: float = _nominal_dist(i)
-	if _post_ms >= 0.0 and i < _post_off.size():
-		var u: float = clampf((MainGlobals.timems() - _post_ms) / POST_RELAX_MS, 0.0, 1.0)
-		if u >= 1.0:
-			return nominal
-		return nominal + _post_off[i] * (1.0 - u * u * (3.0 - 2.0 * u))
-	return nominal
-
-# A capsule's FIRST leg is the one place there is not enough room: it starts at a cell center, so a
-# door directly in front leaves exactly one tile of run-up, and an arc needs a full radius of that
-# before the door's center. At the full tile it would curve from the instant it appeared; at 0.75
-# it runs a quarter tile straight out of the gate first and still clears the door's center by 0.31
-# tiles, against 0.41 on an ordinary turn.
-const FIRST_LEG_RADIUS_FRAC: float = 0.75
-
-# Gates (senders and receivers) are drawn at z 100. A capsule waiting in a gate's mouth sits BELOW
-# them so it looks like it is coming from inside; once it is clear of the mouth it rises above, so
-# that arriving at a receiver — and bouncing off the wrong one — happens in plain view.
-const Z_IN_GATE: int = 90
-const Z_ON_BOARD: int = 110
-# A capsule is dispatched a whole tile clear of its gate, so only its tail overlaps: a third of a
-# tile of travel is enough to be free of the sprite. Any longer and it stays behind the gate after
-# it has visibly left, which is what "most of it is hidden" looked like.
-const EMERGED_FRAC: float = 0.33
-
-var _spawn_pos: Vector2 = Vector2.ZERO
-var _emerged: bool = false
-
-# NO TURN AT A BOUNCE (2026-11-12): "when hitting a place that demands turning back there shouldn't be
-# a 180 turn -- some elastic reaction, a compression/decompression/bounce". The capsule bounces off the
-# face elastically (start_bounce, _sim_step: a compression wave down the chain) and BACKS UP: the level
-# sends it back through the cells it came by (`cells`, level.gd), its nose still to the wall and its last
-# tube leading, every part sliding back along the very trail it laid (_retreat), so nothing turns and
-# nothing passes through anything. It used to turn the head round at the deepest point of the squash,
-# and each tube then ran on to the wall, spun 180 degrees in a frame and came back through the tubes
-# still arriving. Backing up into its own dispatcher, its tubes slide back in (hidden there all the
-# while, _hide_in_dock) and it comes out forward again.
-var reversed: bool = false
-var cells: Array[Vector2i] = []
-var _rev_len: float = 0.0          # trail length this backing-up leg covers
-var _rev_done: float = 0.0         # and has covered so far
-const TRAIL_KEEP_PX: float = 4000.0  # trail kept beyond the capsule's length, to back up along
-
-func back_at_dispatcher() -> void:
-	_out_of_dock = false
-
-# The trail distance from the head back to the trail's nearest point to `p` (a cell center), within
-# a couple of tiles.
-# The nearest point ON the trail's segments, not the nearest SAMPLE: the stretch seeded back through the dispatcher is one
-# long segment, and a capsule backing to the cell beside its dispatcher went on to that segment's far end, into the
-# dispatcher (the user, 2026-12-06: it bounced "after reaching the center of a target instead of on its edge").
-func _trail_dist_to(p: Vector2) -> float:
-	# every point on the trail's segments that passes p, nearest first along the trail: where the trail runs through p
-	# twice (a curve out of the dispatcher, then the straight seeded stretch under it) the FIRST is the one (it took the
-	# exact one, the second, and backed 13 px past the cell)
-	var cands: Array[Vector2] = [Vector2(0.0, position.distance_to(p))]     # (trail distance, how far from p)
-	var best: float = cands[0].y
-	var s_acc: float = 0.0
-	var b: Vector2 = position
-	for i in range(time_back_positions.size() - 1, -1, -1):
-		var a: Vector2 = time_back_positions[i]
-		var seg: float = a.distance_to(b)
-		if seg > 0.0001:
-			var t: float = clampf((p - b).dot(a - b) / (seg * seg), 0.0, 1.0)
-			var d: float = b.lerp(a, t).distance_to(p)
-			cands.append(Vector2(s_acc + seg * t, d))
-			best = minf(best, d)
-		s_acc += seg
-		b = a
-		if s_acc > float(game.tile_size) * 2.5:
-			break
-	# the first stretch that comes within 2 px of the nearest, followed to where it is nearest (on a curve that passes p
-	# at a distance, the first point within 2 px of that distance is short of the curve's nearest point)
-	for ci in cands.size():
-		if cands[ci].y <= best + 2.0:
-			var k: int = ci
-			while k + 1 < cands.size() and cands[k + 1].y <= cands[k].y:
-				k += 1
-			return cands[k].x
-	return 0.0
-
-# How far a leg backing up to `p` goes: along the trail, and never past its own dispatcher's face -- there its last tube
-# bounces (level.gd)
-func _rev_leg_len(p: Vector2) -> float:
-	var len_v: float = _trail_dist_to(p)
-	var room: float = room_to_sender()
-	if room < INF:
-		# a chain still packed up from a bounce spreads out to its ordinary spacing as it goes, its last tube backing that
-		# much further than the head
-		var spread: float = 0.0
-		if not bodies.is_empty():
-			spread = maxf(0.0, _nominal_dist(bodies.size()) - _tube_dist(bodies.size()))
-		len_v = minf(len_v, maxf(0.0, room - spread))
-	return len_v
-
-# Moves the head `dist` back along its own trail, dropping the samples it passes.
-func _retreat(dist: float) -> void:
-	var left: float = dist
-	while left > 0.0 and time_back_positions.size() > 2:
-		var a: Vector2 = time_back_positions[-1]
-		var seg: float = position.distance_to(a)
-		if seg <= left:
-			position = a
-			left -= seg
-			back_total_len -= (time_back_positions[-1] - time_back_positions[-2]).length()
-			time_back_positions.pop_back()
-		else:
-			position = position.move_toward(a, left)
-			left = 0.0
-	# past the end of its trail (one just let out, backing into its own dispatcher): back along the DISPATCHER'S line, the
-	# way it came out, which is the line the bounce's wall is measured along (room_to_sender). It used to stop dead there,
-	# squashing on the spot; sent back the way it faced, one that had turned at a door right outside the gate backed off
-	# the line, diagonally, into the gate (the user, 2026-12-06: "bounce after reaching the center of a target")
-	if left > 0.0 and _dock_center != Vector2.INF:
-		var onto: Vector2 = _dock_center + _out_dir * (position - _dock_center).dot(_out_dir)    # its point on the line
-		var off_line: float = position.distance_to(onto)
-		if off_line >= left:
-			position = position.move_toward(onto, left)
-		else:
-			position = onto - _out_dir * (left - off_line)
-
-
-# NO STOP BETWEEN TILES (2026-11-12, "the whole capsule chain moves in jumps" at level 9). The level
-# hands out legs on a 50 ms tick, so a capsule that finished one between two ticks stood still until
-# the next -- at 4x speed a leg is ~150 ms, and a quarter of the time was spent standing: stop, go, stop.
-# Now a finished leg asks for the next at once (sig_leg_done), and the new leg's clock is backdated to
-# when the old one was due to end -- by at most one frame, so a capsule that was legitimately waiting
-# is never thrown forward (Delemfp's MAX_LEG_CATCHUP_MS lesson).
-const MAX_LEG_CATCHUP_MS: int = 17
-var _leg_done_sent: bool = false
-
-func _leg_start_ms() -> int:
-	var now_ms: int = MainGlobals.timems()
-	_leg_done_sent = false
-	if not set_target_once:
-		return now_ms
-	var due: int = time_set_target_pos + int(time_from_start_to_target_ms * game.time_scale / speed_scale)
-	var start: int = now_ms - clampi(now_ms - due, 0, MAX_LEG_CATCHUP_MS)
-	# the level's own cadence for this capsule follows the leg, not the tick that handed it out
-	last_major_tick_ms = start
-	return start
-
-var _last_turn_dir: int = -1
-
-# `knock`: the door turns it toward a side with no pipe at all. The wide turn would end inside the wall, so the door's
-# flap KNOCKS it round, a quarter turn on a tight radius in the door's own cell, and it bounces off that side, along
-# the way it was turned. (Not for a gate one cell on: that keeps the wide turn every door gives -- tried tight on
-# 2026-12-06, it went over the flap and turned nearly on the spot.)
-func set_target_pos(p, turn_dir: int = -1, knock: bool = false):
-	_last_turn_dir = turn_dir
-	if not reversed:
-		# the leg as the level asked for it (the CELL, not where an arc's first half ends): a bounce plans it again
-		# from here (_end_sim); planned again toward the arc's midpoint, it ran in straight diagonals or over the door
-		_leg_p = p
-		_last_knock = knock
-	if reversed:
-		# backing up: along the trail to its nearest point to p, no arcs of its own
-		_arc_half = 0
-		_arc_frac = 0.0
-		_rev_len = _rev_leg_len(p)
-		_rev_done = 0.0
-		_legs_done += 1
-		target_position = p
-		starting_position = position
-		time_set_target_pos = _leg_start_ms()
-		time_from_start_to_target_ms = game.major_tick_time_ms
-		set_target_once = true
-		time_created_ms = MainGlobals.timems()
-		return
-	_path = PackedVector2Array()
-	if knock and turn_dir >= 0 and _knock_path(p, turn_dir):
-		_arc_half = 0
-		_arc_frac = 0.0
-		_legs_done += 1
-		target_position = _path[-1]
-		starting_position = position
-		time_set_target_pos = _leg_start_ms()
-		time_from_start_to_target_ms = game.major_tick_time_ms
-		set_target_once = true
-		time_created_ms = MainGlobals.timems()
-		return
-	if _arc_half == 1:
-		# Second half of a turn already under way: finish the arc, then run straight at whatever
-		# the level has just asked for. The capsule is standing at the arc's midpoint.
-		_legs_done += 1
-		_arc_half = 2
-		_arc_from = position - _arc_center
-		var radius: float = _arc_from.length()
-		var half_len: float = absf(_arc_sweep) * 0.5 * radius
-		# The straight run afterwards is measured from where the ARC ENDS, not from where the
-		# capsule is standing now. Measuring it from here counted the arc's own chord as straight
-		# line as well, so the capsule finished the turn half way through the leg and then stood
-		# still for the rest of it.
-		var arc_end: Vector2 = _arc_center + _arc_from.rotated(_arc_sweep * 0.5)
-		var out_len: float = arc_end.distance_to(p)
-		_arc_frac = half_len / maxf(half_len + out_len, 0.001)
-		target_position = p
-		starting_position = position
-		time_set_target_pos = _leg_start_ms()
-		time_from_start_to_target_ms = game.major_tick_time_ms
-		set_target_once = true
-		time_created_ms = MainGlobals.timems()
-		return
-	_arc_half = 0
-	_arc_frac = 0.0
-	var u_in: Vector2 = (p - position).normalized()
-	# the way it travels into the cell, not the exact line to its center: a head half a pixel off the line (after a
-	# bounce) failed the right-angle test below and took no curve at all
-	var axis_in: Vector2 = Vector2(game.DirArray[direction]).normalized()
-	if u_in.dot(axis_in) > 0.9:
-		u_in = axis_in
-	if turn_dir >= 0 and u_in != Vector2.ZERO:
-		var u_out: Vector2 = Vector2(game.DirArray[turn_dir]).normalized()
-		# A right angle and nothing else: this is the only shape a door makes.
-		if u_out != Vector2.ZERO and absf(u_in.dot(u_out)) < 0.01:
-			# The radius is CAPPED by the run-up actually available, not demanded of it. A capsule
-			# halts a fraction short of each target — legs measure about 39.3 px against a 40 px
-			# tile — so a guard that insisted on a full tile of run-up refused to plan any arc at
-			# all, and those capsules went straight over the door and turned on the spot. That is
-			# what a capsule bounced back off a wrong receiver did on its way back through the
-			# door it came in by.
-			var leg_len: float = position.distance_to(p)
-			var frac: float = FIRST_LEG_RADIUS_FRAC if _legs_done == 0 else TURN_RADIUS_FRAC
-			var r: float = minf(game.tile_size * frac, leg_len)
-			if r >= game.tile_size * 0.2:
-				_arc_a = p - u_in * r
-				_arc_center = _arc_a + u_out * r
-				_arc_from = _arc_a - _arc_center
-				_arc_sweep = (PI * 0.5) * signf(u_in.cross(u_out))
-				_arc_half = 1
-				# This leg is: straight run, then the FIRST half of the arc. Time is split by
-				# length so the speed does not change at the joint.
-				var straight_len: float = position.distance_to(_arc_a)
-				var half_len: float = r * PI * 0.25
-				_arc_frac = straight_len / maxf(straight_len + half_len, 0.001)
-				# It ends at the arc's midpoint; the next leg picks the arc up from there.
-				p = _arc_center + _arc_from.rotated(_arc_sweep * 0.5)
-	_legs_done += 1
-	target_position = p
-	starting_position = position
-	time_set_target_pos = _leg_start_ms()
-	time_from_start_to_target_ms = game.major_tick_time_ms
-	set_target_once = true
-	time_created_ms = MainGlobals.timems()
-
-var _leg_p: Vector2 = Vector2.ZERO
-var _last_knock: bool = false
-
-# The KNOCKED leg as a path of points (it may follow on from a turn's first half, so it can be three pieces: the rest of
-# that arc, a straight run, the quarter turn the flap knocks it round). False when there is no right angle to turn by.
-var _path: PackedVector2Array = PackedVector2Array()
-var _path_len: float = 0.0
-
-func _knock_path(p: Vector2, turn_dir: int) -> bool:
-	var pts: PackedVector2Array = PackedVector2Array([position])
-	var from: Vector2 = position
-	if _arc_half == 1:
-		for k in range(1, 9):
-			pts.append(_arc_center + _arc_from.rotated(_arc_sweep * (0.5 + 0.5 * float(k) / 8.0)))
-		from = pts[-1]
-	# the way it comes into the door's cell (a wide turn ends right on its center, so not from the points)
-	var u_in: Vector2 = (p - from).normalized() if from.distance_to(p) > 1.0 else Vector2(game.DirArray[direction]).normalized()
-	var k_out: Vector2 = Vector2(game.DirArray[turn_dir]).normalized()
-	if u_in == Vector2.ZERO or absf(u_in.dot(k_out)) > 0.01:
-		return false
-	var kr: float = maxf(2.0, float(game.tile_size) * 0.5 - PneumoCapsuleArt.LEN)
-	var k_a: Vector2 = p - u_in * minf(kr, from.distance_to(p))
-	var k_c: Vector2 = k_a + k_out * kr
-	var k_from: Vector2 = k_a - k_c
-	var k_sweep: float = (PI * 0.5) * signf(u_in.cross(k_out))
-	pts.append(k_a)
-	for k in range(1, 11):
-		pts.append(k_c + k_from.rotated(k_sweep * float(k) / 10.0))
-	_path = pts
-	_path_len = 0.0
-	for i in range(1, pts.size()):
-		_path_len += pts[i - 1].distance_to(pts[i])
-	return true
-
-func _path_at(f: float) -> Vector2:
-	var want: float = clampf(f, 0.0, 1.0) * _path_len
-	for i in range(1, _path.size()):
-		var seg: float = _path[i - 1].distance_to(_path[i])
-		if want <= seg:
-			return _path[i - 1].lerp(_path[i], want / maxf(seg, 0.0001))
-		want -= seg
-	return _path[-1]
-
-# Held still by the coach for a step that is about something ELSE — the doors. Behaves exactly
-# like a pause for this capsule: every clock is suspended, so nothing ages while it waits.
-var tutorial_hold: bool = false
-var _last_process_ms: int = MainGlobals.timems()
+func _held() -> bool:
+	if tutorial_hold or game == null or game.paused() or not game.playing or game.level_is_done or not game.level_is_ready:
+		return true
+	var lv: Node = _lv()
+	return lv != null and bool(lv.get("tutorial_hold_capsules"))
 
 func _process(delta: float) -> void:
-	# Both clocks in here are the WALL clock: the auto-start delay and the tile-to-tile
-	# interpolation. Neither stops when the game pauses, so a capsule kept gliding through a help
-	# screen, a popup or a tutorial caption. Pushing both baselines forward by the paused (or held)
-	# duration suspends it exactly where it is and resumes it without a jump.
 	var now_ms: int = MainGlobals.timems()
-	if tutorial_hold or (game != null and game.paused()):
-		var paused_for: int = now_ms - _last_process_ms
-		time_created_ms += paused_for
-		time_set_target_pos += paused_for
-		_last_process_ms = now_ms
+	if _held():
+		time_created_ms += now_ms - _last_ms
+		_last_ms = now_ms
 		return
-	_last_process_ms = now_ms
-	if _sim_on:
-		# the elastic chain (_sim_step): the level's clock is held while it runs, and the head keeps
-		# its heading -- it never turns round
-		time_set_target_pos += now_ms - _bounce_last_ms
-		last_major_tick_ms += int(now_ms - _bounce_last_ms)
-		_bounce_last_ms = now_ms
-		$Head.rotation = _head_angle
-		_sim_step(delta)
-		if _sim_on:
-			return
-	_bounce_last_ms = now_ms
-	_rise_above_gate_once_clear()
-	_ease_head_angle(delta)
-	$Head.rotation = _head_angle
-	if MainGlobals.timems() - time_created_ms > game.time_to_auto_start_moving_ms:
+	var dt_ms: float = float(mini(now_ms - _last_ms, 100))
+	_last_ms = now_ms
+	if was_hit or _ts.size() < 2:
+		return
+	if not is_moving and now_ms - time_created_ms > game.time_to_auto_start_moving_ms:
 		is_moving = true
 		sig_agent_started_moving.emit(transaction_id)
-	if set_target_once and is_moving and not was_hit and not arrived and not _leg_done_sent \
-			and _dock_legs.is_empty() and MainGlobals.timems() - time_set_target_pos \
-			> time_from_start_to_target_ms * game.time_scale / speed_scale:
-		# the leg ran out: the next is handed over HERE, before this frame's move, so the frame does
-		# not stand still (sig_leg_done -> level.tick() -> set_target_pos, synchronously)
-		_leg_done_sent = true
-		sig_leg_done.emit()
-		# the level may have bounced it just now (start_bounce): the bounce takes this frame, or the ordinary move below
-		# ran on the new leg for a frame and the capsule hitched as the bounce began (2026-12-06)
-		if _sim_on:
-			_bounce_last_ms = now_ms
-			_sim_step(delta)
-			return
-	if set_target_once and is_moving:
-		var dv = target_position - starting_position
-		var now = MainGlobals.timems()
-		var dt = now - time_set_target_pos
-		var should_halt = dt > time_from_start_to_target_ms * game.time_scale / speed_scale or was_hit
-		if !should_halt:
-			var sf = dt / float(time_from_start_to_target_ms * game.time_scale / speed_scale)
-			var v = dv * sf
-			var last = position
-			if not _path.is_empty() and not reversed:
-				position = _path_at(sf)
-			elif _arc_half == 1:
-				if sf < _arc_frac:
-					# Straight in, along the axis, up to where the arc begins.
-					position = starting_position.lerp(_arc_a, sf / _arc_frac)
-				else:
-					# First half of the sweep, ending at the arc's midpoint.
-					var t1: float = (sf - _arc_frac) / maxf(1.0 - _arc_frac, 0.001)
-					position = _arc_center + _arc_from.rotated(_arc_sweep * 0.5 * t1)
-			elif _arc_half == 2:
-				if sf < _arc_frac:
-					# Second half of the sweep, out of the turn.
-					var t2: float = sf / maxf(_arc_frac, 0.001)
-					position = _arc_center + _arc_from.rotated(_arc_sweep * 0.5 * t2)
-				else:
-					# Straight out along the new axis.
-					var arc_end: Vector2 = _arc_center + _arc_from.rotated(_arc_sweep * 0.5)
-					position = arc_end.lerp(target_position,
-						(sf - _arc_frac) / maxf(1.0 - _arc_frac, 0.001))
-			elif not reversed:
-				position = starting_position + v
-			if reversed:
-				var want: float = _rev_len * sf
-				_retreat(want - _rev_done)
-				_rev_done = want
-				# the nose stays to the wall: it faces AGAINST the way it moves
-				if last.distance_to(position) > 0.01:
-					angles[0] = last.angle_to_point(position) + PI
-			elif last.distance_to(position) > 0.01:
-				# (a frame with no movement -- the first after a bounce -- has no heading: angle_to_point
-				# of a point to itself is 0, which turned the head toward the right and back)
-				angles[0] = last.angle_to_point(position)
-			if not reversed and Vector2i(target_position) != Vector2i(starting_position):
-				time_back_positions.push_back(position)   # raw: rounding the trail to whole pixels
-				# makes the segment lengths alternate and the tubes wobble half a pixel a frame
-				# Only count a segment when one was actually appended. Adding this every frame
-				# inflated the running total on frames with no new sample, which over-trimmed
-				# the trail from the front and made the followers lurch.
-				if time_back_positions.size() > 1:
-					back_total_len += (time_back_positions[-1] - time_back_positions[-2]).length()
-			# drop the oldest stretch only while enough trail remains for the whole capsule (the long
-			# seeded stretch back into the dispatcher must not go in one piece while tubes still need it)
-			# the trail is kept long (TRAIL_KEEP_PX past the capsule) so a bounced capsule can back up
-			# along it; only beyond that is the oldest stretch dropped
-			while time_back_positions.size() > 2 and back_total_len \
-					- (time_back_positions[1] - time_back_positions[0]).length() > tail_dist_back * 1.5 + TRAIL_KEEP_PX:
-				back_total_len -= (time_back_positions[1] - time_back_positions[0]).length()
-				time_back_positions.pop_front()
-			_place_tubes()
-		elif not was_hit and not _dock_legs.is_empty():
-			position = target_position
-			_next_dock_leg()
-
+	if _sim_on:
+		_sim_step(dt_ms / 1000.0)
+		_extend()
+	elif is_moving:
+		_head_s += float(_dir) * _speed_px_ms() * dt_ms * (DOCK_SPEED_K if arrived else 1.0)
+		_extend()
+		_meet_faces()
+	_check_out_of_dock()
+	_check_door_use()
+	if not _sim_on:
+		_trim()
+	_place(delta)
+	_rise_above_gate_once_clear()
 	if not _dock_in.is_empty():
 		_fade_into_dock()
 
-# Every tube on the trail behind the head (packing up through a bounce, _tube_dist), then the dispatcher's
-# mouth (_hide_in_dock) and the turn (set_rots).
-func _place_tubes() -> void:
-	for i in bodies.size():
-		var trail_pos = pos_back_along_trail(_tube_dist(i + 1))
-		if trail_pos != null:
-			bodies[i].position = trail_pos - position
-			bodies[i].show()
-			while $Skeleton.get_point_count() < i+2:
-				$Skeleton.add_point(Vector2.ZERO)
-			$Skeleton.set_point_position(i+1, bodies[i].position)
-			angles[i+1] = $Skeleton.get_point_position(i+1).angle_to_point($Skeleton.get_point_position(i))
-	_hide_in_dock()
-	set_rots()
+# The leading part reaching a face bounces; the head reaching its own receiver's lobby is delivered.
+func _meet_faces() -> void:
+	if _dir > 0:
+		var nd: Dictionary = _nodes[_nodes.size() - 1]
+		if int(nd["dir"]) == 1 and int(nd["kind"]) == KIND_BOUNCE and _head_s >= float(nd["s_wall"]):
+			_head_s = float(nd["s_wall"])
+			_start_sim(1, _head_s)
+		elif int(nd["dir"]) == 1 and int(nd["kind"]) == KIND_DELIVER and not arrived and _head_s >= float(nd["s_mid"]):
+			_arrive(nd)
+		elif _head_s > _end_s():
+			# (never expected: the end of the track with nothing decided) a face where it stops
+			_head_s = _end_s()
+			_start_sim(1, _head_s)
+	else:
+		var nd0: Dictionary = _nodes[0]
+		var ts: float = _tail_s()
+		var k: int = int(nd0["kind"])
+		if int(nd0["dir"]) == -1 and (k == KIND_BOUNCE or k == KIND_COIL) and ts <= float(nd0["s_wall"]):
+			_head_s += float(nd0["s_wall"]) - ts
+			_start_sim(-1, float(nd0["s_wall"]))
+		elif ts < _ts[0]:
+			_head_s += _ts[0] - ts
+			_start_sim(-1, _ts[0])
 
-# Returns the point exactly `dist` back along the recorded trail, interpolating inside the segment
-# it lands in, or null when the trail is not yet that long.
-#
-# This used to return the index of the first sample at least `dist` back and the caller parked the
-# tube on that sample, so between index steps the sample stood still while the capsule drove on and
-# then jumped a whole sample forward -- a sawtooth as large as the distance covered in a frame.
-func pos_back_along_trail(dist):
-	if time_back_positions.is_empty():
-		return null
-	# Measure from where the head is RIGHT NOW, not from the newest recorded sample. A sample is
-	# only appended when the tile target changes, so on the frames in between the newest sample is
-	# stale and every follower comes out at the wrong offset, snapping back the next frame. That
-	# showed up as the lead tube's gap breathing between 33.5 and 34.0 px while the head advanced
-	# smoothly -- a sub-pixel jerk backwards every few frames.
-	var sum: float = 0.0
-	var b: Vector2 = position
-	for i in range(time_back_positions.size()-1, -1, -1):
-		var a: Vector2 = time_back_positions[i]
-		var seg: float = (a - b).length()
-		if sum + seg >= dist:
-			var t: float = 0.0 if seg <= 0.0001 else (dist - sum) / seg
-			return b.lerp(a, t)
-		sum += seg
-		b = a
-	return null
-			
-func set_rots():
-	$Head.rotation = _head_angle if _head_angle_set else angles[0]
-	var step: float = TURN_SPEED * get_process_delta_time()
-	for i in nbody_parts:
-		var b: Node2D = bodies[i]
-		var target: float = angles[i+1]
-		# a tube that has just come into view takes its heading; after that it turns at TURN_SPEED
-		if not b.visible or not b.has_meta("turned"):
-			b.rotation = target
-			if b.visible:
-				b.set_meta("turned", true)
-		else:
-			b.rotation += clampf(wrapf(target - b.rotation, -PI, PI), -step, step)
-	
-func add_body(_id):
-	pass
-	
-func remove_body_if_first(id):
-	var idx = body_ids.find(id)
-	return remove_body(id) if idx == 0 else false
-		
-var _pending_remove_ids: Dictionary = {}
-func remove_body(id):
-	if id in _pending_remove_ids:
+# Once its last tube has come out past the lobby's center, its dispatcher is behind it for good.
+func _check_out_of_dock() -> void:
+	if _out_of_dock or _tail_s() < _lobby_s:
 		return
-	_pending_remove_ids[id] = true
-	var idx = body_ids.find(id)
-	if idx >= 0:
-		var body = bodies[idx]
-		var tween_color = MainGlobals.make_tween().bind_node(self)
-		tween_color.tween_property(body, "modulate", color.darkened(0.4), 0.45)
-		var tween_scale = MainGlobals.make_tween().bind_node(self)
-		var oldscale = body.scale
-		tween_scale.tween_property(body, "scale", oldscale * 2, 0.2)
-		tween_scale.tween_property(body, "scale", Vector2(0.0,0.0), 0.3)
-		tween_scale.tween_callback(func(): final_remove_body(id))
-		return true
-	return false
-		
-func final_remove_body(id):
-	var idx = body_ids.find(id)
-	if idx >= 0:
-		nbody_parts -= 1
-		body_ids.remove_at(idx)
-		var body = bodies[idx]
-		for iidx in range(bodies.size()-1, idx, -1):
-			bodies[iidx].position = bodies[iidx-1].position
-			bodies[iidx].rotation = bodies[iidx-1].rotation
-		bodies.remove_at(idx)
-		if $Skeleton.get_point_count() > 0:
-			$Skeleton.remove_point($Skeleton.get_point_count()-1)
-		tail_dist_back = body_dist * nbody_parts + head_dist
-		angles.pop_back()
-		body.queue_free()		
-		set_rots()
-		_pending_remove_ids.erase(id)
-		return true
-	return false
+	_out_of_dock = true
+	if not _nodes.is_empty() and int(_nodes[0]["kind"]) == KIND_COIL:
+		_nodes.pop_front()
+	for i in bodies.size():
+		bodies[i].z_index = -(i + 1)
+		bodies[i].modulate.a = 1.0
 
-# INTO THE DOCK, NOT FADED IN PLACE (2026-11-12, as in Valet): on arriving -- its head in the cell
-# before its dock -- the capsule goes on at twice its speed to the center of the cell it is in and then
-# straight into the dock and on; every part follows the trail as always, and each fades (and shrinks
-# a little) only as it crosses the dock's mouth, the line joining the parts cut off there too. It is
-# removed once its last part is in. It used to stop dead and shrink and fade where it stood. An arrived
-# capsule is never counted in a crash.
-const DOCK_SPEED_K: float = 2.0
-var _dock_in: Dictionary = {}     # {mouth, dir, depth} (parent coords)
-var _dock_legs: Array = []        # the points still to drive to
-var _dock_base: Dictionary = {}   # each part's own scale before the drive-in
+# DOORS THAT OPEN AFTER USE (level.door_used): a door that turned the LEADING part -- the head going forward, the last
+# tube backing up -- opens once that part has left its cell.
+func _check_door_use() -> void:
+	var lead_i: int = 0 if _dir > 0 else bodies.size()
+	var ls: float = _part_s(lead_i)
+	for nd in _nodes:
+		if not bool(nd["turn"]) or int(nd["dtype"]) <= 0 or nd.has("used"):
+			continue
+		if not nd.has("turned_by"):
+			if (_dir > 0 and ls >= float(nd["s_mid"])) or (_dir < 0 and ls <= float(nd["s_mid"])):
+				nd["turned_by"] = lead_i
+			continue
+		var part_i: int = int(nd["turned_by"])
+		if game.px_to_board(_pos_at(_part_s(part_i))) != nd["cell"]:
+			nd["used"] = true
+			_lv().door_used(nd["cell"], int(nd["dtype"]))
 
-func drive_into_dock(cell_px: Vector2, dock_px: Vector2) -> void:
+# --- placing and drawing -----------------------------------------------------------------------------------------------------
+
+func _place(delta: float) -> void:
+	var hp: Vector2 = _pos_at(_head_s)
+	position = hp
+	var ha: float = _ang_at(_head_s)
+	var step: float = TURN_SPEED * delta
+	if delta <= 0.0:
+		_head_angle = ha
+	else:
+		_head_angle += clampf(wrapf(ha - _head_angle, -PI, PI), -step, step)
+	$Head.rotation = _head_angle
+	for i in bodies.size():
+		var s: float = _part_s(i + 1)
+		var b: Node2D = bodies[i]
+		b.position = _pos_at(s) - hp
+		var ta: float = _ang_at(s)
+		if delta <= 0.0 or not b.has_meta("turned"):
+			b.rotation = ta
+			b.set_meta("turned", true)
+		else:
+			b.rotation += clampf(wrapf(ta - b.rotation, -PI, PI), -step, step)
+		b.show()
+		$Skeleton.set_point_position(i + 1, b.position)
+	_hide_in_dock()
+	board_pos = game.px_to_board(hp)
+	var travel: float = ha if _dir > 0 else ha + PI
+	direction = posmod(roundi(travel / (PI * 0.5)), 4)
+
+# EACH TUBE STAYS UNDER ITS DISPATCHER UNTIL IT HAS ITSELF PASSED THE MOUTH: hidden inside, under the gate and faded in
+# across the mouth (once the capsule is thrown its dispatcher is dimmed, and a tube under it showed through), the link
+# line starting at the mouth's edge.
+func _hide_in_dock() -> void:
+	if _out_of_dock or _dock_center == Vector2.INF or bodies.is_empty():
+		return
+	var tile: float = _tile()
+	var mouth: float = tile * 0.5
+	var lip: Vector2 = _dock_center + _out_dir * mouth - position
+	for i in bodies.size():
+		var depth: float = (position + (bodies[i] as Node2D).position - _dock_center).dot(_out_dir)
+		bodies[i].visible = depth >= 0.0
+		var in_mouth: bool = depth < mouth + body_dist * 0.5
+		bodies[i].z_index = (Z_IN_GATE - z_index - (i + 1)) if in_mouth else -(i + 1)
+		var a: float = clampf(depth / mouth, 0.0, 1.0)
+		bodies[i].modulate.a = a * a * (3.0 - 2.0 * a)
+		if depth < mouth:
+			$Skeleton.set_point_position(i + 1, lip)
+
+# Drawn behind the gates while still in the mouth of its dispatcher, in front of them once clear.
+func _rise_above_gate_once_clear() -> void:
+	if _emerged or arrived:
+		return
+	if position.distance_to(_spawn_pos) < _tile() * EMERGED_FRAC:
+		return
+	_emerged = true
+	z_index = Z_ON_BOARD
+	$Skeleton.z_index = -20
+
+# --- delivery -----------------------------------------------------------------------------------------------------------------
+
+# INTO THE DOCK, UNDER THE GATE (2026-11-12, 2026-12-07): its head at its receiver's lobby's center, the capsule goes on
+# at DOCK_SPEED_K straight into the dock, drawn under the gates, each part fading and shrinking a little only as it
+# crosses the dock's mouth; removed once its last part is in. An arrived capsule is never in a crash.
+var _dock_in: Dictionary = {}
+var _dock_base: Dictionary = {}
+
+func _arrive(nd: Dictionary) -> void:
 	arrived = true
-	var tile: float = float(game.tile_size)
-	var dirv: Vector2 = (dock_px - cell_px).normalized()
+	_emerged = true
+	z_index = Z_IN_GATE
+	var tile: float = _tile()
+	var gate: Vector2i = nd["cell"] + Vector2i(game.DirArray[int(nd["dout"])])
+	var dock_px: Vector2 = game.board_to_px(gate)
+	var dirv: Vector2 = _dvec(int(nd["dout"]))
 	_dock_in = {"mouth": dock_px - dirv * tile * 0.5, "dir": dirv, "depth": tile * 0.5}
-	_dock_legs = []
-	if position.distance_to(cell_px) > 1.0:
-		_dock_legs.append(cell_px)
-	# far enough past the mouth that the last part is in too
-	_dock_legs.append(dock_px + dirv * (tail_dist_back + tile * 0.5))
-	_next_dock_leg()
+	_lv().on_capsule_delivered(self, gate)
 
-func _next_dock_leg() -> void:
-	var to: Vector2 = _dock_legs.pop_front()
-	var tile: float = float(game.tile_size)
-	set_target_pos(to)
-	# set_target_pos times a leg as one tile; this one is as long as it is, at DOCK_SPEED_K
-	time_from_start_to_target_ms = maxi(1, int(float(game.major_tick_time_ms) * position.distance_to(to) / tile / DOCK_SPEED_K))
-
-# A part's share of the way through the dock's mouth (0 outside .. 1 at the dock's center).
 func _dock_depth(local_p: Vector2) -> float:
 	var gp: Vector2 = position + local_p
 	return clampf((gp - (_dock_in["mouth"] as Vector2)).dot(_dock_in["dir"]) / float(_dock_in["depth"]), 0.0, 1.0)
 
-func _dock_parts() -> Array:
-	return [$Head] + bodies
-
 func _fade_into_dock() -> void:
-	var parts: Array = _dock_parts()
+	var parts: Array = [$Head] + bodies
 	for part in parts:
 		if part == null or not is_instance_valid(part):
 			continue
@@ -1076,27 +939,27 @@ func _fade_into_dock() -> void:
 		var k: float = _dock_depth(n.position)
 		n.modulate.a = 1.0 - k
 		n.scale = (_dock_base[n] as Vector2) * (1.0 - 0.35 * k)
-	# the joining line ends at the dock's center: none runs on past the parts that have gone
+	# the joining line ends at the dock's center
 	var dirv: Vector2 = _dock_in["dir"]
 	for i in $Skeleton.get_point_count():
 		var lp: Vector2 = $Skeleton.get_point_position(i)
 		var over: float = (position + lp - (_dock_in["mouth"] as Vector2)).dot(dirv) - float(_dock_in["depth"])
 		if over > 0.0:
 			$Skeleton.set_point_position(i, lp - dirv * over)
-	var last: Node2D = parts[-1] as Node2D
-	if _dock_legs.is_empty() and (last == null or _dock_depth(last.position) >= 1.0):
-		_dock_in = {}
+	var last: Node2D = parts[parts.size() - 1] as Node2D
+	if not _gone_sent and (last == null or _dock_depth(last.position) >= 1.0):
+		_gone_sent = true
 		remove_agent.emit(agent_id)
 
+# --- crashes, taps ------------------------------------------------------------------------------------------------------------
+
 func mark_hit():
-	# set_color(Color(0,0,0))
 	was_hit = true
 	var node_to_shake = $Head
 	var tween_color = MainGlobals.make_tween().bind_node(self)
-	# tween_color.tween_property(self, "modulate", Color(1,1,1,0.4), 0.65)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
+	tween_color.tween_property(self, "modulate", Color(0.7, 0.7, 0.7, 0.2), 0.3)
+	tween_color.tween_property(self, "modulate", Color(0.7, 0.7, 0.7, 0.8), 0.3)
+	tween_color.tween_property(self, "modulate", Color(0.7, 0.7, 0.7, 0.2), 0.3)
 	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = node_to_shake.scale
 	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
@@ -1104,24 +967,41 @@ func mark_hit():
 	tween_scale.tween_property(self, "scale", oldscale * 0.1, 0.6)
 	tween_scale.tween_callback(func(): remove_agent.emit(agent_id))
 
+# THE CAPSULE'S OUTLINE on the board (level.check_agent_collisions): its drawn canister (capsule_art.gd), a rounded-end
+# 2 LEN x 2 RAD shape along the way it points, as squashed.
+func outline() -> PackedVector2Array:
+	var hl: float = PneumoCapsuleArt.LEN * $Head.scale.x
+	var hw: float = PneumoCapsuleArt.RAD * $Head.scale.y
+	var rr: float = minf(hw, hl)
+	var pts: PackedVector2Array = PackedVector2Array()
+	for end_i in 2:
+		var sx: float = 1.0 if end_i == 0 else -1.0
+		var c: Vector2 = Vector2(sx * (hl - rr), 0.0)
+		for k in 9:
+			var a: float = -PI * 0.5 + PI * float(k) / 8.0
+			pts.append(c + Vector2(cos(a) * sx * rr, sin(a) * sx * hw))
+	var xf: Transform2D = Transform2D($Head.rotation, position)
+	return xf * pts
+
+static func polygon_area(poly: PackedVector2Array) -> float:
+	var area2: float = 0.0
+	for i in poly.size():
+		area2 += poly[i].cross(poly[(i + 1) % poly.size()])
+	return absf(area2) * 0.5
+
 func distance_to_point(p):
 	var d = (position - p).length()
 	for body in bodies:
-		d = min(d, (position + body.position).distance_to(p))
+		if body.visible:
+			d = min(d, (position + body.position).distance_to(p))
 	return d
 
 func distance_to(a):
 	var d = a.distance_to_point(position)
 	for body in bodies:
-		d = min(d, a.distance_to_point(position + body.position))
+		if body.visible:
+			d = min(d, a.distance_to_point(position + body.position))
 	return d
-
-func set_major_tick_now():
-	last_major_tick_ms = MainGlobals.timems()
-
-func need_to_major_tick():
-	var t = MainGlobals.timems()
-	return t - last_major_tick_ms >= game.major_tick_time_ms * game.time_scale / speed_scale and is_moving
 
 func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
 	if event.is_action_pressed("lclick"):
@@ -1130,52 +1010,5 @@ func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> voi
 func _on_body_input_event() -> void:
 	agent_pressed.emit(transaction_id, board_pos)
 
-# --- Turning ---------------------------------------------------------------------------------
-#
-# `angles[0]` is the LOGICAL heading, recomputed every frame from the direction of travel — and at
-# a corner the direction of travel changes between one frame and the next, so drawing the head
-# straight off it made the capsule snap round. `_head_angle` is what the head is DRAWN at: it
-# chases the logical heading instead of matching it, so a corner reads as a turn.
-#
-# Taxi does the same thing with a 0.12 s tween in `set_rot`, which works there because the heading
-# only changes when the taxi is told to turn. Here it is re-derived every frame, and restarting a
-# tween every frame means it never arrives — so this eases per frame instead. The body segments are
-# unaffected: they trail off `angles`, not off this.
-# A CONSTANT angular speed, not a proportional ease: taxi tweens its head over a fixed 0.12 s, and
-# matching that here means the swing looks the same in both games and can never exceed this rate,
-# however long a frame runs.
-# A right angle in 0.12 s at most -- the head's rate, and since 2026-11-12 every tube's too (set_rots):
-# a tube's angle came straight off the trail and could snap.
-const TURN_SPEED: float = PI * 0.5 / 0.12
-
-var _head_angle: float = 0.0
-var _head_angle_set: bool = false
-
-func _ease_head_angle(delta: float) -> void:
-	if not _head_angle_set:
-		# First heading of this capsule's life: face that way, do not spin into it.
-		_head_angle = angles[0]
-		_head_angle_set = true
-		return
-	# Shortest way round, so a right turn from "up" does not unwind three quarters of a circle.
-	var diff: float = wrapf(angles[0] - _head_angle, -PI, PI)
-	var step: float = TURN_SPEED * delta
-	if absf(diff) <= step:
-		_head_angle = angles[0]
-	else:
-		_head_angle += signf(diff) * step
-
-# A capsule is drawn behind the gates while it is still in the mouth of one, and in front of them
-# once it has left. Raising it a fixed distance after dispatch, rather than on the first movement,
-# keeps it hidden for exactly as long as it overlaps the gate's own sprite.
-func _rise_above_gate_once_clear() -> void:
-	if _emerged:
-		return
-	if position.distance_to(_spawn_pos) < game.tile_size * EMERGED_FRAC:
-		return
-	_emerged = true
-	z_index = Z_ON_BOARD
-	$Skeleton.z_index = -20
-	for i in bodies.size():
-		if is_instance_valid(bodies[i]):
-			bodies[i].z_index = -(i+1)
+func _on_area_entered(_area: Area2D) -> void:
+	pass

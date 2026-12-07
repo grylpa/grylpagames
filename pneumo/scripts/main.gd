@@ -45,9 +45,11 @@ func _ready() -> void:
 	game.sig_no_more_packets.connect(on_game_no_more_packets)	
 	$Level.sig_level_is_done.connect(_on_level_sig_level_is_done)
 
-	game.set_instructions("Pneumo", 
-		"Ensure each pneumatic tube reaches its designated receiver\n\n" + 
-		"Don't allow the tubes to collide with each other")
+	game.set_instructions("Air Tubes",
+		"Capsules ride the air tubes by themselves. Tap a door to turn it and send each capsule to the gate of its own color.\n\n" +
+		"A door opens again once a capsule has turned at it.\n\n" +
+		"A new capsule waits a few seconds in its gate. Tap its gate, the gate it is going to, or the capsule itself to send it off at once.\n\n" +
+		"Keep the capsules from crashing into each other.")
 	if !game.shown_instructions:
 		game.show_instructions(self)
 		PneumoG.save_settings()	
@@ -133,8 +135,7 @@ func _on_level_started_playing() -> void:
 
 func _on_game_tick_timeout() -> void:
 	game.tick_game_time()
-	if game.playing and not game.paused():
-		$Level.tick()
+	# (the capsules move themselves every frame, agent.gd: the level has nothing to hand out on this tick)
 	if game.time_since_saved_ongoing_score_sec() >= 60:
 		_save_ongoing_score()
 

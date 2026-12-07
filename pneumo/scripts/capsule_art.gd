@@ -110,10 +110,14 @@ func _draw() -> void:
 	# which side of the cylinder faces the light: +1 when local -y is toward it
 	var lit_side: float = -signf(light.y) if absf(light.y) > 0.05 else -1.0
 	var body: PackedVector2Array = _stadium(LEN, RAD * 0.92)
-	var sh: PackedVector2Array = PackedVector2Array()
-	for p: Vector2 in body:
-		sh.append(p + ofs)
-	draw_colored_polygon(sh, Color(0, 0, 0, 0.25))
+	# a SOFT shadow on the tube's bottom, a little apart from the canister (2026-12-07: it rides inside the tube, over its
+	# floor, and a hard-edged copy of its outline read as painted on): three widening layers, faint at the rim
+	for k in 3:
+		var grow: float = 1.0 + 0.10 * float(k)
+		var sh: PackedVector2Array = PackedVector2Array()
+		for p: Vector2 in body:
+			sh.append(p * grow + ofs * 1.4)
+		draw_colored_polygon(sh, Color(0, 0, 0, [0.16, 0.10, 0.06][k]))
 	# the cylinder: shaded ACROSS its width (a round tube lit from one side)
 	var cols: PackedColorArray = PackedColorArray()
 	for p: Vector2 in body:

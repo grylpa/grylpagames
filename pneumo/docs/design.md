@@ -1,82 +1,182 @@
-# Pneumo — design
+# Air Tubes (pneumo) — design
 
-"Manage your pneumatic tubes deliveries." Capsules travel a network of tubes by themselves. Each
-belongs at one particular receiver, and the player routes them there by turning **doors** at the
-junctions. Two capsules that touch destroy each other.
+"Route every capsule to its gate without a crash." Capsules ride a network of air tubes by themselves. Each belongs at
+the gate of its own color, and the player routes them there by turning **doors** at the junctions. Two capsules that run
+into each other are both lost.
 
-Same skeleton as `deliverem` and `parkem`; the distinguishing rule is the collision.
+**The name** (2026-12-07): it was "Pneumo", which sounded medical and said nothing of the game; the user wanted the name
+to carry the pneumatic tubes. Only the shown name and pitch changed (`MainCfg.games`, `globals.gd`, the poster, the
+instructions, the tutorial): the folder, `PneumoG` and the save key stay `pneumo`, as with Pockets and Night Wire, so no
+scores are lost. The site's link page is `games/nomizo/air-tubes/`; the old `pneumo/` one still opens it
+(`devtools/make_game_links.py` `OLD_LINKS`), and `?game=pneumo` still works (a link may name the folder).
 
 ## Files
 
 ```
 pneumo/
 ├── scripts/
-│   ├── globals.gd       PneumoG autoload: num_packets, starting_level
-│   ├── level_config.gd  PneumoLevelConfig: 9 levels, every per-level number
-│   ├── collision_icon.gd  PneumoCollisionIcon: the crash counter's icon, drawn
-│   ├── main.gd          orchestrator, HUD wiring, scoring
-│   ├── level.gd         board generation, dispatch, doors, delivery, collisions
-│   ├── agent.gd         a capsule: glides tile to tile, carries a transaction_id
-│   ├── door.gd          one junction door: three rotations
-│   ├── target.gd        a sender or receiver
+│   ├── globals.gd          PneumoG autoload: num_packets (saved, no longer used), starting_level
+│   ├── level_config.gd     PneumoLevelConfig: 9 levels, every per-level number
+│   ├── collision_icon.gd   PneumoCollisionIcon: the crash counter's icon, drawn
+│   ├── main.gd             orchestrator, HUD wiring, scoring
+│   ├── level.gd            board, dispatch, doors (decide / door_used), delivery, crashes, the tube network
+│   ├── agent.gd            a capsule: a track it is laid on cell by cell, its bounce
+│   ├── capsule_art.gd      PneumoCapsuleArt: the drawn canister
+│   ├── tube_net.gdshader   the tubes: worn plastic ducts and open junctions, drawn once per board
+│   ├── plant_floor.gdshader  the floor: poured concrete slabs at an angle, drawn once per board
+│   ├── door.gd             one junction door: three settings
+│   ├── target.gd           a sender or receiver (a gate)
+│   ├── tutorial.gd         the coached tutorial
+│   ├── menu_world.gd       the main menu's poster
 │   └── pipe.gd / empty_space.gd   board tiles
 └── scenes/  main, level, agent, player, pipe, empty_space, target, door
 ```
 
+## One capsule, no chains (2026-12-07)
+
+**A capsule is one canister in one cell.** Levels 3-9 used to send CHAINS -- a head and up to six tubes following it
+(`num_more_packets`). A chain lies across several cells while only its leading end reads the doors, so a door changed
+under it -- by a tap, or opening again after use -- left the rest of the chain going round a corner the door no longer
+showed, and after a bounce (when the last tube leads) it came back round turns a single capsule would never take. Fix
+after fix moved the trouble elsewhere (the user: "something is horribly wrong here"); the user chose single capsules.
+The levels now get harder by sending capsules faster and more often (see Difficulty). The chain code in `agent.gd` (the
+parts, the elastic chain's springs) still works and is simply given no tubes: `add_agent_at` sets `body_ids = []`.
+
+## The capsule's track (agent.gd, rebuilt 2026-12-07)
+
+The capsule is laid on a TRACK -- one smooth line through the cells, sampled every 2 units (`_tp`, its forward tangent
+`_ta`, the length so far `_ts`) -- and is a distance along it (`_head_s`). Everything else -- the cell it is in
+(`board_pos`), the way it goes (`direction`), whether it is in a lobby -- is read from that place. It replaced a capsule
+that kept two records (the level's cells and the head's trail of points) and a dozen special cases to keep them in step;
+whenever they parted, a capsule crossed a door against its setting, backed the way it came, or stood frozen.
+
+- **Laid a cell at a time by the end that LEADS**, going forward or backing up after a bounce, by one rule both ways
+  (`level.decide(cell, din, by_head, agent)`): a door turns it; a cell with no door takes it where the tube goes
+  (round a corner, on at a dead end's side); a wall, or a gate that is not its own, makes it BOUNCE; its own gate, met
+  running straight in from the lobby, takes it in (DELIVER). Each decision is a node (`_nodes`: the cell, in and out
+  sides, kind GO / BOUNCE / DELIVER / COIL, the door's setting it used).
+- **A cell is decided as the leading end reaches the center of the cell before** (the turn's arc starts there,
+  `_extend`), and then stays decided -- unless a door changes while the capsule is still far enough out to take the new
+  way smoothly (`_replan_lead`, called by `door_changed` on every door change): at least `RELAY_MIN_FRAC` (0.6) of a
+  cell from the door's center for a turn, 0.25 for straight on, and still running within `RELAY_MAX_TILT_DEG` (10
+  degrees) of straight in. Closer, the flap would strike it, and it keeps the way it decided. (Before, a tap while the
+  capsule was still plainly outside a door was ignored and it "passed through a door for no apparent reason".)
+- **Geometry**: a turn is one arc of radius a tile (`TURN_RADIUS_FRAC`; 0.75 on the first leg out of the dispatcher)
+  from the previous cell's center to the next one's; a door that turns it into a side with no tube at all (a KNOCK) is
+  a tight arc inside its own cell; a bounce's face is where its nose touches the cell's edge, with `WALL_EXTRA_TILES`
+  (0.5) of track beyond for the squash to press into; a delivery runs on deep into the gate. Track more than
+  `KEEP_BEHIND_TILES` (2) behind the trailing end is dropped.
+- **When it reverses** (a bounce) the new leading end decides again from the next cell on, by the doors AS THEY ARE
+  NOW: the way it came is never retraced blindly. A cell crossed against the way it was laid counts as plain GO (any cell
+  lets it back out the way it came in -- without this a capsule bounced in place, 5 units each way, ~200 times in two
+  minutes at level 1).
+
 ## Doors
 
-`on_clicked_door()` cycles a door 0 → 1 → 2 → 0. In `tick()`, a capsule entering a tile with a
-turned door has its heading rotated ninety degrees — which way depends on the rotation and on the
-heading it arrived with. With no door, or an open one, the capsule carries straight on, turning at
-a dead end and reversing if boxed in.
+`on_clicked_door()` cycles a door 0 (open) -> 1 -> 2 -> 0; a turned door sends a capsule off sideways, which way
+depending on the setting and the side it comes in by (`level._door_turn`). **A door turns whenever it is tapped**
+(2026-11-12; it used to refuse while anything was in its cell, which could keep the one door that mattered locked).
 
-Unlike parkem's hatches these do **not** time out; a door stays as the player left it.
-
-**A door turns whenever it is tapped** (2026-11-12, as in Valet). It used to refuse while anything was
-in or entering its cell (`scripts/door_guard.gd`), and a steady stream could keep the one door that
-mattered locked, leaving a round unsolvable. Now a capsule COMMITS to the door as it enters the cell -- its
-`door_at` / `door_type` metas, set in `tick()` -- and leaves by that same setting, so a door turned under
-it no longer re-routes it mid-cell; only those that enter afterwards take the new way. Only the head
-reads a door (the body follows its trail). The corner it plans as it enters (`turn_dir`) is therefore always the
-one it takes.
-
-**Arriving drives INTO the dock** (`agent.drive_into_dock`, 2026-11-12, as in Valet): the capsule whose head
-reaches the cell before its dock goes on at `DOCK_SPEED_K` (2x) to that cell's center and straight
-into the dock; every part follows the trail and fades and shrinks only as it crosses the dock's mouth
-(`_fade_into_dock`; the joining line is cut at the dock's center), and it is removed once its last tube is in.
-It used to stop dead and shrink and fade where it stood. An arrived capsule is never in a crash. The capsule's drawing (`capsule_art.gd`) now follows its
-carrier's alpha as well as its scale, so the fade shows.
+**Doors open again after use** (2026-12-07, the user's idea; `"doors_reset": true`, on at every level in
+`level_config.gd`): once the capsule has LEFT a cell it turned in, the level opens that door (`door_used`) -- only a
+turn counts (straight through an open door uses nothing), and a door the player has turned again meanwhile is left as it
+is. A tap costs a door action; an opening does not. It suits single capsules: nothing is still lying across the door
+when it opens. The instructions and the tutorial's door step say so.
 
 ## Capsules
 
-`add_agent_at()` sends a capsule with a `transaction_id`; `find_closest_target()` marks a sender,
-and a receiver carrying the same id is the destination. `get_adjacent_target_id()` only returns a
-match when `agent.transaction_id == target.transaction_id`, so passing any other receiver does
-nothing at all.
+`add_agent_at()` sends a capsule with a `transaction_id`; `find_closest_target(only_free)` picks a free gate as its
+sender, and a receiver carrying the same id is its destination.
 
-Two outcomes:
-
-- **Delivered** — adjacent to its own receiver: `game.dec_packet()`, and the level is won when
-  `packets_left` reaches 0.
-- **Collided** — `check_agent_collisions()` marks both capsules hit, plays the explosion, and two
-  seconds later resets both transactions so they have to be sent again.
-
-**The capsule starts coiled inside its dispatcher** (`seed_in_dock`, 2026-11-12, after Detour): at spawn the
-trail is laid straight back through the dispatcher, so every tube has its place and heading from the
-first move and slides out in turn; a part still behind the dispatcher's center waits there, hidden
-(`_hide_in_dock`). Before, a part only appeared once the head had driven far enough to lay a trail for
-it -- a gap, then the part popping in with its link. The trimming of the trail keeps the seeded stretch
-while any part still needs it. The waiting stops for good once the whole capsule has come out
-(`_out_of_dock`): "behind" is measured across the dispatcher's whole edge line, and in Detour a creature
-going into a dock on that same edge was counted as back inside, its link stretched across the board.
-**Each tube stays UNDER the dispatcher until it has itself passed the mouth** (`_hide_in_dock` sets an
-effective z under the gates' 100 while it is within half a tile and half a tube of the center): the
-capsule rises above the gates once its HEAD is clear (`_rise_above_gate_once_clear`), which lifted the
-tubes still in the mouth over the dispatcher too.
+- **It waits, or is sent at once**: a new capsule waits `time_to_auto_start_moving_ms` (5 s, `GenericGameUtil`) in its
+  dispatcher's mouth, then sets off. A TAP on its sender, its receiver or the capsule itself sends it at once (level
+  `on_clicked_target` / `on_agent_pressed` -> `activate_transaction`: a swoosh, both gates flash, the sender dims as
+  spent). It was in no text until 2026-12-07 (the user); the instructions, the tutorial's capsule step and the games
+  document now say it.
+- **It starts coiled inside its dispatcher** (`start_at(cell, dir)`: a COIL node, the track laid straight back through
+  the gate) and comes out on its own; under the gate (`Z_IN_GATE` 90, under the gates' 100) until its nose is clear of
+  the mouth, then above (`Z_ON_BOARD` 110), so it never pops in.
+- **Delivered**: its head crosses the middle of its own receiver's lobby running straight in -> `on_capsule_delivered`
+  (counted at once), then it drives into the gate at `DOCK_SPEED_K` (2x), UNDER the gate (it went in over the gate's pad
+  and never read as going inside, the user), fading as it passes the mouth (`_fade_into_dock`), and is removed. An
+  arrived capsule is never in a crash. Passing BESIDE its receiver does nothing.
+- **Crashed**: two capsules whose drawn outlines overlap by MORE THAN HALF the smaller one's area (2026-12-07, the user;
+  `agent.outline()`, level `_overlap_frac` with `Geometry2D.intersect_polygons`) -- it was their centers within a
+  quarter tile, and two could lie half over each other and pass. `check_agent_collisions()` marks both hit, plays the
+  explosion, and two seconds later resets both transactions so they are sent again.
+- **It holds still** (`_held()`) while the game is paused, not playing, the level done, the capsule not ready, or the
+  coach holds it (`tutorial_hold`): its place on the track advances only by the frame's time while not held, so it
+  never jumps after a pause.
 
 **A waiting capsule turns in place** (`capsule_art.gd`, `IDLE_ROLL_PER_S` 0.6, 2026-11-12): its band
 only turned with travel, so a capsule waiting in the mouth to be thrown sat dead still. Not while the
 game is paused.
+
+## The bounce
+
+A capsule that meets a face (a wall, a door into a side with no tube, a gate not its own, or its own dispatcher's face
+when backing up) does not turn round: it is SQUASHED against the face and comes off it backwards. It is a small
+simulation along the track (`_start_sim` / `_sim_step` / `_end_sim`), built for chains and kept: a lone capsule meets the
+face at its own speed, on a face whose stiffness is worked out from that speed so it is pressed in `SINGLE_SQUASH_PX`
+(5.2 units, 0.65 of its length) at any speed, with no damping (`SINGLE_DAMP` 0), so it comes off exactly as fast as it
+came in, and speeds up over `LAUNCH_S` to its pace. Then it backs up, its nose still to the face -- and its new leading
+end (the back) reads the doors as they are now (see the track).
+
+**The bounce squashes `$Head` along the head's OWN axis.** `scale` is applied in the head's
+rotated frame and the head faces the way it is going, so its local +x is the direction of travel:
+compress local x, bulge local y, and the squash lines up with the impact whichever way the tube
+runs. Picking the axis from `_bounce_axis` -- a WORLD vector -- and applying it to a rotated child
+was wrong, because at 90 degrees local x is world y, so the compression came out across the tube
+instead of along it. Measured: 382 of 435 squash frames compressed the wrong world axis; now 0.
+
+**It squashes `$Head`, never the agent.** `scale` on the agent scales every child's
+*position* too, and the tubes are placed at offsets read off the trail -- so on each impact the
+whole train telescoped in towards the head. Measured with five packets: 170 px of train collapsing
+to about 21 px. An empty capsule looked fine, which is why it only showed up with packets.
+
+## Drawing order
+
+Effective z: the tubes' bottom and the floor (baked) under everything; doors 10; a capsule in a gate's mouth 90; gates
+100; a capsule on the board 110; the tubes' TOP (`TubeTop`, `level.TUBE_TOP_Z`) 150 -- over capsules and doors in the
+ducts, nothing over the junctions (see Look).
+
+**A spent sender is DIMMED, not see-through** (level `activate_transaction`, 2026-11-12): faded to 40%
+alpha, the gate's drawing (`scripts/dock_art.gd`, overlapping shapes) showed its inner parts through
+itself -- a block at the mouth that sat there long after the capsule had gone. It goes to a darker,
+opaque `Color(0.5, 0.5, 0.5)`. **The GATE runs the dimming** (`target.gd` `dim_spent`, 2026-12-07) and stops it,
+back to full brightness, whenever it takes a new role (`set_receiver` / `set_sender`) or is reset: the level ran it
+as a loose 1.7 s tween, restarted by every tap on the capsule, so a gate freed by a quick delivery and handed out at
+once as a NEW receiver faded to the spent sender's gray ("the target gets the after-dispatch color", the user).
+Reproduced by forcing that order (brightness 1.0 falling to 0.50 within 1.5 s); with the fix it stays at 1.0. A tap
+while it is already dimming no longer starts it over.
+
+**Top speeds came down** (`level_config.gd`, 2026-11-12, "the fastest trains in level 9 are way too
+fast"): `max_speed_scale` 1.0 / 1.2 / 1.4 / 1.5 / 1.6 / 1.8 / 1.9 / 2.0 / 2.2 (it climbed to 3.0 at
+level 6 and 4.0 at level 9). A capsule's color tells its speed band, so the bands followed: below 1.3,
+below 1.75, above (they were 1.8 and 2.6, and the third color would never have shown).
+
+**The roll does not speed up with the capsule** (`capsule_art.gd`, `ROLL_PER_S` 1.6): the band turned
+by the distance traveled, so a level-9 capsule at 4x spun about nine turns a second and strobed. It now
+turns at a fixed rate whenever the capsule moves. The tubes' heading is eased at the head's `TURN_SPEED`
+(a right angle in 0.12 s at most, `set_rots`); it came straight off the trail and could snap.
+
+**`next_transaction_id_idx` is reset wherever `transaction_ids` is rebuilt.** The list is rebuilt
+per level from `ntargets`; a cursor left at the previous level's position indexes past the end of a
+shorter list, which crashed `add_agent_at()` on playing level 9 and then level 1.
+
+## Testing the motion (devtools/bot_players/pneumo.gd)
+
+The play bot (`probe_bot_play.tscn -- pneumo <level> play <seconds> 0 1`) taps a random door every 1.5 s, or:
+- `PNEUMO_WATCH=1` watches from outside: every door exit of the leading end checked against the door's setting
+  (right / wrong / after a change within two legs), stuck capsules (2 s), ghosts (arrived but kept > 4 s), missed crashes,
+  jumps, heading snaps (> 25 degrees a frame), bounces, and bounces off an open tube;
+- `PNEUMO_CORNERS=1` sets the four corner doors to close their corners and follows one capsule shuttling;
+- `PNEUMO_FLIPBACK=1` turns a door beside a gate toward the gate, then back as the capsule bounces;
+- `PNEUMO_ROUTE=1` sets the doors on each new capsule's shortest way to its receiver (it does not avoid crossings).
+
+At the rebuild (single capsules, levels 1-9, all four modes): about 1,300 door exits, none wrong; no stuck capsule, no
+ghost, no missed crash, no jump, no bounce off an open tube, no script error; with routes set, 15-18 deliveries in 100-120
+s at level 1.
 
 ## Capsule head
 
@@ -131,208 +231,34 @@ never wrapped. The counter is kept because a unique id cannot alias whatever the
 be, and it removes at its root the crash that came from a stale cursor indexing a shorter pool
 after level 9 then level 1.
 
-## The capsule train
-
-A capsule is a head plus one tube per packet it carries (five at level 9), with `Skeleton` drawn
-through them. The tubes come from `scenes/tube_animation.tscn`.
-
-**Z order — everything here is RELATIVE.** A child's effective z is the agent's plus its own, and
-the agent sits at `Z_IN_GATE` 90 / `Z_ON_BOARD` 110, so a child written as `z_index - i - 1` came
-out at 179, not 89. Measured effective values, which are the ones that matter:
-
-| | effective z |
-|---|---|
-| `Skeleton` | 70 |
-| tubes | 89, 88, 87, 86, 85 |
-| head | 91 (from the scene's `z_index = 1`) |
-| dispatcher | 100 |
-
-The head keeps the 1 the scene gives it — that is what holds it under the dispatchers. `Skeleton`
-is a flat `-20` (it used to be `z_index - 10`, effective 170, drawing over the head *and* the
-dispatchers) and tube *i* is `-(i+1)` (it used to be `z_index - i - 1`, effective 179, drawing over
-the dispatchers). Setting the head to `z_index` instead is wrong: it lands at 180 and the whole
-train covers the dispatchers.
-
-**The bounce squashes `$Head` along the head's OWN axis.** `scale` is applied in the head's
-rotated frame and the head faces the way it is going, so its local +x is the direction of travel:
-compress local x, bulge local y, and the squash lines up with the impact whichever way the tube
-runs. Picking the axis from `_bounce_axis` -- a WORLD vector -- and applying it to a rotated child
-was wrong, because at 90 degrees local x is world y, so the compression came out across the tube
-instead of along it. Measured: 382 of 435 squash frames compressed the wrong world axis; now 0.
-
-**It squashes `$Head`, never the agent.** `scale` on the agent scales every child's
-*position* too, and the tubes are placed at offsets read off the trail -- so on each impact the
-whole train telescoped in towards the head. Measured with five packets: 170 px of train collapsing
-to about 21 px. An empty capsule looked fine, which is why it only showed up with packets.
-
-**The tubes' sprites keep the 24-frame rolling animation of the head** (`art/tube_anim_frames.png`, a 180x100 atlas of 24 30x25 frames) -- hidden under the drawn canisters (see Look) --
-staggered a third of a cycle apart with `((i+2) % 3) * 8`; a third of 24 frames is 8, which is what
-the old `(i+2)%3` did over 3.
-
-**The trail.** `time_back_positions` stores raw (unrounded) positions, and
-`pos_back_along_trail(dist)` returns the point exactly `dist` back, interpolating inside the
-segment it lands in. **It measures from the head's live `position`, not from the newest
-recorded sample.** A sample is only appended when the tile target changes, so on the frames in
-between the newest sample is stale and every follower lands at the wrong offset, snapping back
-the next frame: the lead tube's gap was breathing between 33.5 and 34.0 px while the head
-advanced smoothly. Anchored to the head it holds 34.0 exactly. `back_total_len` is only advanced when a sample is actually appended.
-
-**`next_transaction_id_idx` is reset wherever `transaction_ids` is rebuilt.** The list is rebuilt
-per level from `ntargets`; a cursor left at the previous level's position indexes past the end of a
-shorter list, which crashed `add_agent_at()` on playing level 9 and then level 1.
-
-**The dispatch stays on the `GameTick` timer.** Unlike delemfp and deliverem, `tick()` here does
-**not** gate itself on `major_tick_time_ms` -- the check at the top is commented out -- so calling
-it every frame runs the whole body three times as often and makes the capsules jerky even on
-level 1. Do not move it to `_process` without restoring that gate first.
-
-**No stop between tiles** (2026-11-12, "the whole capsule chain moves in jumps", level 9). Two causes,
-measured over level-9 runs (stalled frames 7-13% before, 1% after -- those left are the bounce's
-deliberate squash):
-- The next leg came only on the 50 ms `GameTick`, so a capsule that finished one between ticks stood
-  still until the next: at 4x a leg is ~150 ms. Now a finished leg emits `sig_leg_done` and the level
-  runs `tick()` at once (`_on_agent_leg_done`, same guard as main.gd's); each agent is still gated by
-  its own `need_to_major_tick()`, so this is not the every-frame tick warned about above.
-- Even then the frame the leg ran out stood still (it only asked). The hand-over now happens at the
-  START of that frame, before the move, and the new leg's clock is backdated to when the old one was
-  due (`_leg_start_ms`, at most `MAX_LEG_CATCHUP_MS` = one frame, Delemfp's lesson).
-
-**No turn at a bounce: an ELASTIC CHAIN, then it backs up** (2026-11-12, "there shouldn't be a 180 turn
--- some elastic reaction"; then "all body parts should bounce, in order").
-- **Contact.** A capsule turned back runs on until its NOSE meets the face it hit (the cell's edge, less
-  `PneumoCapsuleArt.LEN`). It used to start bouncing at the cell's center, short of the receiver.
-- **The bounce is a small simulation along the track** (`start_bounce`, `_sim_step`): the head and every
-  tube are equal masses, all coming on at the capsule's speed (never less than `SIM_MIN_SPEED` 260 px/s,
-  so a slow one's bounce shows), with TWO kinds of spring: the LINKS are soft (`SPRING_K` 500), so the
-  chain closes up until the tubes touch end to end and every link is gone; the TUBES are firm but
-  squishy (`CONTACT_K` 4000): past touching, a part -- and the part at the face, pressed into it -- is
-  squashed only by how far it is pressed in (`_set_squash`, along its own axis, at most to
-  `MIN_ALONG` 0.6), so the ends stay together. The compression runs down the chain and it springs back
-  out. Squashed by its springs' compression instead, a tube shortened while its center closed up only
-  a quarter of the spacing, and the links came out no shorter than at rest. Measured at level 9: centers
-  close to 27.6 px (rest 34, touching 30), parts squashed to 0.81 of their length. It ends once every part is moving
-  back and the spacing has settled; leftover spacing eases out over `POST_RELAX_MS`. The level's clock is
-  held meanwhile, and the backing-up leg it set is started fresh at the end (`_end_sim`). Two versions
-  before it: the whole chain closing up at once (read as a train reversing), and a fixed timeline -- each
-  tube sliding in at constant speed and stopping dead, the head held a third of a second -- which did not
-  look natural. At 2600 the springs compressed 3 px at 150 px/s: a rigid rod.
-- **A lone capsule (no tubes) meets the face at its OWN speed, on a softer face** (2026-12-06, the user: good for the
-  chains, "not for a single level 1 tube"): with nothing behind it to keep it pressed in, the tubes' `CONTACT_K` gave it
-  ~40 ms at 0.81 -- two frames. Raising its impact speed to show it made it lurch into the face and drop back to its
-  pace after ("the tube jumps ahead before the bounce ... some jump after"). Now the face's stiffness is worked out from
-  its speed, `(v / SINGLE_SQUASH_PX)^2`, so it is pressed in 5.2 px (0.65 of its length) at any speed -- ~0.3 s at level
-  1 -- with no damping (`SINGLE_DAMP` 0), so it comes off exactly as fast as it came in. Two more jumps went the same
-  day: the bounce now takes the very frame the level sets it (the ordinary move ran on the new leg for a frame first, a
-  hitch), and a capsule backing past the end of its trail (just let out, into its own dispatcher) goes on straight back
-  (`_retreat`) instead of standing still while it squashed and then jumping. Measured: frame steps of 0.93-1.08 px all
-  through the bounce.
-- **A slow chain plays the same bounce in slow motion** (2026-12-06, the user: "some multi chain tubes also have this
-  jump. not all"): every chain was hit at `SIM_MIN_SPEED` (260 px/s) whatever its pace -- up to 4x its speed at level
-  6, a lurch in; the fast ones, already at or over it, did not jump. Now it meets the face at its own speed, with every
-  stiffness scaled by `(v / SIM_MIN_SPEED)^2` and every damping by `v / SIM_MIN_SPEED` (`_k2`, `_k1`): exactly the same
-  motion -- depths, squashes, the wave down the chain -- only slower. At or over 260 px/s nothing changes.
-- **Then it picks up speed, smoothly** (same day): the dampers soak up much of the rebound, so a chain came off at a
-  third of its pace and the next leg snapped it to full speed -- the jump after. Once the chain has settled, each part
-  speeds up over `LAUNCH_S` (0.12 s) to exactly the next leg's speed (`_leg_speed`) and only then hands over. Out of its
-  own dispatcher the head can be two cells short of its target: that leg is given the time its length needs at the
-  ordinary pace (`_end_sim`); in one tick it went at double speed. Measured over 87 bounces at levels 1-9: the change
-  in speed from one frame to the next through a bounce is no bigger than in ordinary travel.
-- **Then it backs up**: `reversed` is set and the level sends it back through the cells it came by (the
-  agent's `cells`, appended on every forward move; no door is read while backing up), its nose still to
-  the wall (`angles[0]` faces against the motion) and its last tube leading. The head moves back along
-  its own trail (`_retreat`, each leg as long as the trail to the next cell's center, `_trail_dist_to`),
-  so every part slides back along the path it laid: nothing turns and nothing passes through anything.
-  The trail is kept `TRAIL_KEEP_PX` (4000) past the capsule's length for this.
-- **Backing into its own dispatcher it BOUNCES OFF ITS EDGE**: its last tube leads, so that is what meets
-  the dispatcher's face; when it would within the coming leg (`room_to_sender`), the level starts the
-  same simulation the other way round (`start_tail_bounce`: the face ahead of the LAST tube, the wave
-  running tail to head) and turns it to go forward again by the ordinary rules. It first slid into the
-  dispatcher and came out again, the tubes passing out past the board's edge. Measured: the leading
-  tube stops 1.0-1.5 px short of the face.
-- **It never backs INTO its dispatcher** (2026-12-06, the user: some tubes "only bounce after reaching the center of a
-  target instead of on its edge"). Three ways it did: a leg backing up was as long as the trail to its nearest SAMPLE,
-  and the stretch seeded back through the dispatcher is one long segment -- it went on to that segment's far end
-  (`_trail_dist_to` now finds the nearest point ON the segments, the first along the trail); a leg backing up is never
-  longer than the room to the dispatcher's face (`_rev_leg_len`, at the bounce and again when the bounce ends); and one
-  that bounced RIGHT OUTSIDE its dispatcher was sent back into it (the cell behind was the dispatcher: it now stays
-  in its cell and its last tube bounces off the face next tick). Past the end of its trail it backs along the
-  dispatcher's line (`_retreat`). Where the trail passes a cell twice (a door's curve out of the dispatcher, the seeded
-  stretch under it) the FIRST pass counts; a chain still packed up from a bounce is allowed for (its last tube backs
-  further as it spreads out); and the last tube's bounce starts only within HALF a cell of the face (within a whole
-  cell it could still be on a door's curve, and the bounce slid it straight off the curve). Measured over 212 bounces
-  at levels 1, 2, 3, 4 and 6: every one meets the face at its edge (the squash's own 3.6-5.2 px the deepest).
-- **A door that turns it toward a gate one cell on takes the SAME wide turn as every door** (2026-12-06). A tight turn
-  inside the door's own cell was tried that day for these (the corner doors) and taken back: the capsule went over the
-  flap and turned nearly on the spot ("for other doors, the tubes slide smoothly ... on one side of the diagonal without
-  ever touching it"). With one cell of room there is no space to come out level BEFORE the wall: the wide turn (radius a
-  tile) is level exactly as it touches -- traced: the heading follows the curve within 1 degree and is 0 in the frame the
-  bounce starts -- and a tighter one would scrape the flap (at a tile's radius the capsule, 21 wide, clears the flap's
-  line by ~6 px). After the bounce it backs round the same curve. Only a door that turns it into a side with NO pipe at
-  all (`knock`, level `tick`) gets the tight quarter turn in its own cell (`_knock_path`), since the wide one would end
-  inside the wall.
-- **After a bounce, the leg is planned again from where the head is** (`_end_sim`) -- toward the CELL the level asked
-  for (`_leg_p`, with its turn and knock), and with the way it travels taken from its direction, not the exact line to
-  the cell's center (2026-12-06; the user set the four corner doors of level 1 to close their corners and followed one
-  capsule shuttling: one trip took the curve, the next ran two straight diagonals and hit the wall tilted 22 degrees,
-  the next went straight over the door and turned on the spot. The plan was made again toward the curve's MIDPOINT, and
-  a head half a pixel off its line failed the right-angle test and took no curve). Now ten trips in a row follow the
-  same path within half a pixel, the heading follows the way it goes, and it is level as it meets each gate.
-  Planned at the bounce, a curve through a door started from where the head stood then; and when the rebound carried
-  the head PAST the leg's target, that leg is counted done and the next asked for at once -- driven back
-  to it, the head turned round to face it and round again for the leg after. A frame with no movement
-  sets no heading (`angle_to_point` of a point to itself is 0, which swung the head toward the right).
-- **One capsule at a time, for trying things out**: `PneumoLevelConfig.ONE_CAPSULE_AT_A_TIME` (false)
-  holds the dispatch until the board is empty.
-- Before all this the head was turned round at the deepest point of the squash and each tube ran on to
-  the wall, spun 180 degrees in one frame and came back through the tubes still arriving.
-
-**A spent sender is DIMMED, not see-through** (level `activate_transaction`, 2026-11-12): faded to 40%
-alpha, the gate's drawing (`scripts/dock_art.gd`, overlapping shapes) showed its inner parts through
-itself -- a block at the mouth that sat there long after the capsule had gone. It goes to a darker,
-opaque `Color(0.5, 0.5, 0.5)`.
-
-**Top speeds came down** (`level_config.gd`, 2026-11-12, "the fastest trains in level 9 are way too
-fast"): `max_speed_scale` 1.0 / 1.2 / 1.4 / 1.5 / 1.6 / 1.8 / 1.9 / 2.0 / 2.2 (it climbed to 3.0 at
-level 6 and 4.0 at level 9). A capsule's color tells its speed band, so the bands followed: below 1.3,
-below 1.75, above (they were 1.8 and 2.6, and the third color would never have shown).
-
-**The roll does not speed up with the capsule** (`capsule_art.gd`, `ROLL_PER_S` 1.6): the band turned
-by the distance traveled, so a level-9 capsule at 4x spun about nine turns a second and strobed. It now
-turns at a fixed rate whenever the capsule moves. The tubes' heading is eased at the head's `TURN_SPEED`
-(a right angle in 0.12 s at most, `set_rots`); it came straight off the trail and could snap.
-
-## Known, measured, unfixed
-
-Measured at level 9 with five packets over ~1400 frames: the lead tube still steps backwards
-**twice**, by up to 0.67 px (it was 6 times at up to 1.02 px before the lookup was anchored to the
-head). The head never does. Whether the two that remain are genuine bounce reversals rather than
-jitter is not settled.
-
 ## Difficulty
 
-Every per-level number lives in `pneumo/scripts/level_config.gd` (`PneumoLevelConfig.LEVELS`), read
-by `increase_difficulty()` through `get_level()`. It used to be a `match level:` ladder inside
-`level.gd`, with a `LEVELS` array next to it that stated `rounds: 1` nine times and was read by
-nothing but the menu slider's range.
+Every per-level number lives in `pneumo/scripts/level_config.gd` (`PneumoLevelConfig.LEVELS`), read by
+`increase_difficulty()` through `get_level()`.
 
 | key | meaning |
 |-----|---------|
 | `time_between_dispatches_ms` | gap between capsules being sent in |
-| `num_more_packets` | extra body segments on each capsule — how LONG it is |
-| `max_speed_scale` | fastest a capsule may move |
+| `max_speed_scale` | fastest a capsule may move (each is sent at a random speed from 0.8 to this) |
 | `allowed_collisions` | crashes allowed before the game is over |
 | `min_deliveries` | capsules that must be landed for the level to be PASSED |
 | `level_time` | seconds the level lasts |
+| `doors_reset` | a door that turned a capsule opens again once it has left (on at every level) |
 
-The board grows with the level (`9 + level * 2`, less on mobile), which is not in the table.
+Since single capsules (2026-12-07): sent every 5000 / 2500 / 3000 / 2200 / 2200 / 2000 / 1800 / 1600 / 1400 ms, top
+speed 1.0 / 1.2 / 1.4 / 1.5 / 1.6 / 1.8 / 1.9 / 2.0 / 2.2, crashes allowed 5 5 4 4 3 3 3 2 2, deliveries 3-11, 90-170
+s. A first guess, to be tuned by play. The board grows with the level (`9 + level * 2`, less on mobile), which is not in
+the table.
 
 ### The top level is endless (2026-12-05)
 
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`time_between_dispatches_ms` x0.94 a step (to 1300), `min_deliveries` +1 a step (to 16), `max_speed_scale` x1.03 a step (to 2.8). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
-there says "This is the top level: the next one is a step harder." `min_deliveries` is read through the wrap at the level's end too, so the pass test asks what the level asked.
+`time_between_dispatches_ms` x0.94 a step (to 1000), `min_deliveries` +1 a step (to 16), `max_speed_scale` x1.03 a step
+(to 2.8). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+there says "This is the top level: the next one is a step harder." `min_deliveries` is read through the wrap at the
+level's end too, so the pass test asks what the level asked.
 
 ## Ending a level and passing it are two different things
 
@@ -443,10 +369,9 @@ judged without opening an image.
 
 ## Pause
 
-`agent.gd::_process` runs its auto-start delay and its tile-to-tile interpolation against the
-**wall clock**, not a Tween — so it does not stop when the game pauses. `_process` therefore pushes
-both baselines forward by the paused duration: a capsule holds still mid-tile while a caption, the
-help screen or a popup is up, and resumes without jumping.
+A capsule's place on its track advances by the frame's time only while it is not held (`agent._held()`: paused, not
+playing, level done, not ready, or held by the coach), so it holds still mid-tube while a caption, the help screen or a
+popup is up, and resumes without jumping.
 
 ## Tutorial
 
@@ -482,7 +407,12 @@ Specific to this game:
 - Events reported to the coach: `capsule_sent`, `door_turned`, `delivered`, `capsules_collided` —
   all `game.tutorial_notify`, no-ops outside tutorial mode.
 - Points for the coach, all in screen coordinates: `tutorial_capsule_pos`,
-  `tutorial_receiver_pos`, `tutorial_next_door_pos`.
+  `tutorial_receiver_pos`, `tutorial_next_door_pos` (the door straight ahead, for the door step).
+- **A capsule must go INTO its gate** (2026-12-07): passing beside its receiver no longer delivers, so the delivery
+  step's hint says "Turn the doors ahead of it so it runs into its own receiver", the door step tells the player a used
+  door opens again, and `probe_tut.gd` routes it with `tutorial_route_door_pos()` -- the first door on the capsule's way
+  to its receiver (searched by `decide`'s rules) that is set wrong. Tapping the door straight ahead, as before, could
+  never deliver it. The probe passes all 9 steps.
 
 ## Doors swing
 
@@ -503,26 +433,9 @@ swaps to a different sprite, where rotating would read as a glitch rather than a
 
 ## Turning
 
-The capsule's head is drawn from `_head_angle`, which chases the logical heading rather than
-matching it. `angles[0]` stays the heading everything else derives from — the body segments trail
-off it — and is re-derived every frame from the direction of travel; at a corner that flips between
-one frame and the next, and a head drawn straight off it snapped round in a single frame (measured:
-188 rad/s, the whole turn in one frame).
-
-`_ease_head_angle()` moves the drawn angle at a **constant** `TURN_SPEED` of PI/2 per 0.12 s — the
-same swing taxi gets from its 0.12 s tween, so the two games look alike. Constant rate rather than
-a proportional ease, because a proportional one takes a share of the remaining angle per frame and
-so takes the whole turn at once when a frame runs long; this one cannot exceed its rate whatever
-the frame time. Always the short way round (`wrapf(diff, -PI, PI)`), so a right turn from "up" does
-not unwind three quarters of a circle.
-
-Two details that were wrong first time:
-
-- **Ease every frame, not only while the body is sliding.** Called from inside the movement branch,
-  a heading change while the capsule was at rest still snapped.
-- **The first heading of a capsule's life is not a turn.** `_head_angle_set` seeds the drawn angle
-  outright the first time it is known, in `set_rot()` as well as on the first eased frame — otherwise it swings into place in full view as it
-  appears.
+The capsule's drawn heading (`_head_angle`) chases the track's tangent at a constant `TURN_SPEED` (a right angle in
+0.12 s at most, the same swing as Taxi), always the short way round, so even a knock's tight arc never snaps it round in
+one frame. Its first heading is set outright (`start_at`), so it does not swing into place as it appears.
 
 ## The lawn
 
@@ -566,47 +479,49 @@ A raw count is only comparable against the same task, which is exactly what a ba
 
 ## The chooser tile
 
-`art/game_screen_200.png` is **drawn** (`devtools/make_thumbs.py`, `pneumo()`), not grabbed: ONE glass
-tube on the game's riveted steel plate, coming in from the left and turning down on a wide radius (the
-rounded junctions `pipe.gd` draws) to a yellow beacon pad (a receiver: its chevrons point out), with
-two carriers riding in it -- red in the straight, yellow on its way down to the pad -- and the glass's
-sheen and highlight drawn over them. The carriers are the realistic ones (`_carrier`: a cylinder with
-rounded, slightly pointed noses and a dark rubber wear ring at each end, shaded as one cylinder).
+`art/game_screen_200.png` is **drawn** (`devtools/make_thumbs.py`, `pneumo()`), not grabbed: ONE clear plastic duct
+coming in from the right and bending down on the left to a yellow beacon pad (a receiver: its chevrons point out), with
+two capsules in it -- red in the straight, yellow on its way down to the pad -- drawn as the game draws them, on brushed
+steel plates. The game's floor is now concrete (below); the tile keeps its steel floor until it is redrawn.
 
 History: the old tile was a screen grab of the whole board (busy at chooser size). The drawn ones
 first had pipework that read wrong (on the lawn, zig-zagging, concentric bends) and then dropped it
 for three carriers alone on slate, which at chooser size read as crayons (2026-10-30). The game now
-draws glass tubes on steel, so the tile does too, with one tube, not a network.
+draws glass tubes on steel, so the tile does too, with one tube, not a network. Its capsules are drawn as the game draws them (`make_thumbs.py` `_canister`, after `capsule_art.gd`: a canister seen
+from above, steel caps, seal rings, the label band, two lamps in front, a soft shadow); until 2026-12-07 they were
+side-view bullets with rubber rings, which the user found wrong. The tube (same day, "less boring", then "that line in the middle doesn't belong ... not pretty enough") is a clear
+plastic duct lit from the top left, laid in from the right and bending down on the LEFT so its lit wall is the outer one
+all the way round: the floor seen through it, darkened toward the walls; over the capsules a faint film, a lighter body
+on the lit half, a broad shine along the lit wall and a glint where the bend faces the light, a bright rim on that side
+and a dim one on the other, a few faint scratches; the duct's shadow and gathered light on the floor. A thin streak
+offset diagonally (the first try) ran near the middle and crossed the tube in the bend. The floor under it (`_steel_floor`, "the background is a problem": it was small dark plates in an odd grid under a
+dark blotch) is big brushed steel plates in staggered rows, bevelled, with domed rivets, faint scuffs and stains, under a
+soft warm light from the top left that falls off to a cool shade.
 
 ## Look and sound (the 2026-10-25 pass)
 
-- **The ground is a PLANT-ROOM FLOOR, not a lawn** (`level.gd` `_fit_ground_to_board` /
-  `_draw_plant_floor`): dark steel plates in staggered rows, each a shade lighter or darker, lit along
-  its top-left edge, with seams, corner rivets and a faint brushed sheen. It is drawn on the shared
-  `GrassField` node (its draw replaced, its grass blades hidden), so the sizing, its place behind the
-  board and `probe_lawn` all still hold. A lawn under glass tubes was "not the most appropriate
-  background for a pneumatic system" (user, 2026-10-25). **The plating shows only in the gaps:** under
-  every tube and port cell the floor is one plain plate, so the glass shows clean steel -- seams and
-  rivets crossing the transparent ducts read as confusing cross-sections inside them. The floor is
-  redrawn once the board is built (`create_board`), so the plain plates follow each new board.
-- **The tubes are clear glass guides** (`pipe.gd` `_draw_tube`): the floor shows through a faint tint
-  (the fill is the whole tile, so tiles join into one tube with no seams), and only the walls are
-  drawn -- a thin bright line along each side with no tube beyond it and a soft sheen just inside it,
-  mitered at bends, with a small joining piece at an inside corner. The shared road sprites are kept
-  for their shape and made invisible (`self_modulate`). History: asphalt with a dashed line and thick
-  stone walls; the sprites painted flat gray with thin walls ("just blocks of gray"); shaded opaque
-  tubes with couplings and junction boxes ("way too distracting -- we need to remember the game",
-  user 2026-10-25). Keep it quiet: the capsules, the doors and the ports are the game.
+- **The ground is a PLANT-ROOM FLOOR, not a lawn** (`level.gd` `_fit_ground_to_board` / `_draw_plant_floor`): drawn on
+  the shared `GrassField` node (its draw replaced, its grass blades hidden), so the sizing, its place behind the board and
+  `probe_lawn` all still hold. A lawn under the tubes was "not the most appropriate background for a pneumatic system"
+  (user, 2026-10-25). **Since 2026-12-07 it is POURED CONCRETE, one shader** (`plant_floor.gdshader`; the user: "maybe a
+  totally different background? a concrete floor with rivets and some texture?"): big slabs (150 units -- NOT a
+  multiple of the 40-unit cell -- laid at 27 degrees to the board) split by quiet saw-cut joints (square slabs of
+  exactly four cells put a joint along a duct every fourth row: "the grid lines match the ducts too much"; at 45
+  degrees the joints through the open junctions read as the DOORS' diagonal bars), DARK warm grey (dark so the lighter tube network stands out: "we have somewhat of a contrast problem"), mottled, round grains of aggregate and small pits, faint trowel swirls, oil stains,
+  a rare faint hairline crack; where the joints cross, a small bevelled steel plate with four domed rivets; a warm wash
+  of light from the top left falling off to a shade; a new seed each board. It runs UNDER THE TUBES, which are
+  see-through. Tried the same day: brushed steel plates after the chooser tile's floor ("still all very gray", even
+  warmed). Before that the floor was drawn shape by shape with one plain plate under every tube and gate cell, because
+  seams through the clear glass read as cross-sections inside it. The rim where an empty cell meets a tube
+  (`empty_space.gd`) is a soft thin shadow, no longer a 4-unit black frame.
+- **The tubes are worn plastic DUCTS with open JUNCTIONS** (2026-12-07, `tube_net.gdshader`, level `_build_tube_net`;
+  see "The tube network" under Look).
 - **Sounds** (`devtools/make_pneumo_sounds.py`; names in code kept): `motor` = MUSIC since 2026-11-09
   (`pneumo_ambient.ogg`, `make_ambient_sounds.py` `pneumo`: the tube post office as clockwork -- pizzicato, a ticking woodblock, a capsule's thunk, a marimba tune; -6 dB; it was a compressor hum and air, heard as noise), `dispatch` = a capsule loaded (a hatch and a pressure hiss),
   `swoosh` = a capsule launched (a pneumatic "pfft"), `door` = a junction valve turned (a short clack,
   the player's every move), `delivery` = a capsule arriving (whoosh, thud, ding), `explosion` = two
   capsules colliding (a hollow metal clang). The old set was a car engine, a car crash, a door creak,
   a bell and an arcade coin.
-
-**Corners join** (`_draw_curb` / `_draw_kerb` / `_draw_walls` in `pipe.gd`): on a bend the two strips are mitered on the 45-degree diagonal, and at an inside corner (two open sides, but no tube across the corner) the tile draws the small corner piece joining its neighbors' strips, lit edge and shadow carried round; `set_rot` records the diagonal neighbors (`_diag`). Plain full-length strips, the first version, overlapped on bends and left a square hole at every inside corner.
-
-**The walls are thin**: a 1.5 px strip and a 4 px shadow. At 3 px with an 8 px shadow they were thick and distracting (user, 2026-10-25).
 
 ## Look (2026-10)
 
@@ -615,9 +530,8 @@ draws glass tubes on steel, so the tile does too, with one tube, not a network.
   outline with dark seal rings, a light band that rolls round it at a fixed rate while it moves; the lead
   capsule has two small lamps in its front cap. A sibling that copies the carrier's transform, so the
   bounce squash and the turn still apply.
-- **Ducts**: inside corners rounded outward by `FILLET_R` (6) into the empty cell (`fillet_corners`,
-  `fillet_polygon`; neighbors trim their walls `_trim`; the floor leaves the fillet plain), a soft
-  highlight stripe along each duct's axis so it reads as a tube. The empty cells' rim is drawn
+- **Inside corners are rounded** outward by `FILLET_R` (6) into the empty cell (`pipe.gd` `fillet_corners`,
+  `fillet_polygon`; neighbors trim their walls, `_trim`; the floor leaves the fillet plain). The empty cells' rim is drawn
   (`empty_space.gd _draw_rim`) and follows the fillets.
 - **Lobbies were drawn twice** (added by `add_target` and again by the grid loop): `add_pipe` now
   skips a cell that already has a duct.
@@ -625,6 +539,40 @@ draws glass tubes on steel, so the tile does too, with one tube, not a network.
 - **Docks** are beacon pads (`scripts/dock_art.gd`); live senders/receivers never get orange or
   brown (`skip_color_idxs` + `DOCK_LOOKALIKE_COLOR_IDXS`), which looked like the idle docks.
 - **Board size**: `init_sizes_odd()` and `buttons_height = 0`.
+
+## The tube network (2026-12-07)
+
+The user: the clear glass ("a faint tint, a thin bright wall") was the same in every cell -- "not something without
+variations"; it could be plastic, with scratches. Then, with all of it under the capsules, "it looks like a big metal map
+with dents, and the capsules travel on it instead of in it"; then the user's idea: plastic DUCTS only between the
+junctions, the junctions open, so a capsule is seen in full color crossing a junction and inside plastic in a duct.
+
+- **One shader for the whole network** (`tube_net.gdshader`): each tube cell hands it its outline as one texel
+  (`pipe.gd net_bits`: walls, wall ends trimmed for a neighbor's rounded corner, rounded corners, corner posts, and
+  bit 16 of g for a JUNCTION -- three or four ways out), so the outline is exactly the one the floor and the empty cells'
+  rims are cut to. Each pixel finds its distance to the nearest wall, and the direction to the walls BLENDED by nearness
+  (the nearest one alone flips halfway between two walls and creased every junction).
+- **Two layers.** The BOTTOM (`TubeNet`, a rect just above the floor, baked with it by `StillGround`): inside a duct the
+  floor seen through the clear plastic under a light cool LIFT (the plastic gathers the room's light), so the network
+  is LIGHTER than the dark floor around it and still shows it (2026-12-07: "i want to see more stuff through the
+  transparent ducts", then "a contrast problem" -- ducts, junctions and empty cells were all the same brown); a shadow inside the lit wall, light gathered
+  on the far side; grime on the bottom along the walls, dust; outside, the tube's light shadow on the floor. In a JUNCTION
+  the floor itself, open, under a fainter lift so the route reads as one path, a soft shade just inside its low steel kerbs (a dark tint and a steel bed there
+  made every junction a black square: "why do we need those black squares?"). The TOP (`TubeTop`, a `DrawnOnce`
+  rendered once per board, z 150 over capsules and doors, nothing over junctions or outside the tubes): a thin tinted
+  film over the whole duct, thicker toward the walls; cloudy and faintly aged patches; milky smudges; long scratches
+  ALONG the duct, in lanes that follow its bends, and short scuffs at any angle, each glinting by the way it runs, under a
+  WEAR map (some stretches heavily scratched, some nearly new); the walls -- a bright edge chipped here and there, the
+  plastic's thickness, a faint inner edge; a broad soft shine and two crisp reflected streaks along the duct, dulled where
+  smudged; and where a duct meets a junction its CUT END, a band across the tube with a lit edge. A new board gets new
+  wear (`seed`).
+- **The capsule's shadow is soft** (`capsule_art.gd`: three widening layers, a little apart from it): a hard copy of its
+  outline read as painted on the tube.
+- Cost: the bottom is part of the baked floor; the top is one full-board picture a frame. The shader runs only when a
+  board is built (and on a resize). Not measured on a phone yet.
+- Kept quiet on purpose: the capsules, doors and gates are the game; a capsule's color must stay easy to match through
+  the film (a thicker film shifts it).
+- `pipe.gd` draws nothing now (it drew each cell's glass until 2026-12-07); the shared road sprites stay invisible.
 
 ## The main menu's poster
 
@@ -649,14 +597,14 @@ The junction dial's marks and pointer use a FIXED FAN (`_branch_angle`: the left
 ## Animations bound to their node (2026-12-06)
 
 Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
-(`.bind_node(self)`; the level's dimming of a spent sender to that sender). The tweens run on the scene root, and their closing code touches the animal -- in
+(`.bind_node(self)`; a spent sender's dimming to the gate, which now runs it itself). The tweens run on the scene root, and their closing code touches the animal -- in
 Wolves an animal freed in the middle of one crashed the whole app (signal 11). Bound, a tween stops with its node.
 Nothing visible changed; the game was played after the change by the level bots with no errors.
 
 ## Speed (2026-12-06)
 
 At level 6 the game ran at ~32 fps on a laptop's Intel graphics (14,100 draws a frame, 86% of frames over 25 ms), and the
-bounce's few frames of squash fell between frames -- "the squishing is gone". The lawn, the glass tubes and the empty
+bounce's few frames of squash fell between frames -- "the squishing is gone". The lawn, the tubes and the empty
 cells are now drawn once per board (`level.gd` `_bake_ground`, `scripts/still_ground.gd`), and each door is one quad
 (`scripts/door_art.gd` draws each look once). The doors stay LIVE: baked with the board, every tap rebuilt the picture,
 two slow frames a tap. Now ~900 draws, 0.3% slow frames, none at a tap. `devtools/bot_players/pneumo.gd` taps a random

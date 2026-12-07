@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Pneumo's coached tutorial. See docs/tutorials.md for the step schema.
+# Air Tubes' (pneumo's) coached tutorial. See docs/tutorials.md for the step schema.
 #
 # What a first-time player actually gets wrong:
 #   1. They try to steer the capsule. It rides the tubes by itself; the only control is the DOORS,
@@ -35,15 +35,15 @@ static func steps(level: Node, _game) -> Array:
 
 	return [
 		{
-			"title": "Pneumo",
-			"text": "Capsules ride the pneumatic tubes.\n\nEach one belongs at a particular receiver, and it's your job to get it there.",
+			"title": "Air Tubes",
+			"text": "Capsules ride the air tubes.\n\nEach one belongs at a particular receiver, and it's your job to get it there.",
 		},
 		{
 			"await": {"event": "capsule_sent", "timeout": 60.0},
 		},
 		{
 			"setup": func(): level.tutorial_hold_new_capsules(true),
-			"text": "Here's one. It travels by itself. You never push it along.",
+			"text": "Here's one. It waits a few seconds in its gate, then travels by itself: you never steer it.\n\nIn a hurry? A tap on its gate, or on the capsule, sends it off at once.",
 			"spot": capsule,
 			"spot_radius": frame_r,
 			"spot_pad": 0.0,
@@ -63,7 +63,7 @@ static func steps(level: Node, _game) -> Array:
 			# capsule would glide off the very door being pointed at while the player looks for it.
 			"setup": func(): level.tutorial_freeze_capsules(true),
 			"title": "The doors",
-			"text": "Doors sit at the junctions, and a turned one sends a capsule off sideways.\n\nThe doors are all you control.",
+			"text": "Doors sit at the junctions, and a turned one sends a capsule off sideways. Once a capsule has turned at it, it opens again.\n\nThe doors are all you control.",
 			"spot": door,
 			"spot_radius": frame_r,
 			"spot_pad": 0.0,
@@ -89,14 +89,14 @@ static func steps(level: Node, _game) -> Array:
 				return "Both capsules were destroyed, and they'll be sent again. That's what a collision costs.",
 			"await": {"event": "delivered", "timeout": 300.0},
 			"hint_after": 25.0,
-			"hint": "Turn the doors ahead of it. It delivers by passing alongside its receiver.",
+			"hint": "Turn the doors ahead of it so it runs into its own receiver.",
 		},
 		{
 			"title": "Share the tubes",
-			"text": "More capsules follow, and they share the tubes.\n\nIf two touch, both are destroyed, so use the doors to keep them apart as well as on course.",
+			"text": "More capsules follow, and they share the tubes.\n\nIf two run into each other, both are destroyed, so use the doors to keep them apart as well as on course.",
 		},
 		{
 			"title": "Ready",
-			"text": "Later levels have longer runs and more capsules, with less time between them.",
+			"text": "Later levels have bigger networks and faster capsules, with less time between them.",
 		},
 	]

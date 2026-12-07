@@ -22,7 +22,26 @@ func set_id(_id, show_id=true):
 	# color = PneumoG.PneumoG.color_by_index(destination_type-1)
 	# $ReceiverImage.set_modulate(color)
 	
+# A SPENT SENDER DIMS (level.activate_transaction). The dimming is an animation, and it is stopped whenever the gate
+# takes a new role or is reset: it used to run on for its 1.7 s (restarted by every tap on the capsule), so a gate freed
+# by a quick delivery and handed out at once as a NEW receiver was dimmed to the spent sender's gray (the user,
+# 2026-12-07: "sometimes, the target gets the after-dispatch color instead of the proper color").
+var _dim_tween: Tween = null
+
+func dim_spent(seconds: float) -> void:
+	if _dim_tween != null and _dim_tween.is_valid():
+		return                       # already dimming: a tap does not start it over
+	_dim_tween = MainGlobals.make_tween().bind_node(self)
+	_dim_tween.tween_property(self, "modulate", Color(0.5, 0.5, 0.5, 1.0), seconds)
+
+func _undim() -> void:
+	if _dim_tween != null and _dim_tween.is_valid():
+		_dim_tween.kill()
+	_dim_tween = null
+	modulate = Color(1, 1, 1, 1)
+
 func reset_sender_receiver():
+	_undim()
 	$TargetImage.visible = true
 	$ReceiverImage.visible = false
 	$SenderImage.visible = false
@@ -41,6 +60,7 @@ func set_receiver(_is_receiver: bool, _color: Color, _transaction_id: int):
 	$TargetText.visible = false
 	if is_receiver:
 		is_sender = false
+		_undim()
 	# receiver-w-circle-4x.png carries the circle itself (the plain receiver art did not, which is
 	# why an activated gate used to lose its circle and arrow), so the base sprite is swapped out
 	# rather than layered under. Same art and same swap as wolves, storm, mmm and lightsout.
@@ -56,6 +76,7 @@ func set_sender(_is_sender: bool, _color: Color, _transaction_id: int):
 	$TargetText.visible = false
 	if is_sender:
 		is_receiver = false
+		_undim()
 	$TargetImage.visible = !is_sender
 	$SenderImage.visible = is_sender
 	color = _color

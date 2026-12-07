@@ -16,8 +16,9 @@ func _ready() -> void:
 # it has to follow the tubes' rounded inside corners (pipe.gd `fillet_corners`), which cut into
 # this cell. A side gets the rim when a tube runs along it; a corner a tube rounds gets it as an
 # arc; a corner touched only by a diagonal tube gets a small square, as its sprite had.
-const RIM: Color = Color(0.06, 0.10, 0.07)
-const RIM_W: float = 4.0
+# a soft thin shadow, not a black frame (2026-12-07: the dark 4-unit rims boxed every empty cell in black)
+const RIM: Color = Color(0.02, 0.03, 0.03, 0.45)
+const RIM_W: float = 2.0
 const STEPS: Array = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const DIRS: Array = [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
 
