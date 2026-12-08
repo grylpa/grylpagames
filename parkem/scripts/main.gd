@@ -11,7 +11,9 @@ func _ready() -> void:
 	# live docks must not look like the idle orange ones (GenericGameUtil.DOCK_LOOKALIKE_COLOR_IDXS)
 	game.skip_color_idxs = GenericGameUtil.DOCK_LOOKALIKE_COLOR_IDXS.duplicate()
 	game.score_for_collision = [0, 0]
-	game.score_for_deliver_one = [10, 10]
+	# A CAR PARKED PAYS POINTS ONLY, NO SECONDS (2026-12-08, the user: where only the clock ends a level, adding time
+	# with the score lets good play stretch the level without end). It added 10 s a car.
+	game.score_for_deliver_one = [10, 0]
 	# The clock belongs to the LEVEL here, not to the session: running it out is how a level is
 	# passed, so it must not be the end of the game (see Level.on_time_over).
 	game.game_over_on_time_out = false

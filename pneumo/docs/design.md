@@ -298,8 +298,10 @@ It used to count DELIVERIES still owed, with the level won at zero, and it wore
 says nothing about the new one. It now wears `res://art/bomb1.png`, a hazard, at scale 1.0 (the
 file is 32x32, which is exactly the size the shared HUD lays the icon out at).
 
-A collision already cost score and time through the shared `score_for_collision` default
-(`[-1, -10]`); what it did not do was ever end anything.
+A collision costs one point (`score_for_collision` `[-1, 0]`) and a delivery pays ten (`score_for_deliver_one`
+`[10, 0]`) -- POINTS ONLY, NO SECONDS (2026-12-08, `main.gd`). The shared defaults also added 10 s a delivery and took
+10 s a crash; the level's clock is its length, and a player landing a capsule every 10 s kept level 1 from ever ending
+("it just never ends that way", the user).
 
 **A crash during the TUTORIAL spends nothing.** The tutorial's own text names a collision as
 something that happens there ("Both capsules were destroyed"), so without the exemption a fumbled

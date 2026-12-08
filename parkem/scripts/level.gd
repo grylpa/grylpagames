@@ -572,7 +572,7 @@ func tick():
 				# mid-caption.
 				if not (game.tutorial_mode or _tutorial_board):
 					game.dec_packet()
-				game.add_score_and_time(-5,-10)
+				game.add_score_and_time(-5, 0)     # points only: the clock is the level's length (2026-12-08; it took 10 s)
 				MainGlobals.sig_global_update_hud.emit()
 				delivered_transaction(agent.transaction_id)
 				agent.drive_into_dock(game.board_to_px(p), game.board_to_px(_target_pos_of(adj_tar_id)))

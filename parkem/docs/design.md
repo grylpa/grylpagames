@@ -208,8 +208,13 @@ Three things were wrong before, and they compounded:
 
 It now wears the creature's own head, taken from frame 0 of the `Enemy` animation in
 `res://scenes/head_anim.tscn` (`main.gd::_creature_head_icon()`) so the icon and the sprite cannot
-drift apart. Stopping a creature still pays (`delivered_one` → +10 score, +10 s) but no longer
+drift apart. Stopping a creature still pays (`delivered_one` → +10 score) but no longer
 touches the counter.
+
+**Points only, never seconds** (2026-12-08, the user: where only the clock ends a level, adding time with the score
+makes good play stretch the level without end). A stopped creature paid +10 score AND +10 s, and one that parked cost
+5 points AND 10 s; now +10 and -5 points, and the clock is the level's length (`main.gd` `score_for_deliver_one`
+`[10, 0]`, `level.gd`). Air Tubes, the other game whose level only the clock ends, got the same change.
 
 **A creature that parks during the TUTORIAL spends nothing.** The allowance is the real game's, and
 spending it under the coach would end the session mid-caption.
