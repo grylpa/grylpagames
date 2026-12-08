@@ -96,7 +96,7 @@ sender, and a receiver carrying the same id is its destination.
 - **It starts coiled inside its dispatcher** (`start_at(cell, dir)`: a COIL node, the track laid straight back through
   the gate) and comes out on its own; under the gate (`Z_IN_GATE` 90, under the gates' 100) until its nose is clear of
   the mouth, then above (`Z_ON_BOARD` 110), so it never pops in.
-- **Delivered**: its head crosses the middle of its own receiver's lobby running straight in -> `on_capsule_delivered`
+- **Delivered**: its LEADING END -- either end of a single capsule, so also when it is backing up after a bounce (2026-12-08: only the head could, and a capsule backing toward its own receiver "refused to enter" it, bouncing off it as off a wall) -- crosses the middle of its own receiver's lobby running straight in -> `on_capsule_delivered`
   (counted at once), then it drives into the gate at `DOCK_SPEED_K` (2x), UNDER the gate (it went in over the gate's pad
   and never read as going inside, the user), fading as it passes the mouth (`_fade_into_dock`), and is removed. An
   arrived capsule is never in a crash. Passing BESIDE its receiver does nothing.

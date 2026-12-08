@@ -795,7 +795,7 @@ func _process(delta: float) -> void:
 	if not _dock_in.is_empty():
 		_fade_into_dock()
 
-# The leading part reaching a face bounces; the head reaching its own receiver's lobby is delivered.
+# The leading part reaching a face bounces; the leading part reaching its own receiver's lobby is delivered (a chain: only its head).
 func _meet_faces() -> void:
 	if _dir > 0:
 		var nd: Dictionary = _nodes[_nodes.size() - 1]
@@ -815,6 +815,8 @@ func _meet_faces() -> void:
 		if int(nd0["dir"]) == -1 and (k == KIND_BOUNCE or k == KIND_COIL) and ts <= float(nd0["s_wall"]):
 			_head_s += float(nd0["s_wall"]) - ts
 			_start_sim(-1, float(nd0["s_wall"]))
+		elif int(nd0["dir"]) == -1 and k == KIND_DELIVER and not arrived and ts <= float(nd0["s_mid"]):
+			_arrive(nd0)      # a single capsule backing into its own receiver (level.decide)
 		elif ts < _ts[0]:
 			_head_s += _ts[0] - ts
 			_start_sim(-1, _ts[0])
@@ -918,9 +920,11 @@ func _arrive(nd: Dictionary) -> void:
 	_emerged = true
 	z_index = Z_IN_GATE
 	var tile: float = _tile()
-	var gate: Vector2i = nd["cell"] + Vector2i(game.DirArray[int(nd["dout"])])
+	# the way it travels into the dock: a node laid backing up stores its ways in the track's forward order
+	var way: int = int(nd["dout"]) if int(nd["dir"]) > 0 else _rev(int(nd["din"]))
+	var gate: Vector2i = nd["cell"] + Vector2i(game.DirArray[way])
 	var dock_px: Vector2 = game.board_to_px(gate)
-	var dirv: Vector2 = _dvec(int(nd["dout"]))
+	var dirv: Vector2 = _dvec(way)
 	_dock_in = {"mouth": dock_px - dirv * tile * 0.5, "dir": dirv, "depth": tile * 0.5}
 	_lv().on_capsule_delivered(self, gate)
 

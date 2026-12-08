@@ -465,7 +465,7 @@ func _set_door(door, newdir: int) -> void:
 # THE ONE RULE FOR WHERE A CAPSULE GOES (2026-12-07), asked by its LEADING end -- the head going forward, the last tube
 # backing up -- for each cell as it comes to it (agent._lay): `din` is the way it enters `c`. A turned door turns it
 # (1: right/left -> down/up ..., 2 the other way), anything else lets it carry straight on. Then: a pipe ahead -> it
-# goes on (KIND_GO); its own receiver ahead and its head leading -> it is delivered (KIND_DELIVER); anything else -- a
+# goes on (KIND_GO); its own receiver ahead (and, for a chain, its head leading) -> it is delivered (KIND_DELIVER); anything else -- a
 # wall, a gate that is not its receiver, its own dispatcher -> it bounces in this cell (KIND_BOUNCE). A door is mirror-
 # symmetric, so a capsule backing through a door nobody has touched leaves it the way it came in.
 func decide(c: Vector2i, din: int, by_head: bool, agent) -> Dictionary:
@@ -485,7 +485,10 @@ func decide(c: Vector2i, din: int, by_head: bool, agent) -> Dictionary:
 	var q: Vector2i = c + Vector2i(game.DirArray[ex])
 	if can_go_to(q):
 		return {"exit": ex, "kind": agent.KIND_GO, "dtype": dtype}
-	if by_head and ex == din and _is_receiver_of(q, agent):
+	# A SINGLE capsule goes in whichever end leads (2026-12-08, the user: a red capsule backing up after a bounce "refused
+	# to enter its red target" -- only the head could deliver, so its own receiver was a wall to it). A chain still needs
+	# its head first.
+	if (by_head or agent.bodies.is_empty()) and ex == din and _is_receiver_of(q, agent):
 		return {"exit": ex, "kind": agent.KIND_DELIVER, "dtype": dtype}
 	return {"exit": ex, "kind": agent.KIND_BOUNCE, "dtype": dtype}
 
