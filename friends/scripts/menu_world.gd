@@ -101,6 +101,7 @@ func _setup() -> void:
 	add_child(_clouds)
 	_cloud_pic = DrawnOnce.make(func(d: Control) -> void: _paint_clouds(d))
 	_clouds.add_child(_cloud_pic)
+	_cloud_pic.set_anchors_preset(Control.PRESET_TOP_LEFT)     # sized by hand (_rebuild_live): under a Node2D anchors give none
 	_birds = Node2D.new()
 	_birds.draw.connect(_paint_birds)
 	add_child(_birds)
@@ -116,6 +117,7 @@ func _setup() -> void:
 	add_child(_trees)
 	_tree_pic = add_still(func(d: Control) -> void: _paint_trees(d))
 	_tree_pic.reparent(_trees, false)
+	_tree_pic.set_anchors_preset(Control.PRESET_TOP_LEFT)      # likewise
 	add_still(func(d: Control) -> void: _paint_front(d))
 	_flies = MultiMeshInstance2D.new()
 	_flies.material = _gpu_mat(FLIES_SHADER)

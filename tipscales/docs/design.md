@@ -124,7 +124,16 @@ you stayed too close to the original grab"; the second builds a place:
   a soft fold, each lying a little askew (up to 1.4 degrees). The clue is an INK ENGRAVING: a balance with
   a hatched column and stepped base, a tapered beam with a pointer, pans on three chains; the crates in the
   pans are colored ink STAMPS with the letter left in the paper's color. A paper in focus glows; one whose
-  crates are all known gets a red rubber stamp, WEIGHED. BETWEEN is three stamps on a hatched shelf, the
+  crates are all known gets a red rubber stamp, DONE (it said WEIGHED until 2026-12-11; the user: "a crate can be
+  weighed, but not a rule"). **OFF BALANCE** (2026-12-11, the user: with every crate
+  plated but wrong, every paper wore the stamp and nothing said what was wrong -- the red message also ran down under the
+  rules' header): once a full board fails (the mistake "Every crate has a weight, but N scales are off balance"), every
+  settled scale whose plated weights do not balance (`_is_broken_clue`, `PUZZLE.holds`) is shown -- at full strength
+  with a red glow, a smaller red OFF BALANCE stamp on a light ground at the paper's TOP edge (across the middle it hid
+  the crates), FIRST in the list (`ticket_order`), and the header says "N OFF BALANCE"; the first is put in focus, so its
+  crates light on the rack. It lasts until the puzzle ends (`_show_broken`); tapping a weight back unsettles the scale.
+  The message keeps to its own band (one line on a desktop, two on a phone), set smaller rather than overflowing.
+  BETWEEN is three stamps on a hatched shelf, the
   middle one raised and boxed, with a SWAP sign under the shelf and "either order" under the caption (a row
   of three alone read as a ruler, lightest on the left).
 - The materials are shaders rendered ONCE into textures (`_bake_materials`, at twice the size, drawn

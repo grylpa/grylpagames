@@ -414,12 +414,11 @@ func _to_poster() -> void:
 	# both ways)
 	_bar_howto.custom_minimum_size = Vector2(0.0, 0.0)
 	_bar_howto.add_theme_font_size_override("font_size", 26 if mobile else 18)
-	# a dark backing, as the panel's, so it reads over any scene (over Dispatch's bright lawn it did not)
+	# a dark backing so it reads over any scene (over Dispatch's bright lawn it did not): the lit ghost's own dark pill
+	# (GameButton, 2026-12-11); only the padding above and below is slimmed here
 	for st_name in ["normal", "hover", "pressed", "focus"]:
-		var bsb: StyleBoxFlat = (_bar_howto.get_theme_stylebox(st_name) as StyleBoxFlat).duplicate() as StyleBoxFlat
+		var bsb: StyleBox = _bar_howto.get_theme_stylebox(st_name).duplicate() as StyleBox
 		if bsb != null:
-			bsb.draw_center = true
-			bsb.bg_color = Color(0.05, 0.035, 0.025, 0.80 if st_name == "normal" else 0.92)
 			bsb.content_margin_top = 3.0 if mobile else 2.0
 			bsb.content_margin_bottom = 3.0 if mobile else 2.0
 			_bar_howto.add_theme_stylebox_override(st_name, bsb)

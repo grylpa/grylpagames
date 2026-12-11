@@ -36,7 +36,7 @@ func set_all(title, text, ok_text, cancel_text, ok_func, cancel_func) -> void:
 	# (main_menu's second Reset Scores call, which is really just a notice). Then the only way out
 	# is the one button, and it must not be the ghost.
 	if cancel_text != null and str(cancel_text).length() == 0:
-		_parts = ResultCard.build(self, ResultCard.ALERT, false, ok, _on_ok)
+		_parts = ResultCard.build(self, ResultCard.ALERT, false, ok, _on_ok, "alert")
 	else:
 		_parts = ResultCard.build_confirm(self, ok, cancel, _on_ok, _on_cancel)
 	_parts["title"].text = str(title)

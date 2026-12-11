@@ -386,7 +386,7 @@ Nothing visible changed; the game was played after the change by the level bots 
 
 The user: "all games need to be fast on phones, too, and certainly on intels". The garden's lawn or the mine's rock (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (most of ~13 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 1.2% -> 0.1%.
 
-## The player's feet walk (2026-12-06)
+## The player's feet walk (2026-12-06; removed 2026-12-11)
 
 The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
 two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
@@ -397,3 +397,8 @@ body passes over it, so its toes show ahead of the body, then its heel behind) a
 under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, a sheen; a lifted foot a touch larger,
 its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
 stops.
+
+**The feet are GONE (2026-12-11), in every game that shows the player.** The user, playing Lights Out: the legs "look
+like strange blue flashes" -- the quick forward swing of each foot read as a flicker. `MonsterArt._draw_player` no
+longer draws them (`_draw_foot` removed); the feet are still worked out for the waddle (the body leans toward the foot
+that would be ahead), and the eyes and the blink stay.

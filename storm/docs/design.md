@@ -979,7 +979,7 @@ clip-art furniture in them. Now:
 
 - Monsters, bombs and the player are drawn by `scripts/monster_art.gd` (a menacing bug; a glossy black
   bomb with a colored band, brass collar, curling fuse and spark, upright and centered; the player a
-  glossy round creature with feet, eyes that blink); turns and corners eased by
+  glossy round creature with eyes that blink -- no feet since 2026-12-11, they flashed); turns and corners eased by
   `scripts/head_anim.gd` + `scripts/path_smoother.gd`.
 - Bricks are drawn by `scripts/block_art.gd`: three types (deep red long bricks; pale pink narrow
   bricks; red with sandy ones mixed in) in one mortar.
@@ -1044,7 +1044,7 @@ Nothing visible changed; the game was played after the change by the level bots 
 
 The lawn under the house was 12 of Storm's 22 ms of GPU time a frame on a laptop's Intel graphics -- one MultiMesh of every blade, drawn whole wherever the camera was. GrassField now sows it in 256-unit chunks and the engine skips those off screen: zoomed into a room, nearly all of them. Slow frames 46.6% -> 0%.
 
-## The player's feet walk (2026-12-06)
+## The player's feet walk (2026-12-06; removed 2026-12-11)
 
 The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
 two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
@@ -1055,3 +1055,8 @@ body passes over it, so its toes show ahead of the body, then its heel behind) a
 under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, a sheen; a lifted foot a touch larger,
 its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
 stops.
+
+**The feet are GONE (2026-12-11), in every game that shows the player.** The user, playing Lights Out: the legs "look
+like strange blue flashes" -- the quick forward swing of each foot read as a flicker. `MonsterArt._draw_player` no
+longer draws them (`_draw_foot` removed); the feet are still worked out for the waddle (the body leans toward the foot
+that would be ahead), and the eyes and the blink stay.

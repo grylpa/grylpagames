@@ -414,22 +414,6 @@ func _step(d: float, phase: float, a: float, stance: float = 0.5) -> Vector2:
 
 const FOOT_STRIDE: float = 9.5     # half a stride: the planted foot shows ahead of the body, then behind it
 
-# One foot from above, toes forward: a rounded sole in the body's darker tone with its ink edge, three toe pads at its
-# front, a sheen on top from the light. Lifted, it is a touch larger and its shadow falls apart from it.
-func _draw_foot(f: Vector2, lift: float, hue: Color, ink: Color, ofs: Vector2) -> void:
-	var k: float = 1.0 + 0.08 * lift
-	if lift > 0.02:
-		draw_colored_polygon(_ellipse(f + ofs * 0.6 * lift, Vector2(4.4, 3.0)), Color(0, 0, 0, 0.20 * lift))
-	var sole: PackedVector2Array = _ellipse(f, Vector2(5.0, 3.5) * k, 24)
-	draw_colored_polygon(sole, ink)
-	draw_colored_polygon(_ellipse(f, Vector2(4.1, 2.7) * k, 24), hue.darkened(0.30))
-	draw_colored_polygon(_ellipse(f + Vector2(-0.4, -0.6) * k, Vector2(2.8, 1.5) * k, 18), hue.darkened(0.06).lightened(0.06 * lift))
-	for tk in 3:
-		var tp: Vector2 = f + Vector2(4.6 - absf(float(tk) - 1.0) * 0.6, (float(tk) - 1.0) * 2.1) * k
-		draw_circle(tp, 1.45 * k, ink, true, -1.0, true)
-		draw_circle(tp + Vector2(-0.25, -0.25), 0.9 * k, hue.darkened(0.12), true, -1.0, true)
-
-
 # The PLAYER: a friendly round creature, deliberately unlike the menacing monsters. A glossy ball
 # in its color, big eyes looking the way it is heading (the head faces +x), a blink now and then,
 # and little feet that paddle with the distance it travels.
@@ -439,18 +423,13 @@ func _draw_player(hue: Color, light: Vector2, ofs: Vector2, t: float) -> void:
 	var r: float = 12.0
 	var ink: Color = hue.darkened(0.75)
 	draw_circle(ofs * 1.1, r + 0.5, Color(0, 0, 0, 0.28), true, -1.0, true)
-	# THE FEET WALK (2026-12-06): two feet under the body, side by side, stepping STRAIGHT along the way it goes -- each
-	# planted on the board while the body passes over it (_step), then brought forward quickly -- so one shows ahead of
-	# the body while the other is behind it. They used to be nubs at its sides sliding to and fro round its rim, which
-	# read as the wheel-feet of a pull toy. The body leans a little toward the foot that is ahead, as a waddle.
+	# NO FEET (2026-12-11, the user: playing Lights Out, the stepping feet "look like strange blue flashes"; taken off in
+	# every game that shows the player). The feet are still worked out (_step) for the waddle: the body leans a little
+	# toward the foot that would be ahead. (2026-12-06 they were drawn -- planted soles stepping straight along the way
+	# it goes, _draw_foot -- after nubs sliding round the rim read as a pull toy's wheel-feet.)
 	var feet: Array[Vector2] = []
 	for sy: float in [-1.0, 1.0]:
 		feet.append(_step(_walk / 1.3, 0.0 if sy > 0.0 else 0.5, FOOT_STRIDE, 0.62))
-	for fi in 2:
-		var sy: float = -1.0 if fi == 0 else 1.0
-		var st: Vector2 = feet[fi]
-		var f: Vector2 = Vector2(st.x, 6.6 * sy)
-		_draw_foot(f, st.y, hue, ink, ofs)
 	var twist: float = (feet[1].x - feet[0].x) / (2.0 * FOOT_STRIDE) * 0.07 * _moving
 	draw_set_transform(Vector2.ZERO, twist, Vector2(1.3, 1.3))
 	# the body: shaded toward the light, with a glossy highlight

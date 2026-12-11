@@ -303,6 +303,7 @@ func _begin_puzzle() -> void:
 	_flagged_empty.clear()
 	_hints_given.clear()
 	_wrong_flagged = false
+	_show_broken = false
 	_card_at.clear()
 	_press_card.clear()
 	_aside_pending.clear()
@@ -519,6 +520,10 @@ func _try_settle(i: int, v: int) -> void:
 
 var _flagged_empty: Dictionary = {}     # crates already counted as left with no weight
 var _wrong_flagged: bool = false        # "the scales don't balance" already counted
+# OFF BALANCE (2026-12-11, the user: with every crate plated but wrong, every paper wore its stamp and nothing said
+# what was wrong). Once a full board fails, every settled scale whose plated weights do NOT balance is shown as such --
+# a red "OFF BALANCE" stamp, at full strength, first in the list -- until the puzzle ends.
+var _show_broken: bool = false
 
 # THE PLATES, from the slates: a crate whose weights are down to one is plated, and its weight leaves the
 # rest of its color -- which can leave another with one, so round again. Derived afresh after every move,
@@ -564,7 +569,15 @@ func _recompute() -> void:
 			_puzzle_solved()
 	elif not _wrong_flagged:
 		_wrong_flagged = true
-		_mistake("Every crate has a weight, but the scales don't balance: a weight rubbed off somewhere was right. Tap weights back, or use Hint.")
+		_show_broken = true
+		var off: Array = broken_clues()
+		if not off.is_empty():
+			# its crates lit on the rack, its paper at the top of the list
+			focus = int(off[0])
+			selected = -1
+			_scroll = 0.0
+		var many: String = "a scale is" if off.size() == 1 else "%d scales are" % off.size()
+		_mistake("Every crate has a weight, but %s off balance (in red). Tap weights back, or use Hint." % many)
 
 func _mistake(text: String) -> void:
 	puzzle_mistakes += 1
@@ -581,6 +594,25 @@ func _is_settled_clue(ci: int) -> bool:
 			return false
 	return true
 
+# a settled scale whose plated weights do not balance (shown only once a full board has failed)
+func _is_broken_clue(ci: int) -> bool:
+	if not _show_broken or _solved or not _is_settled_clue(ci):
+		return false
+	var cl: Dictionary = puzzle.clues[ci]
+	var v: Array = []
+	for c in cl["c"]:
+		v.append(placed[c])
+	return not PUZZLE.holds(int(cl["t"]), v, int(cl["k"]))
+
+func broken_clues() -> Array:
+	var out: Array = []
+	if puzzle == null:
+		return out
+	for ci in puzzle.clues.size():
+		if _is_broken_clue(ci):
+			out.append(ci)
+	return out
+
 func live_clues() -> Array:
 	var out: Array = []
 	for ci in puzzle.clues.size():
@@ -593,17 +625,23 @@ func live_clues() -> Array:
 func ticket_order() -> Array:
 	if puzzle == null:
 		return []
+	var off: Array = []
 	var live: Array = []
 	var done: Array = []
+	var set_aside: Array = []
 	for ci in puzzle.clues.size():
-		if aside.has(ci):
+		if _is_broken_clue(ci):
+			off.append(ci)
+		elif aside.has(ci):
 			continue
-		if _is_settled_clue(ci):
+		elif _is_settled_clue(ci):
 			done.append(ci)
 		else:
 			live.append(ci)
-	var out: Array = live + done
-	return out + aside
+	for ci in aside:
+		if not off.has(ci):
+			set_aside.append(ci)
+	return off + live + done + set_aside
 
 func hint() -> void:
 	if not _can_play():
@@ -1196,15 +1234,25 @@ func _draw_message() -> void:
 		return
 	var fade: float = 1.0 if _waiting else clampf(left / MSG_FADE_MS, 0.0, 1.0)
 	var fs: int = 22 if MainGlobals.is_mobile() else 15
-	_view.draw_multiline_string(_text_font, Vector2(_msg_rect.position.x + 4.0, _msg_rect.position.y + fs + 4.0), _msg,
-		HORIZONTAL_ALIGNMENT_LEFT, _msg_rect.size.x - 8.0, fs, 2, Color(_msg_col, _msg_col.a * fade))
+	# the message stays in its own band: a long one is set smaller rather than run down over the rules' header
+	# (the user, 2026-12-11: a red message was half hidden under "SCALES 8 • 1 RELEVANT")
+	var lines: int = 2 if MainGlobals.is_mobile() else 1
+	while fs > 10 and _text_font.get_multiline_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, _msg_rect.size.x - 8.0, fs).y \
+			> _msg_rect.size.y - 2.0:
+		fs -= 1
+		lines = maxi(lines, int((_msg_rect.size.y - 2.0) / _text_font.get_height(fs)))
+	_view.draw_multiline_string(_text_font, Vector2(_msg_rect.position.x + 4.0, _msg_rect.position.y + _text_font.get_ascent(fs) + 2.0), _msg,
+		HORIZONTAL_ALIGNMENT_LEFT, _msg_rect.size.x - 8.0, fs, lines, Color(_msg_col, _msg_col.a * fade))
 
 func _draw_tickets_head() -> void:
 	var t: String = "SCALES"
 	var n: int = ticket_order().size()
 	var sub: String = "%d" % n
+	var n_off: int = broken_clues().size()
 	if selected >= 0:
 		sub += " • %d RELEVANT" % _marked_count()
+	elif n_off > 0:
+		sub += " • %d OFF BALANCE" % n_off
 	elif not aside.is_empty():
 		sub += " • %d SET ASIDE" % aside.size()
 	var mob: bool = MainGlobals.is_mobile()
@@ -1246,6 +1294,8 @@ func _draw_tickets() -> void:
 		var st: int = 0
 		if _solved:
 			st = 0          # the win: every scale bright, swinging
+		elif _is_broken_clue(ci):
+			st = 4
 		elif aside.has(ci) or _aside_pending.has(ci):
 			st = 2
 		elif _is_settled_clue(ci):

@@ -806,7 +806,7 @@ and fences. It loops over the board array, not `game.board_size`.
 
 - Monsters, bombs and the player are drawn by `scripts/monster_art.gd` (a menacing bug; a glossy black
   bomb with a colored band, brass collar, curling fuse and spark, upright and centered; the player a
-  glossy round creature with feet, eyes that blink); turns and corners eased by
+  glossy round creature with eyes that blink -- no feet since 2026-12-11, they flashed); turns and corners eased by
   `scripts/head_anim.gd` + `scripts/path_smoother.gd`.
 - Bricks are drawn by `scripts/block_art.gd`: three types (deep red long bricks; pale pink narrow
   bricks; red with sandy ones mixed in) in one mortar.

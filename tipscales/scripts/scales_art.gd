@@ -11,7 +11,7 @@ extends RefCounted
 #     its weight stamped in.
 #   The WEIGHTS on the workbench are cast-iron bells, lit from above; the settled one is brass.
 #   The CLUES are engravings on old ledger paper lying on the counter: an ink balance with hatched shading,
-#     the crates in its pans as colored ink stamps; a weighed clue gets a rubber stamp across it.
+#     the crates in its pans as colored ink stamps; a clue whose crates are all known gets a DONE stamp across it.
 
 const PUZZLE: Script = preload("res://tipscales/scripts/puzzle.gd")
 
@@ -271,10 +271,10 @@ static func _hatch(ci: CanvasItem, r: Rect2, col: Color, step: float) -> void:
 		x += step
 
 # The paper: the engraving (or the shelf, for BETWEEN) and the caption. state: 0 live, 1 in focus, 2 set
-# aside, 3 settled (all its crates known). `tilt_deg`: the paper lies a little askew on the counter.
+# aside, 3 settled (all its crates known), 4 off balance (settled, its weights do not balance). `tilt_deg`: the paper lies a little askew on the counter.
 static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, state: int, face: Font,
 		paper: Texture2D, aside_btn: Rect2, swing: float, tilt_deg: float, show_rule: bool) -> void:
-	var a: float = 1.0 if state <= 1 else 0.62
+	var a: float = 1.0 if state <= 1 or state == 4 else 0.62
 	var ctr: Vector2 = r.get_center()
 	ci.draw_set_transform(ctr, deg_to_rad(tilt_deg), Vector2.ONE)
 	var lr: Rect2 = Rect2(-r.size * 0.5, r.size)
@@ -285,6 +285,10 @@ static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, sta
 	if state == 1 and not marked:
 		for k in 5:
 			ci.draw_rect(lr.grow(4.0 + 3.0 * float(k)), Color(GLOW, 0.13 - 0.02 * float(k)))
+	elif state == 4:
+		# off balance: a red glow round the paper, so it stands out from every other
+		for k in 5:
+			ci.draw_rect(lr.grow(3.0 + 3.0 * float(k)), Color(1.0, 0.30, 0.22, 0.20 - 0.035 * float(k)))
 	_soft_shadow(ci, lr.grow(-2.0), Vector2(3.0, 5.0), 6.0, 0.55)
 	if paper != null:
 		ci.draw_texture_rect(paper, lr, false, Color(1, 1, 1, 1) if a >= 1.0 else Color(0.78, 0.76, 0.72))
@@ -388,20 +392,29 @@ static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, sta
 				ci.draw_string(face, wc + Vector2(-kw * 0.5, ws * 0.28), kt, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs, Color(INK, a))
 	if show_rule:
 		draw_rule(ci, Rect2(lr.position.x + 8.0, pic.end.y + 2.0, lr.size.x - 16.0, rule_h), cl, cols, face, a)
-	# WEIGHED: a rubber stamp across a clue whose crates are all known
-	if state == 3:
-		ci.draw_set_transform(ctr, deg_to_rad(tilt_deg - 12.0), Vector2.ONE)
-		var st: String = "WEIGHED"
-		var sfs: int = int(lr.size.y * 0.20)
+	# DONE: a rubber stamp across a clue whose crates all have their weights -- nothing more to learn from it (it said
+	# WEIGHED until 2026-12-11; the user: a crate can be weighed, not a rule); OFF BALANCE, bolder, where they do not balance
+	# (OFF BALANCE is smaller and up at the paper's top edge, over the pivot only: across the middle it hid the very
+	# crates the player has to look at)
+	if state == 3 or state == 4:
+		var up: Vector2 = Vector2.ZERO if state == 3 else Vector2(0.0, -lr.size.y * 0.5 + lr.size.y * 0.13)
+		ci.draw_set_transform(ctr + up.rotated(deg_to_rad(tilt_deg)), deg_to_rad(tilt_deg - (12.0 if state == 3 else 3.0)), Vector2.ONE)
+		var st: String = "DONE" if state == 3 else "OFF BALANCE"
+		var sfs: int = int(lr.size.y * (0.20 if state == 3 else 0.13))
 		var sw: float = face.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
+		if sw + 16.0 > lr.size.x * 0.92:
+			sfs = int(float(sfs) * lr.size.x * 0.92 / (sw + 16.0))
+			sw = face.get_string_size(st, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
 		var sr: Rect2 = Rect2(-sw * 0.5 - 8.0, -sfs * 0.62 - 6.0, sw + 16.0, sfs + 12.0)
-		var red: Color = Color(0.68, 0.16, 0.14, 0.62)
+		var red: Color = Color(0.68, 0.16, 0.14, 0.62) if state == 3 else Color(0.80, 0.10, 0.08, 0.92)
+		if state == 4:
+			ci.draw_rect(sr, Color(1.0, 0.96, 0.90, 0.85))
 		ci.draw_rect(sr, red, false, 2.5)
 		ci.draw_rect(sr.grow(-4.0), Color(red, 0.4), false, 1.0)
 		ci.draw_string(face, Vector2(-sw * 0.5, sfs * 0.36), st, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, red)
 		ci.draw_set_transform(ctr, deg_to_rad(tilt_deg), Vector2.ONE)
 	# the set-aside button, in the corner
-	if aside_btn.size.x > 0.0 and state != 3:
+	if aside_btn.size.x > 0.0 and state != 3 and state != 4:
 		_aside_button(ci, aside_btn.get_center() - ctr, aside_btn.size.x * 0.32, state == 2)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

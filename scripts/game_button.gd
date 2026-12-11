@@ -1,8 +1,12 @@
 extends RefCounted
 class_name GameButton
 
-# The app's button, in the same language as the dialog buttons (scripts/result_card.gd): a flat
-# filled rounded rectangle, one shade darker while held, no border, no shadow, no movement.
+# The app's button: a LIT PILL (2026-12-11, the user: the same as the cards' buttons, ResultCard.draw_lit_pill) -- a
+# dark rim, the face lighter toward its top, a sheen, a shadow under it; brighter under the pointer, darker held; the
+# ghost a dark pill ringed in its color. It was a flat filled rounded rectangle, the same as the old dialog buttons.
+# The face is a child drawn BEHIND the button (LitFace, from the button's own draw mode) and NEVER MOVES; the words are
+# Godot's own label, which never moves either (identical margins in every state) -- so the two cannot part, which is
+# what went wrong with an older drawn button:
 #
 # It was a drawn "3D" face standing on a base, sinking 7px when pressed. Two things were wrong with
 # that beyond the dated look:
@@ -17,7 +21,6 @@ class_name GameButton
 # So the states differ in fill alone, and the content margins are identical across all of them —
 # which is what guarantees the label never moves.
 
-const CORNER: int = 16
 const MARGIN_V: float = 14.0
 const MARGIN_H: float = 26.0
 
@@ -50,21 +53,8 @@ static func style(btn: Button, face: Color, ink: Color, font_size: int, ghost: b
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		btn.add_theme_color_override(c, face if ghost else ink)
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = face
-		if ghost:
-			sb.bg_color = Color(face.r, face.g, face.b, 0.10 if state == "pressed" else 0.0)
-			sb.border_width_left = 2
-			sb.border_width_top = 2
-			sb.border_width_right = 2
-			sb.border_width_bottom = 2
-			sb.border_color = Color(face.r, face.g, face.b, 0.75)
-		elif state == "pressed":
-			sb.bg_color = face.darkened(0.16)
-		elif state == "hover":
-			sb.bg_color = face.lightened(0.10)
-		sb.set_corner_radius_all(CORNER)
-		# Identical in every state. This is the line that keeps the label still.
+		# no face of its own (LitFace draws it); margins identical in every state -- this keeps the label still
+		var sb: StyleBoxEmpty = StyleBoxEmpty.new()
 		sb.content_margin_top = MARGIN_V
 		sb.content_margin_bottom = MARGIN_V
 		sb.content_margin_left = MARGIN_H
@@ -74,6 +64,39 @@ static func style(btn: Button, face: Color, ink: Color, font_size: int, ghost: b
 	var stale: Node = btn.get_node_or_null("GameButtonFace")
 	if stale != null:
 		stale.queue_free()
+	var lit: LitFace = btn.get_node_or_null("GameButtonLit") as LitFace
+	if lit == null:
+		lit = LitFace.new()
+		lit.name = "GameButtonLit"
+		lit.btn = btn
+		btn.add_child(lit)
+		for sig: Signal in [btn.mouse_entered, btn.mouse_exited, btn.button_down, btn.button_up, btn.focus_exited]:
+			sig.connect(lit.queue_redraw)
+	lit.tone = face
+	lit.ghost = ghost
+	lit.queue_redraw()
+
+# THE FACE, behind the button: the lit pill from the button's own draw mode, its size the button's. It takes the
+# button's material (a beckon's sweep of light crosses it too) and, while a beckon fills the button, is drawn filled.
+class LitFace extends Control:
+	var btn: Button = null
+	var tone: Color = Color.WHITE
+	var ghost: bool = false
+	var filled: bool = false
+
+	func _init() -> void:
+		show_behind_parent = true
+		use_parent_material = true
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		if btn == null or size.x < 4.0 or size.y < 4.0:
+			return
+		var dm: int = btn.get_draw_mode()
+		var down: bool = dm == BaseButton.DRAW_PRESSED or dm == BaseButton.DRAW_HOVER_PRESSED
+		ResultCard.draw_lit_pill(self, Rect2(Vector2.ZERO, size), tone, ghost and not filled, dm == BaseButton.DRAW_HOVER,
+			down, dm == BaseButton.DRAW_DISABLED)
 
 # A slow heartbeat for the one button the player is meant to press.
 #
@@ -94,6 +117,7 @@ static func pulse(btn: Button, face: Color) -> Tween:
 		halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		halo.set_anchors_preset(Control.PRESET_FULL_RECT)
 		btn.add_child(halo)
+		btn.move_child(halo, 0)       # under the lit face
 	for c in halo.draw.get_connections():
 		halo.draw.disconnect(c["callable"])
 	halo.draw.connect(func() -> void: _draw_glow(halo, btn, face))
@@ -134,7 +158,7 @@ static func _draw_glow(halo: Control, btn: Button, face: Color) -> void:
 
 	var rim: StyleBoxFlat = StyleBoxFlat.new()
 	rim.bg_color = Color(0, 0, 0, 0)
-	rim.set_corner_radius_all(CORNER + 3)
+	rim.set_corner_radius_all(int(h * 0.5) + 3)
 	rim.border_width_left = 2
 	rim.border_width_top = 2
 	rim.border_width_right = 2
@@ -148,7 +172,7 @@ static func _draw_glow(halo: Control, btn: Button, face: Color) -> void:
 		var spread: float = 4.0 + k * 20.0
 		var ring: StyleBoxFlat = StyleBoxFlat.new()
 		ring.bg_color = Color(0, 0, 0, 0)
-		ring.set_corner_radius_all(CORNER + int(spread))
+		ring.set_corner_radius_all(int(h * 0.5) + int(spread))
 		ring.border_width_left = 2
 		ring.border_width_top = 2
 		ring.border_width_right = 2
@@ -201,15 +225,10 @@ static func beckon(btn: Button, face: Color, ink: Color, font_size: int = 0) -> 
 		return
 	# the outlined look, kept to be put back
 	var saved: Dictionary = {}
-	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb: StyleBox = btn.get_theme_stylebox(st)
-		saved[st] = sb
-		var filled: StyleBoxFlat = (sb as StyleBoxFlat).duplicate() as StyleBoxFlat if sb is StyleBoxFlat \
-				else StyleBoxFlat.new()
-		filled.draw_center = true
-		filled.bg_color = face.darkened(0.12) if st == "pressed" else (face.lightened(0.08) if st == "hover" else face)
-		filled.border_color = face.lightened(0.35)
-		btn.add_theme_stylebox_override(st, filled)
+	var lit: LitFace = btn.get_node_or_null("GameButtonLit") as LitFace
+	if lit != null:
+		lit.filled = true
+		lit.queue_redraw()
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		saved[c] = btn.get_theme_color(c)
 		btn.add_theme_color_override(c, ink)
@@ -230,6 +249,7 @@ static func beckon(btn: Button, face: Color, ink: Color, font_size: int = 0) -> 
 	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	halo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	btn.add_child(halo)
+	btn.move_child(halo, 0)       # under the lit face
 	halo.draw.connect(func() -> void: _draw_beckon(halo, btn, face))
 	var t: Tween = btn.create_tween()
 	t.set_loops()
@@ -257,6 +277,10 @@ static func stop_beckon(btn: Button) -> void:
 	var halo: Node = btn.get_node_or_null("GameButtonBeckon")
 	if halo != null:
 		halo.queue_free()
+	var lit: LitFace = btn.get_node_or_null("GameButtonLit") as LitFace
+	if lit != null:
+		lit.filled = false
+		lit.queue_redraw()
 
 static func _beckon_frame(btn: Button, halo: Control, mat: ShaderMaterial, t: float) -> void:
 	if not is_instance_valid(btn):
@@ -287,7 +311,7 @@ static func _draw_beckon(halo: Control, btn: Button, face: Color) -> void:
 	# and a halo hugging its rounded outline (a stylebox's soft shadow, in gold), breathing with it
 	var aura: StyleBoxFlat = StyleBoxFlat.new()
 	aura.bg_color = Color(face.r, face.g, face.b, 0.0)
-	aura.set_corner_radius_all(CORNER)
+	aura.set_corner_radius_all(int(h * 0.5))
 	aura.shadow_color = Color(face.r, face.g, face.b, 0.40 + 0.30 * breath)
 	aura.shadow_size = int(14.0 + 10.0 * breath)
 	halo.draw_style_box(aura, Rect2(0.0, 0.0, w, h))
@@ -297,7 +321,7 @@ static func _draw_beckon(halo: Control, btn: Button, face: Color) -> void:
 		var spread: float = 3.0 + (1.0 - (1.0 - k) * (1.0 - k)) * 30.0      # slowing as it goes
 		var rsb: StyleBoxFlat = StyleBoxFlat.new()
 		rsb.bg_color = Color(0, 0, 0, 0)
-		rsb.set_corner_radius_all(CORNER + int(spread))
+		rsb.set_corner_radius_all(int(h * 0.5) + int(spread))
 		rsb.border_width_left = 2
 		rsb.border_width_top = 2
 		rsb.border_width_right = 2
