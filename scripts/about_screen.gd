@@ -127,6 +127,8 @@ func _build() -> void:
 	cr.add_child(_credit("Fonts", "Open Sans, Noto Sans Symbols, JetBrains Mono, Exo 2, Orbitron, Baloo 2, "
 		+ "Space Grotesk (SIL OFL 1.1); Stormfaze (CC0)"))
 	cr.add_child(_credit("Pickpocket's icon", "The pinching hand is from Noto Emoji by Google (Apache License 2.0)."))
+	cr.add_child(_credit("Nudge's icon", "The hand is the generic hand model of the WebXR Input Profiles by the W3C "
+		+ "Immersive Web Working Group (MIT License)."))
 	cr.add_child(_credit("Engine", "Made with the Godot Engine."))
 	content.add_child(_card(cr, 12))
 

@@ -48,6 +48,11 @@ The user: the actors' motion was "not very responsive". The level's `tick()` run
   `taxi.goal_pos`, and A*s a path. Pressing a taxi that already has a transaction CANCELS it.
 - **Gas.** `on_clicked_target()` with a gas station and a selected taxi sets `going_to_fill_gas`
   and sends it to the station's `dropoff_pos`.
+- **Drive anywhere.** A selected taxi tapped onto an empty road cell (`_on_pipe_pressed`) drives there; that gives up a
+  trip to the pump (`going_to_fill_gas` cleared). **Re-planning never drops the selection** (2026-12-08,
+  `taxi_recalc_path` -> `send_taxi_to(..., false)`): a blocked cab re-plans every step, and that used to deselect it,
+  so a cab queued for a busy pump lost its selection before the player's second tap. With a stranded cab in the pump
+  lobby's other way out, the filled cab and the queued one were jammed for good (the user, at the top-right pump).
 - **Customers.** `_on_agent_dispatch_timer_timeout()` fires while `start_dispatch` is on, picks a
   free start tile at least 4 away from the last one, and `add_mission()` pairs a sender building
   with a random receiver, colors both, and spawns the customer.

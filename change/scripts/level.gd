@@ -58,7 +58,8 @@ var times_to_answer: Array = []
 # --- ui (built in code) ---
 var _target_label: Label = null
 var _instruction: Label = null
-var _feedback: Label = null
+const RoundCard = preload("res://change/scripts/round_card.gd")
+var _feedback: RoundCard = null   # the round's verdict card (round_card.gd)
 var _bar_track: ColorRect = null
 var _bar_fill: ColorRect = null
 var _basket_panel: Panel = null
@@ -70,8 +71,6 @@ var _catcher: Control = null
 var _bar_full_w: float = 200.0
 var _bar_h: float = 14.0
 var _feedback_cy: float = 0.0
-var _fb_font_big: int = 66    # short messages ("Correct!", "Too slow")
-var _fb_font_small: int = 40  # the longer two-line "You paid … / needed …" message
 
 const COIN_SCRIPT: GDScript = preload("res://change/scripts/coin.gd")
 # How long the Correct!/Too slow banner stays up. A var, not a const, only so a tutorial can
@@ -162,17 +161,8 @@ func _build_ui() -> void:
 	_catcher.gui_input.connect(_on_catcher_gui_input)
 	add_child(_catcher)
 
-	_feedback = _make_label(72, Color(0.2, 0.8, 0.3, 1.0))
-	_feedback.text = ""
+	_feedback = RoundCard.new()
 	_feedback.z_index = 120
-	_feedback.autowrap_mode = TextServer.AUTOWRAP_OFF  # hug the (short) text so the panel fits it
-	_feedback.custom_minimum_size = Vector2.ZERO
-	var fbg: StyleBoxFlat = StyleBoxFlat.new()
-	fbg.bg_color = Color(0, 0, 0, 0.5)  # semi-transparent backdrop for readability over the coins
-	fbg.set_corner_radius_all(18)
-	fbg.set_content_margin_all(20)
-	_feedback.add_theme_stylebox_override("normal", fbg)
-	_feedback.hide()
 	add_child(_feedback)
 
 	_pay_btn = Button.new()
@@ -251,9 +241,6 @@ func _layout() -> void:
 	MainGlobals.set_font_size(_target_label, 48)
 	if show_level_instruction:
 		MainGlobals.set_font_size(_instruction, 24)
-	_fb_font_big = 96 if mob else 66
-	_fb_font_small = 54 if mob else 38
-	_feedback.add_theme_font_size_override("font_size", _fb_font_big)
 	MainGlobals.set_font_size(_pay_btn, 34)
 
 	# full-screen drag catcher, and the felt under everything
@@ -325,7 +312,7 @@ func _layout() -> void:
 	# feedback is centered in the play area; it's sized to its text in _size_feedback_to_text
 	_feedback_cy = play_top + _pile_rect.size.y * 0.5
 	if _feedback.visible:
-		_size_feedback_to_text()
+		_feedback.move_center(float(MainGlobals.screen_size.x) * 0.5, _feedback_cy)
 
 # --- Level flow -------------------------------------------------------------
 
@@ -739,23 +726,28 @@ func _resolve(is_correct: bool, timed_out: bool, paid: float) -> void:
 		game.add_score_and_time(15 + bonus, 0)
 		game.add_correct_or_mistake(1, 0)
 		game.play_sound("correct")
-		_feedback.add_theme_font_size_override("font_size", _fb_font_big)
-		_feedback.text = "Correct!\n" + _fmt_money(paid)
-		_feedback.add_theme_color_override("font_color", Color(0.25, 0.85, 0.35, 1.0))
+		_fb_args = [RoundCard.Kind.RIGHT, "Correct!", "You paid exactly %s" % _fmt_money(paid),
+			"+%d points%s" % [15 + bonus, " (speed bonus %d)" % bonus if bonus > 0 else ""]]
 	else:
 		var penalty: int = mini(4, maxi(0, game.score))
 		game.add_score_and_time(-penalty, 0)
 		game.add_correct_or_mistake(0, 1)
 		game.play_sound("wrong")
+		var pts: String = "-%d points" % penalty if penalty > 0 else ""
 		if timed_out:
-			_feedback.add_theme_font_size_override("font_size", _fb_font_big)
-			_feedback.text = "Too slow"
+			_fb_args = [RoundCard.Kind.SLOW, "Too slow", "Time ran out. It was %s" % _fmt_money(_target_amount), pts]
 		else:
-			_feedback.add_theme_font_size_override("font_size", _fb_font_small)
-			_feedback.text = "You paid " + _fmt_money(paid) + "\nneeded " + _fmt_money(_target_amount)
-		_feedback.add_theme_color_override("font_color", Color(0.95, 0.4, 0.3, 1.0))
+			var diff: float = paid - _target_amount
+			var what: String
+			if paid < 0.005:
+				what = "You paid nothing: %s was needed" % _fmt_money(_target_amount)
+			elif diff > 0.0:
+				what = "You paid %s: %s too much" % [_fmt_money(paid), _fmt_money(diff)]
+			else:
+				what = "You paid %s: %s short" % [_fmt_money(paid), _fmt_money(-diff)]
+			_fb_args = [RoundCard.Kind.WRONG, "Not quite", what, pts]
+	_last_round_right = is_correct
 	_size_feedback_to_text()
-	_feedback.show()
 	MainGlobals.global_update_hud()
 	phase = Phase.FEEDBACK
 	_phase_start_ms = game.game_time
@@ -805,10 +797,11 @@ func _process(_dt: float) -> void:
 				_resolve(false, true, _basket_total())
 		Phase.FEEDBACK:
 			_bar_fill.visible = false
-			if now - _phase_start_ms >= feedback_ms:
+			# a miss stays a little longer: its line says by how much
+			if now - _phase_start_ms >= feedback_ms * (1.0 if _last_round_right else 1.6):
 				phase = Phase.GAP
 				_phase_start_ms = now
-				_feedback.hide()
+				_feedback.dismiss()
 				_clear_board()
 				_target_label.text = ""
 		Phase.GAP:
@@ -816,14 +809,15 @@ func _process(_dt: float) -> void:
 			if now - _phase_start_ms >= gap_ms:
 				_show_board()
 
+var _fb_args: Array = []          # [kind, title, detail, points] of the verdict on show
+var _last_round_right: bool = true
+
+# The verdict card, centered in the play area (it sizes itself to its words)
 func _size_feedback_to_text() -> void:
-	# shrink the label (and its backdrop panel) to hug the current text, centered in the play area
-	_feedback.custom_minimum_size = Vector2.ZERO
-	_feedback.reset_size()
-	var sz: Vector2 = _feedback.get_combined_minimum_size()
+	if _fb_args.is_empty():
+		return
 	var sw: float = float(MainGlobals.screen_size.x)
-	_feedback.size = sz
-	_feedback.position = Vector2((sw - sz.x) * 0.5, _feedback_cy - sz.y * 0.5)
+	_feedback.show_result(int(_fb_args[0]), str(_fb_args[1]), str(_fb_args[2]), str(_fb_args[3]), sw * 0.5, _feedback_cy)
 
 func _basket_total() -> float:
 	var s: float = 0.0

@@ -376,7 +376,10 @@ func add_agent_at(p: Vector2i, direction: int):
 	agent.board_pos = p
 	var possibles = range(1, ntargets+1)
 	possibles.shuffle()
-	agent.body_ids = possibles.slice(0, DeliveremG.num_packets+num_more_packets)
+	# never more stops in all than short-term memory holds: the trucks are out together (DeliveremLevelConfig.MAX_LOAD)
+	var trucks: int = maxi(1, DeliveremG.num_agents + num_more_agents)
+	var per_truck: int = mini(DeliveremG.num_packets + num_more_packets, maxi(1, floori(float(DeliveremLevelConfig.MAX_LOAD) / float(trucks))))
+	agent.body_ids = possibles.slice(0, per_truck)
 	var text = "Deliver to " + ",".join(agent.body_ids)
 	add_child(agent)
 	agents.append(agent)

@@ -146,7 +146,7 @@ func _on_level_new_packet_message(text: String, isdispatch: bool) -> void:
 	if isdispatch:
 		# The line auto-hides after a few seconds in a real round; during the tutorial the coach
 		# spends a whole step pointing at it, so it stays until the coach takes it down.
-		hud.dispatch(text, not game.tutorial_mode)
+		hud.dispatch(text, not game.tutorial_mode, null, $Level.dispatch_line_y())
 	else:
 		hud.disp(text, true)
 

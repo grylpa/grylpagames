@@ -366,7 +366,8 @@ func _level_done() -> void:
 	_save_key_data()
 	sig_level_saved.emit()
 	var at_top: bool = _level >= TypitLevelConfig.max_level()
-	var lines: String = "Telegrams passed: %d of %d (need %d)\nWords a minute: %d (pace %d)\nLetters right: %d%%\n\n" % [
+	# a count and, in brackets, its bar, as on Air Tubes' and Valet's cards: "(5 required)" (2026-12-08; it was "(need 5)")
+	var lines: String = "Telegrams passed: %d of %d (%d required)\nWords a minute: %d (pace %d)\nLetters right: %d%%\n\n" % [
 		_lv_passed, _texts.size(), _need_passed(), roundi(wpm), roundi(float(_cfg["wpm"])), acc]
 	if not passed:
 		lines += "A telegram passes when it is sent before its train with no more than 1 letter in 20 wrong."

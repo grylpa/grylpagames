@@ -47,18 +47,23 @@ static func theme_index(look: int) -> int:
 const LEVELS: Array = [
 	{"level": 1, "rounds": 5, "num_more_packets": 0, "board_size": 9, "docks": 7},
 	{"level": 2, "rounds": 5, "num_more_packets": 1, "board_size": 11, "docks": 7},
-	{"level": 3, "rounds": 5, "num_more_packets": 2, "board_size": 13, "docks": 7},
-	{"level": 4, "rounds": 5, "num_more_packets": 3, "board_size": 15, "docks": 7},
-	{"level": 5, "rounds": 5, "num_more_packets": 4, "board_size": 17, "docks": 7},
-	{"level": 6, "rounds": 5, "num_more_packets": 5, "board_size": 19, "docks": 8},
-	{"level": 7, "rounds": 5, "num_more_packets": 6, "board_size": 21, "docks": 9},
-	{"level": 8, "rounds": 5, "num_more_packets": 7, "board_size": 23, "docks": 10},
-	{"level": 9, "rounds": 5, "num_more_packets": 8, "board_size": 25, "docks": 11},
+	{"level": 3, "rounds": 5, "num_more_packets": 1, "board_size": 13, "docks": 7},
+	{"level": 4, "rounds": 5, "num_more_packets": 2, "board_size": 15, "docks": 7},
+	{"level": 5, "rounds": 5, "num_more_packets": 2, "board_size": 17, "docks": 7},
+	{"level": 6, "rounds": 5, "num_more_packets": 3, "board_size": 19, "docks": 8},
+	{"level": 7, "rounds": 5, "num_more_packets": 3, "board_size": 21, "docks": 9},
+	{"level": 8, "rounds": 5, "num_more_packets": 4, "board_size": 23, "docks": 10},
+	{"level": 9, "rounds": 5, "num_more_packets": 4, "board_size": 25, "docks": 11},
 ]
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
 # harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
-const ENDLESS: Dictionary = {"docks": ["add", 1, 14], "num_more_packets": ["add", 1, 11], "board_size": ["add", 2, 29]}
+# NO LONGER THAN A PERSON CAN HOLD (2026-12-09; the user: "dont use lists of numbers too long for a person to remember.
+# i think 8 is already above STM capabilities"). A truck's order -- the setting's packets (3) plus the level's extra --
+# was 11 at level 9 and 14 at the endless top. Digit span is about 7, and held while steering it is less, so an order
+# is at most MAX_ORDER; the levels reach it gently (3, 4, 4, 5, 5, 6, 6, 7, 7) and from there the board and its docks grow.
+const MAX_ORDER: int = 7
+const ENDLESS: Dictionary = {"docks": ["add", 1, 14], "board_size": ["add", 2, 29]}
 
 static func get_level(level_id: int) -> Dictionary:
 	for lv: Dictionary in LEVELS:

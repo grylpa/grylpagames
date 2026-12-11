@@ -10,11 +10,13 @@ class_name MmmLevelConfig
 # there each kind of help goes in turn, so the castle in the player's head has to carry more:
 #   reveal_wrong  a wrong room shows what is really in it ("That's the teacup"). Off from level 2: the
 #                 reveal told the player where ANOTHER object was, answering a later question for them.
+#                 OFF ON EVERY LEVEL since 2026-12-09 (the user: "don't tell me what's actually in the place i
+#                 clicked") -- a wrong room says "Not there"; the flag stays for the table's shape.
 #   color_found   a room found on the map takes back its floor. Off from level 3: the colored rooms
 #                 narrowed what was left to choose from.
 #   keep_found    a found room's object stays on show. Off from level 4: the same, for the objects.
 const LEVELS: Array = [
-	{"level": 1, "rounds": 3, "pass_pct": 60, "reveal_wrong": true, "color_found": true, "keep_found": true},
+	{"level": 1, "rounds": 3, "pass_pct": 60, "reveal_wrong": false, "color_found": true, "keep_found": true},
 	{"level": 2, "rounds": 3, "pass_pct": 60, "reveal_wrong": false, "color_found": true, "keep_found": true},
 	{"level": 3, "rounds": 3, "pass_pct": 60, "reveal_wrong": false, "color_found": false, "keep_found": true},
 	{"level": 4, "rounds": 3, "pass_pct": 60, "reveal_wrong": false, "color_found": false, "keep_found": false},

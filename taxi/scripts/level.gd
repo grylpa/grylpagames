@@ -524,12 +524,15 @@ func on_clicked_door(pos: Vector2i):
 	for taxi in taxis:
 		taxi_recalc_path(taxi)
 
+# Re-planning keeps the player's selection (2026-12-08): a blocked cab re-plans every step, and send_taxi_to dropped
+# the selection each time -- a player who selected a cab waiting for the pump lost it before the next tap, so the cab
+# could not be sent anywhere and a jam at the pump could not be cleared.
 func taxi_recalc_path(taxi):
 	if taxi.going_to_fill_gas and taxi.path.size() > 0:
-		send_taxi_to(taxi, taxi.path[-1])
+		send_taxi_to(taxi, taxi.path[-1], false)
 	elif taxi.goal_pos.size() > 0:
 		# Log.dbg("recalc to ", taxi.goal_pos[0])
-		send_taxi_to(taxi, taxi.goal_pos[0])
+		send_taxi_to(taxi, taxi.goal_pos[0], false)
 	else:
 		# Log.dbg("recalc set not blocked")
 		taxi.set_blocked(false)
@@ -1219,10 +1222,12 @@ func _on_pipe_pressed(_board_pos):
 		for l in target_lobbies:
 			if l == _board_pos:
 				return
-		send_taxi_to(taxi, _board_pos)
+		# a cab sent to a road cell gives up its trip to the pump: the player has sent it somewhere else
+		if send_taxi_to(taxi, _board_pos).size() > 1:
+			taxi.going_to_fill_gas = false
 		# Log.dbg("_on_pipe_pressed: unselecting taxi")
 
-func send_taxi_to(taxi, _board_pos):
+func send_taxi_to(taxi, _board_pos, deselect: bool = true):
 	var start = taxi.board_pos
 	var end = _board_pos
 	var prev_pos = game.next_board_pos(start, (taxi.direction + 2) % 4)
@@ -1231,7 +1236,8 @@ func send_taxi_to(taxi, _board_pos):
 	var path = game.astar(start, end, Callable(self, "calc_cost_to_move_to"), taxi.transaction_id, prev_pos)
 	board[end.y][end.x].agent = agent
 	taxi.path = path
-	taxi.set_selected(false)
+	if deselect:
+		taxi.set_selected(false)
 	if path.size() > 1:
 		draw_path(path)
 		if path.size() > 2 or agent == null:

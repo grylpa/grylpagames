@@ -592,7 +592,9 @@ func level_is_done(didwin: bool):
 		# The two numbers the level was played against. The crash row is the count ALONE — the
 		# allowance is not a bar the player has to reach, it is one they have to stay under, and it
 		# is already on screen the whole level.
-		var textadd: String = "\n\nDelivered: %d of %d\nCrashes: %d of %d\n\n%s" % [
+		# A count and, in brackets, its bar: "Delivered: 16 (3 required)", "Crashes: 2 (5 allowed)" (2026-12-08, the user:
+		# "Delivered: 16 of 3" read as a fraction, and the two rows must say it the same way)
+		var textadd: String = "\n\nDelivered: %d (%d required)\nCrashes: %d (%d allowed)\n\n%s" % [
 			_deliveries, need, allowed - game.packets_left, allowed, _progress_line(passed, need)]
 		game.show_level_done_popup(self, "", "", level, textadd, passed)
 	else:
@@ -604,6 +606,8 @@ func level_is_done(didwin: bool):
 func _progress_line(passed: bool, need: int) -> String:
 	if not passed:
 		return "You need to deliver at least %d capsules to pass to the next level." % need
+	if level >= PneumoLevelConfig.LEVELS.size():
+		return "This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (level + 1)
 
 func increase_difficulty(increase=true):

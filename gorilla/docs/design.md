@@ -91,6 +91,17 @@ of a tile, or her cell) calls `player.ate_power()` -- the super-food's own power
 and plays `gift` (a metallic ring). Counted as `gifts_taken` / `gifts_missed`; not judged. There are
 no super-food apples any more (`powers_in_level` is forced to 0).
 
+
+**Armed, and seen to be** (2026-12-08, the user: after taking the sword "the player is gone and only the surrounding
+power timer exists, and killing a monster with it still got the player killed"):
+- the powered head keeps its OWN blue, breathing a little brighter (`POWER_LIGHTEN`); `POWER_TINT` (1.3, 1.9, 1.0)
+  washed it to a white blob;
+- the player HOLDS THE SWORD while the power lasts (`player.gd` `PlayerSword`, the mother's sword at the player's
+  size, upright at its side with the running glint), fading over the power's last second -- the ring alone could not
+  say when the sword was gone, since the hunger clock takes the same ring over at once;
+- an eaten monster's replacement never appears within `SPAWN_CLEAR_OF_PLAYER` (4) cells of the player (`level.gd`
+  `_near_player`): on the border it could come out beside the player, or on its cell, a second after the kill.
+
 ## Bananas
 
 `banana_art.gd`: three bananas hanging from a stem, drawn in code, fading in, blinking in their last
@@ -567,6 +578,20 @@ heading, which is all `set_rots()` ever read.
 
 **parkem is the one game that really does grow a body** (four segments on level 1, two on level 2),
 so its rig stays. Do not copy this game's `agent.gd` there, or the reverse.
+
+## The caption keeps off everyone (2026-12-09)
+
+The user: the tutorial's captions covered "the player, the big gorilla etc". No step had a `keep_clear`, so the caption
+docked at the bottom over whatever stood there. Now EVERY step keeps clear of everyone on the board -- the player, the
+baby, the mother, a banana, up to four monsters (`tutorial.gd` `actors`) -- and the shared coach places the caption off
+them and moves it when one walks under it. Two more things the check turned up:
+- **the mother's frame takes in her sword**: `visual_half` / `visual_offset` (`mother_gorilla.gd`; the tutorial's
+  `_tight` reads the offset): her figure runs from -0.5 to +0.5 body heights and the sword's tip to about -1.0, so a box
+  round her origin framed her feet and missed the blade;
+- **she and the baby finish fading in while the coach holds the game** (`_process`, `tutorial_mode` only): they fade in
+  only while the game runs, so "A lost baby" and "Its mother" framed an empty patch of floor.
+Checked by a throwaway scene stepping the tutorial and measuring the caption against each actor's frame at every step
+(three runs: one 6% sliver of a monster on the last step).
 
 ## The tutorial button, and the spotlight
 

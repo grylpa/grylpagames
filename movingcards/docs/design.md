@@ -20,15 +20,14 @@ Moving Cards is a card memory game. The player sees cards face-up for a configur
 movingcards/
 ├── docs/
 │   └── design.md           ← this file
-├── art/
-│   └── CardBack1–9.png       (9 card back textures, shuffled each game)
 ├── scripts/
 │   ├── level_config.gd       (MovingCardsLevelConfig — static per-level params)
 │   ├── globals.gd            (MovingCardsG autoload)
 │   ├── main.gd
 │   ├── level.gd
 │   ├── hud.gd
-│   ├── card.gd
+│   ├── card.gd               (the tile: drawn in 3-D, its turn, and its travel as a hand moves it)
+│   ├── card_art.gd           (the face and back pictures, baked once)
 │   └── felt.gdshader     the table (slate-teal baize)
 └── scenes/
     ├── main.tscn
@@ -169,6 +168,33 @@ Continue (`mark_score_rollback` / `continue_after_level`).
 The HUD's `game_over()` is gone — it only ever showed that "Level Up!" flash, and the card replaces
 it. This game still has no losing state; nothing ends it.
 
+## The cards are the poster's tiles (2026-12-11)
+
+The user: "improve the cards' movement; make the cards look like the poster's cards". A card (`card.gd`) is now the
+poster's GLAZED TILE, drawn as a real 3-D tile seen a little from the front: its two pictures (`card_art.gd`, baked
+once into textures with mipmaps when the level starts, `CardArt.prepare`) on the two sides of a body `CARD_T` thick,
+whose edge shows below the top, each part lit by the way it faces; a soft shadow on the baize. The FACE is warm white
+glaze with the number in white in an INK-BLUE disc ringed with dots; the BACK one of nine pastels (`HUES`) with white
+arcs from a corner and a flower of four to six petals -- each back its own color, corner and petal count, so they are
+told apart without color too. **Every face wears the same ink blue**: on the poster a face's disc matches its back, but
+here that would let the player learn "blue is 3" instead of following the cards. Which back a number wears is shuffled
+once a play (`MovingCardsG.back_order`, as the nine old back pictures were). All in a fine speckle and a glaze shine.
+The scene's old sprites, label and border are hidden.
+
+**Turning over** is a TURN about the upright axis (`FLIP_S` 0.26 s, eased, lifting `FLIP_LIFT` at its middle: the face
+narrows, the edge swings round, the other side comes up) -- it was a squash to a line.
+
+**It is MOVED BY A HAND** (2026-12-11; the user: "something that felt like a person is moving the cards" -- a first
+version lifted the tile and eased a steady run at both ends, which still read as a machine): before each card a short
+REACH (`_reach`, 0.07-0.17 s at level 1's pace, shorter as the pace rises), then the card is pressed by a fingertip at a
+random point OFF ITS CENTER (`_grab`) and SLID along the table (`MOVE_LIFT` 2.5: barely off it) with the bell-shaped
+speed of a human reach (`_min_jerk`, no steady stretch), a hair PAST its place and drawn back onto it (`_overshoot`, at
+most 3 units, over the last `1 - SETTLE` of the trip). Dragged off center it TWISTS as it goes, its center trailing the
+finger (`_twist`, at most `TWIST_MAX`), and is SQUARED UP over the last 40% (the shown turn is the twist times a factor
+easing to exactly 0, so nothing snaps). Each trip is 0.9-1.1x its length at `card_move_speed`, so no two are alike; the
+reach pauses make a round's moves a little longer than before. A card does not set off until it has finished turning
+over. Only a card that turns or moves is redrawn.
+
 ## Cards travel an arc
 
 `card.begin_move(from, to, bow)` bows the path sideways, deepest at the halfway point, `sin()`
@@ -253,33 +279,19 @@ back 0.7 s later -- unless anything was tapped since or the round finished (`_ta
 round, a quick tap on the LAST card inside those 0.7 s let the earlier timer turn every card back over
 during the two seconds meant for looking at the right answer. The clue (`show_clue`) is guarded the same way.
 
-**The card is ONE ROUNDED SHAPE on both sides** (`card.gd`, `CARD_RADIUS` 14): the face, the tap mark,
-the fine navy edge (`CardBorder`, rounded) and the patterned BACK (`rounded.gdshader` cuts the square
-back art's corners) all share the radius, so turning a card over keeps its shape, and the gold line
-inside the face and the inside of the mark stay visibly curved (at 9 px they came out nearly square).
-
-**The front** (`_dress_face` / `_draw_face`, on a child of `CardFront`, so it shows and hides with it):
-warm cream stock deepening a touch toward the bottom, a soft bevel (a lit edge along the top-left of
-the rounded outline, a shaded one along the bottom-right), a fine gold line inset with its own rounded
-corners and a fainter one inside it, and the number large in deep navy with a soft shadow (`CardLabel`,
-in the app's text face). **A tap is marked unmistakably** (`clicked` sets `_mark`): a 6 px rounded
-ring in green or red and a wash of the same color over the face. History: a plain white square with a
-black number in a black and white frame; a playing card with corner indices ("not the goal") whose
-right/wrong frame was too faint; a plain cream tile ("a bit bland"). The old `CardFrontFrame` panel is
-hidden.
-
-**The card FLIPS** (`_flip_to`): showing or hiding a face narrows the card to its edge (`scale.x` to 0),
-puts up the other face and opens it again, 0.2 s in all. The faces used to swap in one frame.
+**The card before the tiles** (until 2026-12-11; see "The cards are the poster's tiles"): a cream square with a
+soft bevel, a gold inset line and the number in navy, nine patterned back pictures (`art/cards/CardBack1-9.png`, no
+longer used), flipped by squashing it to a line (`scale.x`), and slid at one speed. Before that a plain white square, a
+playing card with corner indices ("not the goal"), a plain cream tile ("a bit bland"). **A tap is still marked
+unmistakably** (`clicked`): a 6-unit ring in green or red and a wash of the same color over the face.
 
 **Cards stay on the table** (`level.gd` `TABLE_SIDE` 40): every placement and every arc's bow keep the
 cards inside the felt's gold inlay line; they were placed to within 6 px of the screen edge, over the
 wooden rail.
 
-**Cards cast a soft shadow** (`card.gd` `_draw`): ONE pre-blurred 64x64 texture (`_make_shadow`, made
-once, shared) drawn filtered under the 80x80 card, so it lies on the table rather than looking pasted
-on. The first version stacked three hard-edged translucent rects; their edges snapped from pixel to
-pixel as a card moved at sub-pixel steps, and the moving card FLICKERED. The faces and backs are the
-stimulus and are untouched.
+**Cards cast a soft shadow**: ONE pre-blurred 64x64 texture (`_make_shadow`) drawn filtered under the tile, further
+off and softer as it is lifted. A first version stacked hard-edged translucent rects; their edges snapped from pixel to
+pixel as a card moved and the moving card FLICKERED.
 
 ## The main menu's poster
 
@@ -312,4 +324,4 @@ top with a rounded edge and an apron on a turned pedestal with three feet. One p
 
 ## Audio (2026-11-19)
 
-the MENU has its own loop (`art/sounds/movingcards_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `movingcards_menu`): the game's music with the poster's world in front -- riffle shuffles, cards dealt, chips; new action sounds (`devtools/make_game_sounds.py`): `flip` as cards turn (card.gd `_flip_to`).
+the MENU has its own loop (`art/sounds/movingcards_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `movingcards_menu`): the game's music with the poster's world in front -- riffle shuffles, cards dealt, chips; new action sounds (`devtools/make_game_sounds.py`): `flip` as cards turn (card.gd `_flip_to_side`).

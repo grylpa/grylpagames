@@ -569,6 +569,13 @@ func find_farthest_target(p:Vector2i):
 				candidates.append(t)
 				if t.board_pos.x > 1 or t.board_pos.x < max_t_p.x - 2:
 					candidates.append(t)
+	# NEVER A STRAIGHT RUN (2026-12-09, the user): the paths are a regular grid, so a goal on the opposite wall IN LINE
+	# with the start was reached by walking straight across -- nothing to remember. Such goals are left out (there is
+	# always another on that wall); every other goal takes at least two turns.
+	var off_line: Array = candidates.filter(func(t) -> bool:
+		return t.board_pos.x != p.x and t.board_pos.y != p.y)
+	if not off_line.is_empty():
+		candidates = off_line
 	candidates.shuffle()
 	return candidates[0]
 	# var d = 0

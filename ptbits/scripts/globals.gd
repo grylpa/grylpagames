@@ -21,13 +21,13 @@ func ball_texture() -> Texture2D:
 	return _ball_tex
 
 func _make_ball_texture(d: int) -> Texture2D:
-	# The BASE of a ball: white, so a per-ball modulate tints it to any color, shaded as a sphere
-	# lit from the top left. The light in the arena comes from the inlet up there (see
-	# PtbitsArt.backdrop), so every object shades the same way and the scene holds together.
+	# A GLASS MARBLE (2026-12-11, the poster's marbles): white, so a per-ball modulate tints it. Glass is not lit like a
+	# solid ball: it is darker at its rim (the light crosses more glass there), the light coming in at the upper left
+	# is gathered by the sphere into a bright crescent at the LOWER RIGHT inside it (a caustic), and a twisted vane of
+	# brighter glass runs through its middle, as in a cat's-eye marble. The glints are the sheen's (untinted).
 	var img: Image = Image.create(d, d, false, Image.FORMAT_RGBA8)
 	var c: float = (d - 1) * 0.5
 	var rad: float = c - 1.0
-	var light: Vector2 = Vector2(-0.35, -0.42)
 	for y in d:
 		for x in d:
 			var off: Vector2 = Vector2(float(x) - c, float(y) - c)
@@ -36,10 +36,21 @@ func _make_ball_texture(d: int) -> Texture2D:
 			if a <= 0.0:
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
 				continue
-			# Distance from the lit point rather than from the center: a flat radial falloff makes
-			# a disc with a dark ring, not a ball.
-			var lit: float = clampf(1.06 - 0.62 * ((off / rad) - light).length(), 0.42, 1.0)
-			img.set_pixel(x, y, Color(lit, lit, lit, a))
+			var n: Vector2 = off / rad
+			var rr: float = n.length()
+			# the body: clear in the middle, deepening toward the rim
+			var v: float = 0.90 - 0.32 * pow(rr, 3.0)
+			# the light from the upper left, faintly
+			v += 0.10 * clampf(1.0 - (n - Vector2(-0.4, -0.45)).length(), 0.0, 1.0)
+			# the caustic: a soft bright crescent inside the lower right
+			var cau: float = clampf(1.0 - (n - Vector2(0.34, 0.40)).length() / 0.42, 0.0, 1.0)
+			v += 0.40 * cau * cau
+			# the vane: a twisted ribbon of brighter glass through the middle
+			var along: float = n.x * 0.8 + n.y * 0.6
+			var across: float = -n.x * 0.6 + n.y * 0.8 - 0.22 * sin(along * 3.2)
+			var vane: float = clampf(1.0 - absf(across) / 0.12, 0.0, 1.0) * (1.0 - rr * 0.7)
+			v = lerpf(v, 1.0, vane * 0.55)
+			img.set_pixel(x, y, Color(clampf(v, 0.0, 1.0), clampf(v, 0.0, 1.0), clampf(v, 0.0, 1.0), a))
 	return ImageTexture.create_from_image(img)
 
 # Highlight and rim light, kept OUT of the base texture and drawn over it untinted. They have to be
@@ -53,10 +64,12 @@ func ball_sheen_texture() -> Texture2D:
 	return _sheen_tex
 
 func _make_sheen_texture(d: int) -> Texture2D:
+	# The marble's glints, white: the funnel's light as a small sharp window at the upper left (glass gives a crisp
+	# highlight, not a broad one), a second faint one at the lower right where it leaves the glass, and a thin bright rim
+	# round the lit edge.
 	var img: Image = Image.create(d, d, false, Image.FORMAT_RGBA8)
 	var c: float = (d - 1) * 0.5
 	var rad: float = c - 1.0
-	var spec_at: Vector2 = Vector2(-0.34, -0.40)
 	for y in d:
 		for x in d:
 			var off: Vector2 = Vector2(float(x) - c, float(y) - c)
@@ -66,14 +79,18 @@ func _make_sheen_texture(d: int) -> Texture2D:
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
 				continue
 			var nrm: Vector2 = off / rad
-			var spec: float = clampf(1.0 - (nrm - spec_at).length() / 0.40, 0.0, 1.0)
-			spec = spec * spec * 0.80
-			# A crescent of bounced light on the shadow side is what stops a shaded ball from
-			# looking like it is fading out into the background.
-			var near_edge: float = clampf(1.0 - (rad - dist) / (rad * 0.17), 0.0, 1.0)
-			var facing: float = clampf(nrm.normalized().dot(Vector2(0.60, 0.78)), 0.0, 1.0)
-			var rim: float = near_edge * facing * facing * 0.55
-			img.set_pixel(x, y, Color(1, 1, 1, clampf(spec + rim, 0.0, 1.0) * edge_a))
+			# the window: a rounded square, tipped, sharp-edged
+			# (curved with the sphere: it bows round the ball's center, brightest at its middle, soft at its ends)
+			var q: Vector2 = (nrm - Vector2(-0.34, -0.38)).rotated(0.72)
+			q.y += 0.9 * q.x * q.x
+			var box: float = pow(pow(absf(q.x) / 0.15, 4.0) + pow(absf(q.y) / 0.075, 4.0), 0.25)
+			var win: float = clampf((1.0 - box) * 3.0, 0.0, 1.0) * (0.95 - 1.6 * absf(q.x))
+			win += 0.22 * clampf(1.0 - (nrm - Vector2(-0.30, -0.34)).length() / 0.42, 0.0, 1.0)
+			var spec2: float = clampf(1.0 - (nrm - Vector2(0.42, 0.46)).length() / 0.10, 0.0, 1.0) * 0.45
+			var near_edge: float = clampf(1.0 - (rad - dist) / (rad * 0.10), 0.0, 1.0)
+			var facing: float = clampf(nrm.normalized().dot(Vector2(-0.6, -0.8)), 0.0, 1.0)
+			var rim: float = near_edge * facing * 0.55
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(win + spec2 + rim, 0.0, 1.0) * edge_a))
 	return ImageTexture.create_from_image(img)
 
 # One soft radial falloff, tinted at the draw site. Used for the inlet light, the halo around each

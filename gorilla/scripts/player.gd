@@ -129,7 +129,9 @@ func _ready() -> void:
 # to dive in.
 const PULSE_HZ_START: float = 1.0
 const PULSE_HZ_END: float = 2.2
-const POWER_TINT: Color = Color(1.3, 1.9, 1.0)
+# The powered head keeps its OWN color, only brighter (2026-12-08): a tint over 1 (1.3, 1.9, 1.0) washed the blue to a
+# white blob, and the user read it as "the player is gone, only the ring is left". The sword in its hand says "armed".
+const POWER_LIGHTEN: float = 0.45
 const POWER_SCALE: float = 1.2
 # ON the head's contour, not around it: the head is a 128px frame at scale 0.25, so 32 units across
 # and a radius of 16. A wider ring reads as a separate hoop the gorilla happens to be standing in;
@@ -164,9 +166,13 @@ func ate_power():
 	_power_ring.scale = Vector2.ONE
 	_power_ring.show()
 	_power_ring.queue_redraw()
+	_ensure_sword()
+	_sword.show()
 
 func stop_power():
 	has_power = false
+	if _sword != null and is_instance_valid(_sword):
+		_sword.hide()
 	_power_paused_at_ms = 0
 	_power_phase = 0.0
 	$Head.scale = orig_head_scale
@@ -235,6 +241,11 @@ func _update_hunger_look(delta: float) -> void:
 func _update_power_look(delta: float) -> void:
 	_update_hunger_look(delta)
 	var left: float = power_left_fraction()
+	if _sword != null and is_instance_valid(_sword):
+		_sword.age += delta
+		# it fades out over the power's last second, so its going is seen before it is gone
+		_sword.modulate.a = clampf(float(power_left_ms()) / 1000.0, 0.0, 1.0)
+		_sword.queue_redraw()
 	if _power_ring != null and is_instance_valid(_power_ring):
 		# The ring keeps ticking down through a wormhole trip — it is drawn at the player's origin
 		# and the warp only scales the HEAD, so there is nothing to fight. It just stands still,
@@ -249,7 +260,7 @@ func _update_power_look(delta: float) -> void:
 	var amount: float = 0.5 - 0.5 * cos(_power_phase * TAU)
 	var swell: float = lerpf(1.0, POWER_SCALE, amount)
 	$Head.scale = orig_head_scale * swell
-	$Head.modulate = orig_head_color.lerp(POWER_TINT, amount)
+	$Head.modulate = orig_head_color.lerp(orig_head_color.lightened(POWER_LIGHTEN), amount)
 	# The ring breathes WITH the head, by the same factor, so it stays on the contour instead of
 	# the head swelling out through a ring that stands still.
 	if _power_ring != null and is_instance_valid(_power_ring):
@@ -505,3 +516,49 @@ func _ease_head_angle(delta: float) -> void:
 		_head_angle = angles[0]
 	else:
 		_head_angle += signf(diff) * step
+
+# THE SWORD IN ITS HAND (2026-12-08): while the mother's sword's power is on, the player holds it -- the same sword she
+# held out (mother_gorilla.gd), upright at its side with a glint running up the blade, fading over the power's last
+# second. Without it nothing on the player said "armed" (the user: after taking the sword the player seemed gone, and
+# a monster met after the power ran out killed it).
+var _sword: PlayerSword = null
+
+func _ensure_sword() -> void:
+	if _sword != null and is_instance_valid(_sword):
+		return
+	_sword = PlayerSword.new()
+	_sword.u = RING_RADIUS * 3.0
+	_sword.z_index = 2          # over the head (relative to the player)
+	_sword.hide()
+	add_child(_sword)
+
+class PlayerSword extends Node2D:
+	var u: float = 35.0
+	var age: float = 0.0
+
+	func _draw() -> void:
+		var grip: Vector2 = Vector2(u * 0.50, u * 0.22)
+		var up: Vector2 = Vector2(0.22, -1.0).normalized()
+		var side: Vector2 = Vector2(-up.y, up.x)
+		var tip: Vector2 = grip + up * u * 0.95
+		var guard: Vector2 = grip + up * u * 0.16
+		var pulse: float = 0.5 + 0.5 * sin(age * 4.0)
+		for k in 4:
+			var f: float = 1.0 - float(k) / 4.0
+			draw_circle(grip + up * u * 0.55, u * (0.24 + 0.06 * pulse) * f, Color(0.75, 0.85, 1.0, 0.06))
+		# a dark edge first, so the blade reads on the pale floor
+		var blade: PackedVector2Array = PackedVector2Array([guard + side * u * 0.055, guard - side * u * 0.055,
+			tip - up * u * 0.11 - side * u * 0.045, tip, tip - up * u * 0.11 + side * u * 0.045])
+		draw_colored_polygon(blade, Color(0.20, 0.22, 0.26))
+		var inner: PackedVector2Array = PackedVector2Array([guard + side * u * 0.035, guard - side * u * 0.035,
+			tip - up * u * 0.12 - side * u * 0.03, tip - up * u * 0.03, tip - up * u * 0.12 + side * u * 0.03])
+		draw_colored_polygon(inner, Color(0.84, 0.87, 0.92))
+		draw_line(guard, tip - up * u * 0.08, Color(0.55, 0.58, 0.65), maxf(1.0, u * 0.015))
+		draw_line(guard + side * u * 0.02, tip - up * u * 0.13 + side * u * 0.015, Color(1, 1, 1, 0.85), maxf(1.0, u * 0.012))
+		var gl: Vector2 = guard + up * u * (0.1 + 0.6 * fmod(age * 0.6, 1.0))
+		draw_circle(gl, u * 0.04, Color(1, 1, 1, 0.85))
+		draw_line(guard + side * u * 0.19, guard - side * u * 0.19, Color(0.20, 0.15, 0.08), u * 0.075)
+		draw_line(guard + side * u * 0.17, guard - side * u * 0.17, Color(0.88, 0.68, 0.24), u * 0.05)
+		draw_line(grip, guard, Color(0.30, 0.18, 0.10), u * 0.075)
+		draw_circle(grip - up * u * 0.02, u * 0.05, Color(0.88, 0.68, 0.24))
+

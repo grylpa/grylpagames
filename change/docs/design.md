@@ -17,6 +17,7 @@ change/
 │   ├── level_config.gd  # ChangeLevelConfig autoload: LEVELS array
 │   ├── coin.gd          # a single drawn coin (Node2D, _draw); no real coin images
 │   ├── level.gd         # gameplay: pile build, drag, tray, pay check, phases, scoring
+│   ├── round_card.gd    # the round's verdict card (drawn)
 │   └── main.gd          # orchestrator: menu, HUD, help, scores (mirrors couples/main.gd)
 ├── scenes/
 │   ├── level.tscn       # CanvasLayer + level.gd (UI built in code)
@@ -105,9 +106,13 @@ there says "This is the top level: the next one is a step harder." Level 8 also 
 - **Pay** (`_on_pay_pressed`): sum the values of coins whose **center is inside the tray rect**;
   correct if `abs(paid − target) < PAY_EPSILON` (0.005 — never plain `==`, avoids float error).
 - **Phases** (`_process`, driven by `game.game_time`): IDLE → SHOW (pile up, timeout bar counts
-  `board_time`) → FEEDBACK (shows the paid amount) → GAP → next board. Board timeout = miss.
-  The feedback label has a rounded semi-transparent backdrop (`_size_feedback_to_text` shrinks
-  it to hug the text, centered in the play area) so it stays readable over the coins.
+  `board_time`) → FEEDBACK (the verdict card) → GAP → next board. Board timeout = miss.
+  **The verdict is a drawn card** (`round_card.gd`, 2026-12-09; the user: "improve the round message"; it was a
+  bare label on a half-black box), centered in the play area: a lit disc with a check (green), a cross (red) or a
+  clock (amber), "Correct!" / "Not quite" / "Too slow" in the display face, a line in plain words in the text face
+  ("You paid exactly 35¢", "You paid 40¢: 5¢ too much", "... 5¢ short", "Time ran out. It was 35¢"), and the points
+  ("+25 points (speed bonus 10)", "-4 points"). It pops in with a small overshoot and fades out (`dismiss`); a miss
+  stays 1.6x `feedback_ms`, its line has more to say. Loaded by path (no class_name).
 
 ## Layout (`_layout`, all platforms — no per-platform sizes)
 Header → timeout bar → target amount + instruction → **pile** (top) → **tray** (bottom) → **Pay**

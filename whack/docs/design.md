@@ -231,6 +231,19 @@ scoreboard's figures are live. ONE PICTURE PER PLATFORM (`menu_booth.webp` for a
 poster a short band, so its camera stands further back and sees the whole stall -- with the phone's camera the
 panel hid the table. Made up, never the board.
 
+## The chooser tile
+
+**The tile is drawn in real 3-D since 2026-12-11** (the user: the old one was "unimaginative ... one ball and a hammer both
+big enough so visible in small"; approved that day): `devtools/probe_whack_tile.gd` renders it in real 3-D, SEEN FROM THE SIDE (a view from above was "wrong ... the hammer
+looks like its not going to hit"): TWO domed buttons with white dots risen from their burrows -- the red one under the mallet, a blue one at the right -- well forward on
+turf that runs back to a soft horizon, fading into the night sky there (depth fog; the striped rail that ended it looked
+bad small, the user); the big wooden mallet with brass bands (1.8x: "make the hammer bigger", twice) RAISED and on its way down -- the
+hand low at the right, the handle rising to the head at the top, its face toward the button along the arc it will come
+down, tapered trails over the top where it came from; behind, against open sky, the fair at night (2-D under the 3-D: a
+BIG Ferris wheel of bulbs, faint and partly off the left edge (small, it was lost behind the mallet, then beside it
+read as what the mallet would hit), bunting, soft
+lights) into `devtools/thumb_preview/whack.png`, copied over `art/game_screen_200.png`.
+
 ## Shared System Notes
 
 See `docs/scores_and_charts.md` for details on:

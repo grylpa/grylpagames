@@ -26,6 +26,12 @@ static func steps(level: Node, _game) -> Array:
 		var b: int = level.tutorial_held_belt()
 		return "%s belt: %s" % [level.tutorial_belt_name(b).capitalize(), level.tutorial_rule_text(b)]
 
+	# Said from the HELD parcel's own truth, never assumed from the step (the level only holds the wanted kind)
+	var verdict: Callable = func() -> String:
+		if level.tutorial_held_truth():
+			return "It matches, so tap this belt to grab it."
+		return "This one doesn't match. Don't tap: let it ride on through."
+
 	return [
 		{
 			"title": "Sorting Robots",
@@ -48,7 +54,7 @@ static func steps(level: Node, _game) -> Array:
 		},
 		{
 			"title": "Grab it",
-			"text": func(): return "%s\n\nIt matches, so tap this belt to grab it." % held_belt_rule.call(),
+			"text": func(): return "%s\n\n%s" % [held_belt_rule.call(), verdict.call()],
 			"spot": held_spot,
 			"await": "judged",
 			"hint_after": 12.0,
@@ -63,7 +69,7 @@ static func steps(level: Node, _game) -> Array:
 		},
 		{
 			"title": "Let it ride",
-			"text": func(): return "%s\n\nThis one doesn't match. Don't tap: let it ride on through." % held_belt_rule.call(),
+			"text": func(): return "%s\n\n%s" % [held_belt_rule.call(), verdict.call()],
 			"spot": held_spot,
 		},
 		{

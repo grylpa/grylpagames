@@ -26,6 +26,12 @@ func leave() -> void:
 
 func _process(delta: float) -> void:
 	if game != null and game.paused():
+		# the tutorial holds the game while it talks about her: her fade-in still finishes (the coach framed an empty
+		# patch of floor, 2026-12-09); nothing else moves
+		if game.tutorial_mode and not leaving and _age < 0.6:
+			_age = minf(0.6, _age + delta)
+			modulate.a = clampf(_age / 0.6, 0.0, 1.0)
+			queue_redraw()
 		return
 	_age += delta
 	_phase += delta * 1.0
@@ -69,5 +75,11 @@ func _draw() -> void:
 	draw_line(grip, guard, Color(0.36, 0.22, 0.12), u * 0.06)
 	draw_circle(grip - up * u * 0.02, u * 0.045, Color(0.85, 0.66, 0.22))
 
+# What the tutorial frames and keeps its caption off: her figure (head top -0.5, feet +0.5 body heights, arms 0.45 out)
+# AND the sword she holds up (tip about 1.0 above her origin, guard 0.63 to her right) -- an off-center box
+# (`visual_offset`); it stopped at 0.6 high, so a caption could sit on the blade.
 func visual_half() -> Vector2:
-	return Vector2(body_height * 0.75, body_height * 0.6)
+	return Vector2(body_height * 0.58, body_height * 0.78)
+
+func visual_offset() -> Vector2:
+	return Vector2(body_height * 0.10, -body_height * 0.26)

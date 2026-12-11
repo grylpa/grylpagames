@@ -41,7 +41,12 @@ static func _tight(pick: Callable, pad: float = 6.0) -> Callable:
 			return null
 		var sc: Vector2 = xf.get_scale().abs()
 		var ext: Vector2 = Vector2(half.x * sc.x, half.y * sc.y) + Vector2(pad, pad)
-		return Rect2(xf.origin - ext, ext * 2.0)
+		# a figure not drawn round its origin says where its middle is (the mother, her sword held up)
+		var mid: Vector2 = xf.origin
+		if n.has_method("visual_offset"):
+			var off: Vector2 = n.call("visual_offset")
+			mid += Vector2(off.x * sc.x, off.y * sc.y)
+		return Rect2(mid - ext, ext * 2.0)
 
 # Half the extent of a node's own drawn sprites, in ITS local units. Walked rather than asked of
 # the node, because the player is an Area2D whose picture lives in a child and an Area2D has no
@@ -104,7 +109,17 @@ static func steps(level: Node, _game) -> Array:
 				return a
 		return null)
 
-	return [
+	# THE CAPTION NEVER COVERS WHAT MATTERS (2026-12-09, the user: the captions sat on the player and the big gorilla).
+	# Every step keeps clear of everyone on the board -- the player, the baby, the mother, a banana, the monsters -- and
+	# the shared coach moves the caption when one walks under it (scripts/tutorial.gd `_follow_keep_clear`).
+	var actors: Array = [player_spot, baby_spot, mother_spot, banana_spot]
+	for i in 4:
+		var k: int = i
+		actors.append(_tight(func():
+			var live: Array = level.agents.filter(func(a) -> bool: return is_instance_valid(a))
+			return live[k] if k < live.size() else null))
+
+	var list: Array = [
 		{
 			"title": "Gorilla",
 			"text": "You're in a maze with apples scattered around it.\n\nEat them.",
@@ -173,3 +188,6 @@ static func steps(level: Node, _game) -> Array:
 			"text": "Rescue enough babies to pass the level.\n\nWatch the whole maze while you eat: babies, mothers and bananas all turn up far from you.",
 		},
 	]
+	for st: Dictionary in list:
+		st["keep_clear"] = actors
+	return list

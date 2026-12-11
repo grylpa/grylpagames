@@ -722,7 +722,7 @@ func level_is_done(didwin: bool):
 		# clock with any allowance left IS passing, so there is no threshold line to print.
 		var cfg: Dictionary = ParkemLevelConfig.get_level(level)
 		var allowed: int = int(cfg["allowed_arrivals"])
-		var textadd: String = "\n\nTurned back: %d\nGot parked: %d of %d" % [_creatures_stopped, allowed - game.packets_left, allowed]
+		var textadd: String = "\n\nTurned back: %d\nGot parked: %d (%d allowed)" % [_creatures_stopped, allowed - game.packets_left, allowed]
 		game.show_level_done_popup(self, "", "", level, textadd)
 	else:
 		# MainGlobals.sleep(1.0)

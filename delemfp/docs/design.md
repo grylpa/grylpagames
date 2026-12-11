@@ -89,16 +89,25 @@ emptied, capped to the last 20.
 
 Every per-level number lives in `delemfp/scripts/level_config.gd` (`DelemfpLevelConfig.LEVELS`),
 read by `increase_difficulty()` through `get_level()`: `board_size`, `num_more_packets` and
-`rounds`. Level 1 carries the settings-chosen `num_packets` (3 by default) and level 8+ carries 7
-more on top, on a board that grows from 9 to 25 tiles.
+`rounds`. Level 1 carries the settings-chosen `num_packets` (3 by default) and the levels add 0, 1, 1, 2, 2, 3, 3, 4, 4,
+on a board that grows from 9 to 25 tiles. **An order is never longer than `MAX_ORDER` (7)** (2026-12-09; the user:
+"dont use lists of numbers too long for a person to remember. i think 8 is already above STM capabilities"): it was
+3 + 8 = 11 at level 9 and 14 at the endless top. Digit span is about 7 and less while steering; past level 8 the board
+and its docks grow, not the order.
 
 **Docks are in the table** (`docks`, 2026-12-05). They were a fixed 7 (`ntargets`), and a truck takes at most one
 packet per dock, so the packets stopped growing at level 5 (3 + 4). Now: 7 docks up to level 5, then 8, 9, 10, 11 on
 levels 6-9, each with one packet per dock. The tutorial keeps its own 4 (`increase_difficulty` leaves `ntargets` alone in
 `tutorial_mode`). `board_size` only CAPS the board: the board is the screen in 40-unit tiles (17 across), so past 17 only a
 tall phone's height grows, and an even size is trimmed back to odd (`init_sizes_odd`). The truck's pace is no knob: the
-player sets it with F / L. With 14 docks the "Deliver to ..." line is long; the shared HUD steps its type down to fit the
-screen (`generic_game_hud.gd` `_fit_line_font`).
+player sets it with F / L.
+
+**Where the order is written** (2026-12-09; the user: on a small board the line at the screen's top was too far from
+the board to be noticed): `level.dispatch_line_y()` puts it just above the board's top edge while the whole board is
+shown at a dispatch (`hud.dispatch(..., at_y)`); a board that fills the screen leaves it in the top strip, where the
+shared HUD keeps it in the gap between the clock and the counters (`_strip_gap`: it ran over the clock), stepping its type
+down to 22 or, failing that, putting it just under the strip. An order too wide for one row at full size goes on two
+rows, broken at a comma (`_two_rows`).
 
 Those were two formulas in `level.gd` (`7 + level * 2` and `max(0, min(7, level - 1))`). A formula
 is fine until one level needs to be different, and then it cannot be — the table can.
@@ -108,7 +117,7 @@ is fine until one level needs to be different, and then it cannot be — the tab
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`docks` +1 and `num_more_packets` +1 a step (to 14 docks), `board_size` +2 (to 29; odd sizes only). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+`docks` +1 a step (to 14), `board_size` +2 (to 29; odd sizes only) -- not the order, which stays at `MAX_ORDER`. A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
 there says "This is the top level: the next one is a step harder."
 
 ## Rounds and levels

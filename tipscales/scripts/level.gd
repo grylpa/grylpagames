@@ -223,6 +223,7 @@ func new_game(from_scratch: bool = true) -> void:
 	puzzle = null
 	_next = null
 	_solved = false
+	_free_solved_card()
 	_layout()
 	_start_generating()
 	if game.tutorial_mode:
@@ -241,6 +242,7 @@ func _on_game_popup_closed() -> void:
 		_begin_puzzle()
 
 func stop_level() -> void:
+	_free_solved_card()
 	selected = -1
 	focus = -1
 	_view.queue_redraw()
@@ -336,18 +338,75 @@ func _puzzle_solved() -> void:
 	game.play_sound("solved")
 	_swing_t0 = Time.get_ticks_msec()
 	var secs: int = int(took / 1000.0)
-	_say("Balanced! Solved in %d:%02d, %d mistake%s%s." % [secs / 60, secs % 60, puzzle_mistakes,
-		"" if puzzle_mistakes == 1 else "s", (", %d hint%s" % [puzzle_hints, "" if puzzle_hints == 1 else "s"]) if puzzle_hints > 0 else ""],
-		Color(0.70, 1.0, 0.70), NEXT_PUZZLE_S * 1000.0 + 400.0)
 	_redraw()
 	var lvl_id: int = current_level_id
-	await get_tree().create_timer(NEXT_PUZZLE_S).timeout
+	if game.tutorial_mode:
+		# the coach says it, and explains (tutorial.gd "Balanced!")
+		_say("Balanced! Solved in %d:%02d." % [secs / 60, secs % 60], Color(0.70, 1.0, 0.70), NEXT_PUZZLE_S * 1000.0 + 400.0)
+		await get_tree().create_timer(NEXT_PUZZLE_S).timeout
+		if is_inside_tree() and lvl_id == current_level_id and not game.level_is_done and game.playing:
+			_begin_puzzle()
+		return
+	_say("Balanced!", Color(0.70, 1.0, 0.70), 4000.0)
+	# the scales' balancing swing is seen first, then the card
+	await get_tree().create_timer(SOLVED_CARD_DELAY_S).timeout
 	if not is_inside_tree() or lvl_id != current_level_id or game.level_is_done or not game.playing:
 		return
-	if puzzles_done >= int(_cfg["puzzles"]) and not game.tutorial_mode:
-		_level_done()
-	else:
-		_begin_puzzle()
+	_show_solved_card(secs, clean, lvl_id)
+
+# THE PUZZLE SOLVED CARD (2026-12-09; the user: a small "puzzle solved" line and then a new puzzle went unnoticed, and
+# left no moment to get ready for the next one). The shared result card with confetti: "Balanced!", the puzzle's time,
+# its mistakes and hints said against what a CLEAN solve allows, the level's clean count so far, and a button the player
+# presses when ready -- "Next puzzle" or, after a level's last, "See the results" (the level card). Enter or Space
+# presses it too.
+const SOLVED_CARD_DELAY_S: float = 0.9
+var _solved_card: SolvedCard = null
+
+class SolvedCard extends CanvasLayer:
+	var on_done: Callable
+	var _closed: bool = false
+	func close_window() -> void:
+		if _closed:
+			return
+		_closed = true
+		queue_free()
+		on_done.call()
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed and not event.echo \
+				and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_SPACE):
+			get_viewport().set_input_as_handled()
+			close_window()
+
+func _show_solved_card(secs: int, clean: bool, lvl_id: int) -> void:
+	_free_solved_card()
+	var last: bool = puzzles_done >= int(_cfg["puzzles"])
+	var card: SolvedCard = SolvedCard.new()
+	card.layer = 60
+	_solved_card = card
+	card.on_done = func() -> void:
+		_solved_card = null
+		if not is_inside_tree() or lvl_id != current_level_id or game.level_is_done or not game.playing:
+			return
+		if puzzles_done >= int(_cfg["puzzles"]):
+			_level_done()
+		else:
+			_begin_puzzle()
+	add_child(card)
+	var button: String = "See the results" if last else "Next puzzle: %d of %d" % [puzzles_done + 1, int(_cfg["puzzles"])]
+	var parts: Dictionary = ResultCard.build(card, ResultCard.ACCENT, clean, button, card.close_window)
+	parts["title"].text = "Balanced!"
+	var allowed: int = TipscalesLevelConfig.CLEAN_MISTAKES
+	var need: int = ceili(float(int(_cfg.get("pass_pct", 66))) * float(int(_cfg["puzzles"])) / 100.0 - 0.001)
+	var body: String = "Time: %d:%02d\nMistakes: %d (%d allowed)\nHints: %d (none allowed)\nSolved cleanly: %d of %d (%d required)\n\n%s" % [
+		secs / 60, secs % 60, puzzle_mistakes, allowed, puzzle_hints, clean_done, int(_cfg["puzzles"]), need,
+		"A clean solve." if clean else "Solved, but not cleanly this time."]
+	ResultCard.set_body(parts, body, ResultCard.ACCENT)
+	ResultCard.celebrate(card, parts)
+
+func _free_solved_card() -> void:
+	if _solved_card != null and is_instance_valid(_solved_card):
+		_solved_card.queue_free()
+	_solved_card = null
 
 func _level_done() -> void:
 	if game.level_is_done:

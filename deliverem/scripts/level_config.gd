@@ -52,13 +52,21 @@ const LEVELS: Array = [
 	{"level": 5, "rounds": 5, "num_more_packets": 4, "num_more_agents": 0, "board_size": 17},
 	{"level": 6, "rounds": 5, "num_more_packets": 0, "num_more_agents": 1, "board_size": 17},
 	{"level": 7, "rounds": 5, "num_more_packets": 1, "num_more_agents": 1, "board_size": 17},
-	{"level": 8, "rounds": 5, "num_more_packets": 2, "num_more_agents": 2, "board_size": 17},
-	{"level": 9, "rounds": 5, "num_more_packets": 3, "num_more_agents": 3, "board_size": 17},
+	# 8 and 9 (2026-12-11): every truck out is on the road at once, so the player holds ALL their orders in mind; 3 trucks
+	# with 3 stops and 4 with 4 asked for 9 and 16 (about 7 is what short-term memory holds, less while steering).
+	# Now never more than MAX_LOAD stops in all (level.gd caps it too): 8 is two trucks with three stops, 9 three with
+	# two on a bigger board.
+	{"level": 8, "rounds": 5, "num_more_packets": 2, "num_more_agents": 1, "board_size": 17},
+	{"level": 9, "rounds": 5, "num_more_packets": 1, "num_more_agents": 2, "board_size": 19},
 ]
+
+# The most stops the trucks out at one time carry between them (see levels 8 and 9).
+const MAX_LOAD: int = 7
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
 # harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
-const ENDLESS: Dictionary = {"num_more_packets": ["add", 0.5, 6], "board_size": ["add", 1, 21]}
+# Longer orders would pass MAX_LOAD, so above the top the board grows (more road between the stops) -- 2026-12-11.
+const ENDLESS: Dictionary = {"board_size": ["add", 1, 25]}
 
 static func get_level(level_id: int) -> Dictionary:
 	for lv: Dictionary in LEVELS:

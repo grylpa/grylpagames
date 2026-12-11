@@ -39,6 +39,12 @@ func head_to(p: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	if game != null and game.paused():
+		# THE TUTORIAL HOLDS THE GAME WHILE IT TALKS ABOUT HER (2026-12-09): her fade-in still finishes, or the coach
+		# framed an empty patch of floor ("A lost baby"); nothing else of hers moves
+		if game.tutorial_mode and _age < FADE_IN:
+			_age = minf(FADE_IN, _age + delta)
+			modulate.a = clampf(_age / FADE_IN, 0.0, 1.0)
+			queue_redraw()
 		return
 	_age += delta
 	modulate.a = clampf(_age / FADE_IN, 0.0, 1.0)

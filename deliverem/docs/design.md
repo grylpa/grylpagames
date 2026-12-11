@@ -172,6 +172,12 @@ Every per-level number lives in `deliverem/scripts/level_config.gd`
 `board_size`, `num_more_packets`, `num_more_agents` and `rounds`. Later levels run several trucks at
 once, each with its own list.
 
+**Never more than 7 stops to remember in all** (2026-12-11, the user: "8 is already above STM capabilities"). Every truck
+of a round is on the road at once, so the player holds all their orders in mind together: levels 8 and 9 asked for
+3 x 3 = 9 and 4 x 4 = 16. `MAX_LOAD` (7) caps it -- `add_agent_at` gives each truck at most `MAX_LOAD / trucks` stops --
+and the table now stays under it: 1-5 stops on one truck at levels 1-5, then 2 trucks x 1 and 2 x 2 (6, 7), 2 x 3 (8),
+3 x 2 on a 19 board (9).
+
 It used to be an `if level == n:` ladder in `level.gd`, and the ladder carried a bug that only an
 explicit table makes obvious: it set `num_more_agents` at levels 1, 6, 7, 8 and 9 and left it alone
 at 2-5, so the value CARRIED whatever it happened to be — which depended on what the player had
@@ -182,7 +188,7 @@ played before, not on the level. Every level now states its own.
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`num_more_packets` +1 every 2 steps (to 6), `board_size` +1 a step (to 21). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+`board_size` +1 a step (to 25); longer orders would pass `MAX_LOAD` (it grew `num_more_packets` until 2026-12-11). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
 there says "This is the top level: the next one is a step harder." Level 5 is now one packet more than level 4 (the two were identical until 2026-12-05).
 
 ## Rounds and levels

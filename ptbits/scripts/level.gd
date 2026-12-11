@@ -130,6 +130,12 @@ func _ready() -> void:
 	loop_radius = tool_radius * 0.46
 	# tools live in their own layer (added before any balls, so balls still draw on
 	# top) so the grabbed tool can be raised above the OTHER tools and stay there.
+	# THE STILL PARTS ARE DRAWN ONCE (2026-12-11, PtbitsArt): the board under everything (z -5, under the level's own
+	# live lights), the fixtures -- rails, funnel, bumpers, basket backs -- over those lights and under the tools and
+	# balls (added first, z 0), and the baskets' fronts over the balls (z 19, under the live flashes at 20)
+	_still_field = _make_still(_draw_still_field, -5)
+	_still_fixtures = _make_still(_draw_still_fixtures, 0)
+	_still_fronts = _make_still(_draw_still_fronts, 19)
 	_tools_layer = Node2D.new()
 	add_child(_tools_layer)
 	# z_index, not tree order: balls are added as children of the level as they spawn, so they
@@ -252,6 +258,7 @@ func _build_world() -> void:
 	_build_outer_walls()
 	_build_baskets()
 	_build_tools()
+	_redraw_stills()
 
 func _add_static_box(rect: Rect2, layer_bit: int) -> void:
 	var body: StaticBody2D = StaticBody2D.new()
@@ -836,53 +843,75 @@ static func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 # --- Draw (background + baskets) -------------------------------------------
 
-func _draw() -> void:
-	# The backdrop runs to the screen bottom (behind the button bar) so no band of a different color
-	# shows between play_bottom and the bar.
+var _still_field: DrawnOnce = null
+var _still_fixtures: DrawnOnce = null
+var _still_fronts: DrawnOnce = null
+
+func _make_still(fn: Callable, z: int) -> DrawnOnce:
+	var d: DrawnOnce = DrawnOnce.make(fn)
+	d.z_index = z
+	# under a Node2D a Control gets no size from its anchors: its anchors cleared, sized by hand
+	d.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	d.position = Vector2.ZERO
+	d.size = Vector2(MainGlobals.full_screen_size)
+	add_child(d)
+	return d
+
+# the still layers again, after the board is laid out (baskets, bumpers) or the screen changed
+func _redraw_stills() -> void:
+	for d: DrawnOnce in [_still_field, _still_fixtures, _still_fronts]:
+		if d != null and is_instance_valid(d):
+			d.size = Vector2(MainGlobals.full_screen_size)
+			d.queue_redraw()
+
+func _art_area() -> Rect2:
+	# the board runs to the screen's foot (behind the button bar)
 	var bg_bottom: float = maxf(play_bottom, float(MainGlobals.full_screen_size.y))
-	var area: Rect2 = Rect2(play_left, play_top, play_right - play_left, bg_bottom - play_top)
+	return Rect2(play_left, play_top, play_right - play_left, bg_bottom - play_top)
+
+func _draw_still_field(d: Control) -> void:
 	if _glow_tex == null:
 		_glow_tex = PtbitsG.glow_texture()
+	PtbitsArt.field(d, _art_area(), _spawn_min_x, _spawn_max_x, play_bottom - 30.0, _glow_tex)
 
-	PtbitsArt.backdrop(self, area, _spawn_min_x, _spawn_max_x, _glow_tex)
-	PtbitsArt.floor_detail(self, area, _spawn_min_x, _spawn_max_x)
-	PtbitsArt.wall_lights(self, area, _glow_tex)
-	PtbitsArt.lane_guides(self, area, _basket_polys, COLORS, _art_t)
-	var pool_pulse: float = 0.5 + 0.5 * sin(_art_t * 0.9)
+func _draw_still_fixtures(d: Control) -> void:
+	PtbitsArt.fixtures(d, _art_area(), _spawn_min_x, _spawn_max_x, _bumpers, _basket_polys.slice(0, num_colors), COLORS, 12.0)
+
+func _draw_still_fronts(d: Control) -> void:
 	for i in num_colors:
 		if i < _basket_polys.size() and _basket_polys[i] is PackedVector2Array:
+			PtbitsArt.basket_front(d, _basket_polys[i], COLORS[i], 12.0)
+
+# the LIVE part of the board, between the still board and the still fixtures: the lane chevrons' chase, each
+# basket's breathing pool and halo, the dust in the light, the trails behind fast balls
+func _draw() -> void:
+	var area: Rect2 = _art_area()
+	if _glow_tex == null:
+		_glow_tex = PtbitsG.glow_texture()
+	PtbitsArt.lane_guides(self, area, _basket_polys.slice(0, num_colors), COLORS, _art_t)
+	var pool_pulse: float = 0.5 + 0.5 * sin(_art_t * 0.9)
+	var pulse: float = 0.5 + 0.5 * sin(_art_t * 1.7)
+	for i in num_colors:
+		if i < _basket_polys.size() and _basket_polys[i] is PackedVector2Array and (_basket_polys[i] as PackedVector2Array).size() >= 4:
+			var flash: float = _basket_flash[i] if i < _basket_flash.size() else 0.0
 			PtbitsArt.basket_pool(self, _basket_polys[i], COLORS[i], pool_pulse, _glow_tex)
+			PtbitsArt.basket_halo(self, _basket_polys[i], COLORS[i], 12.0, flash, pulse, _glow_tex)
 	PtbitsArt.motes(self, area, _art_t)
-	PtbitsArt.loss_zone(self, area, play_bottom - 30.0)
-	PtbitsArt.frame(self, area)
-	PtbitsArt.inlet(self, area, _spawn_min_x, _spawn_max_x)
-
-	for i in _bumpers.size():
-		var glow: float = _bumper_glow[i] if i < _bumper_glow.size() else 0.0
-		PtbitsArt.bumper(self, _bumpers[i], glow, _glow_tex)
-
 	for b in _balls:
 		if is_instance_valid(b):
 			PtbitsArt.ball_trail(self, b.global_position, b.linear_velocity, ball_radius,
 				COLORS[int(b.get_meta("color_id", 0))])
 
-	var pulse: float = 0.5 + 0.5 * sin(_art_t * 1.7)
-	for i in num_colors:
-		if i >= _basket_polys.size() or not (_basket_polys[i] is PackedVector2Array):
-			continue
-		if (_basket_polys[i] as PackedVector2Array).size() < 4:
-			continue
-		var flash: float = _basket_flash[i] if i < _basket_flash.size() else 0.0
-		PtbitsArt.basket_back(self, _basket_polys[i], COLORS[i], 12.0, flash, pulse, _glow_tex)
-
+# over the balls: a struck bumper's light and a basket's score flash (live)
 func _draw_basket_fronts() -> void:
+	for i in _bumpers.size():
+		var glow: float = _bumper_glow[i] if i < _bumper_glow.size() else 0.0
+		PtbitsArt.bumper_glow(_basket_front, _bumpers[i], glow, _glow_tex)
 	for i in num_colors:
 		if i >= _basket_polys.size() or not (_basket_polys[i] is PackedVector2Array):
 			continue
-		if (_basket_polys[i] as PackedVector2Array).size() < 4:
-			continue
 		var flash: float = _basket_flash[i] if i < _basket_flash.size() else 0.0
-		PtbitsArt.basket_front(_basket_front, _basket_polys[i], COLORS[i], 12.0, flash)
+		PtbitsArt.basket_flash(_basket_front, _basket_polys[i], 12.0, flash)
 
 # --- Level completion -------------------------------------------------------
 

@@ -58,7 +58,8 @@ typit/
   ring, the sound is the same strike. The verdict comes only with the stamp, once the telegram is sent.
   The back key (⌫) removes the last letter. A wrong letter left in is sent wrong; letters never typed count as wrong.
 - **Pass**: at least `_need_passed()` telegrams passed -- all but `late_ok` (1) of them, 5 of 6. A pass goes on to the
-  next level; a fail repeats it. The card shows the telegrams passed, the words a minute and the letters right (still
+  next level; a fail repeats it. The card shows the telegrams passed ("4 of 6 (5 required)": a count and, in brackets, its bar, as on Air Tubes' and
+  Valet's cards), the words a minute and the letters right (still
   saved for the stats: a telegram sent early counts all its letters, the untyped ones wrong; a missed one only what was
   typed).
 - **Score** = words a minute: (letters right / 5) per minute of typing time (the sum of each telegram's time).

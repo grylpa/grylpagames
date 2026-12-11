@@ -1,127 +1,430 @@
 extends RefCounted
 class_name PtbitsArt
 
-# The look of Nudge: a lit chamber with machined parts in it.
+# THE LOOK OF NUDGE: INSIDE THE POSTER'S CABINET (2026-12-11; the user: "make the game as pretty as its poster").
+# The menu poster shows the game played inside an old arcade cabinet -- a varnished wooden case, brass fittings, a deep
+# violet playfield printed with gold stars inside a cream pinstripe, a brass funnel dropping glass marbles, glazed cups on
+# wooden shelves, chamfered steel bumpers with red rubber rings round chrome posts and an amber lamp, colored paddles with
+# brass rims. The arena was a cool machined chamber (perforated steel, neon strips, plastic tubs, gray wedges); it is now
+# that cabinet's own playfield, the same parts in the same places.
 #
-# What it looked like before: one flat `draw_rect` of slate for the whole field, flat gray triangles
-# for the deflectors, and each basket a flat colored trapezoid with the backdrop color punched out
-# of it. Four fills, no light anywhere, so nothing in the arena had a top or a bottom — the tool
-# read as a colored circle rather than a thing you could pick up and push with.
-#
-# Everything here is the same three ideas applied to each part: a vertical gradient so a surface
-# has a lit side, a rim light on the edge that faces the light, and a shadow underneath so the part
-# sits ON the backdrop instead of being painted into it. The light in this arena comes from the
-# inlet at the top center, which is also where the balls come from, so "lit from above" is a fact
-# about the scene and not just a convention.
-#
-# EVERY polygon drawn here is a convex quad or a triangle, on purpose. `draw_polygon` triangulates
-# its input EVERY frame, and a concave outline re-triangulates differently frame to frame, which
-# shows up as crawling edges (mother's dune crests did exactly that). Convex input has one
-# triangulation, so it is stable — and per-vertex colors then give a true gradient in one call
-# rather than a stack of banded strips.
-#
-# The geometry helpers (`basket_parts`, `bumper_shading`, `tool_parts`, `bg_at`) are pure and
-# return what will be drawn, so the headless probe can measure contrast and convexity against the
-# code that actually runs instead of against a copy of it.
+# THE RULES THAT HOLD HERE:
+# - WHAT IS DRAWN IS WHAT A BALL HITS. `tool_parts().disc_radius` is the collision radius; a basket is laid out from the
+#   same interior polygon and half wall thickness as its collision boxes (`basket_parts`); a bumper is its collision
+#   triangle. Only a basket's rim and its shelf overhang it, by `COLLAR`, outward (a rim does; a magnet's pole does not).
+# - THE STILL PARTS ARE DRAWN ONCE (level.gd `_still_field` / `_still_fixtures` / `_still_fronts`, DrawnOnce layers): the
+#   arena used to redraw every shape every frame, ~1,400 perforations included. Only lights, chevrons, dust, trails,
+#   halos and flashes are live.
+# - Every live polygon is a convex quad or a triangle (`draw_polygon` triangulates every frame, and a concave outline
+#   triangulated differently frame to frame crawled). The still layers are drawn once, so they are free of that rule.
+# - ONE LIGHT: the funnel at the top center, where the balls come from -- every part is lit from up there.
+# - `bg_at` is the field's color behind a ball (the print over it is a few percent: the contrast still holds).
 
 # --- palette ------------------------------------------------------------------------------------
 
-# a deep violet-blue, warmer than the slate it was ("the background can be improved greatly")
-const BG_TOP: Color = Color(0.180, 0.145, 0.300)
-const BG_BOT: Color = Color(0.055, 0.045, 0.115)
-const NEON: Color = Color(1.0, 0.86, 0.62)
-const SEAM: Color = Color(1.0, 1.0, 1.0, 0.030)
-const VIGNETTE: Color = Color(0.008, 0.012, 0.024)
-const FRAME_EDGE: Color = Color(0.353, 0.412, 0.541)
-const STEEL_LIT: Color = Color(0.486, 0.545, 0.667)
-const STEEL_MID: Color = Color(0.259, 0.306, 0.400)
-const STEEL_DARK: Color = Color(0.129, 0.157, 0.227)
-const COLLAR: float = 7.0   # how far a basket's rim overhangs its wall
+const BG_TOP: Color = Color(0.200, 0.135, 0.310)
+const BG_BOT: Color = Color(0.070, 0.045, 0.125)
+const GOLD: Color = Color(0.95, 0.76, 0.38)
+const CREAM: Color = Color(0.98, 0.92, 0.78)
+const BRASS_LIT: Color = Color(1.00, 0.88, 0.56)
+const BRASS: Color = Color(0.80, 0.60, 0.28)
+const BRASS_DARK: Color = Color(0.40, 0.27, 0.10)
+const STEEL_LIT: Color = Color(0.80, 0.82, 0.86)
+const STEEL_MID: Color = Color(0.50, 0.52, 0.58)
+const STEEL_DARK: Color = Color(0.22, 0.23, 0.28)
+const RUBBER: Color = Color(0.78, 0.12, 0.12)
+const AMBER: Color = Color(1.0, 0.68, 0.22)
+const WOOD_LIT: Color = Color(0.52, 0.29, 0.14)
+const WOOD_DARK: Color = Color(0.22, 0.11, 0.05)
+const VIGNETTE: Color = Color(0.02, 0.01, 0.04)
+const COLLAR: float = 7.0   # how far a basket's rim (and its shelf) overhangs its wall
+const SHELF_H: float = 9.0  # the shelf is the bottom of the basket's bottom wall
 const HAZARD: Color = Color(0.898, 0.361, 0.302)
-const INLET_LIGHT: Color = Color(0.769, 0.855, 1.0)
+const LAMP_LIGHT: Color = Color(1.0, 0.90, 0.72)
 
 # --- small helpers ------------------------------------------------------------------------------
 
-# `_tr` and not `tr`: a parameter called `tr` shadows Object.tr(), which is SHADOWED_VARIABLE_BASE_
-# CLASS. The project convention for that clash is the leading underscore.
+# `_tr`, not `tr`: a parameter called `tr` shadows Object.tr().
 static func quad(_tl: Vector2, _tr: Vector2, _br: Vector2, _bl: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([_tl, _tr, _br, _bl])
 
-# A vertical gradient across one convex quad, in a single draw call.
 static func vgrad(ci: CanvasItem, pts: PackedVector2Array, top_col: Color, bot_col: Color) -> void:
 	ci.draw_polygon(pts, PackedColorArray([top_col, top_col, bot_col, bot_col]))
 
 static func hgrad(ci: CanvasItem, pts: PackedVector2Array, left_col: Color, right_col: Color) -> void:
 	ci.draw_polygon(pts, PackedColorArray([left_col, right_col, right_col, left_col]))
 
-# The backdrop color at a height fraction — the one place that knows the gradient, so a contrast
-# check can ask "what is behind a ball here?" and get the real answer.
 static func bg_at(y_frac: float) -> Color:
 	return BG_TOP.lerp(BG_BOT, clampf(y_frac, 0.0, 1.0))
 
-# --- backdrop -----------------------------------------------------------------------------------
+# A round surface across its width (a cylinder lit from the upper left): dark at both sides, a broad lit band at 30%,
+# a narrow glint in it. `u` 0..1 across.
+static func round_shade(u: float) -> float:
+	var lam: float = sin(PI * clampf(u, 0.0, 1.0))
+	var band: float = exp(-pow((u - 0.30) / 0.16, 2.0))
+	return 0.45 + 0.40 * lam + 0.35 * band
 
-static func backdrop(ci: CanvasItem, area: Rect2, inlet_x0: float, inlet_x1: float, glow: Texture2D) -> void:
+# A trapezoid (top edge a..b, bottom edge d..c) filled in `n` upright strips, each shaded by `col_at(u)`.
+static func strips(ci: CanvasItem, a: Vector2, b: Vector2, c: Vector2, d: Vector2, n: int, col_at: Callable) -> void:
+	for i in n:
+		var u0: float = float(i) / float(n)
+		var u1: float = float(i + 1) / float(n)
+		var c0: Color = col_at.call(u0)
+		var c1: Color = col_at.call(u1)
+		ci.draw_polygon(quad(a.lerp(b, u0), a.lerp(b, u1), d.lerp(c, u1), d.lerp(c, u0)),
+			PackedColorArray([c0, c1, c1, c0]))
+
+static func _star(ci: CanvasItem, at: Vector2, r: float, col: Color, turn: float) -> void:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for k in 10:
+		var a: float = turn - PI * 0.5 + PI * float(k) / 5.0
+		pts.append(at + Vector2(cos(a), sin(a)) * (r if k % 2 == 0 else r * 0.42))
+	ci.draw_colored_polygon(pts, col)
+
+static func _rivet(ci: CanvasItem, at: Vector2, r: float) -> void:
+	ci.draw_circle(at + Vector2(0.6, 1.0), r, Color(0, 0, 0, 0.45))
+	ci.draw_circle(at, r, BRASS_DARK)
+	ci.draw_circle(at - Vector2(r * 0.12, r * 0.12), r * 0.82, BRASS)
+	ci.draw_circle(at - Vector2(r * 0.35, r * 0.38), r * 0.34, BRASS_LIT)
+
+# --- the field (still) --------------------------------------------------------------------------
+
+# Everything under the play: the cabinet's varnished top rail above the field, the lacquered violet board printed with
+# gold stars, guide arcs and a cream pinstripe, the funnel's light falling on it, the shade at its edges and the
+# painted red band where a missed ball is lost.
+static func field(ci: CanvasItem, area: Rect2, x0: float, x1: float, loss_y: float, glow: Texture2D) -> void:
 	var l: float = area.position.x
-	var r: float = area.position.x + area.size.x
+	var r: float = area.end.x
 	var t: float = area.position.y
-	var b: float = area.position.y + area.size.y
+	var b: float = area.end.y
+	_top_rail(ci, Rect2(l, 0.0, r - l, t))
 	vgrad(ci, quad(Vector2(l, t), Vector2(r, t), Vector2(r, b), Vector2(l, b)), BG_TOP, BG_BOT)
-
-	# Panel seams. Faint enough to be felt rather than read: they give the eye a sense of scale as
-	# a ball falls past them, which a single flat fill cannot.
-	var y: float = t + 96.0
-	while y < b:
-		ci.draw_line(Vector2(l, y), Vector2(r, y), SEAM, 2.0)
-		y += 96.0
-
-	# Light spilling out of the inlet, widening as it falls. This is what makes the arena look lit
-	# from a place rather than uniformly bright.
-	var spread: float = 150.0
-	var cone: PackedVector2Array = quad(
-		Vector2(inlet_x0, t), Vector2(inlet_x1, t),
-		Vector2(inlet_x1 + spread, b), Vector2(inlet_x0 - spread, b))
-	ci.draw_polygon(cone, PackedColorArray([
-		Color(INLET_LIGHT.r, INLET_LIGHT.g, INLET_LIGHT.b, 0.055),
-		Color(INLET_LIGHT.r, INLET_LIGHT.g, INLET_LIGHT.b, 0.055),
-		Color(INLET_LIGHT.r, INLET_LIGHT.g, INLET_LIGHT.b, 0.0),
-		Color(INLET_LIGHT.r, INLET_LIGHT.g, INLET_LIGHT.b, 0.0)]))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 2611
+	# the lacquer: a fine mottle, lighter and darker flecks
+	for k in 1800:
+		var p: Vector2 = Vector2(rng.randf_range(l, r), rng.randf_range(t, b))
+		var light: bool = k % 2 == 0
+		ci.draw_circle(p, rng.randf_range(0.5, 1.4), Color(1, 0.9, 1, 0.022) if light else Color(0, 0, 0.02, 0.05))
+	# the light from the funnel, widening as it falls
+	var cx: float = (x0 + x1) * 0.5
+	var spread: float = 170.0
+	ci.draw_polygon(quad(Vector2(x0 + 10.0, t), Vector2(x1 - 10.0, t), Vector2(x1 + spread, b), Vector2(x0 - spread, b)),
+		PackedColorArray([Color(LAMP_LIGHT, 0.075), Color(LAMP_LIGHT, 0.075), Color(LAMP_LIGHT, 0.0), Color(LAMP_LIGHT, 0.0)]))
 	if glow != null:
-		var gw: float = (inlet_x1 - inlet_x0) + 210.0
-		ci.draw_texture_rect(glow, Rect2(Vector2((inlet_x0 + inlet_x1) * 0.5 - gw * 0.5, t - gw * 0.42),
-			Vector2(gw, gw * 0.8)), false, Color(INLET_LIGHT.r, INLET_LIGHT.g, INLET_LIGHT.b, 0.16))
+		var gw: float = (x1 - x0) + 260.0
+		ci.draw_texture_rect(glow, Rect2(Vector2(cx - gw * 0.5, t - gw * 0.40), Vector2(gw, gw * 0.85)), false,
+			Color(LAMP_LIGHT, 0.20))
+	# guide arcs fanning down from the funnel, in cream
+	for k in 4:
+		var rad: float = 180.0 + float(k) * 150.0
+		ci.draw_arc(Vector2(cx, t - 40.0), rad, PI * 0.18, PI * 0.82, 64, Color(CREAM, 0.045 - 0.006 * float(k)), 2.0, true)
+	# the cream pinstripe inside the board's edge, with its corners turned in
+	var inset: float = 14.0
+	var pr: Rect2 = Rect2(l + inset, t + inset, (r - l) - inset * 2.0, (loss_y - 8.0) - (t + inset))
+	for w: Array in [[0.0, 0.20, 1.6], [5.0, 0.10, 1.0]]:
+		var rr: Rect2 = pr.grow(-float(w[0]))
+		var col: Color = Color(CREAM, float(w[1]))
+		var c0: float = 16.0
+		ci.draw_line(Vector2(rr.position.x + c0, rr.position.y), Vector2(rr.end.x - c0, rr.position.y), col, float(w[2]), true)
+		ci.draw_line(Vector2(rr.position.x + c0, rr.end.y), Vector2(rr.end.x - c0, rr.end.y), col, float(w[2]), true)
+		ci.draw_line(Vector2(rr.position.x, rr.position.y + c0), Vector2(rr.position.x, rr.end.y - c0), col, float(w[2]), true)
+		ci.draw_line(Vector2(rr.end.x, rr.position.y + c0), Vector2(rr.end.x, rr.end.y - c0), col, float(w[2]), true)
+		for cc: Array in [[rr.position, 0.0], [Vector2(rr.end.x, rr.position.y), PI * 0.5], [rr.end, PI], [Vector2(rr.position.x, rr.end.y), PI * 1.5]]:
+			# a corner turned IN: a quarter circle centered on the corner
+			ci.draw_arc(cc[0], c0, float(cc[1]), float(cc[1]) + PI * 0.5, 10, col, float(w[2]), true)
+	# printed gold stars, scattered, larger and smaller, a few with a twinkle cross
+	for k in 46:
+		var p: Vector2 = Vector2(rng.randf_range(pr.position.x + 10.0, pr.end.x - 10.0), rng.randf_range(pr.position.y + 10.0, pr.end.y - 10.0))
+		var sz: float = rng.randf_range(2.6, 6.5)
+		var a: float = rng.randf_range(0.07, 0.15)
+		_star(ci, p, sz, Color(GOLD, a), rng.randf_range(-0.3, 0.3))
+		if k % 7 == 0:
+			ci.draw_line(p - Vector2(sz * 2.2, 0), p + Vector2(sz * 2.2, 0), Color(GOLD, a * 0.8), 1.0, true)
+			ci.draw_line(p - Vector2(0, sz * 2.2), p + Vector2(0, sz * 2.2), Color(GOLD, a * 0.8), 1.0, true)
+	# the shade at the board's edges
+	var w2: float = 110.0
+	var dark: Color = Color(VIGNETTE, 0.40)
+	var clear: Color = Color(VIGNETTE, 0.0)
+	hgrad(ci, quad(Vector2(l, t), Vector2(l + w2, t), Vector2(l + w2, b), Vector2(l, b)), dark, clear)
+	hgrad(ci, quad(Vector2(r - w2, t), Vector2(r, t), Vector2(r, b), Vector2(r - w2, b)), clear, dark)
+	vgrad(ci, quad(Vector2(l, b - w2 * 1.6), Vector2(r, b - w2 * 1.6), Vector2(r, b), Vector2(l, b)), clear, dark)
+	vgrad(ci, quad(Vector2(l, t), Vector2(r, t), Vector2(r, t + 26.0), Vector2(l, t + 26.0)), Color(0, 0, 0, 0.45), clear)
+	# where a ball is lost: a painted red band with a dashed edge
+	if loss_y < b:
+		vgrad(ci, quad(Vector2(l, loss_y), Vector2(r, loss_y), Vector2(r, b), Vector2(l, b)), Color(HAZARD, 0.0), Color(HAZARD, 0.14))
+		var x: float = l + 6.0
+		while x < r - 10.0:
+			ci.draw_line(Vector2(x, loss_y), Vector2(x + 14.0, loss_y), Color(HAZARD, 0.36), 2.0)
+			x += 26.0
 
-	_vignette(ci, area)
+# The cabinet's top rail, behind the counters: varnished wood with its grain, a brass strip along its foot.
+static func _top_rail(ci: CanvasItem, rect: Rect2) -> void:
+	if rect.size.y <= 1.0:
+		return
+	vgrad(ci, quad(rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)),
+		WOOD_DARK.lerp(WOOD_LIT, 0.55), WOOD_DARK)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 77
+	for k in 26:
+		var y0: float = rect.position.y + rng.randf() * rect.size.y
+		var pts: PackedVector2Array = PackedVector2Array()
+		var ph: float = rng.randf() * TAU
+		var amp: float = rng.randf_range(0.6, 2.4)
+		var x: float = rect.position.x
+		while x <= rect.end.x + 8.0:
+			pts.append(Vector2(x, y0 + sin(x * 0.012 + ph) * amp + sin(x * 0.047 + ph * 2.0) * amp * 0.4))
+			x += 12.0
+		var dark_line: bool = k % 3 != 0
+		ci.draw_polyline(pts, Color(0.10, 0.04, 0.01, 0.20) if dark_line else Color(1.0, 0.75, 0.5, 0.06), rng.randf_range(0.8, 1.8), true)
+	# the varnish's sheen across it
+	vgrad(ci, quad(rect.position, Vector2(rect.end.x, rect.position.y), Vector2(rect.end.x, rect.position.y + rect.size.y * 0.35),
+		Vector2(rect.position.x, rect.position.y + rect.size.y * 0.35)), Color(1, 0.9, 0.8, 0.10), Color(1, 0.9, 0.8, 0.0))
+	# the brass strip, and its rivets
+	var sy: float = rect.end.y - 6.0
+	vgrad(ci, quad(Vector2(rect.position.x, sy), Vector2(rect.end.x, sy), rect.end, Vector2(rect.position.x, rect.end.y)), BRASS_LIT, BRASS_DARK)
+	ci.draw_line(Vector2(rect.position.x, sy), Vector2(rect.end.x, sy), Color(1, 1, 0.9, 0.6), 1.0)
 
-# The chamber's FLOOR, over the gradient: perforated metal -- a grid of small holes, catching a little
-# more of the inlet's light under the cone. The backdrop was a gradient with seams, which the user found plain. All of it is
-# a few percent of white (5-12%), so bg_at() (what the contrast probe measures against) still holds. The holes
-# are 2x2 rects, not circles: about 1,400 of them redraw every frame.
-static func floor_detail(ci: CanvasItem, area: Rect2, inlet_x0: float, inlet_x1: float) -> void:
-	var l: float = area.position.x
+# --- the fixtures (still) -----------------------------------------------------------------------
+
+# The steel side rails with their brass rivets, the brass funnel, the bumpers and the backs of the baskets (body, cup
+# and shelf): drawn once, over the field's live lights and under the balls.
+static func fixtures(ci: CanvasItem, area: Rect2, x0: float, x1: float, bumpers: Array, baskets: Array, colors: Array, hw: float) -> void:
+	_rails(ci, area)
+	funnel(ci, area, x0, x1)
+	for tri: Variant in bumpers:
+		if tri is PackedVector2Array:
+			bumper(ci, tri)
+	for i in baskets.size():
+		if baskets[i] is PackedVector2Array and (baskets[i] as PackedVector2Array).size() >= 4:
+			basket_back(ci, baskets[i], colors[i % colors.size()], hw)
+
+static func _rails(ci: CanvasItem, area: Rect2) -> void:
 	var t: float = area.position.y
-	var r: float = l + area.size.x
-	var b: float = t + area.size.y
-	var cx: float = (inlet_x0 + inlet_x1) * 0.5
-	var pitch: float = 22.0
-	var y: float = t + pitch * 0.5
-	var row: int = 0
-	while y < b:
-		var x: float = l + pitch * (0.5 if row % 2 == 0 else 1.0)
-		var depth: float = (y - t) / maxf(1.0, area.size.y)
-		var cone_half: float = (inlet_x1 - inlet_x0) * 0.5 + 150.0 * depth
-		while x < r:
-			var in_cone: float = clampf(1.0 - absf(x - cx) / maxf(1.0, cone_half), 0.0, 1.0)
-			var a: float = 0.050 + 0.070 * in_cone * (1.0 - depth * 0.6)
-			ci.draw_rect(Rect2(x - 1.0, y - 1.0, 2.0, 2.0), Color(INLET_LIGHT.r, INLET_LIGHT.g, INLET_LIGHT.b, a))
-			ci.draw_rect(Rect2(x - 1.0, y + 1.0, 2.0, 1.0), Color(0, 0, 0, 0.10))
-			x += pitch
-		y += pitch * 0.866
-		row += 1
+	var b: float = area.end.y
+	for side in 2:
+		var on_left: bool = side == 0
+		var x: float = area.position.x if on_left else area.end.x
+		var inward: float = 1.0 if on_left else -1.0
+		# its shade on the board, then the rail: brushed steel, lit on its inner face
+		hgrad(ci, quad(Vector2(x, t), Vector2(x + inward * 18.0, t), Vector2(x + inward * 18.0, b), Vector2(x, b)),
+			Color(0, 0, 0, 0.42), Color(0, 0, 0, 0.0))
+		var w: float = 5.0
+		hgrad(ci, quad(Vector2(x, t), Vector2(x + inward * w, t), Vector2(x + inward * w, b), Vector2(x, b)), STEEL_DARK, STEEL_LIT)
+		ci.draw_line(Vector2(x + inward * (w - 0.5), t), Vector2(x + inward * (w - 0.5), b), Color(1, 1, 1, 0.35), 1.0)
+		var y: float = t + 40.0
+		while y < b - 20.0:
+			_rivet(ci, Vector2(x + inward * 2.6, y), 2.6)
+			y += 64.0
 
-# LANE GUIDES: under each basket a column of faint chevrons pointing UP at it -- the way a ball has to
-# be pushed (up and over, into the basket of its color), said by the floor itself, the way a pinball
-# table's lanes are marked. Brighter nearer the basket, a touch of its color.
+# The brass funnel the marbles drop from: a hopper in the top rail narrowing to a spout exactly as wide as the band the
+# balls fall in, a rolled lip at its mouth, a collar at the spout, rivets round it.
+static func funnel(ci: CanvasItem, area: Rect2, x0: float, x1: float) -> void:
+	var t: float = area.position.y
+	var cx: float = (x0 + x1) * 0.5
+	var half: float = (x1 - x0) * 0.5
+	var mouth_half: float = half + 22.0
+	var top: float = t - 20.0
+	var spout_y: float = t + 9.0
+	# its shadow on the board under the spout
+	ci.draw_polygon(quad(Vector2(cx - half, spout_y), Vector2(cx + half, spout_y), Vector2(cx + half + 8.0, spout_y + 10.0),
+		Vector2(cx - half + 4.0, spout_y + 10.0)), PackedColorArray([Color(0, 0, 0, 0.35), Color(0, 0, 0, 0.35), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
+	strips(ci, Vector2(cx - mouth_half, top), Vector2(cx + mouth_half, top), Vector2(cx + half, spout_y), Vector2(cx - half, spout_y), 18,
+		func(u: float) -> Color: return BRASS_DARK.lerp(BRASS_LIT, clampf(round_shade(u) - 0.25, 0.0, 1.0)))
+	# its panels: seams running down the cone and converging on the spout, each with a lit edge beside it
+	for k in range(1, 8):
+		var u: float = float(k) / 8.0
+		var p0: Vector2 = Vector2(lerpf(cx - mouth_half, cx + mouth_half, u), top + 2.0)
+		var p1: Vector2 = Vector2(lerpf(cx - half, cx + half, u), spout_y - 7.0)
+		ci.draw_line(p0, p1, Color(0.25, 0.15, 0.04, 0.55), 1.2, true)
+		ci.draw_line(p0 + Vector2(1.3, 0), p1 + Vector2(1.0, 0), Color(1.0, 0.92, 0.7, 0.22), 0.8, true)
+	# the dark inside of the spout's opening, seen just at its rim
+	ci.draw_line(Vector2(cx - half + 3.0, spout_y - 1.0), Vector2(cx + half - 3.0, spout_y - 1.0), Color(0.05, 0.03, 0.02, 0.85), 3.0)
+	# the collar round the spout
+	strips(ci, Vector2(cx - half - 5.0, spout_y - 7.0), Vector2(cx + half + 5.0, spout_y - 7.0), Vector2(cx + half + 5.0, spout_y + 2.0),
+		Vector2(cx - half - 5.0, spout_y + 2.0), 14, func(u: float) -> Color: return BRASS_DARK.lerp(BRASS_LIT, clampf(round_shade(u) - 0.2, 0.0, 1.0)))
+	# the hopper's far inner wall, seen over its rim: brass in shadow, darker down toward the throat
+	vgrad(ci, quad(Vector2(cx - mouth_half + 4.0, top - 14.0), Vector2(cx + mouth_half - 4.0, top - 14.0),
+		Vector2(cx + mouth_half - 8.0, top - 3.0), Vector2(cx - mouth_half + 8.0, top - 3.0)), BRASS.darkened(0.35), Color(0.10, 0.06, 0.02))
+	# the rolled lip at the mouth
+	strips(ci, Vector2(cx - mouth_half - 6.0, top - 6.0), Vector2(cx + mouth_half + 6.0, top - 6.0), Vector2(cx + mouth_half + 6.0, top + 3.0),
+		Vector2(cx - mouth_half - 6.0, top + 3.0), 18, func(u: float) -> Color: return BRASS_DARK.lerp(BRASS_LIT, clampf(round_shade(u) - 0.15, 0.0, 1.0)))
+	ci.draw_line(Vector2(cx - mouth_half - 4.0, top - 5.0), Vector2(cx + mouth_half + 4.0, top - 5.0), Color(1, 1, 0.9, 0.55), 1.0, true)
+	for k in 5:
+		var u: float = (float(k) + 0.5) / 5.0
+		_rivet(ci, Vector2(lerpf(cx - mouth_half + 10.0, cx + mouth_half - 10.0, u), top + 9.0), 2.2)
+
+# A bumper: `tri` is [top on the wall, the apex inward, bottom on the wall] -- its collision triangle. A chamfered steel
+# wedge, its upper face lit and its lower in shade, brushed along its length; a RED RUBBER RING stretched round three
+# chrome posts just inside its two faces (a pinball slingshot); an amber lamp set in its middle.
+static func bumper_posts(tri: PackedVector2Array) -> Array:
+	var cen: Vector2 = (tri[0] + tri[1] + tri[2]) / 3.0
+	return [tri[0].lerp(cen, 0.30), tri[1].lerp(cen, 0.42), tri[2].lerp(cen, 0.30)]
+
+static func bumper(ci: CanvasItem, tri: PackedVector2Array) -> void:
+	if tri.size() < 3:
+		return
+	ci.draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(0.0, 5.0), tri[1] + Vector2(3.0, 7.0), tri[2] + Vector2(0.0, 7.0)]),
+		Color(0.0, 0.0, 0.0, 0.34))
+	var mid: Vector2 = (tri[0] + tri[2]) * 0.5
+	ci.draw_polygon(PackedVector2Array([tri[0], tri[1], mid]), PackedColorArray([STEEL_LIT, STEEL_MID, STEEL_MID.lerp(STEEL_LIT, 0.4)]))
+	ci.draw_polygon(PackedVector2Array([mid, tri[1], tri[2]]), PackedColorArray([STEEL_MID.darkened(0.2), STEEL_DARK, STEEL_DARK.darkened(0.3)]))
+	# brushed: fine lines along the wedge
+	for k in 9:
+		var f: float = (float(k) + 0.5) / 9.0
+		ci.draw_line(tri[0].lerp(tri[2], f), tri[1].lerp(mid, 0.15), Color(1, 1, 1, 0.045 if f < 0.5 else 0.025), 1.0, true)
+	# the chamfer: a lit edge along the top face, a dark one along the bottom
+	ci.draw_line(tri[0], tri[1], Color(0.95, 0.96, 1.0, 0.85), 2.0, true)
+	ci.draw_line(tri[1], tri[2], Color(0.05, 0.05, 0.08, 0.8), 2.0, true)
+	# the rubber ring round the posts: a band with its own shade and shine
+	var posts: Array = bumper_posts(tri)
+	# (along the two sloped faces, where a ball strikes: round the top post to the apex post to the bottom post)
+	for i in 2:
+		var a: Vector2 = posts[i]
+		var b2: Vector2 = posts[i + 1]
+		ci.draw_line(a + Vector2(0.8, 1.4), b2 + Vector2(0.8, 1.4), Color(0.1, 0.0, 0.0, 0.55), 5.0, true)
+		ci.draw_line(a, b2, RUBBER, 4.2, true)
+		ci.draw_line(a - Vector2(0.4, 0.9), b2 - Vector2(0.4, 0.9), Color(1.0, 0.6, 0.55, 0.40), 1.2, true)
+	for p: Vector2 in posts:
+		ci.draw_circle(p + Vector2(0.8, 1.2), 4.6, Color(0, 0, 0, 0.45))
+		ci.draw_circle(p, 4.4, STEEL_MID)
+		ci.draw_circle(p - Vector2(0.6, 0.6), 3.4, STEEL_LIT)
+		ci.draw_circle(p - Vector2(1.3, 1.4), 1.2, Color(1, 1, 1, 0.9))
+	# the amber lamp in its middle, dark until struck (its light is live: bumper_glow)
+	var lamp: Vector2 = (posts[0] + posts[1] + posts[2]) / 3.0
+	ci.draw_circle(lamp, 6.0, BRASS_DARK)
+	ci.draw_circle(lamp, 4.8, AMBER.darkened(0.45))
+	ci.draw_circle(lamp - Vector2(1.4, 1.6), 1.6, Color(1, 0.95, 0.8, 0.6))
+
+# The struck bumper's light: its lamp blazing, the rubber flushed, a halo. Live, over the fixtures.
+static func bumper_glow(ci: CanvasItem, tri: PackedVector2Array, glow: float, glow_tex: Texture2D) -> void:
+	if tri.size() < 3 or glow <= 0.001:
+		return
+	var posts: Array = bumper_posts(tri)
+	var lamp: Vector2 = (Vector2(posts[0]) + Vector2(posts[1]) + Vector2(posts[2])) / 3.0
+	if glow_tex != null:
+		var s: float = 110.0
+		ci.draw_texture_rect(glow_tex, Rect2(lamp - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(AMBER, glow * 0.45))
+	for i in 2:
+		ci.draw_line(posts[i], posts[i + 1], Color(1.0, 0.45, 0.35, glow * 0.6), 4.2, true)
+	ci.draw_circle(lamp, 4.8, Color(1.0, 0.85, 0.45, glow))
+	ci.draw_circle(lamp, 2.4, Color(1, 1, 0.95, glow))
+
+# --- baskets ------------------------------------------------------------------------------------
+
+# The parts of one basket. `p` is [TL, TR, BR, BL] of the INTERIOR and `hw` half the wall thickness, exactly as the
+# collision boxes are laid out.
+static func basket_parts(p: PackedVector2Array, hw: float) -> Dictionary:
+	var tl: Vector2 = p[0]
+	var tr2: Vector2 = p[1]
+	var br: Vector2 = p[2]
+	var bl: Vector2 = p[3]
+	var bot: float = br.y + 2.0 * hw
+	return {
+		"outer": quad(Vector2(tl.x - hw, tl.y), Vector2(tr2.x + hw, tr2.y), Vector2(br.x + hw, bot), Vector2(bl.x - hw, bot)),
+		# the glazed cup stands on the shelf, which is the bottom SHELF_H of the bottom wall
+		"cup": quad(Vector2(tl.x - hw, tl.y), Vector2(tr2.x + hw, tr2.y), Vector2(br.x + hw, bot - SHELF_H), Vector2(bl.x - hw, bot - SHELF_H)),
+		"shelf": Rect2(bl.x - hw - COLLAR, bot - SHELF_H, (br.x + hw + COLLAR) - (bl.x - hw - COLLAR), SHELF_H),
+		"cavity": quad(Vector2(tl.x + hw, tl.y), Vector2(tr2.x - hw, tr2.y), Vector2(br.x - hw, br.y), Vector2(bl.x + hw, bl.y)),
+		# a rolled rim, overhanging the wall OUTWARD (flat caps square on the walls read as a horseshoe magnet)
+		"lip_left": quad(Vector2(tl.x - hw - COLLAR, tl.y), Vector2(tl.x + hw, tl.y), Vector2(tl.x + hw, tl.y + 13.0), Vector2(tl.x - hw, tl.y + 13.0)),
+		"lip_right": quad(Vector2(tr2.x - hw, tr2.y), Vector2(tr2.x + hw + COLLAR, tr2.y), Vector2(tr2.x + hw, tr2.y + 13.0), Vector2(tr2.x - hw, tr2.y + 13.0)),
+		"mouth_left": Vector2(tl.x + hw, tl.y),
+		"mouth_right": Vector2(tr2.x - hw, tr2.y),
+	}
+
+# The glaze across a cup: the color shaded round (dark at both sides, a lit band, a white streak of shine).
+static func _glaze_at(col: Color, u: float) -> Color:
+	var k: float = round_shade(u)
+	var c: Color = col.darkened(0.55).lerp(col.lightened(0.18), clampf(k - 0.35, 0.0, 1.0))
+	var streak: float = exp(-pow((u - 0.24) / 0.045, 2.0)) * 0.55 + exp(-pow((u - 0.80) / 0.03, 2.0)) * 0.12
+	return c.lerp(Color(1, 1, 1), streak)
+
+# A basket in TWO passes with the balls in between (a ball rests IN it): the back -- its shadow, the cup's glazed body
+# and its dark inside, the wooden shelf it stands on -- under the balls; the front -- its painted bands and rolled rim --
+# over them (basket_front).
+static func basket_back(ci: CanvasItem, p: PackedVector2Array, col: Color, hw: float) -> void:
+	if p.size() < 4:
+		return
+	var parts: Dictionary = basket_parts(p, hw)
+	var cup: PackedVector2Array = parts["cup"]
+	var shelf: Rect2 = parts["shelf"]
+	# its shadow on the board, down and to the right, the shelf's included
+	ci.draw_colored_polygon(quad(cup[0] + Vector2(6.0, 10.0), cup[1] + Vector2(6.0, 10.0), Vector2(shelf.end.x + 6.0, shelf.end.y + 9.0),
+		Vector2(shelf.position.x + 6.0, shelf.end.y + 9.0)), Color(0.0, 0.0, 0.0, 0.34))
+	strips(ci, cup[0], cup[1], cup[2], cup[3], 16, func(u: float) -> Color: return _glaze_at(col, u))
+	# the glaze thickens toward the foot: a deeper tone at the bottom of the body
+	vgrad(ci, quad(cup[0].lerp(cup[3], 0.72), cup[1].lerp(cup[2], 0.72), cup[2], cup[3]), Color(col.darkened(0.6), 0.0), Color(col.darkened(0.6), 0.45))
+	# the inside: near black at the mouth, catching its own color at the bottom (a resting ball reads as IN it)
+	var cav: PackedVector2Array = parts["cavity"]
+	# the inside: the cup's own glaze in its shade, darkest under the rim, lighter toward the bottom where the light
+	# falls in (it was near black: a hole, not a cup); a resting ball still reads as IN it, under the rim and bands
+	vgrad(ci, cav, col.darkened(0.82), col.darkened(0.50))
+	hgrad(ci, quad(cav[0], cav[0].lerp(cav[1], 0.22), cav[3].lerp(cav[2], 0.22), cav[3]), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0))
+	vgrad(ci, quad(parts["mouth_left"], parts["mouth_right"], Vector2(cav[1].x, cav[1].y + 22.0), Vector2(cav[0].x, cav[0].y + 22.0)),
+		Color(0.0, 0.0, 0.0, 0.45), Color(0.0, 0.0, 0.0, 0.0))
+	_shelf(ci, shelf)
+
+static func _shelf(ci: CanvasItem, s: Rect2) -> void:
+	vgrad(ci, quad(s.position, Vector2(s.end.x, s.position.y), s.end, Vector2(s.position.x, s.end.y)), WOOD_LIT.lightened(0.15), WOOD_DARK)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(s.position.x * 7.0 + s.position.y)
+	for k in 4:
+		var y: float = s.position.y + 1.5 + rng.randf() * (s.size.y - 3.0)
+		ci.draw_line(Vector2(s.position.x + 2.0, y), Vector2(s.end.x - 2.0, y + rng.randf_range(-0.8, 0.8)), Color(0.12, 0.05, 0.02, 0.28), 1.0, true)
+	# its rounded front lip catching the light, and the ends of the plank
+	ci.draw_line(Vector2(s.position.x + 1.0, s.position.y + 1.0), Vector2(s.end.x - 1.0, s.position.y + 1.0), Color(1.0, 0.82, 0.6, 0.55), 1.4, true)
+	ci.draw_line(Vector2(s.position.x, s.position.y), Vector2(s.position.x, s.end.y), Color(1.0, 0.8, 0.6, 0.30), 1.0)
+	ci.draw_line(Vector2(s.end.x, s.position.y), s.end, Color(0, 0, 0, 0.5), 1.0)
+
+static func basket_front(ci: CanvasItem, p: PackedVector2Array, col: Color, hw: float) -> void:
+	if p.size() < 4:
+		return
+	var parts: Dictionary = basket_parts(p, hw)
+	var cup: PackedVector2Array = parts["cup"]
+	# two thin gold rings painted round the cup, on its walls (across the opening they read as the bars of a crate);
+	# they break the silhouette a plain U of color has: a magnet's
+	var cav: PackedVector2Array = parts["cavity"]
+	for frac: float in [0.30, 0.64]:
+		for side in 2:
+			var o0: Vector2 = cup[0].lerp(cup[3], frac) if side == 0 else cup[1].lerp(cup[2], frac)
+			var fy: float = o0.y
+			var cf: float = clampf((fy - cav[0].y) / maxf(1.0, cav[3].y - cav[0].y), 0.0, 1.0)
+			var i0: Vector2 = Vector2(cav[0].lerp(cav[3], cf).x if side == 0 else cav[1].lerp(cav[2], cf).x, fy)
+			ci.draw_line(o0 + Vector2(0, 1.2), i0 + Vector2(0, 1.2), Color(0, 0, 0, 0.30), 2.4, true)
+			ci.draw_line(o0, i0, BRASS, 2.2, true)
+			ci.draw_line(o0 - Vector2(0, 0.7), i0 - Vector2(0, 0.7), Color(BRASS_LIT, 0.8), 0.8, true)
+	for key: String in ["lip_left", "lip_right"]:
+		var lip: PackedVector2Array = parts[key]
+		strips(ci, lip[0], lip[1], lip[2], lip[3], 6, func(u: float) -> Color: return _glaze_at(col.lightened(0.1), 0.15 + u * 0.7))
+		ci.draw_line(lip[0], lip[1], Color(col.lightened(0.45), 0.65), 1.6, true)
+	# the outline of the body, a rim of light down its lit side
+	ci.draw_line(cup[0], cup[3], Color(col.lightened(0.4), 0.7), 1.5, true)
+	ci.draw_line(cup[1], cup[2], Color(0.0, 0.0, 0.0, 0.40), 1.5, true)
+
+# A basket's halo (its color, breathing) under it, and the score flash over it: live.
+static func basket_halo(ci: CanvasItem, p: PackedVector2Array, col: Color, hw: float, flash: float, pulse: float, glow_tex: Texture2D) -> void:
+	if p.size() < 4 or glow_tex == null:
+		return
+	var outer: PackedVector2Array = basket_parts(p, hw)["outer"]
+	var gw: float = (outer[1].x - outer[0].x) + 120.0
+	var gh: float = (outer[2].y - outer[0].y) + 120.0
+	ci.draw_texture_rect(glow_tex, Rect2(Vector2((outer[0].x + outer[1].x) * 0.5 - gw * 0.5, outer[0].y - 60.0), Vector2(gw, gh)), false,
+		Color(col, 0.10 + 0.05 * pulse + 0.30 * flash))
+
+static func basket_flash(ci: CanvasItem, p: PackedVector2Array, hw: float, flash: float) -> void:
+	if p.size() < 4 or flash <= 0.001:
+		return
+	var parts: Dictionary = basket_parts(p, hw)
+	ci.draw_colored_polygon(parts["cup"], Color(1.0, 1.0, 1.0, flash * 0.42))
+	var mid: Vector2 = (Vector2(parts["mouth_left"]) + Vector2(parts["mouth_right"])) * 0.5
+	var ring: float = (1.0 - flash) * 62.0 + 20.0
+	ci.draw_arc(mid, ring, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, flash * 0.65), 3.0, true)
+
+# --- the live layer on the board ------------------------------------------------------------------
+
+# LANE GUIDES: under each basket a column of chevrons pointing UP at it -- the way a ball has to be pushed -- chasing
+# upward slowly, in gold touched with the basket's color.
 static func lane_guides(ci: CanvasItem, area: Rect2, baskets: Array, colors: Array, t: float) -> void:
 	var b: float = area.position.y + area.size.y
 	for i in baskets.size():
@@ -132,45 +435,25 @@ static func lane_guides(ci: CanvasItem, area: Rect2, baskets: Array, colors: Arr
 		var cx: float = (poly[0].x + poly[1].x) * 0.5
 		var bottom: float = maxf(poly[2].y, poly[3].y)
 		var half: float = (poly[1].x - poly[0].x) * 0.22
-		var col: Color = Color(1, 1, 1).lerp(colors[i % colors.size()] as Color, 0.35)
+		var col: Color = GOLD.lerp(colors[i % colors.size()] as Color, 0.40)
 		var y: float = bottom + 46.0
 		var k: int = 0
 		while y < b - 70.0 and k < 6:
-			# a slow chase upward, one chevron after another lighting a little
 			var chase: float = 0.5 + 0.5 * sin(t * 2.2 - float(k) * 0.9)
-			var a: float = (0.16 - 0.022 * float(k)) * (0.65 + 0.35 * chase)
-			var c: Color = Color(col.r, col.g, col.b, a)
-			ci.draw_polyline(PackedVector2Array([Vector2(cx - half, y + half * 0.55), Vector2(cx, y),
-				Vector2(cx + half, y + half * 0.55)]), c, 5.0, true)
+			var a: float = (0.17 - 0.022 * float(k)) * (0.65 + 0.35 * chase)
+			ci.draw_polyline(PackedVector2Array([Vector2(cx - half, y + half * 0.55), Vector2(cx, y), Vector2(cx + half, y + half * 0.55)]),
+				Color(col, a), 5.0, true)
 			y += 44.0
 			k += 1
 
-# Strips of warm light along the two side walls, glowing softly onto the floor beside them.
-static func wall_lights(ci: CanvasItem, area: Rect2, _glow: Texture2D) -> void:
-	var l: float = area.position.x
-	var r: float = l + area.size.x
-	var t: float = area.position.y
-	var b: float = t + area.size.y
-	for x: float in [l + 5.0, r - 5.0]:
-		var inward: float = 1.0 if x < (l + r) * 0.5 else -1.0
-		hgrad(ci, quad(Vector2(x, t + 40.0), Vector2(x + inward * 46.0, t + 40.0), Vector2(x + inward * 46.0, b - 40.0),
-			Vector2(x, b - 40.0)), Color(NEON.r, NEON.g, NEON.b, 0.07), Color(NEON.r, NEON.g, NEON.b, 0.0))
-		ci.draw_line(Vector2(x, t + 40.0), Vector2(x, b - 40.0), Color(NEON.r, NEON.g, NEON.b, 0.35), 3.0, true)
-		ci.draw_line(Vector2(x, t + 40.0), Vector2(x, b - 40.0), Color(1, 1, 1, 0.45), 1.0, true)
-
-# A basket's own light on the floor above it: a soft pool of its color, breathing slowly, so a ball's
-# color already points at its basket from across the arena.
 static func basket_pool(ci: CanvasItem, p: PackedVector2Array, col: Color, pulse: float, glow: Texture2D) -> void:
 	if glow == null or p.size() < 4:
 		return
 	var top_mid: Vector2 = (p[0] + p[1]) * 0.5
 	var w: float = (p[1].x - p[0].x) * 2.6
-	ci.draw_texture_rect(glow, Rect2(top_mid - Vector2(w * 0.5, w * 0.62), Vector2(w, w * 0.8)), false,
-		Color(col.r, col.g, col.b, 0.22 + 0.08 * pulse))
+	ci.draw_texture_rect(glow, Rect2(top_mid - Vector2(w * 0.5, w * 0.62), Vector2(w, w * 0.8)), false, Color(col, 0.20 + 0.08 * pulse))
 
-# Dust in the light. Fourteen specks drifting down and swaying, positions derived from the clock
-# rather than stored, so it costs nothing to keep and cannot get out of step with anything. A still
-# chamber reads as a screenshot; this is the cheapest thing that says the air is moving.
+# Dust in the funnel's light: fourteen warm specks drifting down and swaying, from the clock (no state).
 static func motes(ci: CanvasItem, area: Rect2, t: float) -> void:
 	var l: float = area.position.x
 	var w: float = area.size.x
@@ -184,37 +467,9 @@ static func motes(ci: CanvasItem, area: Rect2, t: float) -> void:
 		var x: float = l + fmod(seed_f * 397.0, w) + sway
 		var r: float = 1.2 + fmod(seed_f * 7.0, 1.8)
 		var a: float = 0.06 + 0.10 * (0.5 + 0.5 * sin(t * 0.7 + seed_f * 3.0))
-		ci.draw_circle(Vector2(x, y), r, Color(INLET_LIGHT.r, INLET_LIGHT.g, INLET_LIGHT.b, a))
+		ci.draw_circle(Vector2(x, y), r, Color(LAMP_LIGHT, a))
 
-static func _vignette(ci: CanvasItem, area: Rect2) -> void:
-	var l: float = area.position.x
-	var r: float = area.position.x + area.size.x
-	var t: float = area.position.y
-	var b: float = area.position.y + area.size.y
-	var w: float = 104.0
-	var dark: Color = Color(VIGNETTE.r, VIGNETTE.g, VIGNETTE.b, 0.34)
-	var clear: Color = Color(VIGNETTE.r, VIGNETTE.g, VIGNETTE.b, 0.0)
-	hgrad(ci, quad(Vector2(l, t), Vector2(l + w, t), Vector2(l + w, b), Vector2(l, b)), dark, clear)
-	hgrad(ci, quad(Vector2(r - w, t), Vector2(r, t), Vector2(r, b), Vector2(r - w, b)), clear, dark)
-	vgrad(ci, quad(Vector2(l, b - w * 1.6), Vector2(r, b - w * 1.6), Vector2(r, b), Vector2(l, b)), clear, dark)
-
-# The open bottom is where a ball is LOST, and nothing said so. A hazard wash plus a dashed line is
-# the cheapest way to give the drop a meaning before the player learns it the expensive way.
-static func loss_zone(ci: CanvasItem, area: Rect2, y: float) -> void:
-	var l: float = area.position.x
-	var r: float = area.position.x + area.size.x
-	var b: float = area.position.y + area.size.y
-	if y >= b:
-		return
-	vgrad(ci, quad(Vector2(l, y), Vector2(r, y), Vector2(r, b), Vector2(l, b)),
-		Color(HAZARD.r, HAZARD.g, HAZARD.b, 0.0), Color(HAZARD.r, HAZARD.g, HAZARD.b, 0.13))
-	var x: float = l + 6.0
-	while x < r - 10.0:
-		ci.draw_line(Vector2(x, y), Vector2(x + 14.0, y), Color(HAZARD.r, HAZARD.g, HAZARD.b, 0.32), 2.0)
-		x += 26.0
-
-# A moving ball smears. Drawn from the level (behind the balls, which are child nodes) so it
-# trails the sphere instead of covering it.
+# A moving ball smears behind it (drawn under the balls).
 static func ball_trail(ci: CanvasItem, at: Vector2, vel: Vector2, radius: float, col: Color) -> void:
 	var speed: float = vel.length()
 	if speed < 150.0:
@@ -224,188 +479,11 @@ static func ball_trail(ci: CanvasItem, at: Vector2, vel: Vector2, radius: float,
 	var side: Vector2 = back.rotated(PI * 0.5) * radius * 0.78
 	var tip: Vector2 = at + back * (radius + 34.0 * strength)
 	ci.draw_polygon(PackedVector2Array([at + side, at - side, tip]),
-		PackedColorArray([
-			Color(col.r, col.g, col.b, 0.30 * strength),
-			Color(col.r, col.g, col.b, 0.30 * strength),
-			Color(col.r, col.g, col.b, 0.0)]))
-
-# --- frame --------------------------------------------------------------------------------------
-
-static func frame(ci: CanvasItem, area: Rect2) -> void:
-	var l: float = area.position.x
-	var r: float = area.position.x + area.size.x
-	var t: float = area.position.y
-	var b: float = area.position.y + area.size.y
-	var w: float = 16.0
-	var dark: Color = Color(0.0, 0.0, 0.0, 0.42)
-	var clear: Color = Color(0.0, 0.0, 0.0, 0.0)
-	# An inner shadow on each wall, so the field looks recessed into the frame rather than printed
-	# on it, with a hairline of lit metal at the very edge.
-	hgrad(ci, quad(Vector2(l, t), Vector2(l + w, t), Vector2(l + w, b), Vector2(l, b)), dark, clear)
-	hgrad(ci, quad(Vector2(r - w, t), Vector2(r, t), Vector2(r, b), Vector2(r - w, b)), clear, dark)
-	vgrad(ci, quad(Vector2(l, t), Vector2(r, t), Vector2(r, t + w), Vector2(l, t + w)), dark, clear)
-	ci.draw_line(Vector2(l + 1.0, t), Vector2(l + 1.0, b), Color(FRAME_EDGE.r, FRAME_EDGE.g, FRAME_EDGE.b, 0.55), 2.0)
-	ci.draw_line(Vector2(r - 1.0, t), Vector2(r - 1.0, b), Color(FRAME_EDGE.r, FRAME_EDGE.g, FRAME_EDGE.b, 0.55), 2.0)
-	ci.draw_line(Vector2(l, t + 1.0), Vector2(r, t + 1.0), Color(FRAME_EDGE.r, FRAME_EDGE.g, FRAME_EDGE.b, 0.70), 2.0)
-
-# --- inlet --------------------------------------------------------------------------------------
-
-# The hopper the balls drop out of. Two angled plates leave a gap exactly as wide as the spawn band,
-# so "they come from up there, in the center" is visible before the first ball ever falls.
-static func inlet(ci: CanvasItem, area: Rect2, x0: float, x1: float) -> void:
-	var l: float = area.position.x
-	var r: float = area.position.x + area.size.x
-	var t: float = area.position.y
-	var h: float = 26.0
-	var lip: float = 13.0
-	for side in 2:
-		var on_left: bool = side == 0
-		var outer_x: float = l if on_left else r
-		var inner_x: float = x0 if on_left else x1
-		var plate: PackedVector2Array = quad(
-			Vector2(outer_x, t), Vector2(inner_x, t),
-			Vector2(inner_x + (lip if on_left else -lip), t + h),
-			Vector2(outer_x, t + h * 0.55))
-		vgrad(ci, plate, STEEL_MID, STEEL_DARK)
-		ci.draw_line(Vector2(inner_x, t), Vector2(inner_x + (lip if on_left else -lip), t + h), STEEL_LIT, 2.5, true)
-		# bolts: the detail that reads as "machined" at a glance
-		var bx: float = outer_x + (30.0 if on_left else -30.0)
-		for i in 2:
-			ci.draw_circle(Vector2(bx, t + 9.0 + float(i) * 9.0), 2.0, Color(0.0, 0.0, 0.0, 0.35))
-			bx += (34.0 if on_left else -34.0)
-	ci.draw_line(Vector2(x0, t + 1.0), Vector2(x1, t + 1.0), Color(0.0, 0.0, 0.0, 0.5), 4.0)
-
-# --- bumpers ------------------------------------------------------------------------------------
-
-# `tri` is [top-on-wall, inward apex, bottom-on-wall]. The top face catches the light and the bottom
-# face is in shadow, which is also the honest reading of the shape: a ball falling from above slides
-# off the lit face.
-static func bumper_shading() -> PackedColorArray:
-	return PackedColorArray([STEEL_LIT, STEEL_MID, STEEL_DARK])
-
-static func bumper(ci: CanvasItem, tri: PackedVector2Array, glow: float, glow_tex: Texture2D) -> void:
-	if tri.size() < 3:
-		return
-	var drop: PackedVector2Array = PackedVector2Array([
-		tri[0] + Vector2(0.0, 5.0), tri[1] + Vector2(3.0, 6.0), tri[2] + Vector2(0.0, 6.0)])
-	ci.draw_colored_polygon(drop, Color(0.0, 0.0, 0.0, 0.30))
-	ci.draw_polygon(tri, bumper_shading())
-	ci.draw_line(tri[0], tri[1], Color(0.706, 0.769, 0.878, 0.9), 3.0, true)
-	ci.draw_line(tri[1], tri[2], Color(0.078, 0.094, 0.141, 0.75), 3.0, true)
-	# A hairline inside the lit face reads as a chamfer on the edge.
-	var inward: Vector2 = (tri[1] - tri[0]).normalized().rotated(PI * 0.5) * 5.0
-	ci.draw_line(tri[0] + inward, tri[1] + inward, Color(1.0, 1.0, 1.0, 0.10), 2.0, true)
-	if glow > 0.001:
-		ci.draw_line(tri[0], tri[1], Color(1.0, 1.0, 1.0, glow * 0.85), 3.0, true)
-		ci.draw_line(tri[1], tri[2], Color(1.0, 1.0, 1.0, glow * 0.85), 3.0, true)
-		if glow_tex != null:
-			var s: float = 90.0
-			ci.draw_texture_rect(glow_tex, Rect2(tri[1] - Vector2(s, s) * 0.5, Vector2(s, s)), false,
-				Color(1.0, 1.0, 1.0, glow * 0.35))
-
-# --- baskets ------------------------------------------------------------------------------------
-
-# The parts of one basket, in draw order. `p` is [TL, TR, BR, BL] of the INTERIOR and `hw` is half
-# the wall thickness, exactly as the collision boxes are laid out, so what is drawn is what a ball
-# actually hits.
-static func basket_parts(p: PackedVector2Array, hw: float) -> Dictionary:
-	var tl: Vector2 = p[0]
-	var tr2: Vector2 = p[1]
-	var br: Vector2 = p[2]
-	var bl: Vector2 = p[3]
-	return {
-		"outer": quad(Vector2(tl.x - hw, tl.y), Vector2(tr2.x + hw, tr2.y),
-			Vector2(br.x + hw, br.y + 2.0 * hw), Vector2(bl.x - hw, bl.y + 2.0 * hw)),
-		# The cavity starts AT the mouth. It used to be carried 30px above it "so the cup is open at the
-		# top", which stood a black upside-down trapezoid up out of every basket into the arena (user,
-		# 2026-11-12); the dark interior and the shade under the rim already read as an open cup.
-		"cavity": quad(Vector2(tl.x + hw, tl.y), Vector2(tr2.x - hw, tr2.y),
-			Vector2(br.x - hw, br.y), Vector2(bl.x + hw, bl.y)),
-		# A rolled rim, projecting OUTWARD past the wall and bevelled underneath. Flat caps sitting
-		# square on top of the two walls turned each basket into a horseshoe magnet: a U of colored
-		# body with a bright tip on each prong is exactly how a magnet is drawn. Overhanging the
-		# OUTSIDE is what a bucket rim does and a pole face never does.
-		"lip_left": quad(Vector2(tl.x - hw - COLLAR, tl.y), Vector2(tl.x + hw, tl.y),
-			Vector2(tl.x + hw, tl.y + 13.0), Vector2(tl.x - hw, tl.y + 13.0)),
-		"lip_right": quad(Vector2(tr2.x - hw, tr2.y), Vector2(tr2.x + hw + COLLAR, tr2.y),
-			Vector2(tr2.x + hw, tr2.y + 13.0), Vector2(tr2.x - hw, tr2.y + 13.0)),
-		"mouth_left": Vector2(tl.x + hw, tl.y),
-		"mouth_right": Vector2(tr2.x - hw, tr2.y),
-	}
-
-# A basket is drawn in TWO passes with the balls in between, because a ball is IN the basket, not
-# in front of it. The balls are child nodes of the level and the level's own `_draw` runs before
-# every one of them, so anything drawn there is behind the ball no matter what it is — a ball
-# resting in a cup used to cover the near wall completely and read as sitting on top of it.
-# `basket_front` is drawn again from a node above the balls, so the rim and the ribs pass in front
-# of the ball and the eye puts it inside.
-static func basket_back(ci: CanvasItem, p: PackedVector2Array, col: Color, hw: float,
-		flash: float, pulse: float, glow_tex: Texture2D) -> void:
-	if p.size() < 4:
-		return
-	var parts: Dictionary = basket_parts(p, hw)
-	var outer: PackedVector2Array = parts["outer"]
-	var top_y: float = p[0].y
-	var bot_y: float = p[2].y + 2.0 * hw
-
-	# A halo of its own color, breathing slowly. Baskets are the target of the whole game and were
-	# the least eye-catching thing on the screen.
-	if glow_tex != null:
-		var gw: float = (outer[1].x - outer[0].x) + 120.0
-		var gh: float = (bot_y - top_y) + 120.0
-		ci.draw_texture_rect(glow_tex, Rect2(Vector2((outer[0].x + outer[1].x) * 0.5 - gw * 0.5, top_y - 60.0),
-			Vector2(gw, gh)), false, Color(col.r, col.g, col.b, 0.10 + 0.05 * pulse + 0.30 * flash))
-
-	# Contact shadow, so the basket is an object standing in the field.
-	var shadow: PackedVector2Array = quad(outer[0] + Vector2(0.0, 8.0), outer[1] + Vector2(0.0, 8.0),
-		outer[2] + Vector2(4.0, 9.0), outer[3] + Vector2(-4.0, 9.0))
-	ci.draw_colored_polygon(shadow, Color(0.0, 0.0, 0.0, 0.34))
-
-	vgrad(ci, outer, col.lightened(0.12), col.darkened(0.46))
-	# The cup interior: nearly black at the mouth, picking up its own color at the bottom, which is
-	# what makes a resting ball read as being INSIDE rather than in front.
-	vgrad(ci, parts["cavity"], Color(0.031, 0.039, 0.063), col.darkened(0.66))
-	var mouth_l: Vector2 = parts["mouth_left"]
-	var mouth_r: Vector2 = parts["mouth_right"]
-	vgrad(ci, quad(mouth_l, mouth_r, Vector2(mouth_r.x, mouth_r.y + 22.0), Vector2(mouth_l.x, mouth_l.y + 22.0)),
-		Color(0.0, 0.0, 0.0, 0.45), Color(0.0, 0.0, 0.0, 0.0))
-
-static func basket_front(ci: CanvasItem, p: PackedVector2Array, col: Color, hw: float, flash: float) -> void:
-	if p.size() < 4:
-		return
-	var parts: Dictionary = basket_parts(p, hw)
-	var outer: PackedVector2Array = parts["outer"]
-	var top_y: float = p[0].y
-	var bot_y: float = p[2].y + 2.0 * hw
-
-	# Ribs. A plain colored slab reads as a solid object; a container has bands around it, and two
-	# of them break the silhouette that the magnet reading depends on.
-	for frac in [0.34, 0.66]:
-		var ly: float = lerpf(top_y, bot_y, frac)
-		var lx: float = lerpf(outer[0].x, outer[3].x, frac)
-		var rx: float = lerpf(outer[1].x, outer[2].x, frac)
-		ci.draw_line(Vector2(lx, ly), Vector2(rx, ly), Color(0.0, 0.0, 0.0, 0.20), 4.0)
-		ci.draw_line(Vector2(lx, ly + 3.0), Vector2(rx, ly + 3.0), col.lightened(0.22), 1.5)
-
-	for key in ["lip_left", "lip_right"]:
-		var lip: PackedVector2Array = parts[key]
-		vgrad(ci, lip, col.lightened(0.20), col.darkened(0.22))
-		# Muted, and NOT the near-white it was: a bright cap on a prong tip is a magnet pole.
-		ci.draw_line(lip[0], lip[1], Color(col.lightened(0.34), 0.55), 2.0, true)
-	# rim light down the outside of each wall
-	ci.draw_line(outer[0], outer[3], col.lightened(0.30), 2.0, true)
-	ci.draw_line(outer[1], outer[2], Color(0.0, 0.0, 0.0, 0.35), 2.0, true)
-
-	if flash > 0.001:
-		ci.draw_colored_polygon(outer, Color(1.0, 1.0, 1.0, flash * 0.45))
-		var mid: Vector2 = (parts["mouth_left"] + parts["mouth_right"]) * 0.5
-		var ring: float = (1.0 - flash) * 62.0 + 20.0
-		ci.draw_arc(mid, ring, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, flash * 0.65), 3.0, true)
+		PackedColorArray([Color(col, 0.30 * strength), Color(col, 0.30 * strength), Color(col, 0.0)]))
 
 # --- tool ---------------------------------------------------------------------------------------
 
-# Drawn in the tool's own space: the disc sits at the origin (which is also where its collision
-# circle is) and the loop hangs `grab_off` below it.
+# Drawn in the tool's own space: the disc at the origin (where its collision circle is), the loop `grab_off` below.
 static func tool_parts(disc_r: float, loop_r: float, grab_off: float) -> Dictionary:
 	return {
 		"disc_center": Vector2.ZERO,
@@ -417,40 +495,84 @@ static func tool_parts(disc_r: float, loop_r: float, grab_off: float) -> Diction
 		"stem_bottom": Vector2(0.0, grab_off - loop_r),
 	}
 
+const TOOL_YAW: float = 0.52     # the paddle's disc turned ~30 degrees about its rod, showing its thickness
+
+static func _ellipse(c: Vector2, rx: float, ry: float, n: int) -> PackedVector2Array:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for k in n:
+		var a: float = TAU * float(k) / float(n)
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
+static func _ellipse_arc(c: Vector2, rx: float, ry: float, a0: float, a1: float, n: int) -> PackedVector2Array:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for k in n + 1:
+		var a: float = lerpf(a0, a1, float(k) / float(n))
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
+# THE POSTER'S PADDLE (menu_world.gd, the tools): a thick glazed disc of its color with a lighter boss at its center and a
+# brass rim, on a THIN brass rod down to an all-brass loop, the rod running on below it. Everything centered on the rod's
+# line (x = 0): the rod's shine is a narrow line ON that axis. The disc is turned a little about the rod (`TOOL_YAW`), as the
+# poster's are, its thickness showing on the right -- all of it inside the collision circle.
 static func tool(ci: CanvasItem, col: Color, disc_r: float, loop_r: float, grab_off: float,
 		held: bool, hint: float, pulse: float) -> void:
 	var parts: Dictionary = tool_parts(disc_r, loop_r, grab_off)
 	var loop_c: Vector2 = parts["loop_center"]
-	var stem_w: float = maxf(9.0, disc_r * 0.42)
-	var loop_w: float = maxf(5.0, disc_r * 0.22)
-
-	# Everything casts down-right, one light, one direction.
+	var rod_w: float = maxf(4.0, disc_r * 0.16)
+	var loop_w: float = maxf(4.5, disc_r * 0.17)
 	var off: Vector2 = Vector2(3.0, 7.0)
-	ci.draw_circle(off, disc_r * 1.02, Color(0.0, 0.0, 0.0, 0.32))
-	ci.draw_arc(loop_c + off, loop_r, 0.0, TAU, 24, Color(0.0, 0.0, 0.0, 0.28), loop_w, true)
-
-	# The grab hint. The loop is the single least discoverable thing in this game — a player who
-	# presses the disc gets nothing and concludes the tool is fixed — so until they grab one, the
-	# handle pulses and the disc does not.
+	var rod_top: Vector2 = Vector2(0.0, disc_r * 0.6)
+	var rod_end: Vector2 = Vector2(0.0, grab_off + loop_r + loop_r * 0.9)
+	# shadows
+	ci.draw_colored_polygon(_ellipse(off, disc_r * 0.98, disc_r * 1.02, 40), Color(0.0, 0.0, 0.0, 0.34))
+	ci.draw_line(rod_top + off, rod_end + off, Color(0, 0, 0, 0.26), rod_w, true)
+	ci.draw_arc(loop_c + off, loop_r, 0.0, TAU, 28, Color(0.0, 0.0, 0.0, 0.28), loop_w, true)
 	if hint > 0.001:
 		var hr: float = float(parts["hint_radius"]) + 4.0 * pulse
 		ci.draw_arc(loop_c, hr, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, hint * (0.16 + 0.16 * pulse)), 3.0, true)
 		ci.draw_arc(loop_c, hr + 7.0, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, hint * (0.07 + 0.09 * pulse)), 2.0, true)
-
-	ci.draw_line(parts["stem_top"], parts["stem_bottom"], col.darkened(0.34), stem_w, true)
-	ci.draw_line(parts["stem_top"] + Vector2(-stem_w * 0.22, 0.0), parts["stem_bottom"] + Vector2(-stem_w * 0.22, 0.0),
-		col.lightened(0.22), stem_w * 0.30, true)
-
-	ci.draw_arc(loop_c, loop_r, 0.0, TAU, 26, col.darkened(0.24), loop_w, true)
-	ci.draw_arc(loop_c, loop_r, PI * 1.15, PI * 1.9, 16, col.lightened(0.45), loop_w * 0.5, true)
-
-	# disc: dark base, colored face inset upward, one broad highlight and one specular dot
-	ci.draw_circle(Vector2.ZERO, disc_r, col.darkened(0.52))
-	ci.draw_circle(Vector2(0.0, -1.0), disc_r * 0.94, col)
-	ci.draw_circle(Vector2(-disc_r * 0.24, -disc_r * 0.28), disc_r * 0.60, Color(col.lightened(0.30), 0.55))
-	ci.draw_circle(Vector2(-disc_r * 0.32, -disc_r * 0.38), disc_r * 0.17, Color(1.0, 1.0, 1.0, 0.55))
-	ci.draw_arc(Vector2.ZERO, disc_r - 1.5, 0.0, TAU, 34, col.darkened(0.45), 3.0, true)
-	ci.draw_arc(Vector2.ZERO, disc_r - 2.5, PI * 1.05, PI * 1.95, 20, col.lightened(0.62), 2.5, true)
+	# the rod, through the loop and on below it: dark brass edges, its body, a shine on its axis
+	ci.draw_line(rod_top, rod_end, BRASS_DARK, rod_w, true)
+	ci.draw_line(rod_top, rod_end, BRASS, rod_w * 0.62, true)
+	ci.draw_line(rod_top, rod_end, Color(BRASS_LIT, 0.9), rod_w * 0.20, true)
+	ci.draw_circle(rod_end, rod_w * 0.5, BRASS_DARK)
+	# the loop: a brass ring, lit along its top, shaded along its bottom
+	ci.draw_arc(loop_c, loop_r, 0.0, TAU, 32, BRASS_DARK, loop_w, true)
+	ci.draw_arc(loop_c, loop_r, 0.0, TAU, 32, BRASS, loop_w * 0.66, true)
+	ci.draw_arc(loop_c, loop_r, PI * 1.08, PI * 1.92, 18, Color(BRASS_LIT, 0.95), loop_w * 0.26, true)
+	ci.draw_arc(loop_c, loop_r, PI * 0.15, PI * 0.85, 16, Color(0.2, 0.12, 0.03, 0.5), loop_w * 0.24, true)
+	# THE DISC, TURNED ABOUT THE ROD LIKE THE POSTER'S (its tools stand at 38 degrees, so they read as discs with an edge,
+	# not one more marble): the face an ellipse a little narrower than the collision circle, the disc's THICKNESS a band
+	# on the right, the back face's brass rim at its far edge. Drawn as ellipses (no transform: callers may have their own).
+	var cy: float = cos(TOOL_YAW)
+	var thick: float = disc_r * 0.46 * sin(TOOL_YAW)
+	var fc: Vector2 = Vector2(-thick * 0.5, 0.0)
+	var bc: Vector2 = fc + Vector2(thick, 0.0)
+	var rx: float = disc_r * cy
+	# the back face's rim, then the side band joining it to the face, shaded darker away from the light
+	ci.draw_colored_polygon(_ellipse(bc, rx, disc_r, 48), BRASS_DARK)
+	ci.draw_polyline(_ellipse_arc(bc, rx - 1.2, disc_r - 1.2, -PI * 0.5, PI * 0.5, 24), BRASS, 2.0, true)
+	ci.draw_colored_polygon(PackedVector2Array([fc + Vector2(0.0, -disc_r), bc + Vector2(0.0, -disc_r),
+		bc + Vector2(0.0, disc_r), fc + Vector2(0.0, disc_r)]), col.darkened(0.50))
+	ci.draw_colored_polygon(_ellipse(bc - Vector2(1.6, 0.0), rx - 1.6, disc_r - 1.6, 48), col.darkened(0.50))
+	ci.draw_polyline(_ellipse_arc(fc + Vector2(thick * 0.5, 0.0), rx, disc_r - 0.6, -PI * 0.42, -PI * 0.10, 12), Color(col.lightened(0.25), 0.55), 1.4, true)
+	# the face: its brass rim, the glazed field, the boss, the shine
+	ci.draw_colored_polygon(_ellipse(fc, rx, disc_r, 48), BRASS_DARK)
+	ci.draw_polyline(_ellipse_arc(fc, rx - 1.8, disc_r - 1.8, 0.0, TAU, 48), BRASS, 3.0, true)
+	ci.draw_polyline(_ellipse_arc(fc, rx - 1.6, disc_r - 1.6, PI * 1.0, PI * 1.85, 22), BRASS_LIT, 1.3, true)
+	var face_rx: float = rx - 4.0
+	var face_ry: float = disc_r - 4.0
+	ci.draw_colored_polygon(_ellipse(fc, face_rx, face_ry, 44), col.darkened(0.18))
+	for k in 6:
+		var f: float = 0.86 - 0.12 * float(k)
+		ci.draw_colored_polygon(_ellipse(fc + Vector2(-face_rx * 0.18, -face_ry * 0.22), face_rx * f, face_ry * f, 36), Color(col.lightened(0.10 + 0.05 * float(k)), 0.22))
+	var boss_rx: float = face_rx * 0.38
+	var boss_ry: float = face_ry * 0.38
+	ci.draw_colored_polygon(_ellipse(fc + Vector2(1.2, 1.0), boss_rx, boss_ry, 28), Color(col.darkened(0.45), 0.6))
+	ci.draw_colored_polygon(_ellipse(fc, boss_rx, boss_ry, 28), col.lightened(0.28))
+	ci.draw_polyline(_ellipse_arc(fc, boss_rx * 0.75, boss_ry * 0.75, PI * 1.05, PI * 1.75, 12), Color(1, 1, 1, 0.55), 1.4, true)
+	ci.draw_colored_polygon(_ellipse(fc + Vector2(-face_rx * 0.48, -face_ry * 0.50), face_rx * 0.12, face_ry * 0.12, 16), Color(1.0, 1.0, 1.0, 0.70))
 	if held:
-		ci.draw_arc(Vector2.ZERO, disc_r + 5.0, 0.0, TAU, 36, Color(1.0, 1.0, 1.0, 0.30), 2.5, true)
-		ci.draw_arc(loop_c, loop_r + 5.0, 0.0, TAU, 28, Color(1.0, 1.0, 1.0, 0.22), 2.0, true)
+		ci.draw_arc(Vector2.ZERO, disc_r + 5.0, 0.0, TAU, 36, Color(1.0, 0.95, 0.8, 0.32), 2.5, true)
+		ci.draw_arc(loop_c, loop_r + 6.0, 0.0, TAU, 28, Color(1.0, 0.95, 0.8, 0.24), 2.0, true)

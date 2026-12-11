@@ -53,6 +53,8 @@ func _ready() -> void:
 	MovingCardsG.init_globals()
 	level = MovingCardsG.starting_level
 	_dress_table()
+	# every card picture a round can need, baked now rather than as the first round deals (card_art.gd)
+	preload("res://movingcards/scripts/card_art.gd").prepare(self)
 
 # The table: a teal baize (felt.gdshader) on the full-screen TextureRect, in place of its flat orange
 # image. The shader works in the rect's own pixels, so it is told the rect's size whenever that changes.

@@ -528,7 +528,7 @@ func briefing_text(k: int = 1) -> String:
 	lines.append("Other boats: " + (str(n_boats) if n_boats > 0 else "None"))
 	lines.append("Same sea: " + ("Yes" if same_sea else "No"))
 	lines.append("Max crashes: %d" % max_crashes_for(k))
-	lines.append("Max time: " + _fmt_secs(round_ms / 1000.0))
+	lines.append("Max time: " + _fmt_secs(round_ms_for(k) / 1000.0))
 	return "\n".join(lines)
 
 func _on_game_popup_closed() -> void:
@@ -572,11 +572,14 @@ func _load_level(id: int) -> void:
 	same_sea = bool(def.get("same_sea", true))
 	n_boats = maxi(0, int(def.get("boats", 0)))
 	max_crashes = maxi(0, int(def.get("max_crashes", 3)))
+	on_route = maxi(0, int(def.get("on_route", 0)))
+	time_shrink = clampf(float(def.get("time_shrink", 0.0)), 0.0, 0.5)
 	game.level_label_changed("Level " + str(def.get("name", id)))
 	game.set_task_signature({"obstacles": n_obstacles, "obstacle_size": int(obstacle_size),
 		"beam_turn_deg": int(beam_turn_deg), "beam_width": int(beam_width), "boat_light": int(boat_light),
 		"boat_speed": int(boat_speed), "rounds": max_rounds, "round_sec": int(round_ms / 1000.0),
-		"same_sea": same_sea, "max_crashes": max_crashes, "boats": n_boats})
+		"same_sea": same_sea, "max_crashes": max_crashes, "boats": n_boats, "on_route": on_route,
+		"time_shrink": time_shrink})
 
 func _can_play() -> bool:
 	return game.playing and not game.paused() and not game.level_is_done and game.level_is_ready
@@ -604,15 +607,66 @@ func _build_fixtures() -> void:
 # A fresh layout. Kept clear of the start, the pier and the lighthouse, apart from each other by
 # more than a boat's width, and checked to leave a way through; a layout that blocks the way is
 # drawn again (up to 40 times, then with one obstacle fewer).
+# A REAL ROUTE TO LEARN (2026-12-09; the user: level 1 was too easy -- "the idea is to have the player, slowly, develop
+# a mental map of the world until they can, from memory, draw a clean and fast path to the dock"). Scattered at random
+# the rocks left wide open water: the shortest way was within a few percent of the straight run round the lighthouse,
+# nothing to remember. So `on_route` of a sea's obstacles are PLACED ON THE WAY, one after another: each on the current
+# shortest route (`route_path`), at a random point along it, kept only if a way through remains -- the way bends round
+# every one of them, and each bend is something to learn. The rest are scattered as before.
+var on_route: int = 0
+
 func _build_sea() -> void:
 	var want: int = n_obstacles
 	for attempt in 120:
-		obstacles = _try_layout(want)
-		if obstacles.size() == want and has_way_through():
+		obstacles = _try_layout(maxi(0, want - on_route))
+		if obstacles.size() == maxi(0, want - on_route) and has_way_through():
+			_place_on_route(mini(on_route, want))
 			return
 		if attempt % 40 == 39:
 			want = maxi(0, want - 1)
 	obstacles = []
+
+func _place_on_route(count: int) -> void:
+	var margin: float = 6.0 * _k
+	# on the route the way-through check keeps a passage open, so the clearances are a boat's, not the scatter's
+	var pass_gap: float = _boat_r * _k * 2.6
+	for _n in count:
+		var path: PackedVector2Array = route_path()
+		if path.size() < 4:
+			return
+		for _try in 24:
+			var kinds: Array = ["rock", "rock", "wreck", "cliff"]
+			var kind: String = str(kinds[_rng.randi_range(0, kinds.size() - 1)])
+			var r: float = obstacle_size * _k * _s * _rng.randf_range(0.9, 1.25) * (1.35 if kind == "cliff" else 1.0)
+			var spots: Array = []
+			for k in range(1, path.size() - 1):
+				var q: Vector2 = path[k]
+				if q.distance_to(_start) < r + 55.0 * _k or q.distance_to(_dock) < r + 55.0 * _k:
+					continue
+				if q.distance_to(_lh_pos) < r + _lh_r + pass_gap or _pier.grow(pass_gap).has_point(q):
+					continue
+				spots.append(k)
+			if spots.is_empty():
+				return
+			var at: int = int(spots[_rng.randi_range(0, spots.size() - 1)])
+			var along: Vector2 = (path[at + 1] - path[at - 1]).normalized()
+			var c: Vector2 = path[at] + Vector2(-along.y, along.x) * r * _rng.randf_range(-0.3, 0.3)
+			if c.x < _sea.position.x + r + margin or c.x > _sea.end.x - r - margin \
+					or c.y < _sea.position.y + r + margin or c.y > _sea.end.y - r - margin:
+				continue
+			if c.distance_to(_lh_pos) < r + _lh_r + pass_gap:
+				continue
+			var clash: bool = false
+			for o: Dictionary in obstacles:
+				if c.distance_to(o["center"]) < r + float(o["r"]) + pass_gap:
+					clash = true
+					break
+			if clash:
+				continue
+			obstacles.append(_make_obstacle(kind, c, r))
+			if has_way_through():
+				break
+			obstacles.pop_back()
 
 func _try_layout(want: int) -> Array:
 	var out: Array = []
@@ -718,6 +772,48 @@ func _rock_facets(poly: PackedVector2Array, c: Vector2, r: float, kind: String) 
 # Is there a way from the start to the pier for a boat? A grid search over the sea at a boat's
 # width, a cell blocked where a boat there would touch something.
 func has_way_through() -> bool:
+	return way_through_steps() > 0
+
+# The shortest way through for a boat, in sea positions, diagonals allowed (empty: none); and its length (-1: none).
+# A square grid's step count was no measure: a detour round a rock often cost no extra steps.
+func route_path() -> PackedVector2Array:
+	var step: float = maxf(6.0, _boat_r * _k * 1.2)
+	var cols: int = int(_sea.size.x / step)
+	var rows: int = int(_sea.size.y / step)
+	var astar: AStarGrid2D = AStarGrid2D.new()
+	astar.region = Rect2i(0, 0, cols, rows)
+	astar.cell_size = Vector2(step, step)
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	astar.update()
+	for y in rows:
+		for x in cols:
+			var p: Vector2 = _sea.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * step
+			if hit_at(p, _boat_r * _k * 1.1, false) != -2:
+				astar.set_point_solid(Vector2i(x, y), true)
+	var from: Vector2i = Vector2i(clampi(int((_start.x - _sea.position.x) / step), 0, cols - 1),
+		clampi(int((_start.y - _sea.position.y) / step), 0, rows - 1))
+	var to: Vector2i = Vector2i(clampi(int((_dock.x - _sea.position.x) / step), 0, cols - 1),
+		clampi(int((_dock.y - _sea.position.y) / step), 0, rows - 1))
+	astar.set_point_solid(from, false)
+	astar.set_point_solid(to, false)
+	var path: PackedVector2Array = astar.get_point_path(from, to)
+	for k in path.size():
+		path[k] += _sea.position + Vector2(step, step) * 0.5
+	return path
+
+func route_length() -> float:
+	var path: PackedVector2Array = route_path()
+	if path.size() < 2:
+		return -1.0
+	var total: float = 0.0
+	for k in path.size() - 1:
+		total += path[k].distance_to(path[k + 1])
+	return total
+
+# The length of the shortest way through, in grid steps (-1: none).
+func way_through_steps() -> int:
 	var step: float = maxf(6.0, _boat_r * _k * 1.2)
 	var cols: int = int(_sea.size.x / step)
 	var rows: int = int(_sea.size.y / step)
@@ -726,22 +822,22 @@ func has_way_through() -> bool:
 			clampi(int((p.y - _sea.position.y) / step), 0, rows - 1))
 	var from: Vector2i = cell_of.call(_start)
 	var to: Vector2i = cell_of.call(_dock)
-	var seen_cells: Dictionary = {from: true}
+	var seen_cells: Dictionary = {from: 0}
 	var q: Array = [from]
 	while not q.is_empty():
 		var cur: Vector2i = q.pop_front()
 		if cur.distance_to(to) <= 1.5:
-			return true
+			return maxi(1, int(seen_cells[cur]))
 		for dv: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var nx: Vector2i = cur + dv
 			if nx.x < 0 or nx.y < 0 or nx.x >= cols or nx.y >= rows or seen_cells.has(nx):
 				continue
-			seen_cells[nx] = true
+			seen_cells[nx] = int(seen_cells[cur]) + 1
 			var p: Vector2 = _sea.position + (Vector2(nx) + Vector2(0.5, 0.5)) * step
 			if hit_at(p, _boat_r * _k * 1.1, false) != -2:
 				continue
 			q.append(nx)
-	return false
+	return -1
 
 # What a boat of radius `rad` at `p` touches: an obstacle's index, -1 for the lighthouse rock,
 # TRAFFIC + i for another boat, or -2 for nothing. `with_traffic` false leaves the moving boats out
@@ -1623,6 +1719,17 @@ func passed() -> bool:
 # to crashes showed exactly where the rocks are, and a limit tied to success would make a failure
 # the way to an easier round. On a new-sea level every round is unseen water,
 # so every round allows the same.
+# A SAME SEA IS CROSSED FASTER EACH TIME (2026-12-09; the user: the idea is to build a map of the sea in your head
+# "until they can, from memory, draw a clean and fast path to the dock"). As the crash allowance shrinks round by round,
+# so does the time: `time_shrink` of the first round's time off each later round, never under TIME_FLOOR of it.
+const TIME_FLOOR: float = 0.4
+var time_shrink: float = 0.0
+
+func round_ms_for(k: int) -> float:
+	if not same_sea or time_shrink <= 0.0:
+		return round_ms
+	return round_ms * maxf(TIME_FLOOR, 1.0 - time_shrink * float(maxi(1, k) - 1))
+
 func max_crashes_for(k: int) -> int:
 	if not same_sea:
 		return max_crashes
@@ -1645,7 +1752,7 @@ func _process(dt: float) -> void:
 		Phase.PLAY:
 			_round_t += dt * 1000.0
 			# the round's time limit; in a tutorial it does not run
-			var frac: float = 1.0 if game.tutorial_mode else 1.0 - _round_t / round_ms
+			var frac: float = 1.0 if game.tutorial_mode else 1.0 - _round_t / round_ms_for(round_index)
 			_show_bar(frac, Color(0.9, 0.3, 0.25).lerp(Color(0.3, 0.8, 0.4), clampf(frac, 0.0, 1.0)))
 			_move_traffic(dt)
 			_sail(dt)
@@ -1654,7 +1761,7 @@ func _process(dt: float) -> void:
 			_mark_seen()
 			if phase == Phase.PLAY and touches_pier():
 				_round_ended(true)
-			elif phase == Phase.PLAY and not game.tutorial_mode and _round_t >= round_ms:
+			elif phase == Phase.PLAY and not game.tutorial_mode and _round_t >= round_ms_for(round_index):
 				_timed_out = true
 				_round_ended(false)
 		Phase.ROUND_OVER:

@@ -366,7 +366,7 @@ func add_agent_at(p: Vector2i, direction: int):
 	agent.board_pos = p
 	var possibles = range(1, ntargets+1)
 	possibles.shuffle()
-	agent.body_ids = possibles.slice(0, DelemfpG.num_packets+num_more_packets)
+	agent.body_ids = possibles.slice(0, mini(DelemfpG.num_packets + num_more_packets, DelemfpLevelConfig.MAX_ORDER))
 	var text = "Deliver to " + ",".join(agent.body_ids)	
 	new_packet_message.emit(text, true)
 	add_child(agent)
@@ -758,6 +758,19 @@ func tutorial_hide_dispatch() -> void:
 	var lbl = tutorial_dispatch_label()
 	if lbl != null:
 		lbl.hide()
+
+# WHERE THE ORDER LINE GOES (2026-12-09; the user: on a small board the order, at the screen's top, was too far from
+# the board to be noticed): just above the board's top edge as the whole board is shown at a dispatch (no camera yet),
+# in screen units; the HUD keeps it under the counters. -1 while zoomed onto the truck (the board's edge is off screen).
+func dispatch_line_y() -> float:
+	if agent_cam != null and is_instance_valid(agent_cam) and agent_cam.enabled:
+		return -1.0
+	var t: float = float(game.tile_size)
+	var top_world: Vector2 = game.board_to_px(Vector2i(0, 0)) - Vector2(t, t) * 0.5
+	var top_screen: Vector2 = get_final_transform() * top_world
+	return top_screen.y - DISPATCH_LINE_H - 8.0
+
+const DISPATCH_LINE_H: float = 50.0
 
 # The HUD line the dispatcher wrote the order on ("Deliver to 3,1"). Set by main.start_tutorial;
 # the level has no HUD of its own.

@@ -99,7 +99,10 @@ and letting a parcel ride is an answer too. So the belts STOP with a parcel at t
 (`tutorial_hold_at_scanner` -> `qc_held`), once with one to grab (`tutorial_want_truth` 1 makes the parcels
 that come matches) and once with one to let ride (0), the coach naming the belt and reading its rule
 (`tutorial_held_belt`, `tutorial_rule_text`); then the labels fade on cue (`tutorial_hide_labels_now`).
-No speed staircase and no swaps in the tutorial; `rounds_before_hide` is out of reach. The let-ride step
+**Only a parcel of the wanted kind is held** (2026-12-09): `tutorial_want_truth` shapes only parcels made after it is
+set, and the ones already on the belt were random -- the user was told "doesn't match" about a digit on the digit belt,
+let it ride, and got an X. While the coach waits for a hold, a parcel of the other kind rides through UNJUDGED (no
+stamp), and the coach words its verdict from the held parcel's own truth (`tutorial_held_truth`). No speed staircase and no swaps in the tutorial; `rounds_before_hide` is out of reach. The let-ride step
 waits on `qc_rode` (a let-ride), not `judged`, because the answer there is NOT tapping. Events:
 `qc_live`, `qc_held`, `judged`, `judged_right/_wrong`, `qc_rode`, `labels_hidden`.
 `devtools/probe_tut.gd -- sortingrobots` drives it (it taps the held belt when the parcel matches).

@@ -31,7 +31,9 @@ friends/
     ├── globals.gd              autoloaded as FriendsG
     ├── level_config.gd         FriendsLevelConfig — LEVELS
     ├── level.gd                the game
-    └── main.gd                 orchestrator: menu, HUD, scores, save
+    ├── main.gd                 orchestrator: menu, HUD, scores, save
+    ├── menu_world.gd           the menu's poster: a walk in the park at sunset
+    └── walker.gd               a person walking side-on (the poster's people)
 ```
 
 The cards themselves are the SHARED card: `res://shared/scripts/card.gd`, preloaded as
@@ -320,51 +322,84 @@ arcade coin, a swoosh and three stock ocean-wave loops picked at random.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: AN EVENING
-STROLL DOWN A STREET OF TOWNHOUSES, the game's people at their lit windows (2026-11-18, round 3; before it the people's
-photos hung on a string in a room -- the user: "the concept is stark. you hang people pictures to remember them", it read
-as a memorial wall; and before that an evening park of photo cards and 3-D walkers, "both cards and funny people?").
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), a 2-D poster on `scripts/menu_poster.gd`: A WALK IN THE PARK AT
+SUNSET -- the game's own story (2026-12-11, the user: "a park, a path, a person walking and people coming at him. he
+waves at some and they wave back, he ignores some. a warm scene, at sunset. but be extra good with drawing people. you've
+been lazy with this in the past and it never works"). Before it: a townhouse street with women at the lit windows
+("weird and creepy, below the other posters; the building with windows is OK"), photos on a string ("a memorial wall"),
+and a park of photo cards and 3-D walkers ("both cards and funny people?").
 
-THE STREET (baked, one picture per platform, `menu_houses.webp`, `menu_houses_d.webp`): a row of narrow townhouses at
-dusk -- red brick (`_brick`), cream stucco with a rusticated ground floor and sage-green stucco (`_stucco`), an ochre one
-and another of brick at the ends for a desktop's wider picture -- every face a texture with a normal map, laid as quads
-at a fixed scale (`_face`); stone string courses, a frieze, a row of dentils and a jutting crown cornice, parapets,
-chimney stacks with clay pots; each window (`_window`) a painted sash in a stone surround standing proud (`FRAME_Z`) with a
-molded hood, a keystone and a bracketed sill -- drawn curtains glowing (`lit`), an unlit room holding the dusk (`dark`),
-or a box of red geraniums (`box`). The cream house's front door (`_door`): deep-blue panels, a brass knocker and knob, a
-glowing fanlight with its spokes, a pilastered doorcase and arch, up three stone steps between iron railings with spear
-heads, a clipped bay tree in a planter either side. A cast-iron street lamp at the left, its LANTERN (`_lantern`, 2026-11-19; it was a glowing four-sided block) a
-Victorian one: a cast collar and a ladder bar with ball ends, four frosted panes (`_pane_tex`: warm white round the
-mantle, amber to the corners) in an iron frame, a crown with lit vents, a hood and a finial, and a soft 2-D halo round it
-in `_paint_top` (kept clear
-of every window with a person in it: those are live and would be drawn over it), flagstones (`_flags`), a granite curb,
-a bicycle with a wicker basket leaning on the right-hand railing, downpipes between the houses; the evening sky with its
-first stars and a crescent moon. Light: the last of the daylight (a cool, low directional light with shadows), the
-street lamp (shadows), warm spill from each lit window and the fanlight.
+THE SCENE, seen from the side: the low SUN on the far shore of a lake behind a town in haze (rooftops, two spires, a
+dome), soft streaks of cloud lit rose and gold from below, birds crossing; the lake mirroring the sky and the town, the
+sun's track glittering on it (live glints, `sprinkle`), reeds in clumps on the near bank; a lawn, four big trees against
+the sun, lamp posts just lit, a bench; the gravel PATH, its glare a soft pool in front of the sun; grass and flowers
+along its front edge. The trees (`_tree`): a trunk, limbs into the crown, the crown as a few big LOBES with leafy
+scalloped edges (`_lobe`), one dark mass with the sun's gold rim round its OUTLINE only (every lobe's rim drawn first,
+then every lobe over it), darker clumps under each lobe, warm light through the top ones, single lit leaves on the sun's
+side; their long shadows fall toward us across the lawn and the path. Clouds and glows are drawn with a soft round
+texture (`soft()`), never hard polygons. All of that is two STILL LAYERS (`add_still`: the sky; everything below it),
+baked by `devtools/make_menu_stills.gd` into `art/menu_still_<0|1>_<m|d>.webp` (re-run it when a still part or the
+menu's panel changes); the glints and the birds live between the two.
 
-THE PEOPLE (live 2-D): five windows (`FACES`) hold the game's people -- ONLY WOMEN (`WOMEN`, named by hand: the photos
-carry no gender; with men's faces staring out of the dark houses the user found it "a bit scary"), each CUT OUT of her
-studio backdrop, hair and all (`devtools/make_friends_cutouts.py` -> `art/menu_women/*.webp`, lossy with alpha: the
-backdrop fitted as a smooth surface from the photo's edges, flooded in from them while the color changes gently, a soft
-matte at the hair; a fixed feathered ellipse round the head had cut into everyone's hair -- "why do all those women look
-like you shaved their heads?"; five photos whose backdrop matched their hair or clothes were left out). `_person` steps
-through the list by a stride sharing no factor with its length (7 through 21 showed three women, one in three windows), each in a lit ROOM (`_draw_rooms`: a warm wall shaded
-from a hanging lamp's glow, a framed picture on the far wall) -- the photo standing up to the sill (`_draw_people`,
-`PERSON_W`, `PERSON_U`), warmed and shaded like the room, so the person stands in the room (filling the glass, the photos
-read as portraits hung in windows);
-over them (`_draw_fronts`) the head's shadow on the glass, a pair of CURTAINS on a brass rod (`_draw_curtains`: a run of
-folds shaded strip by strip), a faint sheen and the
-street lamp's glint. Everything in a window is clipped to the part of its glass seen past the surround's soffit and sill
-(`_visible_poly`: the glass's outline intersected with the opening's front edge; `_uv_of` maps back onto the glass).
-ONE WINDOW AT A TIME (2026-11-19, the user: "spread them out more, and only reveal one at a time"; five at once filled
-the middle row): the six `FACES` windows, spread over both floors of all three houses and listed in TURN ORDER so each turn
-jumps across the street, take turns of `TURN_S` 1.22 s -- curtains opening (`OPEN_S` 0.6) on the next woman, held only `HOLD_S` 0.12 s
-(the user: the pause while open "to almost zero"), closing (`CLOSE_S` 0.5) -- and the next window starts opening `LEAD_S` before they quite meet (the two eases' slow ends
-had made a still moment between turns: "much less pauses after the curtain close"); a shut window has nobody behind it,
-the next photo loads during the turn before, and a window whose photo is late keeps its curtains shut (the photos load on
-threads). EVERY CURTAIN IS OPAQUE cloth -- teal, mustard, velvet, rose, moss, navy: two were lace, and closing they still
-showed the woman, who then vanished at once. Made up, never
-the board.
+THE PEOPLE (`scripts/walker.gd`, live, redrawn every frame): a young man (`HIM`, a blue jacket and a red scarf) strolls
+along the NEAR side of the path, left to right; people (`PEOPLE`, six, in turn) come the other way along its FAR side,
+a little smaller (`_far_k`), and pass behind him. ONE comes by on each of his walks across, met near the middle (`MEET_AT` 0.47), walk n bringing `PEOPLE[n]` -- the
+first a FRIEND, so the poster always opens on a greeting (the user), and out at the right he comes
+straight back in at the left (the user: "dont wait"; there was a pause between walks). For that, the people walk a little
+faster than he strolls (`PACE_THEM` 1.3 times his cadence): only then does every one of them come on screen after his
+last walk and leave it before his next -- slower, he passed the next walk's person before meeting them, or met the last
+walk's person a second time. A simulation of two minutes, phone and desktop, found no one he passes twice on screen. A FRIEND (`"friend": true`): as they come within 10.5 heads
+he raises his near hand and waves, they wave back, he says "Hi!" (a cream bubble over his head) and they answer a beat
+later (`ANSWER_S`); the hands come down just before they cross (`_wave_state`). A stranger: they pass. Only the people
+of his CURRENT walk can be greeted (a friend from the walk before, still walking off as he came back, waved again).
+EVERY PERSON IS A BODY, NOT A DRAWING (walker.gd's header): lengths in head units (~7.6 heads tall), the bones fixed --
+knees and elbows SOLVED (two-bone IK), never placed; the gait driven by the FEET: each planted for `STANCE` of the stride
+and rolling heel -> flat -> toe about the point on the ground (it never slides), swinging forward between plants; the hip
+highest as the ankle passes under it, the planted leg STRAIGHT there (`HIP_TOP` 4.12 = thigh + shin + ankle; lower, "all
+of them walk as if bending their knees a bit so all their feet are too much to the front"), dropping `2 * BOB` (0.22) by the
+heel strike so the leg still reaches; the trunk
+UPRIGHT and the head over the neck (`pose` `lean` 0.015: at 0.07 with the head set forward everyone looked old, the user;
+nobody stoops now -- the man in the cap had a `stoop` and "didn't look like an old man"); the FEET UNDER THE BODY, the
+heel landing only a little ahead of the hip (`a_heel` 0.21 of the stride: at 0.29 "all of them walk with their feet in
+front of their bodies"); NO STALL in the step: the foot leaves the ground already moving and slows only to land (its
+swing a blend of linear and smoothstep; from rest, min-jerk, every step held still ~0.2 s after the heel strike, then
+rushed -- "a strange pause"), and stands on its toe less long (`HEEL_OFF` 0.44, `STANCE` 0.60); the free foot kicked up
+behind as the knee folds early in the swing (`LIFT` 0.62: lower, it skimmed the ground and the legs only scissored);
+relaxed arms, the elbow a little bent; his cadence ~0.92 strides a second, theirs 1.3 times that (`_speed`, `_speed_of`: each person's speed on the screen
+from their own stride and size); EVERYONE THEIR OWN HEIGHT (`tall` in `PEOPLE`, 0.90-1.08: they were all the same); the arms
+swinging against the legs, the elbow bending more forward. The shapes: a torso with a back, a chest and hips (`_torso_outline`,
+a man's and a woman's), tapered limbs with calves and forearms (`_limb` profiles), shoes with a heel and a sole, a head
+in TRUE PROFILE (`HEAD`: brow, nose, lips, chin, jaw; an ear, an open eye, a brow line; a smile while greeting), hair by
+style (short, curly, bun, ponytail and long swinging with the step, bob), hats (a flat cap, a beanie), a coat or a skirt
+whose hem follows the knees, a scarf with an end thrown back, a shoulder bag. EVERYONE SWINGS THEIR ARMS (two had their hands in pockets: "some people don't move their hands at all.
+strange"). THE LIGHT is the sun
+behind them: every part in its own shade warmed by the sky (`AMB`), a soft roundness toward the sun, and a gold RIM
+round the WHOLE FIGURE's outline (all parts' rims first, then all parts over them -- drawn part by part it ran down the
+body as seams); the near arm set off from the body by a faint line that stops short of the shoulder and the elbow. Their
+SHADOWS fall long toward us, away from the sun (`_paint_shadows`: the figure flattened onto the ground), all drawn into
+one `CanvasGroup` so overlapping parts and people are no darker. A walker's shapes are built once a frame (the shadow and
+the body share them). Every shape is checked to triangulate in every pose (a scarf's end looped and would not fill: it is
+its convex hull). Made up, never the board.
+
+THE SCENERY LIVES A LITTLE (2026-12-11, the user: fireflies round the lamps, the bushes swaying, the clouds moving). Five
+still layers, baked (`menu_still_0..4_{m,d}.webp`): the sky and the town; the lake; the lawns and the path; the trees; the
+bench, the lamps and the flowers in front. Between them, live:
+- the CLOUDS (`_paint_clouds`), drawn once over two screens' width with each cloud repeated a screen apart, the layer
+  drifting a screen's width in four minutes (`CLOUD_SPEED`) and wrapping round without a seam;
+- the sun's GLINTS on the lake (they were added UNDER the lake's still layer and never showed);
+- the REEDS on the near bank, one mesh (`_reed_mesh`: stems as strips with see-through edges, cattail heads) swayed in
+  its vertex shader (`REEDS_SHADER`), more at the top, a breath of wind running along the bank;
+- the TREES' CROWNS, the trees' picture inside a `CanvasGroup` whose shader (`TREES_SHADER`) reads it back shifted
+  sideways -- nothing at the trunk, more toward the top -- a slow lean and a small flutter over the crown;
+- INSECTS round each lantern (`_build_flies`), one MultiMesh: a dozen a lamp, centered a little above the lantern, each
+  circling it fast on its own tilted loop (either way round), darting in and out, jittering, and flickering as it
+  catches the light -- all on the GPU (`FLIES_SHADER`). (First they were fireflies drifting slowly over the lawn and
+  blinking; the user: "closer, higher and much more energetic".)
+The LAMPS stand on the near side of the trees and are now drawn over them (under the crowns every lantern was hidden), the
+lantern's glow a soft spot (stacked circles showed as rings). Re-run `make_menu_stills.gd` for friends (phone and
+desktop) after changing any still layer.
+
+The old poster's pictures (`art/menu_houses.webp`, `art/menu_houses_d.webp`, `art/menu_women/`) are no longer used.
 
 ## Audio (2026-11-19)
 
@@ -372,7 +407,9 @@ new action sounds (`devtools/make_game_sounds.py`): `steps` as a stranger walks 
 
 ## Menu poster frame rate (2026-11-19)
 
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the rooms are drawn once (`_layer` is a DrawnOnce); the fronts of the SHUT windows are drawn once (`_shut_fronts`, a child of `_front`, redrawn only when a window opens or shuts); `_draw_fronts(d, live)` draws the shut or the open ones.
+The scenery is baked still layers (see the poster section); the people, their shadows, the glints, the birds, the
+clouds (one picture, moved), the reeds (one mesh), the insects (one MultiMesh) and the crowns (one group) are drawn each
+frame -- a handful of draws, the motion worked out on the GPU.
 
 ## Speed (2026-12-06)
 

@@ -39,6 +39,8 @@ Distances and speeds are in units of a 680-wide sea, scaled to the real one (`_k
 | `boats` | how many other boats cross the sea, slowly, edge to edge (0 for none) -- see "Other boats" |
 | `round_sec` | each round's time limit; a round whose time runs out is lost, and the level goes on to the next |
 | `same_sea` | true: every round on the SAME sea, so what one round showed helps the next; false: a new sea each round |
+| `on_route` | how many of the obstacles are placed ON the shortest way through, one after another (`_place_on_route`, 2026-12-09) |
+| `time_shrink` | on a same-sea level, each later round has this share of the first round's time less, never under 40% of it (`round_ms_for`, 2026-12-09) |
 | `max_crashes` | the most crashes the FIRST round can take: the HUD's lifebuoys count them down, and the crash that reaches the maximum loses the round. **On a same-sea level each later round allows one fewer, never below 1** (`max_crashes_for`) -- the sea has been seen. It drops after a failed round too: a round lost to crashes showed exactly where the rocks are, and a limit tied to success would make failing the way to an easier round. On a new-sea level every round allows the same |
 
 **What the player reads says "crash"**, never "collision" or "hit" (the round card's "Max crashes" -- that
@@ -50,16 +52,25 @@ faster the crossings got is what is measured and charted, not a condition. (An e
 capped the last round's crashes; it is gone -- the decreasing crash limit does that job round by
 round.)
 
-| level | obstacles / size | beam turn / width | boat light / speed | rounds / time a round | same sea | max crashes (first round) | boats |
+**A route to learn, crossed faster each time** (2026-12-09; the user: level 1 was too easy -- "the idea is to have the
+player, slowly, develop a mental map of the world until they can, from memory, draw a clean and fast path to the dock").
+Scattered at random the rocks left wide open water and the way up was round the lighthouse and nothing else. Now some of
+each sea's obstacles (`on_route`) are placed on the current shortest route (`route_path`, an A* with diagonals at a
+boat's width), each kept only if a way through remains -- straight up runs into them, the way bends round each. On a
+same-sea level the time shrinks round by round as the crash allowance does (`time_shrink`: 60, 48, 36, 24 s at level 1),
+and the boat's own lamp is dimmer on every level (it let the player see the way as they went). Level 1 is four crossings
+of one sea.
+
+| level | obstacles (on the route) / size | beam turn / width | boat light / speed | rounds / time a round | same sea | max crashes (first round) | boats |
 |---|---|---|---|---|---|---|---|
-| 1 | 6 / 34 | 50 / 230 | 150 / 105 | 3 / 60 s | yes | 3 | 0 |
-| 2 | 8 / 30 | 46 / 200 | 140 / 110 | 3 / 60 s | yes | 3 | 0 |
-| 3 | 10 / 28 | 42 / 180 | 130 / 115 | 3 / 65 s | yes | 3 | 1 |
-| 4 | 10 / 26 | 40 / 170 | 120 / 120 | 4 / 60 s | no | 3 | 1 |
-| 5 | 12 / 24 | 36 / 160 | 110 / 125 | 4 / 65 s | yes | 2 | 2 |
-| 6 | 14 / 22 | 34 / 150 | 100 / 130 | 4 / 65 s | no | 2 | 2 |
-| 7 | 16 / 20 | 30 / 140 | 95 / 135 | 4 / 70 s | yes | 2 | 3 |
-| 8 | 18 / 18 | 28 / 130 | 90 / 140 | 5 / 70 s | no | 2 | 3 |
+| 1 | 9 (3) / 34 | 50 / 230 | 110 / 105 | 4 / 60 s, -20% a round | yes | 3 | 0 |
+| 2 | 10 (3) / 30 | 46 / 200 | 105 / 110 | 4 / 60 s, -20% a round | yes | 3 | 0 |
+| 3 | 11 (4) / 28 | 42 / 180 | 100 / 115 | 4 / 65 s, -20% a round | yes | 3 | 1 |
+| 4 | 11 (3) / 26 | 40 / 170 | 95 / 120 | 4 / 60 s | no | 3 | 1 |
+| 5 | 12 (4) / 24 | 36 / 160 | 90 / 125 | 4 / 65 s, -20% a round | yes | 2 | 2 |
+| 6 | 14 (4) / 22 | 34 / 150 | 85 / 130 | 4 / 65 s | no | 2 | 2 |
+| 7 | 16 (5) / 20 | 30 / 140 | 80 / 135 | 4 / 70 s, -20% a round | yes | 2 | 3 |
+| 8 | 18 (5) / 18 | 28 / 130 | 75 / 140 | 5 / 70 s | no | 2 | 3 |
 
 ### The top level is endless (2026-12-05)
 

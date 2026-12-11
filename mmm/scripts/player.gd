@@ -71,6 +71,12 @@ func set_new_speed_scale(new_scale):
 
 var last_time_moved := MainGlobals.timems()
 var time_to_turn_feet_off := 0
+# EVEN STEPS (2026-12-09): the walk moved by the WALL CLOCK in whole milliseconds, read at a slightly different moment
+# each frame (3.6-6.6 px a frame at a steady 16.7 ms), and threw away what was left of a frame on reaching a cell, so
+# every cell had a short frame. With the camera following, the whole view shook (the user, on leaving a room). Now it
+# moves by the frame's own time, and a frame's leftover goes on into the next cell (`_carry_ms`) if one follows at once.
+var _carry_ms: float = 0.0
+var _carry_frame: int = -10
 
 func _process(delta: float) -> void:
 	_ease_head_angle(delta)
@@ -78,7 +84,10 @@ func _process(delta: float) -> void:
 	var v:Vector2 = Vector2.ZERO
 	var target_position = game.board_to_px(board_pos)
 	var dv = target_position - position
-	var dt = MainGlobals.timems() - last_time_moved
+	var dt: float = delta * 1000.0
+	if _carry_frame == Engine.get_process_frames() - 1:
+		dt += _carry_ms
+	_carry_ms = 0.0
 	var speed = 30.0 * speed_scale / game.major_tick_time_ms / game.time_scale
 	if dv.length() > 1e-3:
 		v = dv / dv.length() * speed
@@ -93,6 +102,9 @@ func _process(delta: float) -> void:
 	var last = position
 	var newpos = position + v * dt
 	if (last - newpos).length_squared() > (last - target_position).length_squared():
+		# what is left of this frame's walk carries into the next cell, if the next step is set before the next frame
+		_carry_ms = maxf(0.0, dt - (target_position - last).length() / maxf(speed, 1e-6))
+		_carry_frame = Engine.get_process_frames()
 		newpos = target_position
 	if (newpos - position).length_squared() < 1e-6:
 		return

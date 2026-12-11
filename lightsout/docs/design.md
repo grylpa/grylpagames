@@ -29,7 +29,9 @@ The user: the actors' motion was "not very responsive". Now the level's `tick()`
 `create_board()` carves a pipe maze and places `targets`. Each target is one of three kinds
 (`target.gd`): a **sender**, a **receiver**, or a **bomb**. `add_player_at()` picks the closest
 target as the sender and the farthest as the receiver, assigns both the same `transaction_id`, and
-gives the player that id — so exactly one receiver on the board is "yours".
+gives the player that id — so exactly one receiver on the board is "yours". **Never a straight run** (2026-12-09, the user): the
+paths are a regular grid, so a receiver on the opposite wall in line with the start was a walk straight across;
+`find_farthest_target` leaves those out, and every goal takes at least two turns.
 
 `add_random_static_agents()` then drops **obstacle agents** onto pipe tiles — `num_bombs` of them,
 so the level config's bomb count actually governs both hazards. They are kept clear of the player

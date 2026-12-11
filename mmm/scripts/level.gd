@@ -326,7 +326,11 @@ func _start_playing():
 			player.play()
 
 func _process(delta: float) -> void:
-	_follow_player_room(delta)
+	if _late_follow == null:
+		_late_follow = LateFollow.new()
+		_late_follow.fn = _follow_player_room
+		_late_follow.process_priority = 1000      # after the player's own _process and the chained tick (100)
+		add_child(_late_follow)
 	_update_fetch_view()
 	if game.playing and game.level_is_ready and not game.level_is_done:
 		_update_questions()
@@ -1270,6 +1274,20 @@ func zoom_camera(zoom_in: bool):
 			map_top = maxf(HUD_TOP, _hud.banner_rect().end.y + 12.0)
 		_set_cam(_frame_for(_castle_rect(), -1.0, map_top))
 
+# THE CAMERA MOVES AFTER THE PLAYER, LOCKED TO IT IN A CORRIDOR (2026-12-09; the user: on the first exit of a room
+# "the entire view moves in a jittery way", settling after a few seconds). It eased toward the player by `delta * 6`, a
+# share that changed with every frame's length (uneven for the first seconds of a run), after a player whose own steps
+# were uneven (player.gd "EVEN STEPS"). Now it runs last of all (`LateFollow`, after the chained tick too) and in a
+# corridor sits at the player plus an offset that fades away (`_corridor_off`), so the view moves exactly as the player.
+class LateFollow extends Node:
+	var fn: Callable
+	func _process(delta: float) -> void:
+		fn.call(delta)
+
+var _late_follow: LateFollow = null
+var _corridor_off: Vector2 = Vector2.ZERO
+const CORRIDOR_CATCH_UP: float = 6.0      # per second: how fast the offset left from the room's frame fades
+
 # During play: glide to the room the player has walked into; in a corridor, keep them in view.
 func _follow_player_room(delta: float) -> void:
 	if not game.zoomed_in or game_cam == null or player == null or rooms.is_empty():
@@ -1288,9 +1306,13 @@ func _follow_player_room(delta: float) -> void:
 		# frame was only redone for a DIFFERENT room, so walking out into a corridor (which the camera
 		# follows) and back into the same room left the view where the corridor had taken it, and the
 		# player walked off the edge of the screen.
-		_framed_room = -1
-		if _frame_tween == null or not _frame_tween.is_running():
-			game_cam.position = game_cam.position.lerp(player.global_position, clampf(delta * 6.0, 0.0, 1.0))
+		if _framed_room != -1:
+			_framed_room = -1
+			if _frame_tween != null and _frame_tween.is_valid():
+				_frame_tween.kill()
+			_corridor_off = game_cam.position - player.global_position
+		_corridor_off *= exp(-CORRIDOR_CATCH_UP * minf(delta, 0.05))
+		game_cam.position = player.global_position + _corridor_off
 
 func create_game_camera(game_camscale, game_center):
 	game_cam = Camera2D.new()

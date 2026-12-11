@@ -939,6 +939,13 @@ func _update_scanner() -> void:
 					entry["live"] = true
 					entry["enter_ms"] = game.game_time
 					game.tutorial_notify("qc_live")
+			elif game.tutorial_mode and tutorial_hold_at_scanner and tutorial_want_truth >= 0 \
+					and _truth_on(b, entry) != (tutorial_want_truth == 1):
+				# NOT THE ONE THE COACH WANTS (2026-12-09): a parcel already on the belt when the step began was made at
+				# random, so it may be the wrong kind -- the user was told "doesn't match" about a digit on the digit belt.
+				# It rides through unjudged (no stamp, no X); the belts stop for the next one of the wanted kind.
+				entry["done"] = true
+				entry["live"] = false
 			elif game.tutorial_mode and tutorial_hold_at_scanner and mid >= scan_y:
 				tutorial_hold_at_scanner = false
 				tutorial_hold_belts = true

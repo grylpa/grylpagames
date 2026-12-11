@@ -311,8 +311,8 @@ lesson ends the session mid-caption — which is exactly what the tutorial probe
 reads, and it is the first row on the level card next to how much of the allowance the crashes took:
 
 ```
-Delivered: 3 of 5
-Crashes:   2 of 4
+Delivered: 3 (5 required)
+Crashes:   2 (4 allowed)
 
 You need to deliver at least 5 capsules to pass to the next level.
 ```

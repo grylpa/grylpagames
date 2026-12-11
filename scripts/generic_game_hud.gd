@@ -217,7 +217,7 @@ func _fit_line_font(lbl: Control, key: String, line: String) -> void:
 	var font: Font = lbl.get_theme_font("normal_font" if key == "normal_font_size" else "font")
 	var room: float = get_viewport().get_visible_rect().size.x - 28.0
 	if font != null:
-		while fs > 16 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		while fs > 16 and _widest_row(font, line, fs) > room:
 			fs -= 2
 	lbl.add_theme_font_size_override(key, fs)
 	if key == "normal_font_size":
@@ -230,19 +230,108 @@ func _fit_line_font(lbl: Control, key: String, line: String) -> void:
 # fixed yellow made the two disagree. Omit it and the line keeps the theme color, as before.
 var _dispatch_default_col = null
 
-func dispatch(text, autohide=true, col=null):
+# `at_y` (screen units, optional): where the line's TOP goes -- a game showing a small board in the middle of the screen
+# puts its order just above the board (Headlights, 2026-12-09: at the screen's top it was too far from the board to be
+# noticed); never above the counters' strip. A list too long for one row at full size goes on TWO ROWS, broken at a
+# comma (the user: long delivery strings "look funny" stepped down to a small type); only if two rows still do not
+# fit does the type shrink.
+var _dispatch_y: float = -1.0
+var _dispatch_rows: int = 1
+
+func dispatch(text, autohide=true, col=null, at_y: float = -1.0):
 	if _dispatch_default_col == null:
 		_dispatch_default_col = $Dispatch.get_theme_color("font_color")
 	$Reminder.visible = false
-	$Dispatch.text = text
-	_fit_line_font($Dispatch, "font_size", str(text))
+	var line: String = str(text)
+	_dispatch_rows = 1
+	if _too_wide($Dispatch, "font_size", line):
+		var two: String = _two_rows(line)
+		if two != line:
+			line = two
+			_dispatch_rows = 2
+	$Dispatch.text = line
+	_fit_line_font($Dispatch, "font_size", line)
+	_dispatch_y = at_y
+	# IN THE STRIP it keeps to the gap between the clock and the counters (it ran over the clock): a smaller type,
+	# down to 22, and if even that is too wide, just under the strip
+	var drop0: float = _TOP_STRIP_DROP if _counters_wanted else 0.0
+	if maxf(3.0 + drop0, at_y) < 56.0:
+		var gap: float = _strip_gap()
+		var font: Font = $Dispatch.get_theme_font("font")
+		var fs: int = $Dispatch.get_theme_font_size("font_size")
+		var pad: float = 28.0      # the label's own box round its words
+		while font != null and fs > 22 and _widest_row(font, line, fs) + pad > gap * 2.0:
+			fs -= 2
+		$Dispatch.add_theme_font_size_override("font_size", fs)
+		if font != null and _widest_row(font, line, fs) + pad > gap * 2.0:
+			_dispatch_y = 60.0
 	$Dispatch.add_theme_color_override("font_color", col if col != null else _dispatch_default_col)
 	$Dispatch.show()
 	_sync_top_strip()
 	if autohide:
 		$DispatchTimer.start()		
 	
+# How far the strip is free each side of the screen's center line: up to the nearest counter, clock or score showing
+# in it. 0 when one of them spans the center.
+func _strip_gap() -> float:
+	var cx: float = get_viewport().get_visible_rect().size.x * 0.5
+	var gap: float = cx
+	for n: Control in [$TimeLeftLabel, $Score, $LivesContainer, $CorrectsMistakesContainer, $PacketsContainer]:
+		if not n.is_visible_in_tree():
+			continue
+		var r: Rect2 = n.get_global_rect()
+		if r.position.y > 56.0 or r.size.x <= 0.0:
+			continue
+		var w: float = _ink_width(n)
+		var left: float = r.position.x
+		var right: float = r.end.x
+		if n is Label:
+			# a Label's box may be wider than its words: measure the words where its alignment puts them
+			var al: int = (n as Label).horizontal_alignment
+			if al == HORIZONTAL_ALIGNMENT_RIGHT:
+				left = r.end.x - w
+			elif al == HORIZONTAL_ALIGNMENT_CENTER:
+				left = r.get_center().x - w * 0.5
+			right = left + w
+		if right <= cx:
+			gap = minf(gap, cx - right)
+		elif left >= cx:
+			gap = minf(gap, left - cx)
+		else:
+			return 0.0
+	return gap
+
+func _ink_width(n: Control) -> float:
+	if n is Label:
+		var lb: Label = n as Label
+		return lb.get_theme_font("font").get_string_size(lb.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			lb.get_theme_font_size("font_size")).x
+	return n.get_global_rect().size.x
+
+func _widest_row(font: Font, text: String, fs: int) -> float:
+	var w: float = 0.0
+	for row: String in text.split("\n"):
+		w = maxf(w, font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	return w
+
+func _too_wide(lbl: Control, key: String, line: String) -> bool:
+	var fs: int = int(lbl.get_meta("base_fs")) if lbl.has_meta("base_fs") else lbl.get_theme_font_size(key)
+	var font: Font = lbl.get_theme_font("font")
+	return font != null and _widest_row(font, line, fs) > get_viewport().get_visible_rect().size.x - 28.0
+
+# "Deliver to 3,6,9,12,5,7,10" -> "Deliver to 3,6,9,12\n5,7,10": broken at the comma nearest the middle
+func _two_rows(line: String) -> String:
+	var best: int = -1
+	for i in line.length():
+		if line[i] == "," and (best < 0 or absi(i - line.length() / 2) < absi(best - line.length() / 2)):
+			best = i
+	if best < 0:
+		return line
+	return line.substr(0, best + 1) + "\n" + line.substr(best + 1).strip_edges()
+
 func reset():
+	_dispatch_y = -1.0
+	_dispatch_rows = 1
 	$Message.hide()
 	$Reminder.hide()
 	$Dispatch.hide()
@@ -771,6 +860,12 @@ func _sync_top_strip() -> void:
 	for n: Control in [$Dispatch, $Reminder]:
 		n.offset_top = 3.0 + drop
 		n.offset_bottom = 53.0 + drop
+	var rows_h: float = 50.0 + 42.0 * float(_dispatch_rows - 1)
+	var top: float = 3.0 + drop
+	if _dispatch_y >= 0.0:
+		top = maxf(top, _dispatch_y)
+	$Dispatch.offset_top = top
+	$Dispatch.offset_bottom = top + rows_h
 
 func add_life():
 	game.lives_left += 1

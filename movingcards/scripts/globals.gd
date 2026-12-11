@@ -5,20 +5,12 @@ var card_move_speed: float = 200.0  # base px/s; scaled per level by speed_scale
 
 var game: GenericGameUtil = GenericGameUtil.new("Moving Cards", "movingcards", 0, 5, 0)
 
-var back_textures: Array = [
-	"res://art/cards/CardBack1.png",
-	"res://art/cards/CardBack2.png",
-	"res://art/cards/CardBack3.png",
-	"res://art/cards/CardBack4.png",
-	"res://art/cards/CardBack5.png",
-	"res://art/cards/CardBack6.png",
-	"res://art/cards/CardBack7.png",
-	"res://art/cards/CardBack8.png",
-	"res://art/cards/CardBack9.png",
-]
+# Which of the nine backs (card_art.gd HUES) each card id wears: shuffled once a play, so a color is never the same
+# number from one play to the next (the old nine back pictures were shuffled the same way).
+var back_order: Array = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 
 func reset() -> void:
-	back_textures.shuffle()
+	back_order.shuffle()
 	game.reset(false)
 
 func init_globals() -> void:

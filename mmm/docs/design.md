@@ -108,8 +108,8 @@ The user: the actors' motion was "not very responsive". Now the level's `tick()`
    - the right room: +5, plus up to +5 for speed (one less every 2 s), `right`; the object pops up
      LARGE, about 2x2 cells, centered on its safe (`pedestal.gd` `big`) -- also where it shows only for a
      moment (keep_found off); the room takes its floor back where the level allows (`room_answered`);
-   - a wrong room: -1, `gaveup`, its pedestal opens on what is really there for `REVEAL_MS` (level 1
-     only, `reveal_wrong`), and the question stays open. Sets `_round_had_wrong_answer`. A room already
+   - a wrong room: -1, `gaveup`, "✗ Not there" (on every level since 2026-12-09, the user: "don't tell me what's
+     actually in the place i clicked"; `reveal_wrong` is off throughout), and the question stays open. Sets `_round_had_wrong_answer`. A room already
      found ignores taps while something marks it.
    - **the time bar runs out**: every question has its own time, a bar draining along the banner's foot
      (`fetch_hud.gd` `time_frac`: green, amber, then red and throbbing in its last quarter). It ADAPTS to
@@ -309,7 +309,7 @@ that:
 
 | from level | withdrawn | why |
 |---|---|---|
-| 2 | `reveal_wrong`: a wrong room showing what is really in it ("✗ That's the teacup"); now "✗ Not there" | it told the player where ANOTHER object was, answering a later question for them |
+| 1 (2026-12-09; was 2) | `reveal_wrong`: a wrong room showing what is really in it ("✗ That's the teacup"); now "✗ Not there" | it told the player where ANOTHER object was, answering a later question for them |
 | 3 | `color_found`: a found room taking back its floor | colored rooms narrowed what was left to choose from |
 | 4 | `keep_found`: a found room's object staying on show (it shows for `REVEAL_MS`, then covers) | the same, for the objects |
 
@@ -484,8 +484,13 @@ LARGEST room -- its tiles plus `FRAME_MARGIN` (a quarter tile) a side, across th
 between the HUD strip and the button bar if it is taller than that (`_play_zoom`,
 `_largest_room_zoom()`, `_frame_for()`). Each room at its own largest zoom was tried first and moved
 too much: with rooms of 5 to 11 tiles the zoom changed by up to 2x between rooms. Walking into another room glides the frame over (`ROOM_GLIDE_SEC`); in a
-corridor it follows the player at the zoom it had (`_follow_player_room()`, run after the player each
-frame: `process_priority = 1`). Stepping into a corridor clears the framed room, so the next room
+corridor it follows the player at the zoom it had (`_follow_player_room()`, run LAST each frame by a `LateFollow` child
+at `process_priority` 1000). **In a corridor the camera is locked to the player** plus an offset that fades away
+(`_corridor_off`, `CORRIDOR_CATCH_UP`) -- it eased by `delta * 6`, a share that changed with each frame's length, and
+the user saw "the entire view moves in a jittery way" on leaving the first room (2026-12-09). **The player walks by the
+frame's own time** (`player.gd` "EVEN STEPS"): it walked by the wall clock in whole milliseconds and dropped a frame's
+leftover at each cell (3.6-6.6 px a frame at a steady 60 fps); now every frame is the same step, the leftover carried
+into the next cell (`_carry_ms`). Stepping into a corridor clears the framed room, so the next room
 walked into is framed afresh even when it is the one just left: the frame used to be redone only for
 a DIFFERENT room, and walking out into a corridor and back left the view where the corridor had taken
 it -- on level 12 the player walked off the top of the screen. `probe_mmm_build` walks that route and

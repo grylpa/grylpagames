@@ -670,6 +670,14 @@ func _lose_life(why: String) -> void:
 const MIN_ESCAPE_DIST: int = 4  # cells required if monster spawns facing the player
 
 var next_agent_id: int = 1
+# NEVER A MONSTER NEXT TO THE PLAYER (2026-12-08): an eaten monster is replaced a second later on the border, and the
+# spot was kept clear only of other monsters -- a player on the border could get one beside it, or on its own cell, and
+# with the sword's power just run out that was a death that seemed to come from the kill (the user).
+const SPAWN_CLEAR_OF_PLAYER: int = MIN_ESCAPE_DIST
+
+func _near_player(bp: Vector2i) -> bool:
+	return player != null and absi(bp.x - player.board_pos.x) + absi(bp.y - player.board_pos.y) < SPAWN_CLEAR_OF_PLAYER
+
 func _spawn_agent(idx:int,_far:bool = false) -> bool:
 	var p:Vector2i
 	if _far:
@@ -703,7 +711,8 @@ func _spawn_agent(idx:int,_far:bool = false) -> bool:
 				else:
 					for row in range(top, bottom + 1):
 						candidates.append(Vector2i(right, row))
-			candidates = candidates.filter(func(bp): return board[bp.y][bp.x].is_fillable() and _dist_from_agents(bp) >= 2)
+			candidates = candidates.filter(func(bp): return board[bp.y][bp.x].is_fillable() and _dist_from_agents(bp) >= 2 \
+				and not _near_player(bp))
 			if candidates.is_empty():
 				continue
 			p = candidates[rng.randi_range(0, candidates.size() - 1)]
@@ -714,7 +723,7 @@ func _spawn_agent(idx:int,_far:bool = false) -> bool:
 				room_rect.position.x+inside, room_rect.position.y+inside,
 				room_rect.end.x-1-inside, room_rect.end.y-1-inside,
 				func(x, y):
-					if not board[y][x].is_fillable() or _dist_from_agents(Vector2i(x, y)) < 2:
+					if not board[y][x].is_fillable() or _dist_from_agents(Vector2i(x, y)) < 2 or _near_player(Vector2i(x, y)):
 						return false
 					# At least one direction must be valid: either not toward player, or far enough
 					if player == null:

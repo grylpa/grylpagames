@@ -92,36 +92,29 @@ Specific to this game:
 
 ## The look (`ptbits/scripts/arena_art.gd`)
 
-`PtbitsArt` is where every pixel of the arena is drawn. It exists because the game used to be four
-flat fills: one `draw_rect` of slate for the whole field, gray triangles for the deflectors, and
-each basket a flat colored trapezoid with the backdrop color punched out of it. Nothing in the
-arena had a top or a bottom, so the tool read as a colored circle rather than something you could
-pick up and push with.
-
-The scene is now lit from ONE place — the inlet at the top center, which is also where the balls
-come from — and every part is built the same three ways: a vertical gradient so the surface has a
-lit side, a rim light on the edge facing the light, and a shadow underneath so the part sits ON the
-backdrop instead of being painted into it. Because the light source is a fact about the scene, the
-ball texture, the tool disc and the basket lips all shade in the same direction.
+**Inside the poster's cabinet** (2026-12-11; the user: "make the game as pretty as its poster"). The menu poster shows the
+game played inside an old arcade cabinet; the arena is now that cabinet's own playfield, the same parts in the same
+places. Before it was a cool machined chamber (perforated steel floor, neon wall strips, plastic tubs, gray wedges),
+and before that four flat fills. One light, as before: the funnel at the top center, where the balls come from.
 
 | Part | What it is |
 |---|---|
-| `backdrop` | gradient, panel seams for scale, a widening cone of light from the inlet, vignette |
-| `floor_detail` | perforated metal (a staggered grid of 2x2 holes, 5-12% white, brighter under the inlet's cone) and four faint arcs fanning down from the inlet -- added when the user found the backdrop plain; still a few percent of white, so `bg_at` holds |
-| `basket_pool` | each basket's own light on the floor above it: a soft pool of its color, breathing slowly, so a ball's color points at its basket from across the arena |
-| `motes` | 14 specks drifting in the light, positions derived from the clock, no state |
-| `loss_zone` | hazard wash + dashed line at the open bottom — the drop costs points and nothing said so |
-| `frame` | inner shadow on three walls + a hairline of lit metal, so the field is recessed |
-| `inlet` | two angled plates leaving a gap exactly as wide as the spawn band, with bolts |
-| `bumper` | Gouraud-shaded steel: lit top face, dark bottom face, chamfer line, glint when struck |
-| `basket_back` | breathing halo, contact shadow, gradient body, near-black cup, lip shadow |
-| `basket_front` | ribs, overhanging rim, rim lights, white flash + expanding ring — drawn ABOVE the balls |
-| `tool` | shadow, highlighted stem, rim-lit loop, shaded disc with a specular, glow while held |
-| `ball_trail` | a tapered smear behind a ball above 150 px/s |
+| `field` (still) | the cabinet's varnished top rail behind the counters (wood grain, a brass strip); the deep violet board, lacquered (a fine mottle), printed with gold stars and faint cream guide arcs inside a CREAM PINSTRIPE with turned-in corners; the funnel's warm light falling on it; shade at its edges; the painted red band where a missed ball is lost |
+| `fixtures` (still) | steel side rails with brass rivets; the BRASS FUNNEL (a hopper in the rail, panels converging on a spout as wide as the band the balls fall in, a rolled lip, a collar, rivets); the bumpers; the baskets' backs |
+| `bumper` | a chamfered brushed-steel wedge (its collision triangle), a RED RUBBER band along its two sloped faces round three chrome posts (a pinball slingshot), an amber lamp in its middle that blazes when struck (`bumper_glow`, live) |
+| `basket_back` / `basket_front` | a GLAZED CUP of its color (shaded round, a white streak of shine) standing on a WOODEN SHELF (the bottom `SHELF_H` of its bottom wall), its inside its own glaze in shade (it was near black: a hole); in front of the balls two thin gold rings on its walls and its rolled rim |
+| `tool` | THE POSTER'S PADDLE: a thick glazed disc of its color (its edge showing below the face) with a lighter BOSS at its center and a brass rim, on a THIN brass rod through an all-brass loop and on below it -- every part centered on the rod's line; the disc TURNED ~30 degrees about the rod (`TOOL_YAW`) as the poster's are, its thickness a band on the right with the back face's brass rim at its edge, all inside the collision circle (a first version, a thick rod with its shine off to one side and a loop wrapped in color, looked off-center and "nothing like the bats in the poster", the user) |
+| balls (`globals.gd`) | GLASS MARBLES: darker at the rim, a bright caustic inside the lower right, a twisted vane through the middle; the sheen a small curved window of light, a second faint glint and a thin rim |
+| live (`level.gd` `_draw`, `_draw_basket_fronts`) | the lane chevrons' chase, each basket's breathing pool and halo, dust in the light, ball trails; over the balls a struck bumper's light and a basket's score flash |
+
+**The still parts are drawn ONCE** (`level.gd` `_still_field` z -5, `_still_fixtures` z 0 before the tools and
+balls, `_still_fronts` z 19: three `DrawnOnce` layers, redrawn only when a board is laid out, `_redraw_stills`). The
+whole arena used to be redrawn every frame, some 1,400 perforations included; now ~6 ms of GPU time a frame on the
+laptop's Intel graphics.
 
 ### Rules that must not be broken here
 
-- **Every polygon is a convex quad or a triangle.** `draw_polygon` triangulates its input EVERY
+- **Every LIVE polygon is a convex quad or a triangle** (the still layers are drawn once, so they may have stars). `draw_polygon` triangulates its input EVERY
   frame, and a concave outline can triangulate differently frame to frame — that is what made
   mother's dune crests crawl. Convex input has exactly one triangulation, and per-vertex colors
   then give a real gradient in a single call instead of a stack of banded strips.
@@ -193,13 +186,25 @@ Response times are handed to the shared session record as a whole distribution, 
 
 ## The chooser tile
 
-`art/game_screen_200.png` (200 x 200) is **drawn** (`devtools/make_thumbs.py`, `nudge()`), and shows
-what the game IS rather than a screen from it: two coiled baskets, red and blue, and above each a
-ball of its color with a paddle of that color pushing it up toward its own basket, on a plain blue
-gradient. The baskets and paddles are projected from their 3-D forms (`_wicker_basket`,
-`_nudge_paddle`): every circle of a basket is an ellipse of one shared squash, the coils curve
-along it, the paddle head is a tipped disc with thickness, its handle a cylinder, its loop a ring.
-It replaced a screenshot of the arena, which did not read at the chooser's small size.
+`art/game_screen_200.png` (200 x 200) is **drawn** (`devtools/make_thumbs.py`, `nudge()`): two coiled baskets, red
+and blue, and above each a ball of its color with a paddle of that color pushing it up, on a plain blue gradient.
+**The chooser tile** (2026-12-11, installed): a CONCEPT ICON, not the game's look (the user: "concept. try to not think
+about what we have from the game"). Turned down on the way: the game's cups, paddles and cabinet (drawn in 2-D, built in
+3-D, cut from the poster), a fingertip nudging a marble on a board, a marble run with a switch ("so bad"), a feather
+nudging the marble ("a knife edge", then "a banana" when small). THE FLICK: `devtools/probe_nudge_tile.gd` renders in
+real 3-D a red glass marble balanced on the lip of a red ceramic cup (TURNED from a curved profile -- a foot, a round
+belly, a rolled lip; a straight taper read as a bucket) on a walnut table, with a tight contact shadow under the foot
+(without it the cup floated), and a hand about to flick it: the index finger curled round onto the thumb, the back of
+the curl a hair from the marble. The hand is a real rigged model (`devtools/models/`, MIT), posed joint by joint, the
+thumb's pose found by search, skinned and smoothed in the probe (three Loop subdivisions), with SKIN DETAIL in vertex
+colors (redder knuckles, pinker fingertips, fine creases across the back of each joint and a deeper fold on its palm
+side) and FINGERNAILS fitted to each finger's measured thickness (a pale half-moon, a pink bed, an ivory free edge; the
+index's left out -- it lies under the thumb and only glinted). The thumb's nail is on the side AWAY from its pad (its bone's own axis put it on the side,
+where it sank into the skin), runs to the real fingertip (the model's last joint stops short of it), and faces down:
+from the camera it shows only as its edge, as in a real flick. The colors are sRGB vertex colors (`vertex_color_is_srgb`;
+read as linear they were washed out) -- hands built from tubes or a distance field looked like
+clay. Rendered into `devtools/thumb_preview/nudge.png` and installed as `art/game_screen_200.png`; the hand is credited in
+the About screen and the README.
 
 ## Sounds
 

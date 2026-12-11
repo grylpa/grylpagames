@@ -134,8 +134,14 @@ you stayed too close to the original grab"; the second builds a place:
   number, label, hint and status line in the app's TEXT font (`MainGlobals.get_text_font()`, Open Sans) for clarity
   (2026-11-20: it had a serif of its own, Noto Serif Bold -- "why does the tip the scales poster use its own font? and a
   serif font!"; the display font, Orbitron by default, is only for the poster's name). A solved
-  puzzle swings every scale on its pivot and settles them ("Balanced!"), then the next puzzle comes in
-  `NEXT_PUZZLE_S`.
+  puzzle swings every scale on its pivot and settles them ("Balanced!"), and `SOLVED_CARD_DELAY_S` (0.9 s) later THE
+  SOLVED CARD comes up (2026-12-09, `_show_solved_card`; the user: the small "puzzle solved" line and an instant new
+  puzzle went unnoticed and left no moment to get ready): the shared result card with confetti, "Balanced!", the
+  puzzle's Time, "Mistakes: 2 (1 allowed)", "Hints: 0 (none allowed)", "Solved cleanly: 1 of 3 (2 required)", a line
+  saying whether it was a clean solve, and a button the player presses when ready -- "Next puzzle: 2 of 3", or "See the
+  results" after the level's last (then the level card). Enter or Space too; the bot closes it through `close_window`.
+  Freed on reset and when the level stops. The tutorial keeps the old short line and `NEXT_PUZZLE_S`: its coach says
+  "Balanced!" itself.
 - THE RULE IS THE PICTURE. Written-out rules are a menu SWITCH, "Show rules" (`TipscalesG.show_rules`,
   saved as the second settings value), OFF by default: the engraving says exactly the same, and without the
   text it has the whole paper, so its stamps and brass weights are larger. On, the rule is written under it
