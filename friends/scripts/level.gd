@@ -35,6 +35,9 @@ var dtime_to_show_all_friends_ms := 60 * 1000
 var time_to_next_mode_ms = 0
 var time_shown_new_person_ms = 0
 var max_id_used := 1
+var lure_pct: float = 0.0
+var _next_stranger: int = 0          # the deck's next unused face (the friends are 0..max_id_used)
+var _seen_strangers: Array = []      # strangers already shown this level: the lures come from these
 
 const CARD_SCRIPT: GDScript = preload("res://shared/scripts/card.gd")
 const YELLOW: Color = Color(1, 0.8039216, 0, 1)  # friends card border color
@@ -305,6 +308,8 @@ func create_board() -> void:
 			top_of_bottom_card = max(top_of_bottom_card, newcard.position.y)
 	bottom = top_of_bottom_card + card_size.y
 	max_id_used = id - 1
+	_next_stranger = max_id_used + 1
+	_seen_strangers.clear()
 	game.play_sound("deal")                    # the friends' cards laid out
 
 	$ReadyButton.show()
@@ -444,6 +449,7 @@ func increase_difficulty(increase=true):
 	num_corrects_for_next_level = int(cfg["rounds"])
 	dtime_to_show_all_friends_ms = int(cfg["study_ms"])
 	dtime_to_ignore_when_no_answer_ms = int(cfg["answer_ms"])
+	lure_pct = float(cfg.get("lure_pct", 0.0))
 	game.init_sizes()
 
 func _can_play():
@@ -534,9 +540,25 @@ func answered(correct: bool):
 	$HBoxContainer.hide()
 	MainGlobals.do_after(2, display_new_person)
 
-func get_rand_person_id():
-	var max_possible = min(FriendsG.get_num_people()-1, max_id_used * 2)
-	return game.rng.randi_range(0, max_possible)
+# WHO WALKS UP (FriendsLevelConfig's header): a friend FRIEND_PCT of the time; otherwise a stranger -- a returning one
+# (lure_pct of strangers, once any has been seen) or a fresh face from the rest of the deck. When the deck runs out the
+# strangers already met come round again. `not_id` is the person on screen now, never shown twice running.
+func get_rand_person_id(not_id: int = -1) -> int:
+	if game.rng.randf() < FriendsLevelConfig.FRIEND_PCT:
+		var f: int = game.rng.randi_range(0, max_id_used)
+		if f == not_id and max_id_used > 0:
+			f = (f + 1 + game.rng.randi_range(0, max_id_used - 1)) % (max_id_used + 1)
+		return f
+	var back: Array = _seen_strangers.filter(func(x: int) -> bool: return x != not_id)
+	var fresh_left: bool = _next_stranger < FriendsG.get_num_people()
+	if not back.is_empty() and (not fresh_left or game.rng.randf() < lure_pct):
+		return int(back[game.rng.randi_range(0, back.size() - 1)])
+	if not fresh_left:
+		return game.rng.randi_range(0, max_id_used)       # (only with a deck smaller than the cast: never)
+	var s_id: int = _next_stranger
+	_next_stranger += 1
+	_seen_strangers.append(s_id)
+	return s_id
 
 var answered_current_person := false
 func display_new_person():
@@ -559,10 +581,7 @@ func display_new_person():
 	%Instructions.show()
 	$HBoxContainer.show()
 	time_shown_new_person_ms = game.game_time
-	var new_idx = get_rand_person_id()
-	while new_idx == new_person_card.meta:
-		new_idx = get_rand_person_id()
-	set_new_person_id(new_idx)
+	set_new_person_id(get_rand_person_id(int(new_person_card.meta)))
 	game.play_sound("steps")                   # a stranger walking up
 	new_person_card.show()
 

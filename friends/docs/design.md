@@ -77,7 +77,13 @@ Two modes, `modes.DISPLAY_ALL_FRIENDS` and `modes.DISPLAY_SOMEONE`.
    the player presses Ready or after `dtime_to_show_all_friends_ms` (60 s).
 2. **Recognition.** The friend cards hide, the answer buttons appear, and `display_new_person()`
    shows one person — sometimes a friend, sometimes a stranger — at `scale` 0, growing to 1.
-   `get_rand_person_id()` draws from `max_id_used * 2` ids, so roughly half the arrivals are friends.
+   **Who walks up** (`get_rand_person_id`, 2026-12-11; the user: on level 1 there were the two friends and only one
+   stranger): a friend half the time (`FriendsLevelConfig.FRIEND_PCT`, every level); otherwise a stranger -- a FRESH
+   face from the rest of the shuffled deck (~45 of the 50 photos), never shown twice, except a level's `lure_pct`
+   share of strangers who are ones ALREADY SEEN this level, coming back as a trap ("I have seen this face" is not
+   "this is my friend": 0 on level 1, an intro; 25% on levels 2-4, 30% on 5, 35% on 6 (2026-12-12, the user: from level 2 strangers should come back too), +3% a step above the top to 50%). Never the same
+   person twice running. It used to draw evenly from the deck's first 2N-1 people: the N friends and the same N-1
+   strangers met over and over (level 1: 67% friends, one stranger, learned within a few arrivals).
 3. The player presses **Say Hi** or **Ignore**, presses the right or left arrow key, or swipes
    right or left; not answering counts as Ignore once the card is full size. The caption names the
    person and says what they did, then the next person arrives after 2 s.
@@ -89,28 +95,23 @@ geometry and the double-size arrival card both follow whatever the shared card a
 
 ## Difficulty Scaling
 
-`increase_difficulty()` matches on `level` (1..`max_difficulty` = 6):
+`increase_difficulty()` reads `FriendsLevelConfig.LEVELS` (through `endless_cfg`) -- the one table:
 
-| level | friends (per row) | corrects to advance |
-|-------|-------------------|---------------------|
-| 1 | 2 | 5 |
-| 2 | 3 | 10 |
-| 3 | 4 | 5 |
-| 4 | 3 + 2 | 20 |
-| 5 | 3 + 3 | 20 |
-| 6 | 4 + 3 | 20 |
-
-**Known gap:** `FriendsLevelConfig.LEVELS` states the same `rounds` numbers and is read only for the
-menu's level slider range — the values that actually drive the game are the hardcoded `match` above.
-The two can drift. Moving the per-level attributes into `level_config.gd` is the same cleanup
-deliverem and delemfp need.
+| level | friends (per row) | corrects to advance | study | answer time | returning strangers |
+|-------|-------------------|---------------------|-------|-------------|---------------------|
+| 1 | 2 | 10 | 60 s | 10 s | none |
+| 2 | 3 | 10 | 30 s | 9 s | 25% of strangers |
+| 3 | 4 | 10 | 30 s | 8 s | 25% |
+| 4 | 3 + 2 | 20 | 30 s | 7.5 s | 25% |
+| 5 | 3 + 3 | 20 | 30 s | 6.5 s | 30% |
+| 6 | 4 + 3 | 20 | 30 s | 5 s | 35% |
 
 ### The top level is endless (2026-12-05)
 
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`study_ms` x0.94 a step (to 18000), `answer_ms` x0.95 a step (to 3000). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+`study_ms` x0.94 a step (to 18000), `answer_ms` x0.95 a step (to 3000), `lure_pct` +0.03 a step (to 0.50). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
 there says "This is the top level: the next one is a step harder."
 
 ## Scoring
