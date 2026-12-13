@@ -404,7 +404,7 @@ The old poster's pictures (`art/menu_houses.webp`, `art/menu_houses_d.webp`, `ar
 
 ## Audio (2026-11-19)
 
-new action sounds (`devtools/make_game_sounds.py`): `steps` as a stranger walks up, `deal` as the friends' cards are laid out.
+new action sounds (`devtools/make_game_sounds.py`): `steps` as a stranger walks up -- since 2026-12-13 a seamless 2-s LOOP of even steps on gravel that plays exactly while the card grows and stops at the answer (`level.gd` `_walk_sound`), its volume 20 log10 of the card's scale (floor -34 dB), so it comes from far off to the player; nothing low or short in a step (a tonal thock, then a short heel hit, were both heard as "a strange knocking", and a fixed 1.7 s phrase ended long before the card was near), `deal` as the friends' cards are laid out.
 
 ## Menu poster frame rate (2026-11-19)
 

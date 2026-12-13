@@ -72,7 +72,9 @@ func _ready() -> void:
 	game.add_sound(self, "dispatch", dispatch_audio)
 	game.add_sound(self, "delivery", delivery_audio)
 	game.add_sound(self, "swoosh", swoosh_audio)
-	game.add_sound(self, "steps", preload("res://art/sounds/friends_steps.ogg"))   # (an action sound, 2026-11-19: devtools/make_game_sounds.py)
+	# THE STRANGER'S STEPS ARE A LOOP (2026-12-13, the user: "keep the steps all the while the card is growing"): it
+	# walks exactly while the card grows toward the player and stops the moment it is answered (`_walk_sound`)
+	game.add_sound(self, "steps", preload("res://art/sounds/friends_steps.ogg"), true)   # devtools/make_game_sounds.py
 	game.add_sound(self, "deal", preload("res://art/sounds/card_deal.ogg"))
 
 	FriendsG.board_top = %Instructions.position.y + %Instructions.size.y + 30
@@ -456,6 +458,7 @@ func _can_play():
 	return not game.paused() and not game.level_is_done and game.level_is_ready and game.playing
 
 func _tick_person() -> void:
+	_walk_sound()
 	if _can_play():
 		var now = game.game_time
 		if time_to_next_mode_ms > 0 and now >= time_to_next_mode_ms:
@@ -473,6 +476,21 @@ func _tick_person() -> void:
 				var pct = float(dt) / float(dtime_to_ignore_when_no_answer_ms)
 				new_person_card.scale = Vector2(pct, pct)  # shared card is pixel-sized (scale 1 = full)
 			
+# The steps loop while the card grows, as loud as it is near: the card's scale is its nearness (the size of a thing
+# seen goes as one over its distance, and so does the loudness of its steps), so the volume is 20 log10(scale) --
+# far off at the start, full as it reaches the player. Silent under any screen, a pause, an answer.
+const WALK_FLOOR_DB: float = -34.0
+func _walk_sound() -> void:
+	var walking: bool = _can_play() and mode == modes.DISPLAY_SOMEONE and time_shown_new_person_ms > 0 \
+		and !answered_current_person and new_person_card != null and new_person_card.visible
+	if !walking:
+		if game.is_sound_playing("steps"):
+			game.stop_sound("steps")
+		return
+	var pct: float = clampf(float(game.game_time - time_shown_new_person_ms) / float(dtime_to_ignore_when_no_answer_ms), 0.0, 1.0)
+	game.set_sound_volume("steps", maxf(WALK_FLOOR_DB, 20.0 * log(maxf(pct, 0.001)) / log(10.0)))
+	game.play_sound("steps", false)
+
 func on_time_over():
 	game.stop_sound("ambient")
 	
@@ -582,7 +600,6 @@ func display_new_person():
 	$HBoxContainer.show()
 	time_shown_new_person_ms = game.game_time
 	set_new_person_id(get_rand_person_id(int(new_person_card.meta)))
-	game.play_sound("steps")                   # a stranger walking up
 	new_person_card.show()
 
 func _is_person_friend():

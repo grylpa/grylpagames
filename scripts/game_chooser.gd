@@ -98,6 +98,7 @@ func _dress_screen() -> void:
 	sc_style.bg_color = Color(0, 0, 0, 0)
 	%ScrollContainer.add_theme_stylebox_override("panel", sc_style)
 	%ScrollContainer.scroll_started.connect(_clear_highlights)
+	%ScrollContainer.sort_children.connect(_place_list_exactly)
 
 	var title: Label = %TitleLabel
 	# Through the app's type scale: the scene's 40 is a phone size that stayed 40 on a phone, where
@@ -606,6 +607,14 @@ func abort_active_game():
 	# (most recent first), so the old scroll offset pointed at games that had moved -- the list "kept its
 	# place" over different games. Deferred: the rows are only laid out on the next frame.
 	_scroll_to_top.call_deferred()
+
+# THE LIST AT ITS EXACT SCROLL (2026-12-13, the user: scrolling the chooser on a phone was jittery). ScrollContainer
+# places its content at a WHOLE number of units (`get_v_scroll()` is an int, and the place is floored), and a unit is
+# 1.6-2 of a phone's pixels: a glide moved in uneven 1- and 2-unit jumps. After it places the list, the fraction it
+# dropped is given back, so the list is where the scroll really is; the screen then snaps it to its own pixels.
+func _place_list_exactly() -> void:
+	var v: float = %ScrollContainer.get_v_scroll_bar().value
+	%GamesGrid.position.y -= v - floorf(v)
 
 func _scroll_to_top() -> void:
 	%ScrollContainer.scroll_vertical = 0
