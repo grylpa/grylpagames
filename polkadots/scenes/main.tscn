@@ -1,18 +1,18 @@
-[gd_scene format=3 uid="uid://polkadots_main"]
+[gd_scene format=3 uid="uid://35v3g14hb54r"]
 
-[ext_resource type="Script" path="res://polkadots/scripts/main.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://polkadots/scenes/level.tscn" id="2_level"]
+[ext_resource type="Script" uid="uid://dicnyaw4j0w76" path="res://polkadots/scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" uid="uid://dfpeyliluya3g" path="res://polkadots/scenes/level.tscn" id="2_level"]
 [ext_resource type="PackedScene" uid="uid://b5nopeehswp1m" path="res://scenes/generic_game_hud.tscn" id="3_hud"]
-[ext_resource type="PackedScene" path="res://scenes/help.tscn" id="4_help"]
+[ext_resource type="PackedScene" uid="uid://dq01irsowd2xu" path="res://scenes/help.tscn" id="4_help"]
 
-[node name="Main" type="Node"]
+[node name="Main" type="Node" unique_id=2103996832]
 script = ExtResource("1_main")
 
-[node name="Level" parent="." instance=ExtResource("2_level")]
+[node name="Level" parent="." unique_id=739297271 instance=ExtResource("2_level")]
 
-[node name="HUD" parent="." instance=ExtResource("3_hud")]
+[node name="HUD" parent="." unique_id=1308608665 instance=ExtResource("3_hud")]
 
-[node name="Help" parent="." instance=ExtResource("4_help")]
+[node name="Help" parent="." unique_id=897028290 instance=ExtResource("4_help")]
 visible = false
 
 [connection signal="start_game" from="HUD" to="." method="_on_hud_start_game"]

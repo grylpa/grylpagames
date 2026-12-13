@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bbie1bhjege60"]
 
-[ext_resource type="Script" path="res://lighthouse/scripts/level.gd" id="1_lhlvl"]
+[ext_resource type="Script" uid="uid://dba2yn7hwlqix" path="res://lighthouse/scripts/level.gd" id="1_lhlvl"]
 
-[node name="Level" type="CanvasLayer"]
+[node name="Level" type="CanvasLayer" unique_id=970266950]
 script = ExtResource("1_lhlvl")

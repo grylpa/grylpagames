@@ -1,14 +1,14 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://xl31i3ouc8wb"]
 
-[ext_resource type="Script" path="res://breathe/scripts/main.gd" id="1"]
-[ext_resource type="PackedScene" path="res://breathe/scenes/level.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://scenes/help.tscn" id="3"]
+[ext_resource type="Script" uid="uid://st18sdcx88vx" path="res://breathe/scripts/main.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cv0j04ylbf2ce" path="res://breathe/scenes/level.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://dq01irsowd2xu" path="res://scenes/help.tscn" id="3"]
 
-[node name="Main" type="Node"]
+[node name="Main" type="Node" unique_id=533118907]
 script = ExtResource("1")
 
-[node name="Level" parent="." instance=ExtResource("2")]
+[node name="Level" parent="." unique_id=611175046 instance=ExtResource("2")]
 
-[node name="Help" parent="." instance=ExtResource("3")]
+[node name="Help" parent="." unique_id=1248776731 instance=ExtResource("3")]
 unique_name_in_owner = true
 visible = false

@@ -1,6 +1,6 @@
-[gd_scene format=3 uid="uid://wer3a4b5c6d7g"]
+[gd_scene format=3 uid="uid://c2qqctpvi50fm"]
 
-[ext_resource type="Script" uid="uid://wer4a5b6c7d8h" path="res://weris/scripts/level.gd" id="1_welevel"]
+[ext_resource type="Script" uid="uid://c2qrcupwi60gn" path="res://weris/scripts/level.gd" id="1_welevel"]
 [ext_resource type="Texture2D" uid="uid://bkdju07ctoiok" path="res://art/grass.png" id="2_welevel"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_feedback"]

@@ -1,11 +1,11 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://qsuteme4ynqa"]
 
-[ext_resource type="Script" path="res://gorilla/scripts/level.gd" id="1"]
-[ext_resource type="PackedScene" path="res://gorilla/scenes/pipe.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://gorilla/scenes/agent.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://gorilla/scenes/player.tscn" id="4"]
+[ext_resource type="Script" uid="uid://c50u82b56t708" path="res://gorilla/scripts/level.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://gyxbt8t00f6b" path="res://gorilla/scenes/pipe.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cpm0pu1tj76fv" path="res://gorilla/scenes/agent.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://busgnov1qy0y8" path="res://gorilla/scenes/player.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://gorilla/scenes/peripheral_gorilla.tscn" id="5"]
-[ext_resource type="PackedScene" path="res://gorilla/scenes/empty_space.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://c2e1xnt0uwrbq" path="res://gorilla/scenes/empty_space.tscn" id="6"]
 [ext_resource type="Texture2D" uid="uid://bkdju07ctoiok" path="res://art/grass.png" id="7"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1"]
@@ -18,13 +18,13 @@ border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.6, 0.6, 1.0, 1)
+border_color = Color(0.6, 0.6, 1, 1)
 corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
 
-[node name="Level" type="CanvasLayer"]
+[node name="Level" type="CanvasLayer" unique_id=953109908]
 follow_viewport_enabled = true
 script = ExtResource("1")
 pipe_scene = ExtResource("2")
@@ -33,11 +33,11 @@ player_scene = ExtResource("4")
 peripheral_gorilla_scene = ExtResource("5")
 empty_space_scene = ExtResource("6")
 
-[node name="BgLayer" type="CanvasLayer" parent="."]
+[node name="BgLayer" type="CanvasLayer" parent="." unique_id=980946691]
 layer = -1
 follow_viewport_enabled = true
 
-[node name="BackgroundRect" type="TextureRect" parent="BgLayer"]
+[node name="BackgroundRect" type="TextureRect" parent="BgLayer" unique_id=1867873512]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -46,7 +46,7 @@ grow_vertical = 2
 texture = ExtResource("7")
 stretch_mode = 1
 
-[node name="BuildingLabel" type="Label" parent="."]
+[node name="BuildingLabel" type="Label" parent="." unique_id=720280877]
 z_index = 100
 anchors_preset = 8
 anchor_left = 0.5
@@ -65,10 +65,10 @@ text = "Building..."
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="UILayer" type="CanvasLayer" parent="."]
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=2067227668]
 layer = 10
 
-[node name="AnswerOverlay" type="Panel" parent="UILayer"]
+[node name="AnswerOverlay" type="Panel" parent="UILayer" unique_id=381249521]
 visible = false
 z_index = 200
 anchors_preset = 8
@@ -84,16 +84,16 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_1")
 
-[node name="Panel" type="Panel" parent="UILayer/AnswerOverlay"]
-anchors_preset = 15
+[node name="Panel" type="Panel" parent="UILayer/AnswerOverlay" unique_id=201370092]
+self_modulate = Color(0, 0, 0, 0)
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-self_modulate = Color(0, 0, 0, 0)
 
-[node name="VBox" type="VBoxContainer" parent="UILayer/AnswerOverlay/Panel"]
-anchors_preset = 15
+[node name="VBox" type="VBoxContainer" parent="UILayer/AnswerOverlay/Panel" unique_id=1600493489]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 10.0
@@ -104,7 +104,7 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 20
 
-[node name="QuestionLabel" type="Label" parent="UILayer/AnswerOverlay/Panel/VBox"]
+[node name="QuestionLabel" type="Label" parent="UILayer/AnswerOverlay/Panel/VBox" unique_id=904582096]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 22
@@ -112,37 +112,37 @@ text = "How many gorillas passed by?"
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="ButtonsBox" type="HBoxContainer" parent="UILayer/AnswerOverlay/Panel/VBox"]
+[node name="ButtonsBox" type="HBoxContainer" parent="UILayer/AnswerOverlay/Panel/VBox" unique_id=786457903]
 layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 1
 
-[node name="Btn0" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox"]
-layout_mode = 2
+[node name="Btn0" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox" unique_id=522953464]
 custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "0"
 
-[node name="Btn1" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox"]
-layout_mode = 2
+[node name="Btn1" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox" unique_id=144773764]
 custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "1"
 
-[node name="Btn2" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox"]
-layout_mode = 2
+[node name="Btn2" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox" unique_id=308084510]
 custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "2"
 
-[node name="Btn3" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox"]
-layout_mode = 2
+[node name="Btn3" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox" unique_id=2085212701]
 custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "3"
 
-[node name="Btn4" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox"]
-layout_mode = 2
+[node name="Btn4" type="Button" parent="UILayer/AnswerOverlay/Panel/VBox/ButtonsBox" unique_id=860066553]
 custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "4"

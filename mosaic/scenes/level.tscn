@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://ddi5qet2ut11m"]
 
-[ext_resource type="Script" path="res://mosaic/scripts/level.gd" id="1_moslvl"]
+[ext_resource type="Script" uid="uid://dixrnc3i1ux5y" path="res://mosaic/scripts/level.gd" id="1_moslvl"]
 
-[node name="Level" type="CanvasLayer"]
+[node name="Level" type="CanvasLayer" unique_id=1710562502]
 script = ExtResource("1_moslvl")

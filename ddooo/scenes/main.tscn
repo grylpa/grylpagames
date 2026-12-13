@@ -25,15 +25,14 @@ layer = 5
 
 [node name="PeriQLabel" type="Label" parent="PeriQLayer" unique_id=20007]
 unique_name_in_owner = true
+visible = false
 offset_left = 40.0
 offset_top = 360.0
 offset_right = 640.0
 offset_bottom = 420.0
 theme_override_font_sizes/font_size = 22
-text = ""
 horizontal_alignment = 1
-visible = false
 
+[connection signal="sig_periph_active" from="Level" to="." method="_on_level_sig_periph_active"]
 [connection signal="start_game" from="HUD" to="." method="_on_hud_start_game"]
 [connection signal="timeout" from="GameTick" to="." method="_on_game_tick_timeout"]
-[connection signal="sig_periph_active" from="Level" to="." method="_on_level_sig_periph_active"]

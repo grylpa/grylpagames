@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cjjbwv185rsnk"]
 
 [ext_resource type="Script" uid="uid://ef3yog1jeer8" path="res://ptbits/scripts/level.gd" id="1"]
 
-[node name="Level" type="Node2D"]
+[node name="Level" type="Node2D" unique_id=955466982]
 script = ExtResource("1")

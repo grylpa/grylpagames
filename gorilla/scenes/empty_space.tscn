@@ -1,57 +1,57 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c2e1xnt0uwrbq"]
 
-[ext_resource type="Script" path="res://gorilla/scripts/empty_space.gd" id="1"]
+[ext_resource type="Script" uid="uid://buj0p7bgyd1sy" path="res://gorilla/scripts/empty_space.gd" id="1"]
 [ext_resource type="Texture2D" uid="uid://bkdju07ctoiok" path="res://art/grass.png" id="2"]
-[ext_resource type="Texture2D" path="res://art/pipe_wall.png" id="3"]
-[ext_resource type="Texture2D" path="res://art/empty_corner.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://cum2j088nct2g" path="res://art/pipe_wall.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://dp6uwcbcv4ccn" path="res://art/empty_corner.png" id="4"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
 size = Vector2(40, 40)
 
-[node name="EmptySpace" type="Area2D"]
+[node name="EmptySpace" type="Area2D" unique_id=306640743]
 script = ExtResource("1")
 metadata/_edit_group_ = true
 
-[node name="EmptyShape" type="CollisionShape2D" parent="."]
+[node name="EmptyShape" type="CollisionShape2D" parent="." unique_id=92364825]
 shape = SubResource("RectangleShape2D_1")
 
-[node name="Grass" type="Sprite2D" parent="."]
+[node name="Grass" type="Sprite2D" parent="." unique_id=1397734316]
 texture = ExtResource("2")
 
-[node name="Wall0" type="Sprite2D" parent="."]
+[node name="Wall0" type="Sprite2D" parent="." unique_id=1706102345]
 visible = false
 texture = ExtResource("3")
 
-[node name="Wall1" type="Sprite2D" parent="."]
+[node name="Wall1" type="Sprite2D" parent="." unique_id=842170405]
 visible = false
 rotation = 1.5708
 texture = ExtResource("3")
 
-[node name="Wall2" type="Sprite2D" parent="."]
+[node name="Wall2" type="Sprite2D" parent="." unique_id=420082659]
 visible = false
 rotation = 3.14159
 texture = ExtResource("3")
 
-[node name="Wall3" type="Sprite2D" parent="."]
+[node name="Wall3" type="Sprite2D" parent="." unique_id=2010230180]
 visible = false
 rotation = -1.5708
 texture = ExtResource("3")
 
-[node name="Wall4" type="Sprite2D" parent="."]
+[node name="Wall4" type="Sprite2D" parent="." unique_id=1851851803]
 visible = false
 texture = ExtResource("4")
 
-[node name="Wall5" type="Sprite2D" parent="."]
+[node name="Wall5" type="Sprite2D" parent="." unique_id=2127527010]
 visible = false
 rotation = 1.5708
 texture = ExtResource("4")
 
-[node name="Wall6" type="Sprite2D" parent="."]
+[node name="Wall6" type="Sprite2D" parent="." unique_id=2041289637]
 visible = false
 rotation = 3.14159
 texture = ExtResource("4")
 
-[node name="Wall7" type="Sprite2D" parent="."]
+[node name="Wall7" type="Sprite2D" parent="." unique_id=973706871]
 visible = false
 rotation = -1.5708
 texture = ExtResource("4")

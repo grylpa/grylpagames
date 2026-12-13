@@ -30,7 +30,7 @@ animations = [{
 "duration": 1.0,
 "texture": ExtResource("4_3uk1x")
 }],
-"loop": true,
+"loop": 1,
 "name": &"EnemyBody",
 "speed": 5.0
 }, {
@@ -47,7 +47,7 @@ animations = [{
 "duration": 1.0,
 "texture": ExtResource("6_7s5em")
 }],
-"loop": true,
+"loop": 1,
 "name": &"EnemyBodyShort",
 "speed": 5.0
 }, {
@@ -61,7 +61,7 @@ animations = [{
 "duration": 1.0,
 "texture": ExtResource("4_s1wj8")
 }],
-"loop": true,
+"loop": 1,
 "name": &"main",
 "speed": 5.0
 }]

@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dd37owt4wybyy"]
 
-[ext_resource type="Script" path="res://couples/scripts/level.gd" id="1_couplvl"]
+[ext_resource type="Script" uid="uid://crnajlw7akd7i" path="res://couples/scripts/level.gd" id="1_couplvl"]
 
-[node name="Level" type="CanvasLayer"]
+[node name="Level" type="CanvasLayer" unique_id=1369673286]
 script = ExtResource("1_couplvl")

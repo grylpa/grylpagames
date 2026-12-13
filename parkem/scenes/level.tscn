@@ -23,11 +23,4 @@ grow_vertical = 2
 texture = ExtResource("4_3y2co")
 stretch_mode = 1
 
-
-
-
-
-
-
-
 [connection signal="timeout" from="AgentDispatchTimer" to="." method="_on_agent_dispatch_timer_timeout"]

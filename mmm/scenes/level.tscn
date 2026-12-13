@@ -15,7 +15,7 @@ door_scene = ExtResource("3_sd3ak")
 wait_time = 0.5
 autostart = true
 
-[node name="BgLayer" type="CanvasLayer" parent="."]
+[node name="BgLayer" type="CanvasLayer" parent="." unique_id=781568654]
 layer = -1
 follow_viewport_enabled = true
 

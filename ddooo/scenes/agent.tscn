@@ -1,7 +1,7 @@
-[gd_scene format=3 uid="uid://ddo5a6b7c8d9i"]
+[gd_scene format=3 uid="uid://ddo5a6b7c8eai"]
 
-[ext_resource type="Script" uid="uid://ddo6a7b8c9d0j" path="res://ddooo/scripts/agent.gd" id="1_ddagent"]
-[ext_resource type="Shader" uid="uid://ddo9a0b1c2d3m" path="res://ddooo/scripts/half_color.gdshader" id="4_ddagent"]
+[ext_resource type="Script" uid="uid://ddo6a7b8dad0j" path="res://ddooo/scripts/agent.gd" id="1_ddagent"]
+[ext_resource type="Shader" uid="uid://ddpaa0b1c2d3m" path="res://ddooo/scripts/half_color.gdshader" id="4_ddagent"]
 [ext_resource type="Texture2D" uid="uid://cpfox8pqktwg3" path="res://art/head-bk-4x.png" id="13_ddagent"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ddooo1"]

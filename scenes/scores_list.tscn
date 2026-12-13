@@ -99,8 +99,8 @@ icon = ExtResource("3_07022")
 
 [node name="TabSpacer" type="Control" parent="ScoresWindow/ColorRect/VBoxContainer" unique_id=100200299]
 unique_name_in_owner = true
-layout_mode = 2
 custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
 mouse_filter = 2
 
 [node name="TabMargin" type="MarginContainer" parent="ScoresWindow/ColorRect/VBoxContainer" unique_id=100200298]
@@ -125,11 +125,11 @@ text = "Scores"
 
 [node name="SpeedTabButton" type="Button" parent="ScoresWindow/ColorRect/VBoxContainer/TabMargin/TabBar" unique_id=100200302]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 26
 text = "Speed"
-visible = false
 
 [node name="MarginContainer2" type="MarginContainer" parent="ScoresWindow/ColorRect/VBoxContainer" unique_id=741624583]
 layout_mode = 2
@@ -177,8 +177,8 @@ font_size = 40
 unique_name_in_owner = true
 visible = false
 
-[connection signal="pressed" from="ScoresWindow/ColorRect/VBoxContainer/TabMargin/TabBar/ScoresTabButton" to="." method="_on_scores_tab_pressed"]
-[connection signal="pressed" from="ScoresWindow/ColorRect/VBoxContainer/TabMargin/TabBar/SpeedTabButton" to="." method="_on_speed_tab_pressed"]
 [connection signal="window_input" from="ScoresWindow" to="." method="_on_scores_window_window_input"]
 [connection signal="toggled" from="ScoresWindow/ColorRect/VBoxContainer/TitleMargin/MonotonicCheckButton" to="." method="_on_check_button_toggled"]
+[connection signal="pressed" from="ScoresWindow/ColorRect/VBoxContainer/TabMargin/TabBar/ScoresTabButton" to="." method="_on_scores_tab_pressed"]
+[connection signal="pressed" from="ScoresWindow/ColorRect/VBoxContainer/TabMargin/TabBar/SpeedTabButton" to="." method="_on_speed_tab_pressed"]
 [connection signal="button_pressed" from="ScoresWindow/ColorRect/XCloseScene" to="." method="_on_x_close_scene_button_pressed"]

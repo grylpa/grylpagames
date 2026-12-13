@@ -2,6 +2,6 @@
 
 [ext_resource type="Script" uid="uid://c0h6ei0dr5rwb" path="res://scripts/game_popup.gd" id="1_bfn0m"]
 
-[node name="CanvasLayer" type="CanvasLayer"]
+[node name="CanvasLayer" type="CanvasLayer" unique_id=1496840650]
 layer = 128
 script = ExtResource("1_bfn0m")

@@ -337,7 +337,7 @@ the sun, lamp posts just lit, a bench; the gravel PATH, its glare a soft pool in
 along its front edge. The trees (`_tree`): a trunk, limbs into the crown, the crown as a few big LOBES with leafy
 scalloped edges (`_lobe`), one dark mass with the sun's gold rim round its OUTLINE only (every lobe's rim drawn first,
 then every lobe over it), darker clumps under each lobe, warm light through the top ones, single lit leaves on the sun's
-side; their long shadows fall toward us across the lawn and the path. Clouds and glows are drawn with a soft round
+side. EVERY SHADOW FOLLOWS EVERY LIGHT (2026-12-13, the user: the trees cast none on the path -- a wedge drawn before the path covered it -- and the bench's and trees' shadows must follow all the lights): the trees, the bench and the lamp posts each cast one from the SUN (toward us and away from it, the people's projection) and one from EVERY LAMP but their own (away from the lantern, `LAMP_H` 7.15 _hs up: what stands above 0.85 of it casts nothing; fading with the ground distance from the lamp, `LAMP_REACH`, under a faint warm pool of its light), each the object's real parts projected and merged into one shape per light, its edge softened by grown copies (`_cast`, `_tree_parts` / `_bench_parts` / `_lamp_parts`; a tree's form is `_tree_form`, shared by its picture and its shadow); a few flecks of sun come through the crowns. Clouds and glows are drawn with a soft round
 texture (`soft()`), never hard polygons. All of that is two STILL LAYERS (`add_still`: the sky; everything below it),
 baked by `devtools/make_menu_stills.gd` into `art/menu_still_<0|1>_<m|d>.webp` (re-run it when a still part or the
 menu's panel changes); the glints and the birds live between the two.
@@ -377,7 +377,7 @@ strange"). THE LIGHT is the sun
 behind them: every part in its own shade warmed by the sky (`AMB`), a soft roundness toward the sun, and a gold RIM
 round the WHOLE FIGURE's outline (all parts' rims first, then all parts over them -- drawn part by part it ran down the
 body as seams); the near arm set off from the body by a faint line that stops short of the shoulder and the elbow. Their
-SHADOWS fall long toward us, away from the sun (`_paint_shadows`: the figure flattened onto the ground), all drawn into
+SHADOWS fall long toward us, away from the sun (`_paint_shadows`: the figure flattened onto the ground), and near a lamp a fainter one away from its lantern (an affine stand-in for the point light, through the body's middle), all drawn into
 one `CanvasGroup` so overlapping parts and people are no darker. A walker's shapes are built once a frame (the shadow and
 the body share them). Every shape is checked to triangulate in every pose (a scarf's end looped and would not fill: it is
 its convex hull). Made up, never the board.

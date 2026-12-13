@@ -282,16 +282,25 @@ func _paint_park(d: Control) -> void:
 	# THE LAWN between the shore and the path, and in front of the path: shaded olive, warm where the light grazes it
 	_lawn(d, _lake.y + _hs * 0.2, _path.x, rng, 0.0)
 	_lawn(d, _path.y, full.y, rng, 1.0)
-	# the trees' long shadows, falling toward us across the lawn and the path
-	for tree0 in TREES:
-		var tx: float = float(tree0[0]) * _w
-		var base_y: float = _path.x - _hs * 0.2
-		var away: float = (tx - _sun.x) / _w
-		var sh: PackedVector2Array = PackedVector2Array([Vector2(tx - _hs * 0.5, base_y), Vector2(tx + _hs * 0.5, base_y),
-			Vector2(tx + _hs * (0.9 + away * 9.0), full.y), Vector2(tx - _hs * (0.9 - away * 9.0), full.y)])
-		d.draw_colored_polygon(sh, Color(0.12, 0.06, 0.16, 0.22))
 	# THE PATH: fine gravel, a stone kerb along each side, catching the sun's glare in front of it
 	_path_band(d, rng)
+	# each lamp's pool of light on the ground, faint while the sun is still up
+	for lx0 in _lamp_xs:
+		var lg: Vector2 = Vector2(float(lx0), _path.x + _hs * 0.08)
+		_soft_at(d, lg + Vector2(0.0, _hs * 0.3), LAMP_REACH * _hs * 1.1, LAMP_REACH * _hs * DEPTH_K * 1.1, Color(1.0, 0.80, 0.48, 0.16))
+		_soft_at(d, lg + Vector2(0.0, _hs * 0.2), LAMP_REACH * _hs * 0.5, LAMP_REACH * _hs * DEPTH_K * 0.5, Color(1.0, 0.86, 0.58, 0.14))
+	# EVERY SHADOW FROM EVERY LIGHT (2026-12-13, the user: the trees cast none on the path -- a wedge drawn before the path
+	# covered it -- and the bench's and the trees' shadows must follow all the lights): the trees, the bench and the lamp
+	# posts each cast one from the sun and one from every lamp (`_cast`)
+	for tree0 in TREES:
+		var tf0: Dictionary = _tree_form(Vector2(float(tree0[0]) * _w, _path.x - _hs * 0.25), float(tree0[1]), int(tree0[2]))
+		_cast(d, _tree_parts(tf0), Vector2(float(tree0[0]) * _w, _path.x - _hs * 0.25), _hs * 0.16 * float(tree0[1]), -1)
+		_sun_flecks(d, tf0, Vector2(float(tree0[0]) * _w, _path.x - _hs * 0.25), int(tree0[2]))
+	var bf: Vector2 = _bench_foot()
+	_cast(d, _bench_parts(bf), bf, _hs * 0.08, -1)
+	for li in _lamp_xs.size():
+		var lf: Vector2 = Vector2(float(_lamp_xs[li]), _path.x + _hs * 0.08)
+		_cast(d, _lamp_parts(lf), lf, _hs * 0.10, li)
 
 # the trees: they stand behind the path but rise over the lake and the sky
 func _paint_trees(d: Control) -> void:
@@ -304,7 +313,7 @@ func _paint_front(d: Control) -> void:
 	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 14
-	_bench(d, Vector2(_w * 0.20, _path.x + _hs * 0.15))
+	_bench(d, _bench_foot())
 	for lx in _lamp_xs:
 		_lamp(d, Vector2(lx, _path.x + _hs * 0.08))
 	# a few flowers and tall grasses along the front of the path
@@ -387,9 +396,7 @@ func _bench(d: Control, foot: Vector2) -> void:
 	var iron: Color = Color(0.14, 0.10, 0.12)
 	var wood: Color = Color(0.40, 0.24, 0.16)
 	var rim: Color = Color(1.0, 0.78, 0.48)
-	# its shadow toward us
-	d.draw_colored_polygon(PackedVector2Array([foot + Vector2(-w * 0.5, 0), foot + Vector2(w * 0.5, 0), foot + Vector2(w * 0.62, _hs * 0.8),
-		foot + Vector2(-w * 0.36, _hs * 0.8)]), Color(0.12, 0.06, 0.16, 0.25))
+	# (its shadows are cast with everything else's, `_bench_parts`)
 	for e in [-1.0, 1.0]:
 		var ex: float = foot.x + e * w * 0.44
 		d.draw_line(Vector2(ex, foot.y), Vector2(ex, foot.y - back), iron, _hs * 0.14, true)
@@ -403,13 +410,41 @@ func _bench(d: Control, foot: Vector2) -> void:
 	d.draw_rect(Rect2(foot.x - w * 0.52, foot.y - seat - _hs * 0.12, w * 1.04, _hs * 0.06), rim.lerp(wood, 0.3))
 	d.draw_rect(Rect2(foot.x - w * 0.52, foot.y - seat + _hs * 0.12, w * 1.04, _hs * 0.08), wood.darkened(0.4))
 
+func _bench_foot() -> Vector2:
+	return Vector2(_w * 0.20, _path.x + _hs * 0.15)
+
+# what of the bench casts a shadow: the same pieces `_bench` draws
+func _bench_parts(foot: Vector2) -> Array:
+	var w: float = _hs * 4.2
+	var seat: float = _hs * 1.25
+	var back: float = _hs * 2.45
+	var parts: Array = []
+	for e in [-1.0, 1.0]:
+		var ex: float = foot.x + e * w * 0.44
+		parts.append(_quad(Vector2(ex, foot.y), Vector2(ex, foot.y - back), _hs * 0.07))
+		parts.append(_quad(Vector2(ex - e * _hs * 0.25, foot.y), Vector2(ex, foot.y - seat * 0.6), _hs * 0.06))
+	for k in 2:
+		var by: float = foot.y - back + _hs * (0.25 + 0.42 * float(k))
+		parts.append(_rect_pts(Rect2(foot.x - w * 0.5, by, w, _hs * 0.30)))
+	parts.append(_rect_pts(Rect2(foot.x - w * 0.52, foot.y - seat - _hs * 0.12, w * 1.04, _hs * 0.32)))
+	return parts
+
+# what of a lamp post casts a shadow: its base, its column, its lantern and cap
+func _lamp_parts(foot: Vector2) -> Array:
+	var h: float = _hs * 6.6
+	return [_rect_pts(Rect2(foot.x - _hs * 0.32, foot.y - _hs * 0.35, _hs * 0.64, _hs * 0.35)),
+		_rect_pts(Rect2(foot.x - _hs * 0.22, foot.y - _hs * 0.75, _hs * 0.44, _hs * 0.42)),
+		PackedVector2Array([Vector2(foot.x - _hs * 0.12, foot.y - _hs * 0.74), Vector2(foot.x + _hs * 0.12, foot.y - _hs * 0.74),
+			Vector2(foot.x + _hs * 0.07, foot.y - h), Vector2(foot.x - _hs * 0.07, foot.y - h)]),
+		PackedVector2Array([Vector2(foot.x - _hs * 0.22, foot.y - h + _hs * 0.04), Vector2(foot.x + _hs * 0.22, foot.y - h + _hs * 0.04),
+			Vector2(foot.x + _hs * 0.34, foot.y - h - _hs * 0.95), Vector2(foot.x + _hs * 0.12, foot.y - h - _hs * 1.35),
+			Vector2(foot.x - _hs * 0.12, foot.y - h - _hs * 1.35), Vector2(foot.x - _hs * 0.34, foot.y - h - _hs * 0.95)])]
+
 # a cast-iron lamp post: a fluted column on a stepped base, a lantern with its light just lit, a halo
 func _lamp(d: Control, foot: Vector2) -> void:
 	var h: float = _hs * 6.6
 	var iron: Color = Color(0.12, 0.09, 0.11)
 	var rim: Color = Color(1.0, 0.76, 0.46, 0.8)
-	d.draw_colored_polygon(PackedVector2Array([foot + Vector2(-_hs * 0.10, 0), foot + Vector2(_hs * 0.10, 0), foot + Vector2(_hs * 0.5, _hs * 1.4),
-		foot + Vector2(_hs * 0.25, _hs * 1.4)]), Color(0.12, 0.06, 0.16, 0.25))
 	d.draw_rect(Rect2(foot.x - _hs * 0.32, foot.y - _hs * 0.35, _hs * 0.64, _hs * 0.35), iron)
 	d.draw_rect(Rect2(foot.x - _hs * 0.22, foot.y - _hs * 0.75, _hs * 0.44, _hs * 0.42), iron)
 	d.draw_colored_polygon(PackedVector2Array([Vector2(foot.x - _hs * 0.12, foot.y - _hs * 0.75), Vector2(foot.x + _hs * 0.12, foot.y - _hs * 0.75),
@@ -440,12 +475,13 @@ func _lobe(c: Vector2, rx: float, ry: float, ph: float, bumps: float) -> PackedV
 		pts.append(c + Vector2(cos(a) * rx * r, sin(a) * ry * r))
 	return pts
 
-func _tree(d: Control, foot: Vector2, k: float, seed_n: int) -> void:
+# a tree's form -- trunk, limbs, crown lobes -- the same for its picture and its shadow. `rng` is returned part-used:
+# the picture goes on drawing its leaves and furrows from it.
+func _tree_form(foot: Vector2, k: float, seed_n: int) -> Dictionary:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_n
 	var h: float = _hs * 9.5 * k
 	var tw: float = _hs * 0.62 * k
-	var bark: Color = Color(0.15, 0.10, 0.11)
 	var toward: Vector2 = (_sun - (foot + Vector2(0.0, -h * 0.6))).normalized()
 	var sun_side: float = signf(toward.x)
 	var crown: Vector2 = foot + Vector2(sun_side * -tw * 0.2, -h * 0.68)
@@ -470,6 +506,152 @@ func _tree(d: Control, foot: Vector2, k: float, seed_n: int) -> void:
 		lobes.append([c, h * rng.randf_range(0.16, 0.22), h * rng.randf_range(0.13, 0.17), rng.randf() * TAU, rng.randf_range(5.0, 8.0)])
 	for m2 in 3:
 		lobes.append([crown + Vector2(rng.randf_range(-0.15, 0.15) * h, rng.randf_range(0.0, 0.12) * h), h * 0.22, h * 0.16, rng.randf() * TAU, 6.0])
+	return {"rng": rng, "h": h, "tw": tw, "toward": toward, "sun_side": sun_side, "crown": crown, "trunk": trunk,
+		"limbs": limbs, "lobes": lobes}
+
+# THE LIGHTS AND THEIR SHADOWS. Two kinds of light: the low SUN behind the scene -- a point H above the ground lands
+# 0.30 H nearer us and sx H aside, away from the sun, exactly as the people's shadows (`_paint_shadows`) -- and the
+# LAMPS, points LAMP_H above their feet: a point H above the ground lands on the line from the lantern through it,
+# Hl / (Hl - H) as far from the lamp's foot (on screen as in the world: the depth's scale cancels). What stands above
+# the lantern casts nothing from it on the ground (clipped at 0.85 of its height). A lamp's shade is only where its
+# light reaches: it fades with the distance from the lamp (DEPTH_K turns a screen depth into a ground distance).
+const LAMP_H: float = 7.15        # the lantern's center, in _hs, over the lamp's foot (`_lamp`)
+const LAMP_REACH: float = 5.0     # in _hs: a lamp's light and shade are gone by about here
+const LAMP_SHADE: float = 0.55    # a lamp's shade at its foot, against the sun's
+const DEPTH_K: float = 0.30
+
+func _lamp_feet() -> Array:
+	var out: Array = []
+	for lx in _lamp_xs:
+		out.append(Vector2(float(lx), _path.x + _hs * 0.08))
+	return out
+
+func _lamp_strength(ground: Vector2, lamp_foot: Vector2) -> float:
+	var dv: Vector2 = ground - lamp_foot
+	var dist: float = Vector2(dv.x, dv.y / DEPTH_K).length() / (LAMP_REACH * _hs)
+	return LAMP_SHADE * exp(-2.2 * dist * dist)
+
+# one object's shadows, from the sun and from every lamp but `own_lamp` (a lamp's own light is above its post): its
+# parts projected on the ground and MERGED, one shape per light (overlapping parts drawn one by one would darken where
+# they overlap; two lights' shades do overlap darker, as they should), the edge softened by a few grown copies
+func _cast(d: Control, parts: Array, foot: Vector2, soft_e: float, own_lamp: int) -> void:
+	var col: Color = Color(0.12, 0.06, 0.16)
+	var sx: float = clampf((foot.x - _sun.x) / _w, -0.6, 0.6) * 0.9
+	var sun_parts: Array = []
+	for pt in parts:
+		sun_parts.append(_on_ground(pt, foot, sx))
+	for outline in _merged(sun_parts):
+		for g in [1.6, 0.9, 0.3, -0.4, -1.1]:
+			for pg in Geometry2D.offset_polygon(outline, soft_e * float(g), Geometry2D.JOIN_ROUND):
+				if not Geometry2D.is_polygon_clockwise(pg):
+					d.draw_colored_polygon(pg, Color(col, 0.065))
+	var feet: Array = _lamp_feet()
+	var hl: float = LAMP_H * _hs
+	var below: PackedVector2Array = PackedVector2Array([Vector2(-_w, foot.y - hl * 0.85), Vector2(_w * 2.0, foot.y - hl * 0.85),
+		Vector2(_w * 2.0, foot.y + _hs), Vector2(-_w, foot.y + _hs)])
+	for li in feet.size():
+		var lg: Vector2 = feet[li]
+		if li == own_lamp or _lamp_strength(foot, lg) < 0.02:
+			continue
+		var lamp_parts: Array = []
+		for pt2 in parts:
+			for cl in Geometry2D.intersect_polygons(pt2, below):
+				if not Geometry2D.is_polygon_clockwise(cl):
+					lamp_parts.append(_by_lamp(cl, foot, lg, hl))
+		for outline2 in _merged(lamp_parts):
+			for g2 in [1.4, 0.6, -0.2, -1.0]:
+				for pg2 in Geometry2D.offset_polygon(outline2, soft_e * 1.3 * float(g2), Geometry2D.JOIN_ROUND):
+					if Geometry2D.is_polygon_clockwise(pg2):
+						continue
+					var cols: PackedColorArray = PackedColorArray()
+					cols.resize(pg2.size())
+					for vi in pg2.size():
+						cols[vi] = Color(col, 0.075 * _lamp_strength(pg2[vi], lg))
+					d.draw_polygon(pg2, cols)
+
+# a shape standing at `foot` laid on the ground by the lamp whose foot is `lg`, its lantern `hl` above it
+func _by_lamp(pts: PackedVector2Array, foot: Vector2, lg: Vector2, hl: float) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	out.resize(pts.size())
+	for i in pts.size():
+		var up: float = clampf(foot.y - pts[i].y, 0.0, hl * 0.85)
+		var k: float = hl / (hl - up)
+		out[i] = Vector2(lg.x + (pts[i].x - lg.x) * k, lg.y + (foot.y - lg.y) * k)
+	return out
+
+# what of a tree casts a shadow: its trunk, its limbs (as quads), its crown's lobes
+func _tree_parts(tf: Dictionary) -> Array:
+	var parts: Array = [tf["trunk"]]
+	for lm in tf["limbs"]:
+		var a: Vector2 = lm[0]
+		var b: Vector2 = lm[1]
+		var nrm: Vector2 = (b - a).orthogonal().normalized() * float(tf["tw"]) * 0.21
+		parts.append(PackedVector2Array([a - nrm, b - nrm * 0.6, b + nrm * 0.6, a + nrm]))
+	for lo in tf["lobes"]:
+		parts.append(_lobe(lo[0], lo[1], lo[2], lo[3], lo[4]))
+	return parts
+
+# a few flecks of sun let through a crown onto its shadow
+func _sun_flecks(d: Control, tf: Dictionary, foot: Vector2, seed_n: int) -> void:
+	var sx: float = clampf((foot.x - _sun.x) / _w, -0.6, 0.6) * 0.9
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_n + 7
+	var lobes: Array = tf["lobes"]
+	for fl in 6:
+		var lo2: Array = lobes[rng.randi() % lobes.size()]
+		var c: Vector2 = _on_ground(PackedVector2Array([lo2[0]]), foot, sx)[0]
+		var r: float = float(lo2[1]) * rng.randf_range(0.10, 0.22)
+		_soft_at(d, c + Vector2(rng.randf_range(-0.4, 0.4) * float(lo2[1]), 0.0), r, r * 0.35, Color(1.0, 0.80, 0.54, 0.16))
+
+static func _quad(a: Vector2, b: Vector2, half_w: float) -> PackedVector2Array:
+	var n: Vector2 = (b - a).orthogonal().normalized() * half_w
+	return PackedVector2Array([a - n, b - n, b + n, a + n])
+
+static func _rect_pts(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+
+# a shape standing at `foot` laid on the ground by the low sun behind it
+func _on_ground(pts: PackedVector2Array, foot: Vector2, sx: float) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	out.resize(pts.size())
+	for i in pts.size():
+		var up: float = maxf(0.0, foot.y - pts[i].y)
+		out[i] = Vector2(pts[i].x + sx * up, foot.y + 0.30 * up)
+	return out
+
+# the union of polygons, as outlines (the holes a union leaves are filled: under a crown they are specks)
+static func _merged(polys: Array) -> Array:
+	var out: Array = []
+	for p in polys:
+		var cur: PackedVector2Array = p
+		var keep: Array = []
+		for q in out:
+			if Geometry2D.intersect_polygons(cur, q).is_empty():
+				keep.append(q)
+				continue
+			var best: PackedVector2Array = PackedVector2Array()
+			for m in Geometry2D.merge_polygons(cur, q):
+				var mp: PackedVector2Array = m
+				if not Geometry2D.is_polygon_clockwise(mp) and mp.size() > best.size():
+					best = mp
+			if not best.is_empty():
+				cur = best
+		keep.append(cur)
+		out = keep
+	return out
+
+func _tree(d: Control, foot: Vector2, k: float, seed_n: int) -> void:
+	var tf: Dictionary = _tree_form(foot, k, seed_n)
+	var rng: RandomNumberGenerator = tf["rng"]
+	var h: float = tf["h"]
+	var tw: float = tf["tw"]
+	var toward: Vector2 = tf["toward"]
+	var sun_side: float = tf["sun_side"]
+	var crown: Vector2 = tf["crown"]
+	var trunk: PackedVector2Array = tf["trunk"]
+	var limbs: Array = tf["limbs"]
+	var lobes: Array = tf["lobes"]
+	var bark: Color = Color(0.15, 0.10, 0.11)
 	var leaf: Color = Color(0.15, 0.17, 0.13)
 	var rim: Color = Color(1.0, 0.76, 0.44)
 	# the rim of the whole crown and trunk
@@ -919,6 +1101,16 @@ func _paint_shadows() -> void:
 		var sx: float = clampf((x2 - _sun.x) / _w, -0.6, 0.6) * 0.9
 		var xf_s: Transform2D = Transform2D(Vector2(hk2 * f, 0.0), Vector2(-sx * hk2, -0.30 * hk2), Vector2(x2, gy))
 		(wv[0] as RefCounted).call("paint_shadow", _shadow_draw, xf_s, Color(0.14, 0.06, 0.18))
+		# and one from each lamp they are near: away from it, longer the nearer the lantern (a point light, taken as
+		# straight lines from the lantern through the body's middle), as faint as the lamp's light is there
+		for lg in _lamp_feet():
+			var ground: Vector2 = Vector2(x2, gy)
+			var st: float = _lamp_strength(ground, lg)
+			if st < 0.02:
+				continue
+			var per: Vector2 = (ground - (lg as Vector2)) * hk2 / maxf(_hs, LAMP_H * _hs - 2.2 * hk2)
+			var xf_l: Transform2D = Transform2D(Vector2(hk2 * f, 0.0), -per, ground)
+			(wv[0] as RefCounted).call("paint_shadow", _shadow_draw, xf_l, Color(0.14, 0.06, 0.18, st))
 
 func _paint_people() -> void:
 	var walkers: Array = _walkers_now()

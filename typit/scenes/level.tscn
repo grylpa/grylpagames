@@ -1,11 +1,12 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b3wsbubipo1b5"]
 
-[ext_resource type="Script" path="res://typit/scripts/level.gd" id="1"]
+[ext_resource type="Script" uid="uid://ds5whsffqv6fh" path="res://typit/scripts/level.gd" id="1"]
 
-[node name="Level" type="CanvasLayer"]
+[node name="Level" type="CanvasLayer" unique_id=840166068]
 script = ExtResource("1")
 
-[node name="TypeCanvas" type="Control" parent="."]
+[node name="TypeCanvas" type="Control" parent="." unique_id=516774716]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

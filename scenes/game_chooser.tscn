@@ -5,7 +5,6 @@
 [ext_resource type="Texture2D" uid="uid://bu1j5wuha1dxk" path="res://art/grid-48.png" id="3_b16iy"]
 [ext_resource type="PackedScene" uid="uid://ct2ogkod6bdrr" path="res://scenes/FullScreenMessage.tscn" id="6_8ndda"]
 
-
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0dnva"]
 content_margin_left = 8.0
 content_margin_top = 8.0
@@ -65,8 +64,8 @@ modulate = Color(1, 0.898039, 0.00784314, 1)
 layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 4
-flat = true
 icon = ExtResource("3_b16iy")
+flat = true
 
 [node name="ScrollContainer" type="ScrollContainer" parent="TextureRect/VBoxContainer" unique_id=394155322]
 unique_name_in_owner = true

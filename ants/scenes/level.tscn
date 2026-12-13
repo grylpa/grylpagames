@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dy10xwq8s5glc"]
 
-[ext_resource type="Script" path="res://ants/scripts/level.gd" id="1"]
+[ext_resource type="Script" uid="uid://bqo8jhxg8atye" path="res://ants/scripts/level.gd" id="1"]
 
-[node name="Level" type="Node2D"]
+[node name="Level" type="Node2D" unique_id=1902869251]
 script = ExtResource("1")

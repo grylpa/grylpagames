@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://csqdxt2emebvq"]
 
-[ext_resource type="Script" path="res://didi/scripts/main.gd" id="1_dimain"]
-[ext_resource type="PackedScene" path="res://didi/scenes/level.tscn" id="2_dimain"]
+[ext_resource type="Script" uid="uid://cv3ltfamh0p7g" path="res://didi/scripts/main.gd" id="1_dimain"]
+[ext_resource type="PackedScene" uid="uid://cspqihevj3sd" path="res://didi/scenes/level.tscn" id="2_dimain"]
 [ext_resource type="PackedScene" uid="uid://b5nopeehswp1m" path="res://scenes/generic_game_hud.tscn" id="3_dimain"]
 [ext_resource type="PackedScene" uid="uid://dq01irsowd2xu" path="res://scenes/help.tscn" id="4_dimain"]
 

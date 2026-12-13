@@ -178,7 +178,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("BodySlot_23")
 }],
-"loop": true,
+"loop": 1,
 "name": &"main",
 "speed": 40.0
 }]

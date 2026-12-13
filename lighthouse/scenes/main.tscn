@@ -1,22 +1,22 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://cyjx8qi7m6wk4"]
 
-[ext_resource type="Script" path="res://lighthouse/scripts/main.gd" id="1_lhmain"]
-[ext_resource type="PackedScene" path="res://lighthouse/scenes/level.tscn" id="2_lhmain"]
+[ext_resource type="Script" uid="uid://deh2etbdxjj2e" path="res://lighthouse/scripts/main.gd" id="1_lhmain"]
+[ext_resource type="PackedScene" uid="uid://bbie1bhjege60" path="res://lighthouse/scenes/level.tscn" id="2_lhmain"]
 [ext_resource type="PackedScene" uid="uid://b5nopeehswp1m" path="res://scenes/generic_game_hud.tscn" id="3_lhmain"]
 [ext_resource type="PackedScene" uid="uid://dq01irsowd2xu" path="res://scenes/help.tscn" id="5_lhmain"]
 
-[node name="Main" type="Node"]
+[node name="Main" type="Node" unique_id=1358141664]
 script = ExtResource("1_lhmain")
 
-[node name="Level" parent="." instance=ExtResource("2_lhmain")]
+[node name="Level" parent="." unique_id=504036569 instance=ExtResource("2_lhmain")]
 
-[node name="HUD" parent="." instance=ExtResource("3_lhmain")]
+[node name="HUD" parent="." unique_id=1923292427 instance=ExtResource("3_lhmain")]
 
-[node name="GameTick" type="Timer" parent="."]
+[node name="GameTick" type="Timer" parent="." unique_id=758930679]
 wait_time = 0.05
 autostart = true
 
-[node name="Help" parent="." instance=ExtResource("5_lhmain")]
+[node name="Help" parent="." unique_id=1874285612 instance=ExtResource("5_lhmain")]
 unique_name_in_owner = true
 visible = false
 

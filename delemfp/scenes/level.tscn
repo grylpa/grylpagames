@@ -15,7 +15,7 @@ pipe_scene = ExtResource("3_8txly")
 wait_time = 0.5
 autostart = true
 
-[node name="BgLayer" type="CanvasLayer" parent="."]
+[node name="BgLayer" type="CanvasLayer" parent="." unique_id=1967535467]
 layer = -1
 follow_viewport_enabled = true
 
@@ -27,8 +27,5 @@ grow_horizontal = 2
 grow_vertical = 2
 texture = ExtResource("4_l1lck")
 stretch_mode = 1
-
-
-
 
 [connection signal="timeout" from="AgentDispatchTimer" to="." method="_on_agent_dispatch_timer_timeout"]

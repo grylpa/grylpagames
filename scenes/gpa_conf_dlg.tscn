@@ -2,6 +2,6 @@
 
 [ext_resource type="Script" uid="uid://cqaba07yhf0i1" path="res://scripts/gpa_conf_dlg.gd" id="1_wqq06"]
 
-[node name="GpaConfDlg" type="CanvasLayer"]
+[node name="GpaConfDlg" type="CanvasLayer" unique_id=1408940478]
 layer = 129
 script = ExtResource("1_wqq06")

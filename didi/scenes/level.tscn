@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cspqihevj3sd"]
 
-[ext_resource type="Script" path="res://didi/scripts/level.gd" id="1_dilevel"]
-[ext_resource type="PackedScene" path="res://didi/scenes/agent.tscn" id="2_dilevel"]
+[ext_resource type="Script" uid="uid://640yr8t1itwj" path="res://didi/scripts/level.gd" id="1_dilevel"]
+[ext_resource type="PackedScene" uid="uid://bf51cn0elub6s" path="res://didi/scenes/agent.tscn" id="2_dilevel"]
 [ext_resource type="Texture2D" uid="uid://bkdju07ctoiok" path="res://art/grass.png" id="4_dilevel"]
 
 [node name="Level" type="CanvasLayer" unique_id=70001]

@@ -21,8 +21,8 @@ corner_radius_bottom_left = 8
 
 [node name="PopupText" type="PopupPanel" unique_id=229263554]
 oversampling_override = 1.0
-size = Vector2i(542, 238)
-visible = false
+size = Vector2i(542, 334)
+visible = true
 theme_override_styles/panel = SubResource("StyleBoxFlat_4m4vl")
 script = ExtResource("1_4m4vl")
 margin_px = 8

@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dnrkj0pcepsd3"]
 
-[ext_resource type="Script" path="res://dinoback/scripts/level.gd" id="1_dbklvl"]
+[ext_resource type="Script" uid="uid://cnwwul7ypg6y5" path="res://dinoback/scripts/level.gd" id="1_dbklvl"]
 
-[node name="Level" type="CanvasLayer"]
+[node name="Level" type="CanvasLayer" unique_id=775339504]
 script = ExtResource("1_dbklvl")

@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bf51cn0elub6s"]
 
-[ext_resource type="Script" path="res://didi/scripts/agent.gd" id="1_diagent"]
-[ext_resource type="Shader" path="res://didi/scripts/half_color.gdshader" id="4_diagent"]
+[ext_resource type="Script" uid="uid://dsjnr7tmsyh4o" path="res://didi/scripts/agent.gd" id="1_diagent"]
+[ext_resource type="Shader" uid="uid://d31brrx6s3u5i" path="res://didi/scripts/half_color.gdshader" id="4_diagent"]
 [ext_resource type="Texture2D" uid="uid://cpfox8pqktwg3" path="res://art/head-bk-4x.png" id="13_diagent"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_didi1"]

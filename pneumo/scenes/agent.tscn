@@ -177,7 +177,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("HeadSlot_23")
 }],
-"loop": true,
+"loop": 1,
 "name": &"HeadEyes",
 "speed": 40.0
 }]

@@ -1,34 +1,35 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cv0j04ylbf2ce"]
 
-[ext_resource type="Script" path="res://breathe/scripts/level.gd" id="1"]
-[ext_resource type="Script" path="res://breathe/scripts/tap_area.gd" id="2"]
-[ext_resource type="Script" path="res://breathe/scripts/graph.gd" id="3"]
+[ext_resource type="Script" uid="uid://w7fkgv8fd3n6" path="res://breathe/scripts/level.gd" id="1"]
+[ext_resource type="Script" uid="uid://dy4qww0ogp8qn" path="res://breathe/scripts/tap_area.gd" id="2"]
+[ext_resource type="Script" uid="uid://dk6ayn2xd71ex" path="res://breathe/scripts/graph.gd" id="3"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_results"]
 bg_color = Color(0.04, 0.07, 0.14, 0.97)
 
-[node name="Level" type="CanvasLayer"]
+[node name="Level" type="CanvasLayer" unique_id=1978133567]
 script = ExtResource("1")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="ColorRect" parent="." unique_id=1951034818]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.07, 0.1, 0.18, 1.0)
 mouse_filter = 2
+color = Color(0.07, 0.1, 0.18, 1)
 
-[node name="TapArea" type="Control" parent="."]
+[node name="TapArea" type="Control" parent="." unique_id=530746134]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 0
 script = ExtResource("2")
 
-[node name="SessionOverlay" type="Control" parent="."]
+[node name="SessionOverlay" type="Control" parent="." unique_id=1638961828]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -36,96 +37,94 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="BreathCountLabel" type="Label" parent="SessionOverlay"]
+[node name="BreathCountLabel" type="Label" parent="SessionOverlay" unique_id=191608379]
 layout_mode = 1
+anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -100.0
-offset_right = 100.0
 offset_top = 70.0
+offset_right = 100.0
 offset_bottom = 125.0
 theme_override_colors/font_color = Color(0.45, 0.85, 0.95, 0.9)
 theme_override_font_sizes/font_size = 38
 text = "0"
 horizontal_alignment = 1
 vertical_alignment = 1
-mouse_filter = 2
 
-[node name="BreathsWordLabel" type="Label" parent="SessionOverlay"]
+[node name="BreathsWordLabel" type="Label" parent="SessionOverlay" unique_id=1545793572]
 layout_mode = 1
+anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -100.0
-offset_right = 100.0
 offset_top = 128.0
+offset_right = 100.0
 offset_bottom = 158.0
 theme_override_colors/font_color = Color(0.45, 0.85, 0.95, 0.55)
 theme_override_font_sizes/font_size = 18
 text = "Breaths"
 horizontal_alignment = 1
-mouse_filter = 2
 
-[node name="HintLabel" type="Label" parent="SessionOverlay"]
+[node name="HintLabel" type="Label" parent="SessionOverlay" unique_id=552721096]
 layout_mode = 1
+anchors_preset = 7
 anchor_left = 0.5
-anchor_right = 0.5
 anchor_top = 1.0
+anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -240.0
-offset_right = 240.0
 offset_top = -85.0
+offset_right = 240.0
 offset_bottom = -55.0
 theme_override_colors/font_color = Color(0.55, 0.65, 0.78, 0.55)
 theme_override_font_sizes/font_size = 20
 text = "Tap once after each exhale"
 horizontal_alignment = 1
-mouse_filter = 2
 
-[node name="ResultsPanel" type="PanelContainer" parent="."]
+[node name="ResultsPanel" type="PanelContainer" parent="." unique_id=1178491304]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_results")
 
-[node name="Margin" type="MarginContainer" parent="ResultsPanel"]
+[node name="Margin" type="MarginContainer" parent="ResultsPanel" unique_id=2032819812]
 layout_mode = 2
 theme_override_constants/margin_left = 22
-theme_override_constants/margin_right = 22
 theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 22
 theme_override_constants/margin_bottom = 24
 
-[node name="VBox" type="VBoxContainer" parent="ResultsPanel/Margin"]
+[node name="VBox" type="VBoxContainer" parent="ResultsPanel/Margin" unique_id=445787168]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="TitleLabel" type="Label" parent="ResultsPanel/Margin/VBox"]
+[node name="TitleLabel" type="Label" parent="ResultsPanel/Margin/VBox" unique_id=2038660492]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.88, 0.93, 1.0, 1.0)
+theme_override_colors/font_color = Color(0.88, 0.93, 1, 1)
 theme_override_font_sizes/font_size = 30
 text = "Session Complete"
 horizontal_alignment = 1
 
-[node name="MetricsLabel" type="Label" parent="ResultsPanel/Margin/VBox"]
+[node name="MetricsLabel" type="Label" parent="ResultsPanel/Margin/VBox" unique_id=1094877530]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.87, 1.0, 1.0)
+theme_override_colors/font_color = Color(0.75, 0.87, 1, 1)
 theme_override_font_sizes/font_size = 22
-text = ""
 autowrap_mode = 3
 
-[node name="Graph" type="Control" parent="ResultsPanel/Margin/VBox"]
+[node name="Graph" type="Control" parent="ResultsPanel/Margin/VBox" unique_id=1325191428]
+custom_minimum_size = Vector2(0, 190)
 layout_mode = 2
 size_flags_vertical = 3
-custom_minimum_size = Vector2(0, 190)
 script = ExtResource("3")
 
-[node name="DoneButton" type="Button" parent="ResultsPanel/Margin/VBox"]
+[node name="DoneButton" type="Button" parent="ResultsPanel/Margin/VBox" unique_id=1678766083]
+custom_minimum_size = Vector2(160, 52)
 layout_mode = 2
 size_flags_horizontal = 4
-custom_minimum_size = Vector2(160, 52)
 theme_override_font_sizes/font_size = 26
 text = "Done"
 

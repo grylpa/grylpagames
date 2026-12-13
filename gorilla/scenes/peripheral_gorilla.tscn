@@ -1,6 +1,6 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dw5y2y6v3rvev"]
 
-[ext_resource type="Script" path="res://gorilla/scripts/peripheral_gorilla.gd" id="1"]
+[ext_resource type="Script" uid="uid://dnqd4vfqyofik" path="res://gorilla/scripts/peripheral_gorilla.gd" id="1"]
 
-[node name="PeripheralGorilla" type="Node2D"]
+[node name="PeripheralGorilla" type="Node2D" unique_id=1924326280]
 script = ExtResource("1")

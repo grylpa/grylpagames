@@ -1,22 +1,22 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://3u5t8ew67qfc"]
 
-[ext_resource type="Script" path="res://monkeyc/scripts/main.gd" id="1"]
-[ext_resource type="PackedScene" path="res://monkeyc/scenes/level.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://scenes/generic_game_hud.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://scenes/help.tscn" id="4"]
+[ext_resource type="Script" uid="uid://b86ebtu1hnwyi" path="res://monkeyc/scripts/main.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://by6186gk4eu72" path="res://monkeyc/scenes/level.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://b5nopeehswp1m" path="res://scenes/generic_game_hud.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://dq01irsowd2xu" path="res://scenes/help.tscn" id="4"]
 
-[node name="Main" type="Node"]
+[node name="Main" type="Node" unique_id=1326543993]
 script = ExtResource("1")
 
-[node name="Level" parent="." instance=ExtResource("2")]
+[node name="Level" parent="." unique_id=1441634815 instance=ExtResource("2")]
 
-[node name="HUD" parent="." instance=ExtResource("3")]
+[node name="HUD" parent="." unique_id=410613180 instance=ExtResource("3")]
 
-[node name="GameTick" type="Timer" parent="."]
+[node name="GameTick" type="Timer" parent="." unique_id=2029506727]
 wait_time = 0.05
 autostart = true
 
-[node name="Help" parent="." instance=ExtResource("4")]
+[node name="Help" parent="." unique_id=422151367 instance=ExtResource("4")]
 unique_name_in_owner = true
 visible = false
 

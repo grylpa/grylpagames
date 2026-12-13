@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cablf8liekf4g"]
 
-[ext_resource type="Script" path="res://pickpocket/scripts/level.gd" id="1_ppklvl"]
+[ext_resource type="Script" uid="uid://dittyqyq1jekx" path="res://pickpocket/scripts/level.gd" id="1_ppklvl"]
 
-[node name="Level" type="CanvasLayer"]
+[node name="Level" type="CanvasLayer" unique_id=1812593793]
 script = ExtResource("1_ppklvl")

@@ -1,11 +1,11 @@
 [gd_scene format=3 uid="uid://b8n5x7dfs73gn"]
 
-[ext_resource type="Script" path="res://scripts/line_backing.gd" id="bk_line"]
 [ext_resource type="Script" uid="uid://d34fk3jy7nad3" path="res://guidem/scripts/agent.gd" id="1_fvitjx"]
 [ext_resource type="Texture2D" uid="uid://bexoqxkwkx83i" path="res://art/agent_tail1.png" id="3_irieu"]
 [ext_resource type="Texture2D" uid="uid://bhtqci78f0gsr" path="res://art/agent_tail2.png" id="4_loyt7"]
 [ext_resource type="PackedScene" uid="uid://cfowiqyh33w3r" path="res://scenes/head_anim.tscn" id="5_lmcyn"]
 [ext_resource type="Texture2D" uid="uid://ctgepapex5c5i" path="res://scenes/agent_tail3.png" id="5_puvmx"]
+[ext_resource type="Script" uid="uid://8fsf0j7jrmel" path="res://scripts/line_backing.gd" id="bk_line"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_tu7kf"]
 size = Vector2(40, 40)
@@ -22,7 +22,7 @@ animations = [{
 "duration": 1.0,
 "texture": ExtResource("5_puvmx")
 }],
-"loop": true,
+"loop": 1,
 "name": &"TailWheels",
 "speed": 5.0
 }]
@@ -53,7 +53,6 @@ width = 5.0
 [node name="Head" parent="." unique_id=284907783 instance=ExtResource("5_lmcyn")]
 z_index = 1
 animation = &"HeadEyes"
-frame_progress = 0.0
 
 [node name="TailArea" type="Area2D" parent="." unique_id=1777623031 groups=["agent_parts"]]
 collision_layer = 2

@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://blm2206iuoibb"]
 
 [ext_resource type="Script" uid="uid://dowmmqvtk7oad" path="res://matchws/scripts/statistics_scene.gd" id="1_qj042"]
-[ext_resource type="Script" path="res://scripts/chart_control.gd" id="2_3x0k6"]
+[ext_resource type="Script" uid="uid://2loe6nebb3rk" path="res://scripts/chart_control.gd" id="2_3x0k6"]
 [ext_resource type="Theme" uid="uid://ewa02qxc7l0p" path="res://scenes/radio_btn_theme.tres" id="2_xonxs"]
 [ext_resource type="Theme" uid="uid://5q741noneelr" path="res://matchws/scenes/BottomTabButton.tres" id="3_3x0k6"]
 [ext_resource type="ButtonGroup" uid="uid://3i0pf3mccno4" path="res://scenes/stat_resolution_group.tres" id="3_g6h4n"]
@@ -157,8 +157,8 @@ anchor_left = 1.0
 anchor_right = 1.0
 grow_horizontal = 0
 icon_color = Color(0.12, 0.12, 0, 1)
-text_color = Color(0.12, 0.12, 0, 1)
 disabled_icon_color = Color(0.745098, 0.745098, 0.745098, 1)
+text_color = Color(0.12, 0.12, 0, 1)
 
 [connection signal="pressed" from="VBoxContainer/HBoxContainer/StatTimeButton" to="." method="_on_stat_time_button_pressed"]
 [connection signal="pressed" from="VBoxContainer/HBoxContainer/StatMistakesButton" to="." method="_on_stat_mistakes_button_pressed"]

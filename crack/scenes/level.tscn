@@ -1,15 +1,16 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://fyr7ohccdihd"]
 
-[ext_resource type="Script" path="res://crack/scripts/level.gd" id="1"]
-[ext_resource type="Script" path="res://crack/scripts/crack_canvas.gd" id="2"]
+[ext_resource type="Script" uid="uid://beum26qj32061" path="res://crack/scripts/level.gd" id="1"]
+[ext_resource type="Script" uid="uid://dkfe88v5sm2rk" path="res://crack/scripts/crack_canvas.gd" id="2"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_results"]
 bg_color = Color(0.04, 0.07, 0.14, 0.96)
 
-[node name="Level" type="CanvasLayer"]
+[node name="Level" type="CanvasLayer" unique_id=1087681942]
 script = ExtResource("1")
 
-[node name="CrackCanvas" type="Control" parent="."]
+[node name="CrackCanvas" type="Control" parent="." unique_id=1546346639]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -18,8 +19,9 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("2")
 
-[node name="SessionOverlay" type="Control" parent="."]
+[node name="SessionOverlay" type="Control" parent="." unique_id=408431630]
 z_index = 3
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -27,47 +29,45 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="ResultsPanel" type="PanelContainer" parent="."]
-z_index = 5
+[node name="ResultsPanel" type="PanelContainer" parent="." unique_id=696722535]
 visible = false
+z_index = 5
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_results")
 
-[node name="Margin" type="MarginContainer" parent="ResultsPanel"]
+[node name="Margin" type="MarginContainer" parent="ResultsPanel" unique_id=1884098458]
 layout_mode = 2
 theme_override_constants/margin_left = 32
-theme_override_constants/margin_right = 32
 theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 32
 theme_override_constants/margin_bottom = 40
 
-[node name="VBox" type="VBoxContainer" parent="ResultsPanel/Margin"]
+[node name="VBox" type="VBoxContainer" parent="ResultsPanel/Margin" unique_id=2012583434]
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="TitleLabel" type="Label" parent="ResultsPanel/Margin/VBox"]
+[node name="TitleLabel" type="Label" parent="ResultsPanel/Margin/VBox" unique_id=404913344]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.88, 0.94, 1.0, 1.0)
+theme_override_colors/font_color = Color(0.88, 0.94, 1, 1)
 theme_override_font_sizes/font_size = 30
 text = "Session Complete"
 horizontal_alignment = 1
 
-[node name="ResultLabel" type="Label" parent="ResultsPanel/Margin/VBox"]
+[node name="ResultLabel" type="Label" parent="ResultsPanel/Margin/VBox" unique_id=1873957191]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.70, 0.82, 1.0, 0.85)
+theme_override_colors/font_color = Color(0.7, 0.82, 1, 0.85)
 theme_override_font_sizes/font_size = 22
-text = ""
 horizontal_alignment = 1
 
-[node name="DoneButton" type="Button" parent="ResultsPanel/Margin/VBox"]
+[node name="DoneButton" type="Button" parent="ResultsPanel/Margin/VBox" unique_id=950176929]
+custom_minimum_size = Vector2(160, 52)
 layout_mode = 2
 size_flags_horizontal = 4
-custom_minimum_size = Vector2(160, 52)
-theme_override_colors/font_color = Color(0.88, 0.94, 1.0, 1.0)
+theme_override_colors/font_color = Color(0.88, 0.94, 1, 1)
 theme_override_font_sizes/font_size = 26
 text = "Done"
 

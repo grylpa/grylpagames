@@ -21,7 +21,6 @@ shape = SubResource("RectangleShape2D_tu7kf")
 
 [node name="Head" parent="." unique_id=1053699071 instance=ExtResource("12_cav22")]
 z_index = 1
-frame_progress = 0.0
 
 [node name="Selected" type="Sprite2D" parent="Head" unique_id=167351809]
 unique_name_in_owner = true
