@@ -226,7 +226,7 @@ func reset():
 #
 # Unlike Storm's, the background stays OPAQUE while held: every room's floor color is the question
 # at the end of the round, and a castle drawn behind a dim card would show them all at once.
-const BRIEF_HOLD_MS: int = 1000
+const BRIEF_HOLD_MS: int = 450
 # For devtools/probe_mmm_build.gd: real levels and the real briefing under tutorial_mode, which is what
 # keeps a probe from writing the player's scores. Without it, tutorial_mode shrinks the castle to the
 # lesson's two rooms and skips the card.
@@ -244,6 +244,9 @@ func _brief_text(n_rooms: int) -> String:
 func _count_or_none(n: int) -> String:
 	return "none" if n == 0 else str(n)
 
+const BUILD_VEIL: GDScript = preload("res://scripts/build_veil.gd")
+var _veil: ColorRect = null             # over the board while it is built
+
 func new_game(from_scratch=true):
 	while _building:
 		await get_tree().process_frame
@@ -253,6 +256,7 @@ func new_game(from_scratch=true):
 	_building = true
 	reset()
 	_board_ready = false
+	_veil = BUILD_VEIL.draw_over(self, Color(0.043, 0.055, 0.086))
 	await get_tree().process_frame
 	if from_scratch:
 		level = MmmG.starting_level
@@ -728,6 +732,9 @@ func add_corridors():
 						else: # B
 							pend.y = p2br.y
 
+						# it could not be shorter than the one there is (only a shorter one is taken): no need to look
+						if shortest_path.size() > 0 and absi(pstart.x - pend.x) + absi(pstart.y - pend.y) + 1 >= shortest_path.size():
+							continue
 						await _breathe()
 						var path: Array = _corridor_astar(pstart, pend, pprev, path_bounding_rect)
 						if verify_corridor_astar:
@@ -987,7 +994,7 @@ func _heap_pop2(hf: PackedFloat64Array, hs: PackedInt32Array) -> void:
 
 # THE BOARD IS BUILT IN SLICES (as in Storm): every loop of the build calls _breathe(), which hands the
 # frame back once BUILD_SLICE_US of work has gone by, so the held card stays drawn meanwhile.
-const BUILD_SLICE_US: int = 14000
+const BUILD_SLICE_US: int = 28000       # (as Storm's: with 14 half the build was waiting for the next frame)
 var _slice_start: int = 0
 var _building: bool = false
 
@@ -1098,7 +1105,7 @@ func _release_brief() -> void:
 		await get_tree().process_frame
 	if brief == null or not is_instance_valid(brief) or brief != _brief:
 		return      # a newer round has replaced this card
-	brief.release(_brief_text(rooms.size()))
+	brief.release(_brief_text(rooms.size()), true)      # the dark stays behind the card: the palace is first seen when play begins
 
 func _on_closed_intro_popup() -> void:
 	if not _board_ready:
@@ -1107,6 +1114,7 @@ func _on_closed_intro_popup() -> void:
 
 # The round's clock starts here, when play does -- not while the card was up.
 func _begin_round() -> void:
+	_veil.call("clear")
 	game.level_is_ready = true
 	time_started_level_ms = MainGlobals.timems()
 	time_increased_difficulty_ms = time_started_level_ms
@@ -2289,7 +2297,7 @@ func is_wall_between(p, q, also_check_brick:bool = true):
 # The ground node is looked up with get_node_or_null because this script is not only on the
 # level scene: storm's blackout.tscn carries a copy of it too, and a hard $ path there throws.
 func _fit_ground_to_board() -> void:
-	var field: Control = GrassField.fit(get_node_or_null("BgLayer"), get_node_or_null("BgLayer/TextureRect") as CanvasItem, game, 7)
+	var field: Control = GrassField.fit(get_node_or_null("BgLayer"), get_node_or_null("BgLayer/TextureRect") as CanvasItem, game, 7, null, true)
 	if field == null:
 		return
 	# THE PALACE FLOATS IN A NIGHT SKY (2026-11-12, palace_sky.gdshader): the lawn is still sized and

@@ -1,4 +1,7 @@
 extends Area2D
+const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
+
+const BLAST: GDScript = preload("res://scripts/blast.gd")   # a puff of wool
 
 # signal hit(id)
 signal remove_agent(id, good_remove)
@@ -76,6 +79,7 @@ func _dress_as(what: String) -> void:
 	_art = preload("res://wolves/scripts/beast_art.gd").new()
 	_art.set("kind", what)
 	$Head.self_modulate = Color(1, 1, 1, 0)
+	UNSEEN.mute($Head)
 	$Head.modulate = Color(1, 1, 1, 1)
 	$Head.add_child(_art)
 
@@ -219,6 +223,8 @@ func mark_eaten(pos_to):
 
 	var tween_pos = MainGlobals.make_tween().bind_node(self)
 	tween_pos.tween_property(self, "position", pos_to, 0.6)
+	# a puff of wool where the wolf has it
+	MainGlobals.make_tween().bind_node(self).tween_callback(func(): BLAST.at(self, BLAST.WOOL, Color(0.96, 0.94, 0.90))).set_delay(0.38)
 
 	tween_scale.tween_callback(func(): remove_agent.emit(agent_id, false))
 
@@ -265,6 +271,7 @@ func mark_removed():
 	tween_scale.tween_property(self, "scale", oldscale * 0.1, 0.6)
 	tween_scale.tween_callback(func(): remove_agent.emit(agent_id, false))
 
+const SCARED: Color = Color(1.0, 0.50, 0.60)
 var scared_tween_color = null
 var _in_scared_tween = false
 func mark_scared(_scared:bool = true):
@@ -280,8 +287,7 @@ func mark_scared(_scared:bool = true):
 		_in_scared_tween = true
 		var node_to_shake = $Head
 		scared_tween_color = MainGlobals.make_tween().bind_node(self)
-		scared_tween_color.tween_property(self, "modulate", Color(1.0,0.7,0.7,1), 0.3)
-		# scared_tween_color.tween_property(self, "modulate", Color(1.0,1.0,1.0,1), 0.3)
+		scared_tween_color.tween_property(self, "modulate", SCARED, 0.3)       # PINK while it runs, scared
 		var tween_scale = MainGlobals.make_tween().bind_node(self)
 		var oldscale = node_to_shake.scale
 		tween_scale.tween_property(node_to_shake, "scale", oldscale * 1.3, 0.3)
@@ -298,7 +304,8 @@ func mark_scared(_scared:bool = true):
 			scared_tween_color.kill()
 			scared_tween_color = null
 		scared = false
-		modulate = Color(1,1,1,1)
+		scared_tween_color = MainGlobals.make_tween().bind_node(self)
+		scared_tween_color.tween_property(self, "modulate", Color.WHITE, 0.35)
 	set_speed_mul()
 
 func set_speed_mul():

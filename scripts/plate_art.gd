@@ -1,5 +1,6 @@
 class_name PlateArt
 extends Node2D
+const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
 # The drawn look of the PLATE a shape stands on in the three study games -- Lineup (ooo), Witness
 # (ddooo) and Glimpse (pop): any Sprite2D showing art/box.png, which was a flat gray square with a
@@ -25,6 +26,7 @@ static func dress(spr: Sprite2D) -> void:
 	art.name = "PlateArt"
 	art.scale = Vector2.ONE * (float(spr.texture.get_width()) / (HALF * 2.0))
 	spr.self_modulate = Color(1, 1, 1, 0)
+	UNSEEN.mute(spr)
 	spr.add_child(art)
 
 

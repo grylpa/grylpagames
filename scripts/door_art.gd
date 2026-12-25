@@ -1,81 +1,106 @@
 class_name DoorArt
 extends Node2D
+const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
-# The drawn look of the route games' DOORS (Valet, Dispatch, Headlights, pneumo, Lights Out, taxi,
-# Storm, Mind Palace, Detour): any Sprite2D showing a door_diag.png or door_open.png. They were flat
-# green bars and brackets. The language is kept -- green means door, a diagonal bar is shut, corner
-# marks (or, in Detour and taxi, a small ring) mean open -- but drawn with form:
-#  - SHUT: a swing gate across the junction -- a rounded bar with a light stripe along it and a dark
-#    edge, a steel bolt at each end and the pivot hub in the middle it swings on, over a soft shadow
-#  - OPEN: the corner brackets with rounded ends, a lit edge and a shadow; or the pivot ring alone
-# Hooked like DockArt: `MainGlobals` hands every Sprite2D entering the tree to `dress()`; the art is
-# the sprite's CHILD, so the door's own rotation and visibility drive it, and the sprite's pixels
-# are hidden. Drawn in the sprite's pixels; the light and shadow stay fixed on screen.
+# The look of the route games' DOORS: any Sprite2D showing a door_diag.png or door_open.png, and Detour's own (its door.gd makes these itself).
+# EACH GAME HAS ITS OWN (2026-12-25; the user: "maybe we can improve the look of all road-based games? roads, doors ..."; until then one pale
+# green bar served them all):
+#   Valet     a red velvet rope between brass posts          Dispatch   a red and white road barrier with a lamp at each end
+#   Detour    an oak beam bound in iron                      Air Tubes  a steel flap on a brass hub
+# OPEN shows what the shut one hangs on -- the four posts, the hub -- so the door reads as the same thing with its bar taken away.
+# RAY-MARCHED pictures (devtools/docks.gdshader style 10, make_dock_houses.py 10): a row a game; shut like a backslash, shut like a slash,
+# open. They are lit from the screen's upper left and stand up the screen as all else on the board does, so a turned door is another
+# picture, never a turned one.
+# Hooked like DockArt: `MainGlobals` hands every Sprite2D entering the tree to `dress()`; the art is the sprite's CHILD, so the door's
+# own rotation and visibility drive it, and the sprite's pixels are hidden. All doors of a board share one material and one picture.
+const HOUSE: Shader = preload("res://scripts/dock_house.gdshader")
+const PIC: Texture2D = preload("res://art/actors/gates.webp")
+const LIGHT: Texture2D = preload("res://art/actors/gates_light.webp")
+const VIEW: float = 64.0                 # a frame's side in board units; the door's middle is UP below the frame's
+const UP: float = 4.0
+const LAMP: Color = Color(0.45, 1.0, 0.55)
+const CHANGE_S: float = 0.09             # one state eases into the next
 
-#
-# SCULPTED since 2026-12-24 (devtools/make_doors.py, scripts/relief.gd): one picture for every door on the board, lit from the
-# screen's top left whatever way it is turned, two quads a door and all of them drawn together. (It was ~30 shapes, then a
-# picture per look kept off screen: neither is needed now, and a door that turns costs the same as one that stands.)
+const ROWS: Dictionary = {"guidem": 0, "deliverem": 1, "parkem": 2, "pneumo": 3}
 
-const GREEN: Color = Color(0.60, 0.96, 0.64)          # (lit and shaded, small, it comes out near the old flat 0.49, 0.77, 0.52)
-const SHADOW_OFS: Vector2 = Vector2(1.2, 1.8)          # on the screen
-const RELIEF: GDScript = preload("res://scripts/relief.gd")
-const PIC: Texture2D = preload("res://art/actors/doors.png")
-const GATE: Array = [Vector2(0, 0), 224.0, 1, 29]      # made for a half extent of 19
-const STUBS: Array = [Vector2(224, 0), 224.0, 1, 29]
-const RING: Array = [Vector2(448, 0), 80.0, 1, 9]
-
-# file name ending -> [kind, half extent in the picture's pixels]
+# file name ending -> kind
 const KINDS: Dictionary = {
-	"res://art/door_diag.png": ["gate", 19.0],
-	"res://art/door_open.png": ["brackets", 19.0],
-	"res://parkem/art/door_diag.png": ["gate", 12.5],
-	"res://parkem/art/door_open.png": ["ring", 12.5],
-	"res://taxi/art/door_diag.png": ["gate", 12.5],
-	"res://taxi/art/door_open.png": ["ring", 12.5],
+	"res://art/door_diag.png": "gate", "res://art/door_open.png": "open",
+	"res://parkem/art/door_diag.png": "gate", "res://parkem/art/door_open.png": "open",
+	"res://taxi/art/door_diag.png": "gate", "res://taxi/art/door_open.png": "open",
 }
+static var _mats: Dictionary = {}
 
 var kind: String = "gate"
-var half: float = 19.0
-var _last_rot: float = INF
+var _row: int = 1
+var _frame: int = -1
+var _was: int = -1
+var _t: float = 1.0
 
 static func dress(spr: Sprite2D) -> void:
 	if spr.texture == null or spr.has_node("DoorArt"):
 		return
-	var spec: Array = KINDS.get(spr.texture.resource_path, [])
-	if spec.is_empty():
+	var k: String = KINDS.get(spr.texture.resource_path, "")
+	if k == "":
 		return
 	var art: DoorArt = DoorArt.new()
 	art.name = "DoorArt"
-	art.kind = spec[0]
-	art.half = spec[1]
+	art.kind = k
 	spr.self_modulate = Color(1, 1, 1, 0)
+	UNSEEN.mute(spr)
 	spr.add_child(art)
 
 
 func _ready() -> void:
-	RELIEF.skin(self)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var dim: bool = false
+	var n: Node = self
+	while n != null:
+		var f: String = n.scene_file_path.trim_prefix("res://").get_slice("/", 0) if n.scene_file_path != "" else ""
+		if ROWS.has(f):
+			_row = ROWS[f]
+			match f:
+				"guidem":
+					dim = int(GuidemG.look) == GuidemLevelConfig.LOOK_NIGHT
+				"deliverem":
+					dim = int(DeliveremG.look) == DeliveremLevelConfig.LOOK_NIGHT
+			break
+		n = n.get_parent()
+	if not _mats.has(dim):
+		var m: ShaderMaterial = ShaderMaterial.new()
+		m.shader = HOUSE
+		m.set_shader_parameter("light", LIGHT)
+		m.set_shader_parameter("day", 0.62 if dim else 0.95)
+		m.set_shader_parameter("glow", 1.0)
+		m.set_shader_parameter("warm", 0.0)
+		_mats[dim] = m
+	material = _mats[dim]
+	visibility_changed.connect(func() -> void: _t = 0.0; _was = -1)
 
 
-func _process(_delta: float) -> void:
-	var gr: float = global_rotation          # only the shadow's way depends on it
-	if gr != _last_rot:
-		_last_rot = gr
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var f: int = 2 if kind != "gate" else posmod(roundi(global_rotation / (PI * 0.5)), 2)
+	if f != _frame:
+		_was = _frame if _t >= 1.0 else -1
+		_frame = f
+		_t = 0.0
+		queue_redraw()
+	if _t < 1.0:
+		_t = minf(_t + delta / CHANGE_S, 1.0)
 		queue_redraw()
 
 
-# OPEN: four stubs, one where each end of a shut gate's bar would be, exactly like the gate's own ends, so the door reads as
-# the same part with its bar taken away. (Corner brackets were tried: long ones read as a closed cage, and at the bar's width
-# they turned into blobs.)
 func _draw() -> void:
-	var ofs: Vector2 = get_global_transform().affine_inverse().basis_xform(SHADOW_OFS)
-	var sheet: Array = STUBS
-	var k: float = half / 19.0
-	match kind:
-		"gate":
-			sheet = GATE
-		"ring":
-			sheet = RING
-			k = half * 0.057
-	RELIEF.cast(self, PIC, sheet, 0, ofs, k, 0.42)
-	RELIEF.stamp(self, PIC, sheet, 0, Vector2.ZERO, k, GREEN)
+	draw_set_transform(Vector2.ZERO, -global_rotation)          # the frames are drawn turned
+	if _t < 1.0 and _was >= 0:
+		_put(_was, 1.0 - _t)
+	_put(_frame, _t if kind == "gate" else 1.0)
+
+
+func _put(f: int, a: float) -> void:
+	if f < 0 or a <= 0.0:
+		return
+	var side: float = PIC.get_width() / 4.0
+	draw_texture_rect_region(PIC, Rect2(-VIEW * 0.5, -VIEW * 0.5 - UP, VIEW, VIEW), Rect2(side * float(f), side * float(_row), side, side), Color(LAMP, a))

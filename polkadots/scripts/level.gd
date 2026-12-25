@@ -28,8 +28,8 @@ var _cfg: Dictionary = {}
 var _panels_bk_color: Color = Color.ORANGE
 var _dots_color: Color = Color.BLACK
 var _letters_color: Color = Color.BLACK
-var _timeout_bar: ProgressBar = null
-var _timeout_fill_style: StyleBoxFlat = null
+var _timeout_bar: Control = null        # the round's time left, over the tray (LIT_BAR)
+var _time_left: float = 1.0
 var _timeout_duration: float = 0.0
 
 var _correct_char: String = ""
@@ -46,10 +46,20 @@ var _total_response_time_ms: float = 0.0
 var _can_click: bool = false
 var _round_id: int = 0
 var _first_round: bool = true
-var _style_panel: StyleBoxFlat = null
-var _style_normal: StyleBoxFlat = null
-var _style_hover: StyleBoxFlat = null
-var _style_pressed: StyleBoxFlat = null
+
+# THE BOARD (2026-12-25): a big enameled tray on a blue tablecloth, the dots painted on it wherever the round puts them; under it a saucer of the same
+# set for each letter to choose from (enamel_dish.gd). The same arrangement on a phone and on a computer.
+const DISH: GDScript = preload("res://polkadots/scripts/enamel_dish.gd")
+const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
+# the letter fills the tray (it took under a third of its width): LETTER_K times as large as the levels were tuned at, and so are its dots; as many of them
+const LETTER_K: float = 1.38
+const LETTER_PX: int = int(200.0 * LETTER_K)
+const TRAY_RIM: float = 17.0
+const TRAY_WALL: float = 20.0
+const BAR_H: float = 14.0
+const GAP: float = 16.0
+const SAUCER_MAX: float = 168.0
+var _tray: Node2D = null
 
 func _ready() -> void:
 	$CharViewport.size = Vector2i(256, 256)
@@ -69,23 +79,18 @@ func _ready() -> void:
 	_setup_timeout_bar()
 
 func _setup_timeout_bar() -> void:
-	var style_bg: StyleBoxFlat = StyleBoxFlat.new()
-	style_bg.bg_color = Color(0.15, 0.15, 0.15, 0.5)
-	_timeout_fill_style = StyleBoxFlat.new()
-	_timeout_fill_style.bg_color = Color(0.3, 0.85, 0.3, 1.0)
-	_timeout_bar = ProgressBar.new()
-	_timeout_bar.max_value = 1.0
-	_timeout_bar.value = 1.0
-	_timeout_bar.show_percentage = false
-	_timeout_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_timeout_bar.offset_top = -4.0
-	_timeout_bar.offset_bottom = 0.0
+	_timeout_bar = Control.new()
 	_timeout_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_timeout_bar.z_index = 10
-	_timeout_bar.add_theme_stylebox_override("background", style_bg)
-	_timeout_bar.add_theme_stylebox_override("fill", _timeout_fill_style)
-	$"Root".add_child(_timeout_bar)
-	_timeout_bar.hide()
+	_timeout_bar.draw.connect(func() -> void:
+		var col: Color = Color(0.36, 0.80, 0.36).lerp(Color(0.92, 0.24, 0.18), 1.0 - _time_left)
+		LIT_BAR.draw(_timeout_bar, _timeout_bar.size, _timeout_bar.size.x * _time_left, col))
+	$"Root/GameArea".add_child(_timeout_bar)
+	_timeout_bar.modulate.a = 0.0
+
+# it comes and goes softly; an empty groove never stands there with nothing to say
+func _show_bar(on: bool) -> void:
+	var tw: Tween = create_tween()
+	tw.tween_property(_timeout_bar, "modulate:a", 1.0 if on else 0.0, 0.15)
 
 # Any screen over the round -- the instructions (I), the scores, a confirmation -- holds the round's
 # timers the way the help screen does (main.gd). Pressing I used to leave them running, so the round
@@ -103,8 +108,8 @@ func _process(_delta: float) -> void:
 		return
 	var elapsed: float = Time.get_unix_time_from_system() - _round_start_time
 	var progress: float = 1.0 - clamp(elapsed / _timeout_duration, 0.0, 1.0)
-	_timeout_bar.value = progress
-	_timeout_fill_style.bg_color = Color(0.3, 0.85, 0.3, 1.0).lerp(Color(0.9, 0.2, 0.2, 1.0), 1.0 - progress)
+	_time_left = progress
+	_timeout_bar.queue_redraw()
 
 func new_game(_from_scratch: bool = true) -> void:
 	_rounds_done = 0
@@ -139,53 +144,41 @@ func get_level() -> int:
 	return _level
 
 func _apply_layout() -> void:
-	# Build and apply the box style early so it's ready before GameArea is shown
-	# THE FORM, not the colors: the panel and letter colors are set per level and are part of the
-	# stimulus, so they are untouched. The panels are rounded with a soft shadow, and the options are
-	# RAISED tiles -- lifted on a soft shadow, which shrinks when pressed.
-	# They had square-ish corners and a bluish border that clashed with every panel color.
-	# One light, from the top left, for everything: every shadow falls down and to the right. The
-	# options' shadows used to be cut off square by the button's own clip_contents (so each had a
-	# square dark block under its rounded bottom), and fell straight down while the light elsewhere
-	# in the app comes from the top left.
-	_style_panel = StyleBoxFlat.new()
-	_style_panel.bg_color = _panels_bk_color
-	_style_panel.set_corner_radius_all(5)      # a square of fabric, not a rounded card
-	_style_panel.shadow_color = Color(0, 0, 0, 0.40)
-	_style_panel.shadow_size = 10
-	_style_panel.shadow_offset = Vector2(5, 6)
-	_style_panel.anti_aliasing = true
-	# ONE shadow per option: a soft drop shadow, no darker lip under it as well (the two read as a
-	# double shadow)
-	_style_normal = _style_panel.duplicate() as StyleBoxFlat
-	_style_normal.shadow_size = 8
-	_style_normal.shadow_offset = Vector2(4, 5)
-	_style_hover = _style_normal.duplicate() as StyleBoxFlat
-	_style_hover.bg_color = _panels_bk_color.lightened(0.08)
-	_style_pressed = _style_normal.duplicate() as StyleBoxFlat
-	_style_pressed.bg_color = _panels_bk_color.darkened(0.10)
-	_style_pressed.shadow_size = 2
-	_style_pressed.shadow_offset = Vector2(1, 1)
-	%DotsInnerPanel.add_theme_stylebox_override("panel", _style_panel)
-	_dress_cloths()
-
-	var dots_panel: Control = $"Root/GameArea/HBox/DotsPanel"
-	var opts_panel: Control = $"Root/GameArea/HBox/OptionsPanel"
-	var dots_margin: MarginContainer = $"Root/GameArea/HBox/DotsPanel/DotsMargin"
-
-	# the two holders draw nothing: their default pale frame sat round the panels like a mat
-	for holder: Control in [dots_panel, opts_panel]:
-		holder.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-
-	# Zero out minimum sizes so large fonts don't push the layout beyond the viewport
-	# (not clipped: a clip there cut the panels' and the options' shadows off square)
-	dots_panel.custom_minimum_size = Vector2(0, 0)
-	opts_panel.custom_minimum_size = Vector2(0, 0)
-	%OptionsVBox.custom_minimum_size = Vector2(0, 0)
-
-	dots_panel.size_flags_stretch_ratio = 2.0
-	for prop: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		dots_margin.add_theme_constant_override(prop, 10)
+	var room: Vector2 = Vector2(MainGlobals.screen_size.x - 20.0, 0.0)
+	var root_ctrl: Control = $"Root"
+	room.y = float(MainGlobals.full_screen_size.y) + root_ctrl.offset_bottom - root_ctrl.offset_top
+	var n: int = int(_cfg["num_options"])
+	# five saucers in one row are small under a thumb: on a phone they stand in two
+	var rows: int = 2 if n > 4 and room.y > room.x * 1.3 else 1
+	var in_row: int = ceili(float(n) / float(rows))
+	var across: float = minf(minf((room.x - GAP * float(in_row - 1)) / float(in_row), SAUCER_MAX), room.y * (0.21 if rows == 1 else 0.145))
+	var below: float = across * float(rows) + GAP * 0.7 * float(rows - 1)
+	var tray: Vector2 = Vector2(room.x, room.y - BAR_H - below - GAP * 2.6)
+	tray.y = minf(tray.y, tray.x * 1.12)
+	tray.x = minf(tray.x, tray.y * 1.16)
+	var top: float = maxf((room.y - (BAR_H + GAP + tray.y + GAP * 1.6 + below)) * 0.4, 0.0)
+	_timeout_bar.position = Vector2((room.x - tray.x) * 0.5 + 24.0, top)
+	_timeout_bar.size = Vector2(tray.x - 48.0, BAR_H)
+	if _tray == null:
+		_tray = DISH.new()
+		$"Root/GameArea".add_child(_tray)
+		$"Root/GameArea".move_child(_tray, 0)
+	var middle: Vector2 = Vector2(room.x * 0.5, top + BAR_H + GAP + tray.y * 0.5)
+	_tray.lay(middle, tray, 66.0, TRAY_RIM, TRAY_WALL, _panels_bk_color, float(_level))
+	var floor_: Vector2 = tray - Vector2.ONE * 2.0 * (TRAY_RIM + TRAY_WALL + 4.0)
+	%DotsDisplay.position = middle - floor_ * 0.5
+	%DotsDisplay.size = floor_
+	%DotsDisplay.letter_color = _dots_color
+	_ensure_option_buttons_count(n)
+	for i in n:
+		var row: int = i / in_row
+		var here: int = mini(in_row, n - row * in_row)
+		var gap: float = minf((room.x - across * float(here)) / float(here), 60.0)
+		var left: float = (room.x - across * float(here) - gap * float(here - 1)) * 0.5
+		var btn: Button = _option_buttons[i]
+		btn.size = Vector2(across, across)
+		btn.position = Vector2(left + (across + gap) * float(i - row * in_row), middle.y + tray.y * 0.5 + GAP * 1.6 + (across + GAP * 0.7) * float(row))
+		(btn.get_meta("dish") as Node2D).call("lay", btn.size * 0.5, btn.size, across * 0.5, maxf(across * 0.062, 7.0), across * 0.10, _panels_bk_color, float(i) + 11.0)
 
 func _load_cfg() -> void:
 	var diff: int = clamp(_level - 1, 0, PolkadotsLevelConfig.LEVELS.size() - 1)
@@ -210,17 +203,10 @@ func _start_round() -> void:
 
 	# Render character at placeholder size; viewport will be resized after layout
 	%CharLabel.text = _correct_char
-	%CharLabel.add_theme_font_size_override("font_size", 200)
+	%CharLabel.add_theme_font_size_override("font_size", LETTER_PX)
 	# Ensure the right number of persistent buttons exist; reset their appearance
-	%DotsInnerPanel.add_theme_stylebox_override("panel", _style_panel)
-	_ensure_option_buttons_count(int(_cfg["num_options"]))
-	_dress_cloths()
-	for btn in _option_buttons:
-		btn.text = ""
-		btn.modulate = Color.WHITE
-		var glyph: Label = btn.get_meta("glyph")
-		glyph.text = ""
-		glyph.add_theme_color_override("font_color", _letters_color)
+	for btn: Button in _option_buttons:
+		_fade_letter(btn, 0.0, 0.10)
 	# Show GameArea before awaiting so Godot computes layout (DotsDisplay.size)
 	$"Root/GameArea".show()
 
@@ -241,7 +227,7 @@ func _start_round() -> void:
 
 	# Resize CharViewport for the letter render
 	$CharViewport.size = Vector2i(256, 256)
-	%CharLabel.add_theme_font_size_override("font_size", 200)
+	%CharLabel.add_theme_font_size_override("font_size", LETTER_PX)
 	# Wait TWO frames: one for layout, one for the SubViewport to re-render at the new size
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -270,9 +256,9 @@ func _start_round() -> void:
 	_round_start_time = Time.get_unix_time_from_system()
 	_can_click = true
 	_timeout_duration = _timeout_now()
-	_timeout_fill_style.bg_color = Color(0.3, 0.85, 0.3, 1.0)
-	_timeout_bar.value = 1.0
-	_timeout_bar.show()
+	_time_left = 1.0
+	_timeout_bar.queue_redraw()
+	_show_bar(true)
 
 	var opt_sec: float = float(_cfg["option_display_sec"])
 	if opt_sec > 0.0:
@@ -324,7 +310,7 @@ const MIN_OUT_SHARE: float = 0.3        # ...and at least this share of them
 
 # How many of `positions` fall inside `ch` drawn in the character viewport; -1 if the round moved on.
 # TWO frames after setting the text: after one the viewport can still hold the previous character.
-func _count_inside(ch: String, positions: Array, display_size: Vector2, rid: int) -> int:
+func _count_inside(ch: String, positions: Array, at: Rect2, rid: int) -> int:
 	%CharLabel.text = ch
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -337,8 +323,8 @@ func _count_inside(ch: String, positions: Array, display_size: Vector2, rid: int
 	var th: int = test_img.get_height()
 	var inside: int = 0
 	for pos in positions:
-		var px: int = int(pos.x / display_size.x * float(tw))
-		var py: int = int(pos.y / display_size.y * float(th))
+		var px: int = int((pos.x - at.position.x) / at.size.x * float(tw))
+		var py: int = int((pos.y - at.position.y) / at.size.y * float(th))
 		if px >= 0 and px < tw and py >= 0 and py < th and test_img.get_pixel(px, py).a > 0.5:
 			inside += 1
 	return inside
@@ -354,43 +340,45 @@ func _generate_and_show_dots(rid: int, force: bool = false) -> bool:
 
 	var display_size: Vector2 = %DotsDisplay.size
 	if display_size.x < 10.0 or display_size.y < 10.0:
-		display_size = Vector2(260.0, 480.0)
+		display_size = Vector2(500.0, 460.0)
 
 	# Erode in image space: dot_radius screen-px → image-px
-	var dot_radius_cfg: float = float(_cfg["dot_radius"])
+	var dot_radius_cfg: float = float(_cfg["dot_radius"]) * LETTER_K
 	var erode_px: int = max(1, int(ceil(dot_radius_cfg * float(iw) / display_size.x)))
 
-	# Collect pixels strictly inside the letter via erosion.
-	# If the full erosion radius leaves nothing (e.g. thin strokes at small font sizes),
-	# halve the erosion and retry until at least some pixels are found.
+	# The places inside the letter where a whole dot fits: every second pixel each way (STEP), with the letter still there at 16 points a dot's radius
+	# off and 8 half as far -- a plain look at the picture's own bytes (2026-12-25; every pixel of the disc round every pixel of the letter was a third
+	# of a second on a computer, a round's start). None (thin strokes): half the radius, until some are found.
+	const STEP: int = 2
+	var bytes: PackedByteArray = img.get_data()
 	var letter_pixels: Array = []
 	var try_erode: int = erode_px
-	while letter_pixels.is_empty():
-		for y in range(ih):
-			for x in range(iw):
-				if img.get_pixel(x, y).a > 0.7:
-					var ok: bool = true
-					for dy in range(-try_erode, try_erode + 1):
-						for dx in range(-try_erode, try_erode + 1):
-							if dx * dx + dy * dy > try_erode * try_erode:
-								continue
-							var nx: int = x + dx
-							var ny: int = y + dy
-							if nx < 0 or ny < 0 or nx >= iw or ny >= ih or img.get_pixel(nx, ny).a <= 0.7:
-								ok = false
-								break
-						if not ok:
-							break
-					if ok:
-						letter_pixels.append(Vector2(float(x) / iw, float(y) / ih))
+	while true:
+		var ring: PackedInt32Array = PackedInt32Array()
+		for k in 24:
+			var a: float = TAU * float(k) / (16.0 if k < 16 else 8.0)
+			var far: float = float(try_erode) if k < 16 else float(try_erode) * 0.5
+			ring.append(roundi(cos(a) * far) + roundi(sin(a) * far) * iw)
+		for y in range(try_erode, ih - try_erode, STEP):
+			for x in range(try_erode, iw - try_erode, STEP):
+				var at: int = y * iw + x
+				if bytes[at * 4 + 3] < 179:
+					continue
+				var fits: bool = true
+				for o: int in ring:
+					if bytes[(at + o) * 4 + 3] < 179:
+						fits = false
+						break
+				if fits:
+					letter_pixels.append(Vector2(float(x) / iw, float(y) / ih))
 		if not letter_pixels.is_empty() or try_erode == 0:
 			break
-		try_erode = max(0, try_erode / 2)
+		try_erode = try_erode / 2
 
 	if letter_pixels.is_empty():
 		return force
 
-	var dot_radius: float = float(_cfg["dot_radius"])
+	var dot_radius: float = dot_radius_cfg
 	var jitter: float = dot_radius * 0.5
 	var inset: Vector2 = Vector2(dot_radius, dot_radius)
 	var dot_origin: Vector2 = Vector2.ZERO
@@ -416,8 +404,8 @@ func _generate_and_show_dots(rid: int, force: bool = false) -> bool:
 			non_empty.append(cell)
 	non_empty.shuffle()
 
-	var density: float = float(_cfg["dot_density"]) / 100.0
-	var total_count: int = max(MIN_DOTS, int(letter_pixels.size() * density))
+	var density: float = float(_cfg["dot_density"]) / 100.0 / (LETTER_K * LETTER_K)
+	var total_count: int = max(MIN_DOTS, int(letter_pixels.size() * STEP * STEP * density))
 	var coverage_target: int = int(ceil(float(non_empty.size()) * 0.7))
 
 	var positions: Array = []
@@ -488,7 +476,7 @@ func _generate_and_show_dots(rid: int, force: bool = false) -> bool:
 		var cand: String = _option_chars[opt_i]
 		var pi: int = 0
 		while true:
-			var inside: int = await _count_inside(cand, positions, display_size, rid)
+			var inside: int = await _count_inside(cand, positions, Rect2(inner_origin, inner_size), rid)
 			if inside < 0:
 				return true                     # the round moved on
 			if positions.size() - inside >= need_out:
@@ -506,36 +494,9 @@ func _generate_and_show_dots(rid: int, force: bool = false) -> bool:
 		return true
 
 	var tex: Texture2D = $CharViewport.get_texture()
-	%DotsDisplay.set_dots(positions, dot_radius, tex, Rect2(Vector2.ZERO, display_size), _dots_color)
+	%DotsDisplay.set_dots(positions, dot_radius, tex, Rect2(inner_origin, inner_size), _dots_color)
 	PolkadotsG.game.play_sound("dots")
 	return true
-
-# THE CLOTH (2026-11-12, the dressmaker's table: polka_cloth.gd): the dot panel is a square of fabric
-# pinned at its corners, each option a cloth label with a stitched seam. Under the dots and the letters;
-# its color is the level's panel color, never changed (it is part of the stimulus).
-var _panel_cloth: PolkaCloth = null
-var _thread: ShaderMaterial = null
-
-func _dress_cloths() -> void:
-	if _thread == null:
-		_thread = ShaderMaterial.new()
-		_thread.shader = preload("res://polkadots/scripts/stitched.gdshader")
-	if _panel_cloth == null or not is_instance_valid(_panel_cloth):
-		_panel_cloth = PolkaCloth.new()
-		_panel_cloth.pins = true
-		_panel_cloth.inset = 9.0
-		%DotsInnerPanel.add_child(_panel_cloth)
-		%DotsInnerPanel.move_child(_panel_cloth, 0)
-	_panel_cloth.set_cloth(_panels_bk_color)
-	for btn in _option_buttons:
-		var cl: PolkaCloth = btn.get_node_or_null("Cloth") as PolkaCloth
-		if cl == null:
-			cl = PolkaCloth.new()
-			cl.name = "Cloth"
-			cl.inset = 6.0
-			btn.add_child(cl)
-			btn.move_child(cl, 0)
-		cl.set_cloth(_panels_bk_color)
 
 # ── Option buttons ─────────────────────────────────────────────────────────────
 
@@ -544,65 +505,49 @@ func _dress_cloths() -> void:
 func _ensure_option_buttons_count(n: int) -> void:
 	while _option_buttons.size() > n:
 		_option_buttons.pop_back().queue_free()
-	# Refresh styles on existing buttons in case _apply_layout was called
-	for btn in _option_buttons:
-		btn.add_theme_stylebox_override("normal", _style_normal)
-		btn.add_theme_stylebox_override("hover", _style_hover)
-		btn.add_theme_stylebox_override("pressed", _style_pressed)
 	while _option_buttons.size() < n:
 		var btn: Button = Button.new()
-		btn.custom_minimum_size = Vector2(0, 0)
-		# NOT clip_contents: it would cut the shadow off square (the letter is sized to fit anyway)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		btn.add_theme_stylebox_override("normal", _style_normal)
-		btn.add_theme_stylebox_override("hover", _style_hover)
-		btn.add_theme_stylebox_override("pressed", _style_pressed)
-		btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		# The letter is drawn by a child Label rather than the Button's own text.
-		# A Button's minimum height is driven by its text, which would push the
-		# size-to-content container chain (VBox → Panel → HBox) past the screen for
-		# large fonts. The Label is anchored to the Button center and sized to its
-		# own content (grow both ways from the center), so it is always centered,
-		# auto-recenters when the letter/font changes, and does NOT contribute to the
-		# Button's minimum size. Its size is capped to the button (_configure_option_buttons).
+		for look: String in ["normal", "hover", "pressed", "focus"]:
+			btn.add_theme_stylebox_override(look, StyleBoxEmpty.new())
+		var dish: Node2D = DISH.new()
+		btn.add_child(dish)
+		btn.button_down.connect(dish.press.bind(true))
+		btn.button_up.connect(dish.press.bind(false))
+		btn.set_meta("dish", dish)
+		# the letter stands on the saucer and goes down with it
 		var glyph: Label = Label.new()
 		glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		glyph.anchor_left = 0.5
-		glyph.anchor_top = 0.5
-		glyph.anchor_right = 0.5
-		glyph.anchor_bottom = 0.5
-		glyph.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		glyph.grow_vertical = Control.GROW_DIRECTION_BOTH
 		glyph.add_theme_font_override("font", MainGlobals.get_system_sans_font())
-		glyph.add_theme_color_override("font_color", _letters_color)
-		btn.add_child(glyph)
-		glyph.material = _thread
+		glyph.add_theme_constant_override("shadow_offset_x", 1)
+		glyph.add_theme_constant_override("shadow_offset_y", 2)
+		glyph.modulate.a = 0.0
+		dish.add_child(glyph)
 		btn.set_meta("glyph", glyph)
-		%OptionsVBox.add_child(btn)
+		$"%Options".add_child(btn)
 		_option_buttons.append(btn)
+
+func _fade_letter(btn: Button, to: float, in_s: float) -> void:
+	var tw: Tween = btn.create_tween()
+	tw.tween_property(btn.get_meta("glyph"), "modulate:a", to, in_s)
 
 # Sets text, font size, and pressed signal on existing buttons for the current round.
 func _configure_option_buttons() -> void:
-	var n: int = _option_buttons.size()
-	var sep: float = 8.0
-	var vbox_h: float = %OptionsVBox.size.y
-	if vbox_h < 50.0:
-		vbox_h = 550.0
-	var max_btn_h: float = (vbox_h - float(n - 1) * sep) / float(n)
-	var letter_size: int = min(int(_cfg["letter_size"]), int(max_btn_h / 1.4))
-	for i in range(n):
+	for i in _option_buttons.size():
 		var btn: Button = _option_buttons[i]
 		var glyph: Label = btn.get_meta("glyph")
 		glyph.text = _option_chars[i]
-		glyph.add_theme_font_size_override("font_size", letter_size)
+		glyph.add_theme_font_size_override("font_size", int(btn.size.y * 0.60))
 		glyph.add_theme_color_override("font_color", _letters_color)
+		glyph.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
+		glyph.reset_size()
+		glyph.size = Vector2.ZERO
+		glyph.position = -glyph.get_combined_minimum_size() * 0.5 - Vector2(0.0, btn.size.y * 0.02)
+		_fade_letter(btn, 1.0, 0.12)
 		for conn in btn.pressed.get_connections():
 			btn.pressed.disconnect(conn["callable"])
-		var idx: int = i
-		btn.pressed.connect(func(): _on_option_pressed(idx))
+		btn.pressed.connect(_on_option_pressed.bind(i))
 
 # ── Input handling ────────────────────────────────────────────────────────────
 
@@ -610,7 +555,7 @@ func _on_option_pressed(idx: int) -> void:
 	if not _can_click:
 		return
 	_can_click = false
-	_timeout_bar.hide()
+	_show_bar(false)
 	$TimeoutTimer.stop()
 	$HideOptionsTimer.stop()
 
@@ -658,7 +603,7 @@ func _on_timeout_timer_timeout() -> void:
 	if not _can_click:
 		return
 	_can_click = false
-	_timeout_bar.hide()
+	_show_bar(false)
 	$HideOptionsTimer.stop()
 
 	_rounds_done += 1
@@ -669,7 +614,7 @@ func _on_timeout_timer_timeout() -> void:
 	PolkadotsG.game.play_sound("wrong")
 	%DotsDisplay.reveal_letter()
 
-	var opts_center: Vector2 = %OptionsVBox.global_position + %OptionsVBox.size * 0.5
+	var opts_center: Vector2 = _tray.global_position + Vector2(0.0, _tray.size.y * 0.42)
 	_show_feedback_popup(opts_center, "→ " + _correct_char, false)
 
 	var rid: int = _round_id
@@ -680,9 +625,8 @@ func _on_timeout_timer_timeout() -> void:
 
 func _on_hide_options_timer_timeout() -> void:
 	_options_hidden = true
-	for btn in _option_buttons:
-		var glyph: Label = btn.get_meta("glyph")
-		glyph.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+	for btn: Button in _option_buttons:
+		_fade_letter(btn, 0.0, 0.25)
 
 func _show_feedback_popup(screen_pos: Vector2, text: String, is_correct: bool) -> void:
 	var font_size: int = 44 if is_correct else 60
@@ -708,15 +652,6 @@ func _show_feedback_popup(screen_pos: Vector2, text: String, is_correct: bool) -
 	tween.parallel().tween_property(label, "position:y", screen_pos.y - travel, duration)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, duration)
 	tween.tween_callback(label.queue_free)
-
-func _flash_correct_button() -> void:
-	var correct_idx: int = _option_chars.find(_correct_char)
-	if correct_idx < 0 or correct_idx >= _option_buttons.size():
-		return
-	var btn: Button = _option_buttons[correct_idx]
-	btn.modulate = Color(0.3, 1.0, 0.4, 1.0)
-	var tween: Tween = create_tween()
-	tween.tween_property(btn, "modulate", Color.WHITE, 0.7)
 
 func pause_round(paused: bool) -> void:
 	$TimeoutTimer.paused = paused

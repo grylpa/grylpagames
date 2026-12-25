@@ -1,5 +1,7 @@
 extends Area2D
 
+const BLAST: GDScript = preload("res://scripts/blast.gd")   # the explosion
+
 # A CAPSULE AND ITS TUBES ON ONE TRACK (rebuilt 2026-12-07).
 #
 # SINCE THE SAME DAY EVERY CAPSULE IS SINGLE: the level gives it no tubes (body_ids = []), because a chain across doors
@@ -957,19 +959,9 @@ func _fade_into_dock() -> void:
 
 # --- crashes, taps ------------------------------------------------------------------------------------------------------------
 
-func mark_hit():
+func mark_hit() -> void:
 	was_hit = true
-	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween().bind_node(self)
-	tween_color.tween_property(self, "modulate", Color(0.7, 0.7, 0.7, 0.2), 0.3)
-	tween_color.tween_property(self, "modulate", Color(0.7, 0.7, 0.7, 0.8), 0.3)
-	tween_color.tween_property(self, "modulate", Color(0.7, 0.7, 0.7, 0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween().bind_node(self)
-	var oldscale = node_to_shake.scale
-	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
-	oldscale = scale
-	tween_scale.tween_property(self, "scale", oldscale * 0.1, 0.6)
-	tween_scale.tween_callback(func(): remove_agent.emit(agent_id))
+	BLAST.hit(self, BLAST.CRASH, color, 0.9, func(): remove_agent.emit(agent_id))
 
 # THE CAPSULE'S OUTLINE on the board (level.check_agent_collisions): its drawn canister (capsule_art.gd), a rounded-end
 # 2 LEN x 2 RAD shape along the way it points, as squashed.

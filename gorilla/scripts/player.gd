@@ -1,5 +1,7 @@
 extends Area2D
 
+const BLAST: GDScript = preload("res://scripts/blast.gd")   # the explosion
+
 # The ring that shows how much of the power coin is left.
 #
 # A separate node rather than more work on the head, because the head's OWN look is already the
@@ -411,21 +413,9 @@ func mark_arrived():
 	# tween_scale.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.01), 0.8)
 	tween_scale.tween_callback(func(): remove_player.emit(true))
 
-func mark_hit():
-	# set_color(Color(0,0,0))
+func mark_hit() -> void:
 	was_hit = true
-	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween().bind_node(self)
-	# tween_color.tween_property(self, "modulate", Color(1,1,1,0.4), 0.65)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween().bind_node(self)
-	var oldscale = node_to_shake.scale
-	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
-	oldscale = scale
-	tween_scale.tween_property(self, "scale", oldscale * 0.0, 0.6)
-	tween_scale.tween_callback(func(): remove_player.emit(false))
+	BLAST.hit(self, BLAST.PUFF, color, 1.2, func(): remove_player.emit(false))
 
 func distance_to_point(p):
 	var d = (position - p).length()

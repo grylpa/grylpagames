@@ -21,19 +21,29 @@ static func tutorial_level_id() -> int:
 static func steps(level: Node, _game) -> Array:
 	var board_spot: Callable = func():
 		var r: Rect2 = level.tutorial_board_rect()
-		return r if r.size.x > 0.0 else null
+		if r.size.x > 0.0:
+			return r
+		return null
 	var ticket_spot: Callable = func():
 		var r: Rect2 = level.tutorial_ticket_rect(0)
-		return r if r.size.x > 0.0 else null
+		if r.size.x > 0.0:
+			return r
+		return null
 	var focus_crates: Callable = func():
 		var r: Rect2 = level.tutorial_focus_crates_rect()
-		return r if r.size.x > 0.0 else null
+		if r.size.x > 0.0:
+			return r
+		return null
 	var bench_spot: Callable = func():
 		var r: Rect2 = level.tutorial_bench_rect()
-		return r if r.size.x > 0.0 else null
+		if r.size.x > 0.0:
+			return r
+		return null
 	var hint_spot: Callable = func():
 		var r: Rect2 = level.tutorial_hint_rect()
-		return r if r.size.x > 0.0 else null
+		if r.size.x > 0.0:
+			return r
+		return null
 	var keep: Array = [board_spot, bench_spot]
 	return [
 		{

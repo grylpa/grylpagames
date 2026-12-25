@@ -70,7 +70,6 @@ var _fill_rate: float = 1.0
 var room_shares: Array = []
 var board: Array
 var pipes = []
-var empties = []
 var doors = []
 var time_started_level_ms = 0
 var level: int = 0
@@ -94,7 +93,6 @@ var started_sounds := false
 var round_items_lost: int = 0
 
 @export var pipe_scene: PackedScene = load("res://storm/scenes/pipe.tscn")
-@export var empty_scene: PackedScene = load("res://storm/scenes/empty_space.tscn")
 @export var agent_scene: PackedScene = load("res://storm/scenes/agent.tscn")
 @export var player_scene: PackedScene = load("res://storm/scenes/player.tscn")
 @export var door_scene: PackedScene = load("res://storm/scenes/door.tscn")
@@ -213,12 +211,9 @@ func reset():
 
 	for c in pipes:
 		c.queue_free()
-	for c in empties:
-		c.queue_free()
 	for c in doors:
 		c.queue_free()
 	pipes.clear()
-	empties.clear()
 	doors.clear()
 	# The last board's walls, their shade and its water go WITH its tiles (2026-11-12). They were only
 	# replaced at the end of the next build, so on every level after the first the old walls stood over
@@ -246,7 +241,7 @@ func reset():
 # Before this, a yellow "Building level" notice flashed up on its own while the board was made, and
 # then the card said how many rooms there were from the plan and corrected itself once the board
 # existed, since create_rooms() can place fewer than planned.
-const BRIEF_HOLD_MS: int = 1000
+const BRIEF_HOLD_MS: int = 450
 var _board_ready: bool = false
 var _brief = null
 var _brief_shown_ms: int = 0
@@ -416,13 +411,6 @@ func _on_pipe_pressed(_board_pos):
 	if cell.room_id >= 0:
 		create_actions_popup(_board_pos)
 			
-
-func add_empty(p):
-	var e = empty_scene.instantiate()
-	e.board_pos = p
-	e.position = game.board_to_px(p)
-	add_child(e)
-	empties.append(e)
 
 func dist_from_array(p, arr):
 	var mind = 1e6
@@ -719,6 +707,9 @@ func add_corridors():
 						else: # B
 							pend.y = p2br.y
 
+						# it could not be shorter than the one there is (only a shorter one is taken): no need to look
+						if shortest_path.size() > 0 and absi(pstart.x - pend.x) + absi(pstart.y - pend.y) + 1 >= shortest_path.size():
+							continue
 						await _breathe()
 						var path: Array = _corridor_astar(pstart, pend, pprev, path_bounding_rect)
 						if verify_corridor_astar:
@@ -994,7 +985,9 @@ func _heap_pop2(hf: PackedFloat64Array, hs: PackedInt32Array) -> void:
 # desktop (mostly placing the rooms and finding their corridors), longer on a slower machine. Every
 # loop of the build now calls _breathe(), which hands the frame back once BUILD_SLICE_US of work has
 # gone by, so input is taken between slices.
-const BUILD_SLICE_US: int = 14000
+# (28 ms, 2026-12-25: with 14 and the picture's own share a frame just missed one refresh and waited for the next, so half the build was
+# waiting; level 8 took 1.9 s and takes 1)
+const BUILD_SLICE_US: int = 28000
 var _slice_start: int = 0
 # A build in progress, from the moment new_game() gets past waiting for the last one until the board is
 # done. A new round waits for it: two builds interleaving across frames would share one board.
@@ -1035,16 +1028,8 @@ func create_board() -> void:
 	# 	for col in range(board_margin,game.board_size.x-board_margin):
 	# 		add_pipe(Vector2i(col,row))
 	
-	for row in game.board_size.y:
-		await _breathe()
-		for col in game.board_size.x:
-			if !board[row][col].ispipe:
-				add_empty(Vector2i(col,row))
-
-	for pipe in pipes:
-		await _breathe()
-		pipe.set_rot(board)
-
+	# (no nodes off the floor, as in Mind Palace: thousands of cells a board that drew nothing and that nothing read; and every tile's
+	# look is set as it is added and again by zoom_camera() below)
 	add_player()
 	# Built in the whole-mansion view: that is what is shown behind the briefing and during the
 	# preview, so the camera never shows one room, zooms out, and zooms back in.

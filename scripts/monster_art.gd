@@ -1,5 +1,6 @@
 class_name MonsterArt
 extends Node2D
+const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
 # The drawn look of the route games' MONSTERS -- the "Enemy" head of scenes/head_anim.tscn (Gorilla,
 # Storm, Wolves, Mind Palace, Detour) and Detour's "EnemyBody" segments (parkem/scenes/
@@ -68,7 +69,7 @@ static func _attach(spr: AnimatedSprite2D, body: bool) -> void:
 	# Another drawing already owns this sprite (Wolves' beast_art.gd, the delivery trucks'
 	# cargo_train_art.gd hide it in their _ready, before this deferred call): leave it alone, or
 	# both would draw, and this would keep un-hiding the sprite.
-	if spr.self_modulate.a < 0.01:
+	if spr.self_modulate.a < 0.01 or spr.has_meta("own_art"):
 		return
 	var art: MonsterArt = MonsterArt.new()
 	art.sprite = spr
@@ -87,6 +88,7 @@ static func _attach(spr: AnimatedSprite2D, body: bool) -> void:
 		spr.add_child(art)
 		spr.move_child(art, 0)
 		art._gas = spr.get_node_or_null("GasSprite") as Sprite2D
+		UNSEEN.mute(art._gas)
 	else:
 		var host: Node = art.carrier.get_parent()
 		host.add_child(art)
@@ -129,9 +131,13 @@ func _follow() -> void:
 	# hide the sprite's own picture while this draws, and give back only what this hid
 	if on:
 		sprite.self_modulate.a = 0.0
+		if not _hid:
+			UNSEEN.mute(sprite)
+			sprite.queue_redraw()
 		_hid = true
 	elif _hid:
 		sprite.self_modulate.a = 1.0
+		sprite.queue_redraw()
 		_hid = false
 	if _in_head:
 		# inside the head: its transform, visibility and tint already apply; draw in screen units
@@ -252,7 +258,7 @@ const CAB: Array = [Vector2(640, 640), 192.0, 1, 23.0]
 
 
 func _ready() -> void:
-	RELIEF.skin(self)
+	RELIEF.skin(self, true)
 
 
 func _stamp(sheet: Array, frame: int, at: Vector2, col: Color) -> void:

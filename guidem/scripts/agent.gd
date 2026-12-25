@@ -1,5 +1,7 @@
 extends Area2D
 
+const BLAST: GDScript = preload("res://scripts/blast.gd")   # the explosion
+
 # signal hit(id)
 signal remove_agent(id)
 
@@ -461,20 +463,9 @@ func _fade_into_dock() -> void:
 		_dock_in = {}
 		remove_agent.emit(agent_id)
 
-func mark_hit():
-	# set_color(Color(0,0,0))
+func mark_hit() -> void:
 	was_hit = true
-	var node_to_shake = $Head
-	var tween_color = MainGlobals.make_tween().bind_node(self)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.8), 0.3)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.2), 0.3)
-	var tween_scale = MainGlobals.make_tween().bind_node(self)
-	var oldscale = node_to_shake.scale
-	tween_scale.tween_property(node_to_shake, "scale", oldscale * 3.0, 0.3)
-	oldscale = scale
-	tween_scale.tween_property(self, "scale", oldscale * 0.1, 0.6)
-	tween_scale.tween_callback(func(): remove_agent.emit(agent_id))
+	BLAST.hit(self, BLAST.CRASH, color, 0.9, func(): remove_agent.emit(agent_id))
 
 func distance_to_point(p):
 	var d = (position - p).length()

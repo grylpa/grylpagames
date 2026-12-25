@@ -1,350 +1,368 @@
 [gd_scene format=3 uid="uid://cfowiqyh33w3r"]
 
 [ext_resource type="Script" uid="uid://dsfj7duy155k4" path="res://scripts/head_anim.gd" id="4_5e82f"]
-[ext_resource type="Texture2D" uid="uid://bk8c6atvto4j1" path="res://art/taxi-clean-1.png" id="7_ie8nf"]
-[ext_resource type="Texture2D" uid="uid://lga7hhhu6dpm" path="res://art/enemy-body2.png" id="7_vc5kd"]
-[ext_resource type="Texture2D" uid="uid://qb353hoqdff6" path="res://art/enemy-body3.png" id="8_dytfm"]
-[ext_resource type="Texture2D" uid="uid://bn7na0s5dfyxw" path="res://art/taxi-clean-2.png" id="8_wgfrt"]
-[ext_resource type="Texture2D" uid="uid://cf2hqruegwstb" path="res://art/enemy-body4.png" id="9_i35co"]
-[ext_resource type="Texture2D" uid="uid://cj81sbov21syn" path="res://art/sheep_sway.png" id="18_sheepsway"]
-[ext_resource type="Texture2D" uid="uid://c1ukj1qckljnw" path="res://art/bomb_crackle.png" id="bomb_crackle"]
-[ext_resource type="Texture2D" uid="uid://b130d7o1joeri" path="res://art/enemy_head_sway.png" id="sway_enemy"]
-[ext_resource type="Texture2D" uid="uid://b6er7jfh6qurj" path="res://art/player_head_sway.png" id="sway_player"]
+
+[sub_resource type="PlaceholderTexture2D" id="gone_7_ie8nf"]
+size = Vector2(160, 125)
+
+[sub_resource type="PlaceholderTexture2D" id="gone_7_vc5kd"]
+size = Vector2(128, 96)
+
+[sub_resource type="PlaceholderTexture2D" id="gone_8_dytfm"]
+size = Vector2(128, 96)
+
+[sub_resource type="PlaceholderTexture2D" id="gone_8_wgfrt"]
+size = Vector2(160, 125)
+
+[sub_resource type="PlaceholderTexture2D" id="gone_9_i35co"]
+size = Vector2(128, 96)
+
+[sub_resource type="PlaceholderTexture2D" id="gone_18_sheepsway"]
+size = Vector2(768, 512)
+
+[sub_resource type="PlaceholderTexture2D" id="gone_bomb_crackle"]
+size = Vector2(512, 384)
+
+[sub_resource type="PlaceholderTexture2D" id="gone_sway_enemy"]
+size = Vector2(768, 512)
+
+[sub_resource type="PlaceholderTexture2D" id="gone_sway_player"]
+size = Vector2(768, 512)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_00"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(0, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_01"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(128, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_02"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(256, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_03"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(384, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_04"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(0, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_05"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(128, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_06"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(256, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_07"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(384, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_08"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(0, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_09"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(128, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_10"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(256, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="BombCrackle_11"]
-atlas = ExtResource("bomb_crackle")
+atlas = SubResource("gone_bomb_crackle")
 region = Rect2(384, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_00"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(0, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_01"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(128, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_02"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(256, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_03"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(384, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_04"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(512, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_05"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(640, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_06"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(0, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_07"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(128, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_08"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(256, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_09"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(384, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_10"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(512, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_11"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(640, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_12"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(0, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_13"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(128, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_14"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(256, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_15"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(384, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_16"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(512, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_17"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(640, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_18"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(0, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_19"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(128, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_20"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(256, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_21"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(384, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_22"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(512, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="EnemySway_23"]
-atlas = ExtResource("sway_enemy")
+atlas = SubResource("gone_sway_enemy")
 region = Rect2(640, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_00"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(0, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_01"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(128, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_02"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(256, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_03"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(384, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_04"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(512, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_05"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(640, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_06"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(0, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_07"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(128, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_08"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(256, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_09"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(384, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_10"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(512, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_11"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(640, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_12"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(0, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_13"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(128, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_14"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(256, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_15"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(384, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_16"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(512, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_17"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(640, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_18"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(0, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_19"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(128, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_20"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(256, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_21"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(384, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_22"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(512, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="PlayerSway_23"]
-atlas = ExtResource("sway_player")
+atlas = SubResource("gone_sway_player")
 region = Rect2(640, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_00"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(0, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_01"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(128, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_02"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(256, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_03"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(384, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_04"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(512, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_05"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(640, 0, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_06"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(0, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_07"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(128, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_08"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(256, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_09"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(384, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_10"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(512, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_11"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(640, 128, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_12"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(0, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_13"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(128, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_14"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(256, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_15"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(384, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_16"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(512, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_17"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(640, 256, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_18"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(0, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_19"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(128, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_20"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(256, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_21"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(384, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_22"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(512, 384, 128, 128)
 
 [sub_resource type="AtlasTexture" id="SheepSway_23"]
-atlas = ExtResource("18_sheepsway")
+atlas = SubResource("gone_18_sheepsway")
 region = Rect2(640, 384, 128, 128)
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_3ykj6"]
@@ -469,16 +487,16 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": ExtResource("8_dytfm")
+"texture": SubResource("gone_8_dytfm")
 }, {
 "duration": 1.0,
-"texture": ExtResource("9_i35co")
+"texture": SubResource("gone_9_i35co")
 }, {
 "duration": 1.0,
-"texture": ExtResource("7_vc5kd")
+"texture": SubResource("gone_7_vc5kd")
 }, {
 "duration": 1.0,
-"texture": ExtResource("9_i35co")
+"texture": SubResource("gone_9_i35co")
 }],
 "loop": 1,
 "name": &"EnemyBody",
@@ -563,10 +581,10 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": ExtResource("7_ie8nf")
+"texture": SubResource("gone_7_ie8nf")
 }, {
 "duration": 1.0,
-"texture": ExtResource("8_wgfrt")
+"texture": SubResource("gone_8_wgfrt")
 }],
 "loop": 1,
 "name": &"HeadTaxi",

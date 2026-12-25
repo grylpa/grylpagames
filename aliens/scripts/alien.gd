@@ -188,7 +188,7 @@ func _eye_geometry(rx: float, ry: float) -> Array:
 	return [centers, er]
 
 func _ready() -> void:
-	RELIEF.skin(self)
+	RELIEF.skin(self, true)
 
 
 # an antenna's root on the head's outline; `lean` 0 nearly upright, 1 splayed; `side` -1 mirrors it

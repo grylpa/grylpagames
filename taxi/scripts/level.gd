@@ -1134,12 +1134,14 @@ func _bake_ground() -> void:
 		return
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
+	var square: Rect2 = TaxiCitySurround._square_rect(board, game)
 	var nodes: Array = []
 	var parts: Array = [get_node_or_null("GrassField")]
 	for e in empties:
 		parts.append(e)
 	for pipe in pipes:
 		if is_instance_valid(pipe):
+			pipe.set_square(square, float(game.tile_size))
 			parts.append_array(pipe.still_parts())     # the roads tile by tile were thousands of draws a frame (2026-12-24)
 	for n: Variant in parts:
 		if n != null and is_instance_valid(n):
@@ -1467,4 +1469,4 @@ func set_state(_state: Dictionary):
 # The ground node is looked up with get_node_or_null because this script is not only on the
 # level scene: storm's blackout.tscn carries a copy of it too, and a hard $ path there throws.
 func _fit_ground_to_board() -> void:
-	GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 20)
+	GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 20, null, true)

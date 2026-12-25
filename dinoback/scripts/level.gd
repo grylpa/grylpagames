@@ -68,10 +68,13 @@ var tutorial_hold_cards: bool = false
 var _bg: TextureRect = null
 var _instruction: Label = null
 var _hint: Label = null
-var _feedback: Label = null
-var _btn_no: Button = null
-var _btn_match: Button = null
+var _feedback: PARTS.Verdict = null
+var _sign: PARTS.Sign = null
+var _rail: PARTS.Rail = null
+var _btn_no: PARTS.AnswerButton = null
+var _btn_match: PARTS.AnswerButton = null
 const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
+const PARTS: GDScript = preload("res://scripts/card_parts.gd")   # the sign, the rail, the buttons, the seal
 var _bar_track: ColorRect = null
 var _bar_fill: ColorRect = null
 var _bar_full_w: float = 200.0
@@ -142,25 +145,27 @@ func _build_ui() -> void:
 	_bar_fill.visibility_changed.connect(_bar_track.queue_redraw)
 	add_child(_bar_fill)
 
-	_instruction = _make_label(34, Color(1, 1, 1, 1))
+	_sign = PARTS.Sign.new()
+	add_child(_sign)
+	_instruction = _make_label(34, PARTS.CREAM)
 	_instruction.text = ""
 	add_child(_instruction)
 
-	_hint = _make_label(24, Color(0.92, 0.92, 0.92, 1.0))
+	_hint = _make_label(24, Color(0.93, 0.83, 0.66))
 	_hint.text = ""
 	add_child(_hint)
 
-	_feedback = _make_label(84, Color(0.2, 0.8, 0.3, 1.0))
-	_feedback.text = ""
-	_feedback.z_index = 20
-	_feedback.hide()
+	_rail = PARTS.Rail.new()
+	add_child(_rail)
+
+	_feedback = PARTS.Verdict.new()
 	add_child(_feedback)
 
-	_btn_no = _make_button("No", Color(0.85, 0.35, 0.30, 1.0))
+	_btn_no = PARTS.AnswerButton.new("No", Color(0.84, 0.30, 0.25), -1)
 	_btn_no.pressed.connect(_on_no_pressed)
 	add_child(_btn_no)
 
-	_btn_match = _make_button("Match", Color(0.20, 0.62, 0.30, 1.0))
+	_btn_match = PARTS.AnswerButton.new("Match", Color(0.18, 0.60, 0.30), 1)
 	_btn_match.pressed.connect(_on_match_pressed)
 	add_child(_btn_match)
 
@@ -168,72 +173,15 @@ func _make_label(font_size: int, fg: Color) -> Label:
 	var lbl: Label = Label.new()
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", fg)
-	lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 1))
-	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.add_theme_font_override("font", MainGlobals.get_text_font())      # (read as a sentence, on the sign)
+	lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+	lbl.add_theme_constant_override("shadow_offset_x", 1)
+	lbl.add_theme_constant_override("shadow_offset_y", 2)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return lbl
-
-func _make_button(txt: String, bg: Color) -> Button:
-	# A RAISED button: a darker lip along the bottom (the button's side), a soft shadow under it and
-	# a gloss across its top half (it stays put: a child that follows button_down falls out of step
-	# when the pointer is dragged off a held button, see GameButton); pressed, it sinks into the lip. It was a flat rounded rectangle.
-	var b: Button = Button.new()
-	b.text = txt
-	b.add_theme_font_size_override("font_size", 34)
-	b.add_theme_color_override("font_color", Color(1, 1, 1, 1))
-	b.add_theme_color_override("font_hover_color", Color(1, 1, 1, 1))
-	b.add_theme_color_override("font_pressed_color", Color(1, 1, 1, 0.9))
-	b.add_theme_color_override("font_outline_color", bg.darkened(0.55))
-	b.add_theme_constant_override("outline_size", 6)
-	var st: StyleBoxFlat = StyleBoxFlat.new()
-	st.bg_color = bg
-	st.set_corner_radius_all(18)
-	st.border_width_bottom = 7
-	st.border_color = bg.darkened(0.40)
-	st.shadow_color = Color(0, 0, 0, 0.35)
-	st.shadow_size = 6
-	st.shadow_offset = Vector2(0, 4)
-	st.content_margin_bottom = 7
-	st.anti_aliasing = true
-	var st_hover: StyleBoxFlat = st.duplicate() as StyleBoxFlat
-	st_hover.bg_color = bg.lightened(0.10)
-	var st_down: StyleBoxFlat = st.duplicate() as StyleBoxFlat
-	st_down.bg_color = bg.darkened(0.06)
-	st_down.border_width_bottom = 2
-	st_down.expand_margin_top = -5
-	st_down.shadow_size = 2
-	st_down.shadow_offset = Vector2(0, 1)
-	st_down.content_margin_bottom = 2
-	var st_off: StyleBoxFlat = st.duplicate() as StyleBoxFlat
-	st_off.bg_color = Color(bg, 0.40)
-	st_off.border_color = Color(bg.darkened(0.40), 0.40)
-	st_off.shadow_color = Color(0, 0, 0, 0.12)
-	b.add_theme_stylebox_override("normal", st)
-	b.add_theme_stylebox_override("hover", st_hover)
-	b.add_theme_stylebox_override("pressed", st_down)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.add_theme_stylebox_override("disabled", st_off)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	# the gloss: a pale band across the top half, inset, rounded like the button
-	var gloss: Panel = Panel.new()
-	gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var gs: StyleBoxFlat = StyleBoxFlat.new()
-	gs.bg_color = Color(1, 1, 1, 0.16)
-	gs.corner_radius_top_left = 14
-	gs.corner_radius_top_right = 14
-	gs.corner_radius_bottom_left = 6
-	gs.corner_radius_bottom_right = 6
-	gloss.add_theme_stylebox_override("panel", gs)
-	gloss.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	gloss.anchor_bottom = 0.42
-	gloss.offset_left = 6
-	gloss.offset_right = -6
-	gloss.offset_top = 4
-	b.add_child(gloss)
-	return b
 
 func _layout() -> void:
 	var sw: float = float(MainGlobals.screen_size.x)
@@ -247,7 +195,6 @@ func _layout() -> void:
 
 	MainGlobals.set_font_size(_instruction, 30)
 	MainGlobals.set_font_size(_hint, 22)
-	MainGlobals.set_font_size(_feedback, 84)
 	for b in [_btn_no, _btn_match]:
 		MainGlobals.set_font_size(b, 32)
 
@@ -261,12 +208,15 @@ func _layout() -> void:
 
 	var instr_line: float = 52.0 if mob else 40.0
 	var hint_line: float = 42.0 if mob else 30.0
-	var text_top: float = hh + (96.0 if mob else 84.0)
+	var text_top: float = hh + (78.0 if mob else 72.0)
+	var pad: float = 14.0 if mob else 9.0
+	_sign.hang(Rect2(18.0, text_top, sw - 36.0, instr_line + hint_line + pad * 2.0))
+	text_top += pad
 	_place(_instruction, 0.0, text_top, sw, instr_line)
 	_place(_hint, 0.0, text_top + instr_line, sw, hint_line)
 
-	var card_top: float = text_top + instr_line + hint_line + (16.0 if mob else 12.0)
-	var avail_h: float = btn_y - card_top - (20.0 if mob else 16.0)
+	var card_top: float = text_top + instr_line + hint_line + pad + (24.0 if mob else 14.0)
+	var avail_h: float = btn_y - card_top - RAIL_H - (30.0 if mob else 20.0)
 	var avail_w: float = sw - (44.0 if mob else 40.0)
 	var frac: float = 0.78
 	match card_size_key:
@@ -282,12 +232,32 @@ func _layout() -> void:
 	_card_area_top = card_top
 	_card_center_x = sw * 0.5
 
-	_place(_feedback, 0.0, card_top + avail_h * 0.5 - 70.0, sw, 140.0)
+	_feedback.r = 74.0 if mob else 56.0
+	_place(_feedback, 0.0, card_top + avail_h * 0.5 - 160.0, sw, 320.0)
+	_lay_rail()
 
 	var bw: float = sw * 0.42
 	var gap: float = 14.0
 	_place(_btn_no, sw * 0.5 - bw - gap, btn_y, bw, btn_h)
 	_place(_btn_match, sw * 0.5 + gap, btn_y, bw, btn_h)
+
+# THE RAIL stands where the level's tallest card ends, once per level: every card stands on it, whatever its own shape.
+const RAIL_H: float = 32.0
+var _rail_y: float = 0.0
+
+func _lay_rail() -> void:
+	var tall: float = 0.0
+	for asp: float in _aspects():
+		tall = maxf(tall, maxf(minf(_card_avail_w, _card_avail_h / asp) * _card_frac, 60.0) * asp)
+	_rail_y = _card_area_top + (_card_avail_h + tall) * 0.5
+	_rail.lay(Vector2(8.0, _rail_y - 9.0), float(MainGlobals.screen_size.x) - 16.0, RAIL_H)
+
+func _aspects() -> Array:
+	var out: Array = []
+	for it: Dictionary in _pool:
+		var tex: Texture2D = it["tex"]
+		out.append(DRAWN_ASPECT if tex == null or tex.get_width() <= 0 else float(tex.get_height()) / float(tex.get_width()))
+	return out if not out.is_empty() else [DRAWN_ASPECT]
 
 func _place(c: Control, x: float, y: float, w: float, h: float) -> void:
 	c.position = Vector2(x, y)
@@ -687,17 +657,20 @@ func _show_next_card() -> void:
 		_card.set_width(w)
 		# child of the CARD, so the deal/swipe tweens carry it without knowing it exists
 		var art = ART_SCRIPT.new()
-		art.position = Vector2(-w * 0.5 + CARD_INSET, CARD_INSET)
+		var inn: float = w * 0.07                    # the print's margin (card.gd): at the old zigzag's 8 it lay over the paper
+		art.position = Vector2(-w * 0.5 + inn, inn)
 		art.setup(str(item["cat"]), str(item["sym"]), DinobackG.color_at(int(t["col"])),
-			Vector2(w - CARD_INSET * 2.0, w * DRAWN_ASPECT - CARD_INSET * 2.0))
+			Vector2(w - inn * 2.0, w * DRAWN_ASPECT - inn * 2.0))
 		_card.add_child(art)
 
 	var ch: float = _card.card_height()
-	_card.position = Vector2(_card_center_x, _card_area_top + maxf(0.0, (_card_avail_h - ch) * 0.5))
+	var stands: Vector2 = Vector2(_card_center_x, _rail_y - ch)      # its foot on the rail
+	_card.position = stands - Vector2(0.0, 16.0)
 	_card.rotation = 0.0
 	_card.modulate = Color(1, 1, 1, 0)
 	var tw: Tween = create_tween()
-	tw.tween_property(_card, "modulate:a", 1.0, 0.12)
+	tw.tween_property(_card, "modulate:a", 1.0, 0.10)
+	tw.parallel().tween_property(_card, "position", stands, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)   # set down on it
 	_feedback.hide()
 	_refresh_prompt()
 	# a swipe must BEGIN during the current card — drop stale press state so a leftover release
@@ -735,7 +708,7 @@ func _refresh_prompt() -> void:
 				_instruction.text = "Same %s + COLOR as %d back?" % [noun, n_back]
 			_:
 				_instruction.text = "Same %s as %d back?" % [noun, n_back]
-		_hint.text = "Swipe RIGHT = match    LEFT = no"
+		_hint.text = "Swipe right = match, left = no"
 	_fit_line(_instruction, 30)
 	_fit_line(_hint, 22)
 	var a: float = 0.45 if _cur_priming else 1.0
@@ -749,7 +722,7 @@ func _fit_line(lbl: Label, desktop_size: int) -> void:
 	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var fs: int = MainGlobals.ui_font_size(desktop_size)
 	var font: Font = lbl.get_theme_font("font")
-	var room: float = float(MainGlobals.screen_size.x) - 28.0
+	var room: float = float(MainGlobals.screen_size.x) - 72.0
 	while fs > 12 and font != null and font.get_string_size(lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 		fs -= 1
 	lbl.add_theme_font_size_override("font_size", fs)
@@ -776,6 +749,7 @@ func _register_answer(said_match) -> void:
 			game.record_count("lures")
 			if bool(said_match):
 				game.record_count("lure_errors")
+	var said: String = ""
 	total_rounds += 1
 	if _cur_is_target:
 		targets_total += 1
@@ -795,8 +769,7 @@ func _register_answer(said_match) -> void:
 		game.add_correct_or_mistake(1, 0)
 		_adapt_pace(true)
 		game.play_sound("correct")
-		_feedback.text = "Match!" if _cur_is_target else "Correct"
-		_feedback.add_theme_color_override("font_color", Color(0.25, 0.85, 0.35, 1.0))
+		said = "Match!" if _cur_is_target else "Correct"
 	else:
 		var penalty: int = mini(3, maxi(0, game.score))
 		game.add_score_and_time(-penalty, 0)
@@ -804,13 +777,12 @@ func _register_answer(said_match) -> void:
 		_adapt_pace(false)
 		game.play_sound("wrong")
 		if timed_out:
-			_feedback.text = "Too slow"
+			said = "Too slow"
 		elif _cur_is_target:
-			_feedback.text = "Missed"
+			said = "Missed"
 		else:
-			_feedback.text = "Wrong"
-		_feedback.add_theme_color_override("font_color", Color(0.9, 0.3, 0.25, 1.0))
-	_feedback.show()
+			said = "Wrong"
+	_feedback.say(said, correct)
 	game.tutorial_notify("answered")
 	game.tutorial_notify("answered_right" if correct else "answered_wrong")
 	MainGlobals.global_update_hud()
@@ -833,8 +805,8 @@ func _animate_card_out(said_match, timed_out: bool) -> void:
 		var target_x: float = card_ref.position.x + dir * (float(MainGlobals.screen_size.x) * 0.9)
 		game.play_sound("swipe")
 		tw.tween_property(card_ref, "position:x", target_x, 0.28)
-		tw.tween_property(card_ref, "rotation", dir * 0.28, 0.28)
-		tw.tween_property(card_ref, "modulate:a", 0.0, 0.28)
+		tw.tween_property(card_ref, "rotation", dir * 0.05, 0.28)
+		tw.tween_property(card_ref, "modulate:a", 0.0, 0.12).set_delay(0.16)
 	tw.chain().tween_callback(func() -> void:
 		if is_instance_valid(card_ref):
 			card_ref.queue_free())
@@ -894,7 +866,7 @@ func _process(_dt: float) -> void:
 			if now - _phase_start_ms >= FEEDBACK_MS:
 				phase = Phase.GAP
 				_phase_start_ms = now
-				_feedback.hide()
+				_feedback.leave()
 		Phase.GAP:
 			_bar_fill.visible = false
 			if tutorial_hold_cards:

@@ -13,21 +13,17 @@ var _did_save: bool = false
 func _ready() -> void:
 	game = PolkadotsG.game
 	randomize()
-	RenderingServer.set_default_clear_color(Color(0.155, 0.180, 0.215))
-	# The cloth under the panels, on its own layer behind everything. Only the surround -- the panels,
-	# which are the stimulus, are untouched.
+	RenderingServer.set_default_clear_color(Color(0.05, 0.05, 0.08))
+	# The surround, on its own layer behind everything.
 	var table: CanvasLayer = CanvasLayer.new()
 	table.layer = -10
-	var felt: ColorRect = ColorRect.new()
-	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	felt.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# a blue polka-dot tablecloth, drawn once (tablecloth.gdshader)
 	var mat: ShaderMaterial = ShaderMaterial.new()
-	# a dark slate LINEN tablecloth (2026-11-15; wooden boards before it were more distracting than
-	# beautiful). Nothing lies on it: a tape measure, a pin cushion and a spool round its edges were
-	# removed with the wood -- the tape looked out of place, the cushion showed through the menu button.
-	mat.shader = preload("res://polkadots/scripts/linen.gdshader")
+	mat.shader = preload("res://polkadots/scripts/tablecloth.gdshader")
 	mat.set_shader_parameter("size", Vector2(MainGlobals.full_screen_size))
-	felt.material = mat
+	var felt: DrawnOnce = DrawnOnce.make(func(d: Control) -> void: d.draw_rect(Rect2(Vector2.ZERO, Vector2(MainGlobals.full_screen_size)), Color.WHITE))
+	felt.inner_material = mat
+	felt.fine = false
 	table.add_child(felt)
 	add_child(table)
 	PolkadotsG.load_settings()
@@ -58,9 +54,9 @@ func _ready() -> void:
 	game.add_sound(self, "wrong", preload("res://art/sounds/polkadots_wrong.ogg"))
 	game.add_sound(self, "dots", preload("res://art/sounds/polkadots_dots.ogg"))   # (an action sound, 2026-11-19: devtools/make_game_sounds.py)
 	game.set_instructions("Polka Dots",
-		"Look at the dot pattern\n\n" +
-		"The dots outline a letter or number\n\n" +
-		"Tap the correct character from the options on the right")
+		"Look at the dots on the tray\n\n" +
+		"They all lie on one letter or number\n\n" +
+		"Tap it among the saucers below, before the time bar runs out")
 	$Help.set_texts({"N": "New game"})
 
 	game.game_over_on_time_out = false

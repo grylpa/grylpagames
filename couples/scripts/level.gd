@@ -43,8 +43,9 @@ var times_to_answer: Array = []
 # --- ui (built in code) ---
 var _bg: TextureRect = null
 var _instruction: Label = null
-var _feedback: Label = null
+var _feedback: PARTS.Verdict = null
 const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
+const PARTS: GDScript = preload("res://scripts/card_parts.gd")   # the seal
 var _bar_track: ColorRect = null
 var _bar_fill: ColorRect = null
 var _bar_full_w: float = 200.0
@@ -105,10 +106,7 @@ func _build_ui() -> void:
 	_instruction.text = "Tap the two matching cards"
 	# add_child(_instruction)
 
-	_feedback = _make_label(84, Color(0.2, 0.8, 0.3, 1.0))
-	_feedback.text = ""
-	_feedback.z_index = 30
-	_feedback.hide()
+	_feedback = PARTS.Verdict.new()
 	add_child(_feedback)
 
 func _make_label(font_size: int, col: Color) -> Label:
@@ -135,7 +133,6 @@ func _layout() -> void:
 	var hh: float = float(MainGlobals.header_height)
 
 	MainGlobals.set_font_size(_instruction, 28)
-	MainGlobals.set_font_size(_feedback, 78)
 
 	# timeout bar just under the header (level label is moved down below it in main.gd)
 	_bar_h = 22.0 if mob else 14.0
@@ -164,7 +161,8 @@ func _layout() -> void:
 	_grid_w = sw - side * 2.0
 
 	# feedback overlays the (fixed) center of the grid
-	_place(_feedback, 0.0, _grid_top + _grid_h * 0.5 - 60.0, sw, 120.0)
+	_feedback.r = 74.0 if mob else 56.0
+	_place(_feedback, 0.0, _grid_top + _grid_h * 0.5 - 160.0, sw, 320.0)
 
 	# reposition an existing board to the (possibly new) area
 	if not _cards.is_empty():
@@ -322,6 +320,20 @@ func _build_board() -> void:
 		else:
 			first_of[im] = c["node"]
 	_position_cards()
+	_deal_in()
+
+# The cards are laid down one after another, all within a fifth of a second (any of them can be tapped at once).
+func _deal_in() -> void:
+	var step: float = 0.10 / float(maxi(1, _cards.size()))
+	for k in _cards.size():
+		var card: Node2D = _cards[k]["node"]
+		var to_pos: Vector2 = _cards[k]["pos"]
+		card.modulate.a = 0.0
+		card.position = to_pos - Vector2(0.0, 14.0)
+		var tw: Tween = card.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(card, "modulate:a", 1.0, 0.10).set_delay(step * float(k))
+		tw.tween_property(card, "position", to_pos, 0.12).set_delay(step * float(k))
+		_cards[k]["move"] = tw
 
 func _position_cards() -> void:
 	# Card size is derived purely from the available grid area (`_grid_*`), so it adapts to any
@@ -344,6 +356,10 @@ func _position_cards() -> void:
 
 	var gap_x: float = enlarge * card_w + min_gap
 	var gap_y: float = enlarge * ch + min_gap
+	# a wide grid on a tall phone leaves room above and below: the rows take a share of it between them
+	if nr > 1:
+		var spare: float = _grid_h - (float(nr) * ch + float(nr - 1) * gap_y)
+		gap_y += clampf(spare / float(nr + 1), 0.0, ch * 0.22)
 
 	# Center the block (cards + inter-card gaps) in the grid area; leftover space becomes outer
 	# margin, always >= the enlarge/2 edge room the fit reserved (more on the unconstrained axis).
@@ -401,13 +417,19 @@ func _clear_board() -> void:
 	for entry in _cards:
 		var node = entry["node"]
 		if is_instance_valid(node):
-			node.queue_free()
+			_fade_away(node)
 		var hit = entry.get("hit", null)
 		if hit != null and is_instance_valid(hit):
 			hit.queue_free()
 	_cards.clear()
 	_target_cells = []
 	_selected = -1
+
+func _fade_away(node: Node2D) -> void:
+	node.z_index = 0
+	var tw: Tween = node.create_tween()
+	tw.tween_property(node, "modulate:a", 0.0, 0.14)
+	tw.tween_callback(node.queue_free)
 
 # --- Selection / resolution -------------------------------------------------
 
@@ -419,14 +441,48 @@ func _highlight(idx: int, on: bool) -> void:
 	if not is_instance_valid(card):
 		return
 	var ch: float = (entry["rect"] as Rect2).size.y
-	if on:
-		card.scale = Vector2(1.12, 1.12)
-		card.z_index = 10
-		card.position = (entry["pos"] as Vector2) - Vector2(0.0, ch * 0.06)  # grow centered-ish
-	else:
-		card.scale = Vector2(1, 1)
-		card.z_index = 0
-		card.position = entry["pos"]
+	card.z_index = 10 if on else 0
+	_ease(entry, Vector2(1.12, 1.12) if on else Vector2.ONE, (entry["pos"] as Vector2) - (Vector2(0.0, ch * 0.06) if on else Vector2.ZERO))
+	_halo(entry, _GOLD if on else Color(_GOLD, 0.0))
+
+# A card is picked up and put down, never jumps; one move at a time, the newer one wins.
+const _GOLD: Color = Color(1.0, 0.80, 0.34)
+
+func _ease(entry: Dictionary, to_scale: Vector2, to_pos: Vector2) -> void:
+	var old: Tween = entry.get("move", null)
+	if old != null:
+		old.kill()
+	var card: Node2D = entry["node"]
+	var tw: Tween = card.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "scale", to_scale, 0.14)
+	tw.tween_property(card, "position", to_pos, 0.14)
+	tw.tween_property(card, "modulate:a", 1.0, 0.10)
+	entry["move"] = tw
+
+# A soft light round a card's edge, behind it: gold for the one picked, green for the couple at the end.
+func _halo(entry: Dictionary, col: Color) -> void:
+	var glow: Panel = entry.get("glow", null)
+	if glow == null:
+		if col.a <= 0.0:
+			return
+		var card: Node2D = entry["node"]
+		var sz: Vector2 = (entry["rect"] as Rect2).size
+		glow = Panel.new()
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb: StyleBoxFlat = StyleBoxFlat.new()
+		sb.bg_color = Color.WHITE
+		sb.set_corner_radius_all(6)
+		sb.shadow_color = Color(1, 1, 1, 0.55)
+		sb.shadow_size = int(maxf(8.0, sz.x * 0.10))
+		glow.add_theme_stylebox_override("panel", sb)
+		glow.position = Vector2(-sz.x * 0.5 - 4.0, -4.0)
+		glow.size = sz + Vector2(8.0, 8.0)
+		glow.modulate = Color(col, 0.0)
+		card.add_child(glow)
+		card.move_child(glow, 0)
+		entry["glow"] = glow
+	var tw: Tween = glow.create_tween()
+	tw.tween_property(glow, "modulate", col, 0.14)
 
 func _on_card_tapped(idx: int) -> void:
 	# ignore a too-early tap (e.g. a leftover press as the board appears)
@@ -455,6 +511,7 @@ func _resolve(is_correct: bool, timed_out: bool) -> void:
 	if _answered:
 		return
 	_answered = true
+	var said: String = ""
 	total_rounds += 1
 	_reveal_target()
 	if is_correct:
@@ -468,17 +525,15 @@ func _resolve(is_correct: bool, timed_out: bool) -> void:
 		game.add_correct_or_mistake(1, 0)
 		_adapt_pace(true)
 		game.play_sound("correct")
-		_feedback.text = "Correct!"
-		_feedback.add_theme_color_override("font_color", Color(0.25, 0.85, 0.35, 1.0))
+		said = "Correct!"
 	else:
 		var penalty: int = mini(4, maxi(0, game.score))
 		game.add_score_and_time(-penalty, 0)
 		game.add_correct_or_mistake(0, 1)
 		_adapt_pace(false)
 		game.play_sound("wrong")
-		_feedback.text = "Too slow" if timed_out else "Wrong"
-		_feedback.add_theme_color_override("font_color", Color(0.9, 0.3, 0.25, 1.0))
-	_feedback.show()
+		said = "Too slow" if timed_out else "Wrong"
+	_feedback.say(said, is_correct)
 	_tutorial_last_right = is_correct
 	game.tutorial_notify("answered")
 	game.tutorial_notify("answered_right" if is_correct else "answered_wrong")
@@ -487,13 +542,14 @@ func _resolve(is_correct: bool, timed_out: bool) -> void:
 	_phase_start_ms = game.game_time
 
 func _reveal_target() -> void:
-	# tint the correct pair green so the player always sees the answer
+	# light the correct pair green so the player always sees the answer
 	for entry in _cards:
 		if _target_cells.has(entry["cell"]):
 			var card = entry["node"]
 			if is_instance_valid(card):
-				card.modulate = Color(0.45, 1.0, 0.45, 1.0)
-				card.z_index = 5
+				_halo(entry, Color(0.35, 0.95, 0.42))
+				card.z_index = 10
+				_ease(entry, Vector2(1.12, 1.12), (entry["pos"] as Vector2) - Vector2(0.0, (entry["rect"] as Rect2).size.y * 0.06))
 
 # --- Frame update -----------------------------------------------------------
 
@@ -529,7 +585,7 @@ func _process(_dt: float) -> void:
 			if now - _phase_start_ms >= FEEDBACK_MS:
 				phase = Phase.GAP
 				_phase_start_ms = now
-				_feedback.hide()
+				_feedback.leave()
 		Phase.GAP:
 			_bar_fill.visible = false
 			if now - _phase_start_ms >= gap_ms:

@@ -193,9 +193,7 @@ func reset():
 
 func new_game(from_scratch=true):
 	reset()
-	# $BuildingLabel.show()
 	$BuildingLabel.hide()
-	await get_tree().process_frame
 	if from_scratch:
 		level = WolvesG.starting_level
 		game.time_scale = 0.5

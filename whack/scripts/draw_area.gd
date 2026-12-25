@@ -32,7 +32,7 @@ const CLOD: Array = [Vector2(0, 176), 48.0, 4, 4.0]
 
 func _ready() -> void:
 	level_node = get_parent()
-	RELIEF.skin(self)
+	RELIEF.skin(self, true)
 
 func _draw() -> void:
 	if level_node == null:

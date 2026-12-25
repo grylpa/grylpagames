@@ -5,17 +5,19 @@ extends Node2D
 # (where his hands are, how far he leans) and lights them with the lantern.
 #  - Two pictures: the body (head and torso) lies BEHIND the table and the cups, the arms over them. Each has a WORLD OF
 #    ITS OWN, lit alike (two views of one world, each showing some of it, lost their lights and shadows in this renderer),
-#    and in the body's stand copies of the forearms that are only their SHADOWS, thrown on his chest. The SLEEVE is with
-#    the body, set into the waistcoat's armhole; over the cups only its rolled end is drawn again, round the forearm.
+#    and in the body's stand copies of the forearms that are only their SHADOWS, thrown on his chest. The picture over the cups
+#    holds the WHOLE arm, and his torso stands in it as a HOLE (hustler_hole.gdshader): wherever the waistcoat is nearer than the
+#    arm it wipes the arm away, so the sleeve goes into its armhole as it really would, however he reaches. (Until 2026-12-25 the
+#    sleeve over the cups was cut off at a height guessed from the reach: its shoulder lay on the waistcoat like a patch.)
 #  - The camera is ORTHOGRAPHIC, looking down a little: a point (x, y, z) in his own unit `hs` lands on the screen at
 #    x * hs, and (y cos - z sin) * hs up -- so a hand is put exactly on the cup it holds.
 
 const PITCH: float = 0.19              # how far the camera looks down, radians
 const CLOTH: Shader = preload("res://pickpocket/scripts/hustler_cloth.gdshader")
+const HOLE: Shader = preload("res://pickpocket/scripts/hustler_hole.gdshader")
 const HAND_Z: float = 1.0              # the row of cups stands this far in front of his shoulders
 const UPPER: float = 1.03
 const FORE: float = 0.98
-const CUFF: float = -0.70              # the rolled end of the sleeve starts this far down it
 const WAIST: Vector3 = Vector3(0, -1.65, 0)
 const SHOULDER: Vector3 = Vector3(0.735, -0.10, -0.02)
 const BONES: Dictionary = {
@@ -39,7 +41,7 @@ static var _grain: NoiseTexture2D = null
 var _views: Array = []                 # [SubViewport, Camera3D, Sprite2D, the rect it shows in his units (y down)] x 2
 var _parts: Dictionary = {}
 var _keys: Array = []
-var _sleeves: Array = [[], []]          # the materials of the sleeves drawn over the cups
+var _holes: Array = []                  # his torso among the arms: the hole it leaves, and its shadow
 var _u: float = 0.0
 var _turn: float = 0.0
 var _then: float = 0.0
@@ -47,22 +49,25 @@ var _px: float = 1.0
 var _at_place: Vector2 = Vector2.INF
 
 func _ready() -> void:
-	_views.append(_view(Rect2(-1.9, -1.45, 3.8, 3.6), true))
+	_views.append(_view(Rect2(-2.35, -1.45, 4.7, 3.6), true))
 	_views.append(_view(Rect2(-3.3, -0.6, 6.6, 3.6), false))
 	var behind: Node3D = _stage(0)
 	var front: Node3D = _stage(1)
 	_parts["torso"] = _part(behind, "torso")
 	_parts["head"] = _part(behind, "head")
+	var hole: MeshInstance3D = MeshInstance3D.new()
+	hole.mesh = BONES["torso"]
+	hole.material_override = ShaderMaterial.new()
+	(hole.material_override as ShaderMaterial).shader = HOLE
+	hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	front.add_child(hole)
+	var dark: MeshInstance3D = _part(front, "torso")
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_holes = [hole, dark]
 	for side in 2:
 		_parts["lid%d" % side] = _part(_parts["head"], "lid")
 		for bone: String in ["upper", "fore", "hand"]:
 			_parts["%s%d" % [bone, side]] = _part(front, bone)
-			if bone == "upper":
-				var sl: MeshInstance3D = _parts["upper%d" % side]
-				for i in sl.mesh.get_surface_count():
-					var m: ShaderMaterial = sl.get_surface_override_material(i).duplicate()
-					sl.set_surface_override_material(i, m)
-					_sleeves[side].append(m)
 			var shade: MeshInstance3D = _part(behind, bone)
 			if bone != "upper":
 				shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -160,7 +165,7 @@ func _light(stage: Node3D) -> void:
 	var key: SpotLight3D = SpotLight3D.new()
 	_keys.append(key)
 	key.spot_range = 9.0
-	key.spot_angle = 62.0
+	key.spot_angle = 80.0                   # (at 62 the hand on the farthest cup, right by the lantern, fell out of its light)
 	key.spot_angle_attenuation = 0.25
 	key.light_energy = 1.6
 	key.light_color = Color(1.0, 0.74, 0.42)
@@ -224,6 +229,8 @@ func pose(hands: Array, lean: float, grip: float, lamp: Vector2, t: float) -> vo
 			* Basis(Vector3(1, 0, 0), 0.11 + absf(lean) * 0.12 + breath * 0.008)
 	var torso: Transform3D = Transform3D(bend, WAIST - bend * WAIST + Vector3(0, breath * 0.018, 0))
 	(_parts["torso"] as Node3D).transform = torso
+	for nd: Node3D in _holes:
+		nd.transform = torso
 	# the head keeps itself nearly upright over the leaning body, his face to the player
 	(_parts["head"] as Node3D).transform = Transform3D(Basis(Vector3(0, 0, 1), roll * 0.35 + 0.04) \
 			* Basis(Vector3(0, 1, 0), clampf(lean * 0.25 + mid * 0.04, -0.22, 0.22)) * Basis(Vector3(1, 0, 0), 0.05 + breath * 0.006),
@@ -242,7 +249,9 @@ func pose(hands: Array, lean: float, grip: float, lamp: Vector2, t: float) -> vo
 		var from: Vector3 = _at(lamp, 1.7)
 		key.transform = Transform3D(Basis.looking_at(Vector3(0.1, -0.2, 0.3) - from), from)
 
-func _arm(side: int, sgn: float, sh: Vector3, h: Vector2, grip: float) -> void:
+func _arm(side: int, sgn: float, joint: Vector3, h: Vector2, grip: float) -> void:
+	# reaching across himself his shoulder comes forward, or the sleeve would run through his chest
+	var sh: Vector3 = joint + Vector3(-sgn * 0.03, 0.0, 0.20) * _across(h, sgn)
 	var hand: Vector3 = _at(h, HAND_Z)
 	# the hand turns with the arm reaching to it, half as far as a wrist lets it
 	var yaw: float = clampf(atan2(hand.x - sh.x, hand.z - sh.z + 0.6) * 0.55, -0.7, 0.7)
@@ -257,9 +266,6 @@ func _arm(side: int, sgn: float, sh: Vector3, h: Vector2, grip: float) -> void:
 	var along: float = (l1 * l1 - l2 * l2 + far * far) / (2.0 * far)
 	# the elbow out and down; for an arm across his body, forward, clear of his chest
 	var across: float = _across(h, sgn)
-	# ... and then its sleeve lies over his chest, not in the armhole's shadow: more of it is drawn in front
-	for m: ShaderMaterial in _sleeves[side]:
-		m.set_shader_parameter("only_below", lerpf(CUFF, 0.25, across))
 	var out: Vector3 = Vector3(sgn, -0.55, -0.25).lerp(Vector3(sgn * 0.45, -0.10, 1.0), across)
 	out = (out - n * out.dot(n)).normalized()
 	var elbow: Vector3 = sh + n * along + out * sqrt(maxf(0.0, l1 * l1 - along * along))

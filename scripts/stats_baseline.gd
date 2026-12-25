@@ -210,16 +210,13 @@ static func state_for(sessions: Array, metric: String, higher_is_better: bool) -
 			recent.append(float(sessions[i][metric]))
 	if recent.size() < RECENT_TRIGGER:
 		return {"state": State.UNKNOWN, "band": b}
-	# BOTH directions. Counting only the bad one meant a player who had genuinely got better was
+	# The good direction too. Counting only the bad one meant a player who had genuinely got better was
 	# told they were "steady", which is true of the band and useless to them.
-	var worse: int = 0
 	var better: int = 0
 	for v: float in recent:
 		var below: bool = v < float(b["lo"])
 		var above: bool = v > float(b["hi"])
-		if (higher_is_better and below) or ((not higher_is_better) and above):
-			worse += 1
-		elif (higher_is_better and above) or ((not higher_is_better) and below):
+		if (higher_is_better and above) or ((not higher_is_better) and below):
 			better += 1
 	# the run of worse sessions at the newest end
 	var run: int = 0

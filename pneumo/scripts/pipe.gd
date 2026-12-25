@@ -1,5 +1,6 @@
 class_name PneumoPipe
 extends Area2D
+const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
 var board_pos = Vector2i.ZERO
 
@@ -65,6 +66,7 @@ static func fillet_polygon(i: int, half: float) -> PackedVector2Array:
 func _ready() -> void:
 	for sp: Sprite2D in [$PipeImageLR, $PipeImage4, $PipeImageURD, $PipeImageRD]:
 		sp.self_modulate = Color(1, 1, 1, 0)
+		UNSEEN.mute(sp)
 
 # This tile's outline for tube_net.gdshader, one RGBA8 texel: r 1 (a tube), g the sides that are walls (bit i: side i),
 # b the wall ends that stop short for a neighbor's rounded corner (bit 2i: side i's end a, toward side i+1; bit 2i+1:

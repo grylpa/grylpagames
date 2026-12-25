@@ -239,7 +239,7 @@ func _ready() -> void:
 		holder.z_index = 1                 # on the trails, under the ants
 		_lying.append(holder)
 		add_child(holder)
-	preload("res://scripts/relief.gd").skin(_fg)
+	preload("res://scripts/relief.gd").skin(_fg, true)
 	_bg.draw.connect(_draw_bg)
 	# The soil's grain, pebbles and clumps are a shader over the ground layer (soil.gdshader).
 	var soil: ShaderMaterial = ShaderMaterial.new()

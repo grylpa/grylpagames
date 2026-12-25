@@ -9,11 +9,11 @@ extends Node2D
 #
 # The symbol is drawn LARGE on purpose: ~80% of the box. These cards have to be readable at a
 # glance at "small" size while the player is holding an n-back chain in their head, so the face is
-# one big high-contrast mark on a dark plate and nothing else.
+# one big high-contrast mark on dark slate and nothing else. Since 2026-12-25 the mark is a SOLID piece
+# (they were flat fills with an outline on black): the shapes by a shader, the letters and digits cut thick.
 
-const PLATE: Color = Color(0.07, 0.08, 0.11, 1.0)
-const OUTLINE_DARKEN: float = 0.45
-const SYMBOL_FRAC: float = 0.80          # shapes: of the box's short side
+const FACE: Shader = preload("res://dinoback/scripts/piece.gdshader")      # the slate, and a shape as a solid glazed piece on it
+const FORMS: Array = ["circle", "square", "triangle", "star", "plus", "hexagon", "pentagon"]
 const GLYPH_FRAC: float = 0.76           # glyphs: of the box height, measured on the INK
 const GLYPH_MAX_W_FRAC: float = 0.82     # a wide glyph shrinks rather than touching the frame
 
@@ -24,6 +24,7 @@ var glyph: String = ""           # the character, for letters/digits
 var shape_name: String = "circle"
 var col: Color = Color(1, 1, 1, 1)
 var box: Vector2 = Vector2(100.0, 100.0)
+var _mark: Node2D = null         # the letter or digit, over the slate (the slate is drawn by the shader)
 
 static func _font() -> Font:
 	if _glyph_font == null:
@@ -41,14 +42,33 @@ func setup(category: String, value: String, color: Color, inner: Vector2) -> voi
 		shape_name = value
 	else:
 		glyph = value
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = FACE
+	mat.set_shader_parameter("form", FORMS.find(value) if category == "shapes" else -1)
+	mat.set_shader_parameter("tone", color)
+	mat.set_shader_parameter("full", inner)
+	material = mat
+	if category != "shapes" and _mark == null:
+		_mark = Node2D.new()
+		_mark.draw.connect(_draw_glyph)
+		add_child(_mark)
+	if _mark != null:
+		_mark.queue_redraw()
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, box), PLATE, true)
-	if kind == "shapes":
-		_draw_shape()
-	else:
-		_draw_glyph()
+	draw_rect(Rect2(Vector2.ZERO, box), Color.WHITE, true)
+
+# The mark cut out of something thick: a soft shadow on the slate, its side going down and to the right, a lit upper-left rim,
+# and its face in EXACTLY its color.
+func _solid(f: Font, at: Vector2, fs: int) -> void:
+	var u: float = box.y / 100.0
+	for k in 5:
+		_mark.draw_string_outline(f, at + Vector2(3.4, 5.0) * u, glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int((1.0 + 1.6 * float(k)) * u), Color(0, 0, 0, 0.13))
+	for k in range(6, 0, -1):
+		_mark.draw_string(f, at + Vector2(0.30, 0.52) * u * float(k), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.darkened(0.62 - 0.03 * float(6 - k)))
+	_mark.draw_string(f, at - Vector2(0.45, 0.62) * u, glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col.lightened(0.55))
+	_mark.draw_string(f, at, glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 # --- glyphs -------------------------------------------------------------------------------------
 
@@ -90,7 +110,7 @@ func _draw_glyph() -> void:
 			break
 		ink = probe
 	# draw_string takes the PEN origin (baseline, left edge); place it so the ink box centers on c
-	draw_string(f, c - ink.position - ink.size * 0.5, glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	_solid(f, c - ink.position - ink.size * 0.5, fs)
 
 # The glyph's ink box relative to the pen origin, or an empty Rect2 if the text server cannot say.
 func _ink_rect(f: Font, fs: int) -> Rect2:
@@ -113,84 +133,4 @@ func _draw_glyph_by_metrics(f: Font, c: Vector2, target_h: float, max_w: float) 
 	while fs > 8 and f.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > max_w:
 		fs -= 1
 	var baseline: float = c.y + float(f.get_ascent(fs) - f.get_descent(fs)) * 0.5
-	draw_string(f, Vector2(0.0, baseline), glyph, HORIZONTAL_ALIGNMENT_CENTER, box.x, fs, col)
-
-# --- shapes -------------------------------------------------------------------------------------
-
-# The per-shape radius multipliers equalize PERCEIVED size: a triangle or a star inscribed in the
-# same circle as a square looks much smaller, because so much of the circle is empty.
-func _draw_shape() -> void:
-	var c: Vector2 = box * 0.5
-	var r: float = minf(box.x, box.y) * SYMBOL_FRAC * 0.5
-	var edge: Color = col.darkened(OUTLINE_DARKEN)
-	var lw: float = maxf(1.5, r * 0.07)
-	if shape_name == "circle":
-		draw_circle(c, r, col, true, -1.0, true)
-		draw_arc(c, r, 0.0, TAU, 48, edge, lw, true)
-		return
-	var pts: PackedVector2Array
-	match shape_name:
-		"square":
-			var h: float = r * 0.80
-			pts = PackedVector2Array([
-				c + Vector2(-h, -h), c + Vector2(h, -h), c + Vector2(h, h), c + Vector2(-h, h)])
-		"triangle":
-			pts = _ngon(c, r * 1.14, 3)
-		"star":
-			pts = _star(c, r * 1.12, r * 0.46)
-		"plus":
-			pts = _plus(c, r * 1.05, r * 0.34)
-		"hexagon":
-			pts = _ngon(c, r * 1.02, 6)
-		"pentagon":
-			pts = _ngon(c, r * 1.08, 5)
-		_:
-			pts = _ngon(c, r, 6)
-	_poly(_centered(pts, c), col, edge, lw)
-
-# Center a polygon's BOUNDING BOX on `c`. Building a shape around its circumcenter does NOT center
-# it: a point-up triangle reaches a full radius up but only half a radius down, so it sits visibly
-# high in the card, and a 5-point star and a pentagon do the same by ~0.1 radius. Symmetric shapes
-# (square, plus, hexagon) are unaffected, so this runs for all of them and needs no special-casing.
-func _centered(pts: PackedVector2Array, c: Vector2) -> PackedVector2Array:
-	if pts.is_empty():
-		return pts
-	var lo: Vector2 = pts[0]
-	var hi: Vector2 = pts[0]
-	for p in pts:
-		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
-		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
-	var d: Vector2 = c - (lo + hi) * 0.5
-	var out: PackedVector2Array = PackedVector2Array()
-	for p in pts:
-		out.append(p + d)
-	return out
-
-func _poly(pts: PackedVector2Array, fill: Color, edge: Color, lw: float) -> void:
-	draw_colored_polygon(pts, fill)
-	var closed: PackedVector2Array = pts.duplicate()
-	closed.append(pts[0])
-	draw_polyline(closed, edge, lw, true)
-
-# Point-up regular polygon.
-func _ngon(c: Vector2, r: float, sides: int) -> PackedVector2Array:
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i in sides:
-		var a: float = -PI * 0.5 + TAU * float(i) / float(sides)
-		pts.append(c + Vector2(cos(a) * r, sin(a) * r))
-	return pts
-
-func _star(c: Vector2, r_out: float, r_in: float) -> PackedVector2Array:
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i in 10:
-		var a: float = -PI * 0.5 + PI * float(i) / 5.0
-		var rr: float = r_out if i % 2 == 0 else r_in
-		pts.append(c + Vector2(cos(a) * rr, sin(a) * rr))
-	return pts
-
-# Greek cross: `arm` is the half-length of the cross, `t` the half-thickness.
-func _plus(c: Vector2, arm: float, t: float) -> PackedVector2Array:
-	return PackedVector2Array([
-		c + Vector2(-t, -arm), c + Vector2(t, -arm), c + Vector2(t, -t), c + Vector2(arm, -t),
-		c + Vector2(arm, t), c + Vector2(t, t), c + Vector2(t, arm), c + Vector2(-t, arm),
-		c + Vector2(-t, t), c + Vector2(-arm, t), c + Vector2(-arm, -t), c + Vector2(-t, -t)])
+	_solid(f, Vector2(c.x - f.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, baseline), fs)

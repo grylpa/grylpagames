@@ -345,7 +345,7 @@ func _build_ui() -> void:
 	_glows.draw.connect(_draw_glows)
 	add_child(_glows)
 	_overlay = Node2D.new()
-	RELIEF.skin(_overlay)
+	RELIEF.skin(_overlay, true)
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 

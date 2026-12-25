@@ -3,6 +3,7 @@ shader_type canvas_item;
 // which way the spot faces; blue: how much of the actor's color it takes), the lower half what it shows of its own (alpha:
 // how glossy; full = it glows). The vertex color is the actor's color; pure black asks for its shadow. The light stays at
 // the board's upper left however the actor turns. Anything drawn without the picture (a spark, a badge) passes unchanged.
+uniform float whole = 0.0;       // 1: the vertex color (with every parent's modulate in it) tints the picture's OWN colors too
 varying vec4 hue;
 varying vec2 at;                 // where on the board: with UV, it says how the picture lies there (turned, mirrored, stretched)
 
@@ -18,6 +19,7 @@ void fragment() {
 			COLOR = vec4(0.0, 0.0, 0.0, smoothstep(0.1, 0.9, textureLod(TEXTURE, UV, 2.6).a) * hue.a);
 		} else {
 			vec4 own = texture(TEXTURE, UV + vec2(0.0, 0.5));
+			own.rgb *= mix(vec3(1.0), hue.rgb, whole);
 			vec2 s = form.rg * 2.0 - 1.0;
 			// the picture's own right and down, as directions on the board (whether the node turned or the drawing did)
 			vec2 ux = dFdx(UV);

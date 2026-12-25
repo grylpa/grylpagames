@@ -373,12 +373,11 @@ func create_board() -> void:
 					add_door_at(p, door_type)	
 										
 	start_dispatch = true
-	ParkemLitter.scatter(self, board, game, pipes)     # a few leaves and weeds on the paving
-	LawnScatter.scatter(self, board, game, 9, 2.0, 1.2, true)     # garden things on the open lawn beyond
-	# the dungeon has no lawn and no leaves: its walls stand where the lawn was (_fit_ground_to_board)
-	var litter: Node = get_node_or_null("Litter")
-	if litter != null:
-		(litter as CanvasItem).visible = ParkemG.look == ParkemLevelConfig.LOOK_COURTYARD
+	_braziers.clear()
+	if ParkemG.look == ParkemLevelConfig.LOOK_DUNGEON:
+		_place_braziers()
+	_road = ROAD_GROUND.lay(_field, board, game, ROAD_GROUND.DUNGEON if ParkemG.look == ParkemLevelConfig.LOOK_DUNGEON else ROAD_GROUND.COURT,
+		1 if ParkemG.look == ParkemLevelConfig.LOOK_DUNGEON else 0, 16, _braziers)
 	if game.tutorial_mode:
 		_tutorial_setup()
 	game.create_fill_screen_camera(self)
@@ -386,26 +385,25 @@ func create_board() -> void:
 	game.level_is_ready = true
 
 # THE GROUND IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
-# the courtyard's lawn (GrassField, with what lies on it) or the dungeon's walls, and every floor tile with its kerb,
-# never changes while a board is played, but was drawn again every frame -- the lawn alone is a quarter of a
-# million blades and more. scripts/still_ground.gd draws it once per board, after the camera is set (and again if the
-# view or a part of it changes), and shows the picture; everything else stays live, above it.
+# the floor, its walls and what lies round them (scripts/road_ground.gd, inside the bare GrassField) never change while a board is
+# played. scripts/still_ground.gd draws them once per board, after the camera is set (and again if the view changes), and shows the picture;
+# everything else stays live, above it.
 var _still: StillGround = null
+var _road: Control = null                # the painted ground (scripts/road_ground.gd)
 
 func _bake_ground() -> void:
 	if not is_inside_tree():
 		return
+	# the ground is being painted (road_ground.gd): it is drawn live until its picture is there, then baked with the rest
+	if _road != null and is_instance_valid(_road) and not _road.done:
+		if _still != null and is_instance_valid(_still):
+			_still.release()
+		if not _road.sig_done.is_connected(_bake_ground):
+			_road.sig_done.connect(_bake_ground, CONNECT_ONE_SHOT)
+		return
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
-	var nodes: Array = []
-	var parts: Array = [get_node_or_null("GrassField"), _walls]
-	for pipe in pipes:
-		if is_instance_valid(pipe):
-			parts.append_array(pipe.still_parts())     # the floor and its kerb, ~2,000 draws a frame
-	for n: Node in parts:
-		if n != null and is_instance_valid(n):
-			nodes.append(n)
-	_still.bake(nodes)
+	_still.bake([_field])
 
 func add_door_at(p, door_type):
 	if board[p.y][p.x].door_type >= 0:
@@ -816,7 +814,7 @@ func check_agent_collisions():
 		var a1 = agents[i]
 		if !a1.was_hit and !a1.arrived:
 			if board[a1.board_pos.y][a1.board_pos.x].isbomb:
-				a1.mark_hit()
+				a1.mark_hit(a1.BLAST.BOMB)
 				game.play_sound("explosion")     # from the start: the bonk rings on, and a guard silenced the next
 				collision.emit()
 			for j in agents.size():
@@ -1022,37 +1020,39 @@ func tutorial_has_door() -> bool:
 func tutorial_creatures_stopped() -> int:
 	return _creatures_stopped
 
-# The lawn: ONE continuous field over the whole board (scripts/grass_field.gd), with the per-cell
-# grass sprites hidden. Tiling — plain, rotated or drawn — is a mosaic of one image however it is
-# arranged, and this game's cells were half of it.
-#
-# Called from _ready() once the board's geometry exists, and again at the START of create_board()
-# so a level that changes the board size has its lawn before the cells go down. GrassField.fit()
-# only re-sows when that size actually changed.
-# The ground node is looked up with get_node_or_null because this script is not only on the
-# level scene: storm's blackout.tscn carries a copy of it too, and a hard $ path there throws.
-func _fit_ground_to_board() -> void:
-	var field: Control = GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 16)
-	if field == null:
-		return
-	# THE THEME'S SURROUNDINGS (2026-11-12): the courtyard lies in the lawn; the DUNGEON between walls of
-	# dressed stone (dungeon_wall.gdshader) over the same area, the lawn (and the things on it) hidden.
-	if ParkemG.look == ParkemLevelConfig.LOOK_DUNGEON:
-		field.visible = false
-		if _walls == null:
-			_walls = ColorRect.new()
-			_walls.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var m: ShaderMaterial = ShaderMaterial.new()
-			m.shader = preload("res://parkem/scripts/dungeon_wall.gdshader")
-			_walls.material = m
-			add_child(_walls)
-		move_child(_walls, field.get_index() + 1)
-		_walls.position = field.position
-		_walls.size = field.size
-		_walls.show()
-	else:
-		field.visible = true
-		if _walls != null:
-			_walls.hide()
+# THE GROUND IS ONE PICTURE (scripts/road_ground.gd, 2026-12-25): the courtyard's or the dungeon's floor, its walls, and what lies beyond.
+# It is laid inside the GrassField, which here only gives it its place and size (sown bare). _ready() sizes it, create_board() again (a level
+# may change the board) and lays the ground once the cells are known.
+const ROAD_GROUND: GDScript = preload("res://scripts/road_ground.gd")
+var _field: Control = null
+var _braziers: Array = []
 
-var _walls: ColorRect = null
+func _fit_ground_to_board() -> void:
+	_field = GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 16, null, true)
+
+
+# the dungeon's fires: in the pockets of rock between the bays, well apart, some pockets left dark
+func _place_braziers() -> void:
+	var spots: Array = []
+	for row: int in game.board_size.y:
+		for col: int in game.board_size.x:
+			var cell: OneCell = board[row][col]
+			if cell.ispipe or cell.istarget:
+				continue
+			var near: int = 0
+			for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+				var q: Vector2i = Vector2i(col, row) + d
+				if game.in_board(q) and board[q.y][q.x].ispipe:
+					near += 1
+			if near > 0:
+				spots.append(Vector2i(col, row))
+	spots.shuffle()
+	var kept: Array = []
+	for s: Vector2i in spots:
+		var free: bool = kept.size() < 16
+		for k: Vector2i in kept:
+			if (k - s).length() < 3.6:
+				free = false
+		if free:
+			kept.append(s)
+			_braziers.append(game.board_to_px(s) + Vector2(0.0, 7.0))

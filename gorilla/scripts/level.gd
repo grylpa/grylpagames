@@ -199,10 +199,10 @@ func reset():
 	_lost_in_round = 0
 
 func new_game(from_scratch: bool = true):
+	# (the board stands there from the first frame: a "Building" label, drawn alone for a frame first, is no longer needed)
 	reset()
-	$BuildingLabel.show()
+	$BuildingLabel.hide()
 	$UILayer/AnswerOverlay.hide()
-	await get_tree().process_frame
 	# A round is one run at the room; a LEVEL is `rounds_per_level` of them. Only a level boundary clears
 	# the counters, because the gate is judged over the whole level.
 	var level_starts: bool = from_scratch or _level_is_over
@@ -1778,7 +1778,7 @@ func create_camera():
 # (2026-10-30) The lawn's blades are then covered by a RAINFOREST FLOOR (forest_floor.gd): the field
 # itself stays, sized and sown as before.
 func _fit_ground_to_board() -> void:
-	GrassField.fit(get_node_or_null("BgLayer"), get_node_or_null("BgLayer/BackgroundRect") as CanvasItem, game, 13)
+	GrassField.fit(get_node_or_null("BgLayer"), get_node_or_null("BgLayer/BackgroundRect") as CanvasItem, game, 13, null, true)
 	ForestFloor.lay(get_node_or_null("BgLayer"), 13)
 
 # THE BOARD'S EDGE CASTS A SOFT SHADOW INWARD: a band along every side where floor meets anything that

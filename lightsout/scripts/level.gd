@@ -730,6 +730,7 @@ func check_player_on_target(q):
 						_tutorial_bombs_hit[target] = true
 						game.tutorial_notify("hit_bomb")
 						game.play_sound("explosion")
+						player.BLAST.at(player, player.BLAST.BOMB)
 						# A FLASH, not a reveal. In a real round the lights come up because the run
 						# is over; here it continues, so leaving them on would hand the player the
 						# whole board and end the memory task.
@@ -1347,7 +1348,8 @@ func tutorial_bottom_button(node_name: String) -> Control:
 # The ground node is looked up with get_node_or_null because this script is not only on the
 # level scene: storm's blackout.tscn carries a copy of it too, and a hard $ path there throws.
 func _fit_ground_to_board() -> void:
-	var field: Control = GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 15)
+	var field: Control = GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 15, null,
+		LightsG.look == LightsoutLevelConfig.LOOK_MINE)
 	if field == null:
 		return
 	if LightsG.look == LightsoutLevelConfig.LOOK_MINE:

@@ -35,11 +35,11 @@ static func fetch(host: Node, folder: String, progress: Callable) -> bool:
 		host.add_child(req)
 		# (the lambda writes into the array: a captured local would be a copy)
 		var state: Array = [false, 0, 0, PackedByteArray()]
-		req.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		req.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, sent: PackedByteArray) -> void:
 			state[0] = true
 			state[1] = result
 			state[2] = code
-			state[3] = body)
+			state[3] = sent)
 		if req.request(_base_url() + "packs/%s.pck?v=%s" % [folder, MainGlobals.version]) != OK:
 			req.queue_free()
 			return false

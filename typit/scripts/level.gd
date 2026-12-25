@@ -16,6 +16,7 @@ extends CanvasLayer
 # the Keys tab's tap map and the "off center" numbers carry on.
 
 signal sig_level_saved
+@warning_ignore("unused_signal")            # (main.gd listens to it, like every game's)
 signal sig_show_main_menu
 
 const ROW0: String = "QWERTYUIOP"

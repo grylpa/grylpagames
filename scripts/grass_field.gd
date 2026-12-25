@@ -39,7 +39,6 @@ const BLADE_HI: Color = Color(0.106, 0.514, 0.243)
 # One blade per this many square units of board. 24 gives roughly 60% ink once the blades overlap,
 # which is where a field stops reading as ground with grass on it and starts reading as grass.
 const BLADE_AREA: float = 2.2
-const MAX_BLADES: int = 900000
 # Bigger blades rather than more of them: coverage is count x ink, and ink grows with the blade
 # while the cost grows with the count. At 1.7 x 9 a quarter of a million blades still only inked
 # 32% of the board and read as fuzz on green; at 2.2 x 12 the same count reaches ~66%, which is a
@@ -54,7 +53,10 @@ const BLADE_LEN: float = 1.4
 # hides the tiled ground it replaces, attaches the field, sizes it to the board with a margin, and
 # sows it — but only when the board's extent has actually changed, because sowing a quarter of a
 # million blades is not something to redo between rounds.
-static func fit(parent: Node, tiled_ground: CanvasItem, game, seed_i: int = 1, cam: Camera2D = null) -> Control:
+# `bare`: the game lays a ground of its own over the whole field (Taxi's city, Gorilla's forest floor, Air Tubes' steel, Mind Palace's
+# sky, Detour's dungeon, Lights Out's mine): the node, its place and its size, and NOT ONE BLADE. They used to be sown and then hidden or
+# covered (2026-12-25): up to 900,000 of them, half a second and more of a level's start, and all their memory, for nothing.
+static func fit(parent: Node, tiled_ground: CanvasItem, game, seed_i: int = 1, cam: Camera2D = null, bare: bool = false) -> Control:
 	if game == null or parent == null:
 		return null
 	var f: Control = attach(parent)
@@ -81,7 +83,21 @@ static func fit(parent: Node, tiled_ground: CanvasItem, game, seed_i: int = 1, c
 		return f
 	if tiled_ground != null and is_instance_valid(tiled_ground):
 		tiled_ground.hide()
-	if f.position == tl and f.size == want and not f.has_meta("gf_pending"):
+	if bare:
+		f.set_meta("gf_bare", true)
+		f.remove_meta("gf_pending")
+		f.position = tl
+		f.size = want
+		f.queue_redraw()
+		var old: Node = f.get_node_or_null("Blades")
+		if old != null:
+			f.remove_child(old)
+			old.queue_free()
+		return f
+	var was_bare: bool = f.has_meta("gf_bare")            # (a theme changed: the lawn comes back)
+	if was_bare:
+		f.remove_meta("gf_bare")
+	if f.position == tl and f.size == want and not was_bare and not f.has_meta("gf_pending"):
 		return f
 	# NOT WHILE THE GAME IS STILL STARTING (2026-11-19): every grass game fits its lawn in its level's _ready "so the
 	# lawn is there before the first board" -- but the game opens on its MENU, which covers it, and sowing cost 100-650
@@ -133,23 +149,55 @@ static func draw(bg: Control, _seed_i: int = 1) -> void:
 	bg.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
 		PackedColorArray([MID, MID.lerp(DARK, 0.4), DARK, MID.lerp(DARK, 0.55)]))
 
-# Builds the blades. Call once, when the board's extent is known — it is the expensive part, and it
-# belongs where the game already says "building board".
+# Lays the blades, in squares of CHUNK units, a MultiMesh each, which the engine leaves out when off screen (2026-12-06: one MultiMesh of up to 900,000
+# blades was drawn whole wherever the screen was -- 12 of Storm's 22 ms a frame on a laptop's Intel graphics).
 #
-# IN CHUNKS (2026-12-06, the user: "all games need to be fast on phones, too, and certainly on intels"): the field was
-# ONE MultiMesh of up to 900,000 blades, drawn whole every frame wherever the screen was -- 12 of Storm's 22 ms a frame
-# on a laptop's Intel graphics, its lawn mostly under the house or off screen. Now the blades are dealt into squares of
-# CHUNK units, a MultiMesh each, which the engine leaves out when off screen (and a StillGround tile draws only its own).
-# The same blades in the same places from the same random sequence; only the order two blades from neighboring chunks
-# overlap in can differ.
+# TWO PATCHES, GROWN ONCE (2026-12-25): every blade of every lawn was sown one by one for each board -- half a second of Storm's opening, on a computer.
+# Now PATCHES squares are grown the first time a lawn is needed and kept, and a field is laid from them, each square one of them, as it is or mirrored.
+# The squares at the field's far edges reach a little past it.
 const CHUNK: float = 256.0
+const PATCHES: int = 2
+static var _patches: Array = []
+
+static func _grown() -> Array:
+	if not _patches.is_empty():
+		return _patches
+	var n: int = int(CHUNK * CHUNK / BLADE_AREA)
+	for which in PATCHES:
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = 0x9E3779B9 + which * 2654435761
+		var buf: PackedFloat32Array = PackedFloat32Array()
+		buf.resize(n * 12)                       # a 2-D transform by rows (8 numbers), then the color (4)
+		for i in n:
+			var lean: float = rng.randf_range(-0.4, 0.4)
+			var k: float = rng.randf_range(0.7, 1.3)
+			# Darker at the root end of the range, brighter at the tip end, mixed per blade so the field
+			# has depth rather than one flat green.
+			var c: Color = BLADE_LO.lerp(BLADE_HI, rng.randf() * rng.randf())
+			var o: int = i * 12
+			buf[o] = cos(lean) * k
+			buf[o + 1] = -sin(lean) * k
+			buf[o + 3] = rng.randf() * CHUNK
+			buf[o + 4] = sin(lean) * k
+			buf[o + 5] = cos(lean) * k
+			buf[o + 7] = rng.randf() * CHUNK
+			buf[o + 8] = c.r
+			buf[o + 9] = c.g
+			buf[o + 10] = c.b
+			buf[o + 11] = c.a
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_2D
+		mm.use_colors = true
+		mm.mesh = _blade_mesh()
+		mm.instance_count = n
+		mm.buffer = buf
+		_patches.append(mm)
+	return _patches
 
 static func sow(bg: Control, seed_i: int = 1) -> void:
-	var w: float = bg.size.x
-	var h: float = bg.size.y
-	if w < 4.0 or h < 4.0:
+	if bg.size.x < 4.0 or bg.size.y < 4.0:
 		return
-	# the chunks go under ONE node, "Blades", which games hide to lay their own floor (Gorilla, Pneumo); its visibility
+	# the squares go under ONE node, "Blades", which games hide to lay their own floor (Gorilla); its visibility
 	# is kept across a new sowing
 	var holder: Node2D = bg.get_node_or_null("Blades") as Node2D
 	if holder == null:
@@ -159,60 +207,16 @@ static func sow(bg: Control, seed_i: int = 1) -> void:
 	for c: Node in holder.get_children():
 		holder.remove_child(c)
 		c.queue_free()
-	var n: int = int(clampf(w * h / BLADE_AREA, 1000.0, float(MAX_BLADES)))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 0x9E3779B9 + seed_i * 2654435761
-	var cols: int = maxi(1, ceili(w / CHUNK))
-	var rows: int = maxi(1, ceili(h / CHUNK))
-	var pos: PackedVector2Array = PackedVector2Array()
-	var lean: PackedFloat32Array = PackedFloat32Array()
-	var size_k: PackedFloat32Array = PackedFloat32Array()
-	var col_k: PackedFloat32Array = PackedFloat32Array()
-	var chunk_of: PackedInt32Array = PackedInt32Array()
-	pos.resize(n)
-	lean.resize(n)
-	size_k.resize(n)
-	col_k.resize(n)
-	chunk_of.resize(n)
-	var counts: PackedInt32Array = PackedInt32Array()
-	counts.resize(cols * rows)
-	for i in n:
-		var p: Vector2 = Vector2(rng.randf() * w, rng.randf() * h)
-		pos[i] = p
-		lean[i] = rng.randf_range(-0.4, 0.4)
-		size_k[i] = rng.randf_range(0.7, 1.3)
-		# Darker at the root end of the range, brighter at the tip end, mixed per blade so the field
-		# has depth rather than one flat green.
-		col_k[i] = rng.randf() * rng.randf()
-		var ci: int = mini(int(p.y / CHUNK), rows - 1) * cols + mini(int(p.x / CHUNK), cols - 1)
-		chunk_of[i] = ci
-		counts[ci] += 1
-	var mesh: ArrayMesh = _blade_mesh()
-	var mms: Array = []
-	var fill: PackedInt32Array = PackedInt32Array()
-	fill.resize(cols * rows)
-	for ci in cols * rows:
-		var mm: MultiMesh = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_2D
-		mm.use_colors = true
-		mm.mesh = mesh
-		mm.instance_count = counts[ci]
-		mms.append(mm)
-	for i in n:
-		var ci: int = chunk_of[i]
-		var mm: MultiMesh = mms[ci]
-		var k: int = fill[ci]
-		fill[ci] = k + 1
-		var sk: float = size_k[i]
-		mm.set_instance_transform_2d(k, Transform2D(lean[i], Vector2(sk, sk), 0.0, pos[i]))
-		mm.set_instance_color(k, BLADE_LO.lerp(BLADE_HI, col_k[i]))
-	for ci in cols * rows:
-		if counts[ci] == 0:
-			continue
-		var mmi: MultiMeshInstance2D = MultiMeshInstance2D.new()
-		mmi.name = "Chunk%d" % ci
-		mmi.multimesh = mms[ci]
-		holder.add_child(mmi)
+	rng.seed = 7 + seed_i * 7919
+	for row in maxi(1, ceili(bg.size.y / CHUNK)):
+		for col in maxi(1, ceili(bg.size.x / CHUNK)):
+			var part: MultiMeshInstance2D = MultiMeshInstance2D.new()
+			part.multimesh = _grown()[rng.randi() % PATCHES]
+			var mirrored: bool = rng.randf() < 0.5
+			part.position = Vector2(float(col) + (1.0 if mirrored else 0.0), float(row)) * CHUNK
+			part.scale = Vector2(-1.0 if mirrored else 1.0, 1.0)
+			holder.add_child(part)
 
 # how many blades are sown (the probes)
 static func blade_count(bg: Control) -> int:

@@ -21,26 +21,32 @@ class_name PolkadotsLevelConfig
 # wherever the time limit is what holds them back, so a bar at 80% or more would fail them for playing
 # exactly where the game puts them.
 const LEVELS: Array = [
-	{"level": 1, "num_options": 3, "dot_density": 1.5, "dot_radius": 16.0, "timeout_sec": 4.0, "rounds_per_level": 10, "option_display_sec": 0.0, "letter_size": 120, "pass_pct": 60, 
-	"bk_color": Color(0.7,0,0,1), "dot_color": Color(1,1,1,1), "letter_color": Color(1,1,1,1), },
+	{"level": 1, "num_options": 3, "dot_density": 1.5, "dot_radius": 16.0, "timeout_sec": 4.0, "rounds_per_level": 10, "option_display_sec": 0.0, "letter_size": 120, "pass_pct": 60,
+	"bk_color": Color(0.62, 0.030, 0.035), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
 	{"level": 2, "num_options": 3, "dot_density": 0.9, "dot_radius": 16.0, "timeout_sec": 4.0, "rounds_per_level": 10, "option_display_sec": 0.0, "letter_size": 110, "pass_pct": 60,
-	"bk_color": Color(0,0.5,0,1), "dot_color": Color(1,1,1,1), "letter_color": Color(1,1,1,1), },
+	"bk_color": Color(0.02, 0.30, 0.13), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
 	{"level": 3, "num_options": 4, "dot_density": 0.5, "dot_radius": 12.0, "timeout_sec": 4.0, "rounds_per_level": 10, "option_display_sec": 0.0, "letter_size": 100, "pass_pct": 70,
-	"bk_color": Color(0,0,0.8,1), "dot_color": Color(1,1,1,1), "letter_color": Color(1,1,1,1), },
-	{"level": 4, "num_options": 4, "dot_density": 0.5, "dot_radius": 12.0, "timeout_sec": 3.0, "rounds_per_level": 10, "option_display_sec": 5.0, "letter_size": 100, "pass_pct": 70},
-	{"level": 5, "num_options": 5, "dot_density": 0.4, "dot_radius": 10.0, "timeout_sec": 2.0, "rounds_per_level": 10, "option_display_sec": 4.0, "letter_size": 90, "pass_pct": 70},
-	{"level": 6, "num_options": 5, "dot_density": 0.5, "dot_radius":  9.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 3.5, "letter_size": 90, "pass_pct": 75},
-	{"level": 7, "num_options": 5, "dot_density": 0.5, "dot_radius":  8.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 3.0, "letter_size": 80, "pass_pct": 75},
-	{"level": 8, "num_options": 5, "dot_density": 0.5, "dot_radius":  8.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 2.5, "letter_size": 80, "pass_pct": 75},
+	"bk_color": Color(0.03, 0.13, 0.52), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
+	{"level": 4, "num_options": 4, "dot_density": 0.5, "dot_radius": 12.0, "timeout_sec": 3.0, "rounds_per_level": 10, "option_display_sec": 5.0, "letter_size": 100, "pass_pct": 70,
+	"bk_color": Color(0.92, 0.55, 0.05), "dot_color": Color(0.05, 0.045, 0.07), "letter_color": Color(0.05, 0.045, 0.07)},
+	{"level": 5, "num_options": 5, "dot_density": 0.4, "dot_radius": 10.0, "timeout_sec": 2.0, "rounds_per_level": 10, "option_display_sec": 4.0, "letter_size": 90, "pass_pct": 70,
+	"bk_color": Color(0.00, 0.33, 0.36), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
+	{"level": 6, "num_options": 5, "dot_density": 0.5, "dot_radius":  9.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 3.5, "letter_size": 90, "pass_pct": 75,
+	"bk_color": Color(0.33, 0.05, 0.34), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
+	{"level": 7, "num_options": 5, "dot_density": 0.5, "dot_radius":  8.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 3.0, "letter_size": 80, "pass_pct": 75,
+	"bk_color": Color(0.80, 0.22, 0.02), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
+	{"level": 8, "num_options": 5, "dot_density": 0.5, "dot_radius":  8.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 2.5, "letter_size": 80, "pass_pct": 75,
+	"bk_color": Color(0.93, 0.66, 0.42), "dot_color": Color(0.05, 0.045, 0.07), "letter_color": Color(0.05, 0.045, 0.07)},
 ]
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
 # harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
 const ENDLESS: Dictionary = {"timeout_sec": ["mul", 0.94, 1.2], "option_display_sec": ["mul", 0.94, 1.5]}
 
-const default_bk_color: Color = Color(0.99, 0.79, 0.3, 1.0)
-const default_letters_color: Color = Color.BLACK
-const default_dots_color: Color = Color.BLACK
+const default_bk_color: Color = Color(0.92, 0.55, 0.05)
+const default_letters_color: Color = Color(0.05, 0.045, 0.07)
+const default_dots_color: Color = Color(0.05, 0.045, 0.07)
+
 
 #   The agent icon sizes are in _cluster_agent_scale (line ~346):                                                                                                                                                                                                                               
 #   3: return 0.19 if is_corner else 0.22                                                                                                                                                                                                                                                       

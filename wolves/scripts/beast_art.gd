@@ -18,19 +18,18 @@ extends Node2D
 const RELIEF: GDScript = preload("res://scripts/relief.gd")
 const PIC: Texture2D = preload("res://wolves/art/things.png")
 const FRAMES: int = 12
-const LEGS: Dictionary = {"sheep": [Vector2(0, 0), 104.0, 12, 19.0], "dog": [Vector2(0, 104), 104.0, 12, 19.0], "wolf": [Vector2(0, 208), 104.0, 12, 19.0]}
-const TAIL: Dictionary = {"dog": [Vector2(0, 312), 104.0, 12, 29.0], "wolf": [Vector2(0, 416), 104.0, 12, 31.0]}
-const BODY: Dictionary = {"sheep": [Vector2(0, 520), 192.0, 3, 27.0], "dog": [Vector2(576, 520), 192.0, 1, 25.0], "wolf": [Vector2(768, 520), 208.0, 1, 29.0]}
+const LEGS: Dictionary = {"sheep": [Vector2(0, 0), 104.0, 12, 19.0], "dog": [Vector2(0, 104), 104.0, 12, 22.0], "wolf": [Vector2(0, 208), 104.0, 12, 22.0]}
+const TAIL: Dictionary = {"dog": [Vector2(0, 312), 104.0, 12, 34.0], "wolf": [Vector2(0, 416), 104.0, 12, 35.0]}
+const BODY: Dictionary = {"sheep": [Vector2(0, 520), 192.0, 3, 29.5], "dog": [Vector2(576, 520), 224.0, 1, 32.0], "wolf": [Vector2(800, 520), 224.0, 1, 33.0]}
 const STRIDE: Dictionary = {"sheep": 14.4, "dog": 38.9, "wolf": 38.9}       # the ground one cycle of the legs covers
 const REST: Dictionary = {"sheep": 0.25, "dog": 0.18, "wolf": 0.18}         # where in the cycle every foot is under its shoulder
-const TAIL_ROOT: Vector2 = Vector2(-13.0, 0.0)
+const TAIL_ROOT: Vector2 = Vector2(-12.4, 0.0)
 
 const SIZE: float = 0.86            # all three drawn at this scale of the numbers above
-# and the dog and the wolf at this: NOSE TO TAIL WITHIN ONE CELL (2026-11-13; 1.6 cells long, they read as lying across two)
-const BEAST_SIZE: float = 0.94
-# the dog and the wolf STOCKIER across the body than along it: one cell long, they would otherwise be thin gray strokes on
-# a phone's zoomed-out board (the poster, where they are large, sets a plain scale)
-const BEAST_GIRTH: float = 1.6
+# and the dog and the wolf at this: NOSE TO TAIL ABOUT ONE CELL (2026-11-13; 1.6 cells long, they read as lying across two).
+# (Stretched 1.6 times sideways as well, to be seen on a phone, they read as a panda and an elephant: since 2026-12-25 they are
+# SCULPTED short and full, with big heads, and drawn as they are.)
+const BEAST_SIZE: float = 1.15
 
 var kind: String = "dog"
 var _t: float = 0.0
@@ -45,7 +44,7 @@ func _ready() -> void:
 	RELIEF.skin(self)
 	var hs: Vector2 = (get_parent() as Node2D).scale
 	var k: float = SIZE * (1.0 if kind == "sheep" else BEAST_SIZE)
-	scale = Vector2(k / maxf(hs.x, 0.001), k * (1.0 if kind == "sheep" else BEAST_GIRTH) / maxf(hs.y, 0.001))
+	scale = Vector2(k / maxf(hs.x, 0.001), k / maxf(hs.y, 0.001))
 	_t = float(posmod(hash(get_instance_id()), 1000)) * 0.01
 	_phase = REST[kind]
 	if kind == "dog":

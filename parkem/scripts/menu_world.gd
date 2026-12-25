@@ -1070,3 +1070,10 @@ func _ellipsoid(d: CanvasItem, c: Vector3, f: Vector3, s: Vector3, u: Vector3, r
 func _paint_top(_full: Vector2, _bottom: float) -> void:
 	title("Detour", "Don't allow the monsters to reach their goals", Color(1.0, 0.82, 0.48), Color(0.10, 0.04, 0.02),
 		Color(1.0, 0.6, 0.2, 0.25))
+
+
+# the board's painted ground compiles its shader with the poster, on the first opening
+const ROAD_GROUND: GDScript = preload("res://scripts/road_ground.gd")
+
+func warm_extra() -> Node:
+	return ROAD_GROUND.warmer([ROAD_GROUND.COURT, ROAD_GROUND.DUNGEON])

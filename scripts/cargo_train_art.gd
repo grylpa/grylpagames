@@ -1,5 +1,6 @@
 class_name CargoTrainArt
 extends Node2D
+const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
 # The drawn look of the route games' vehicles (Headlights `delemfp`, Dispatch `deliverem`,
 # Guidem): an engine at the front, a flatbed cart per packet with its load on it, and a
@@ -65,7 +66,7 @@ func _init(_kind: int = Kind.WAGON, _color: Color = Color.WHITE, _cargo: int = 0
 	color = _color
 	cargo = _cargo
 	process_priority = 100
-	RELIEF.skin(self)
+	RELIEF.skin(self, true)
 
 
 # `pose` false: copy only visibility, scale and z, and leave position and rotation to the owner
@@ -75,6 +76,7 @@ func set_follow(node: Node2D, pose: bool = true) -> void:
 	follow_pose = pose
 	z_index = node.z_index
 	node.self_modulate = Color(1.0, 1.0, 1.0, 0.0)
+	UNSEEN.mute(node)
 
 
 func _process(_delta: float) -> void:

@@ -221,7 +221,11 @@ func _shared_asset_owner(src: String) -> String:
 	var keys: Array = [fname, stem]
 	var m: RegExMatch = RegEx.create_from_string("^(.*?_)\\d+$").search(stem)   # a numbered set ("rain_" + str(k))
 	if m != null and m.get_string(1).length() >= 4:
-		keys.append(m.get_string(1))
+		keys.append(m.get_string(1) + "\"")
+		keys.append(m.get_string(1) + "%")
+	# a poster's body (scripts/scene_body.gd loads it by its kind): the games that ask for that kind
+	if src.begins_with("art/bodies/") and src.ends_with(".res"):
+		keys = ["_body(\"%s\"" % stem]
 	var users: Dictionary = {}
 	for own in _texts:
 		var text: String = _texts[own]
@@ -332,6 +336,9 @@ func _scan_project() -> void:
 			if text.contains(cname) and _word(cname).search(text) != null:
 				deps[_classes[cname]] = true
 		for dpath in deps:
+			# (a hidden game is never opened: what its autoload only NAMES, and does not load at the start, is not needed)
+			if _hidden.has(str(src).get_slice("/", 0)) and str(dpath).begins_with("art/") and not text.contains("load(\"res://%s\")" % str(dpath)):
+				continue
 			if not _autoloads.has(dpath) and FileAccess.file_exists("res://" + str(dpath)):
 				_autoloads[dpath] = true
 				if str(dpath).ends_with(".gd"):
@@ -339,19 +346,32 @@ func _scan_project() -> void:
 
 func _walk(dir: String) -> void:
 	for d in DirAccess.get_directories_at(dir):
-		if dir == "res://" and (d.begins_with(".") or d == "export"):
+		if dir == "res://" and (d.begins_with(".") or d == "export" or d == "addons"):
 			continue
 		_walk(dir.path_join(d))
 	var rel_dir: String = dir.trim_prefix("res://").lstrip("/")    # ("res://".path_join(d) gives res:///d)
 	var top: String = rel_dir.get_slice("/", 0)
 	var own: String = top if _games.has(top) else "shared"
 	for f in DirAccess.get_files_at(dir):
+		# (the harnesses beside the project are in no export: counted as shared code, every file they name stayed in the base)
+		if dir == "res://" and (f.begins_with("probe_") or f.begins_with("tmp_") or f.begins_with("seed_demo") or f.begins_with("clear_demo") or f.begins_with("verify_demo")):
+			continue
 		if f.ends_with(".gd") or f.ends_with(".tscn") or f.ends_with(".tres") or f.ends_with(".gdshader") \
 				or f.ends_with(".cfg") or f == "project.godot":
 			var text: String = FileAccess.get_file_as_string(dir.path_join(f))
 			# (a PackedStringArray is a VALUE: appended through a cast it grew a copy, and every owner's text was empty)
 			var parts: PackedStringArray = _text_parts.get(own, PackedStringArray())
-			parts.append(text)
+			parts.append(_without_comments(text) if f.ends_with(".gd") else text)
 			_text_parts[own] = parts
 			var rel: String = rel_dir.path_join(f) if rel_dir != "" else f
 			_src_texts[rel] = text
+
+# a file named in a comment is not a use of it (this script's own comment kept Storm's 2.4 MB of rain in the base)
+func _without_comments(text: String) -> String:
+	var out: PackedStringArray = PackedStringArray()
+	for line in text.split("\n"):
+		var at: int = line.find("# ")
+		if line.strip_edges().begins_with("#"):
+			continue
+		out.append(line.substr(0, at) if at > 0 and line.substr(0, at).count("\"") % 2 == 0 else line)
+	return "\n".join(out)

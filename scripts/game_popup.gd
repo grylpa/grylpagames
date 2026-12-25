@@ -80,12 +80,13 @@ func hold(message: String, opaque: bool = true) -> void:
 	# children, so the message sits exactly where the text will be.
 	rows.get_parent().add_child(_hold_label)
 
-func release(text: String) -> void:
+# `stay_opaque`: nothing of the board shows behind the card even now (Mind Palace: its map is the question)
+func release(text: String, stay_opaque: bool = false) -> void:
 	if _parts.is_empty():
 		return
 	set_text(text)
 	var scrim: ColorRect = _scrim()
-	if scrim != null and _scrim_color.a > 0.0:
+	if scrim != null and _scrim_color.a > 0.0 and not stay_opaque:
 		scrim.color = _scrim_color
 	_scrim_color = Color.TRANSPARENT
 	if _hold_label != null and is_instance_valid(_hold_label):

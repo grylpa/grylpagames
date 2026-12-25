@@ -30,7 +30,9 @@ static func steps(level: Node, _game) -> Array:
 	var lives_spot: Callable = func():
 		var hud: Node = level.get_parent().get_node_or_null("HUD")
 		var box = hud.get_node_or_null("LivesContainer") if hud != null else null
-		return (box as Control).get_global_rect() if box != null else null
+		if box == null:
+			return null
+		return (box as Control).get_global_rect()
 	var demo_path: Callable = func():
 		return level.tutorial_demo_route()
 	# Captions keep off what they are teaching: the demo route with the boat and its light, or just

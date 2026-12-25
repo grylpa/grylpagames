@@ -18,10 +18,14 @@ static func tutorial_level_id() -> int:
 static func steps(level: Node, _game) -> Array:
 	var player_spot: Callable = func():
 		var r: Rect2 = level.tutorial_player_rect()
-		return r if r.size.x > 0.0 else null
+		if r.size.x > 0.0:
+			return r
+		return null
 	var pedestal_spot: Callable = func():
 		var r: Rect2 = level.tutorial_pedestal_here_rect()
-		return r if r.size.x > 0.0 else null
+		if r.size.x > 0.0:
+			return r
+		return null
 
 	return [
 		{

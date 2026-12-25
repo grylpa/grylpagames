@@ -28,6 +28,7 @@ func _ready() -> void:
 	show_main_menu()
 
 	hud.set_game(game)
+	$Level.level_name = hud.get_node("%LevelLabel")
 	hud.show()
 	hud.show_corrects_mistakes()
 	hud.update_all()

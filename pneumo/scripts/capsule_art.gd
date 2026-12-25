@@ -1,5 +1,6 @@
 class_name PneumoCapsuleArt
 extends Node2D
+const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
 # The drawn look of pneumo's capsules: pneumatic-post canisters seen from above, facing +x. They
 # were one 30x25 sprite sheet (art/tube_anim_frames.png) tinted per capsule, for the lead capsule
@@ -46,8 +47,9 @@ static func attach(_carrier: Node2D, _sprite: CanvasItem, _lead: bool) -> Pneumo
 	art.lead = _lead
 	art.process_priority = 100
 	art._roll = randf()
-	RELIEF.skin(art)
+	RELIEF.skin(art, true)
 	_sprite.self_modulate = Color(1, 1, 1, 0)
+	UNSEEN.mute(_sprite)
 	var host: Node = _carrier.get_parent()
 	host.add_child(art)
 	host.move_child(art, _carrier.get_index() + 1)

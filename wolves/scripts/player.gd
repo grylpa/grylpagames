@@ -1,4 +1,5 @@
 extends Area2D
+const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
 signal player_pressed(_transaction_id, _board_pos)
 signal sig_is_really_moving(is_really_moving)
@@ -47,6 +48,7 @@ func _ready() -> void:
 	_art = preload("res://wolves/scripts/beast_art.gd").new()
 	_art.set("kind", "dog")
 	$Head.self_modulate = Color(1, 1, 1, 0)
+	UNSEEN.mute($Head)
 	$Head.modulate = Color(1, 1, 1, 1)
 	$Head.add_child(_art)
 

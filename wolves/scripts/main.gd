@@ -6,7 +6,7 @@ var game:GenericGameUtil
 var main_menu
 var _did_per_level_save: bool = false
 
-var sheep_tex: Texture2D = preload("res://art/sheep2-4x.png")
+var sheep_tex: Texture2D = preload("res://wolves/art/sheep_icon.png")
 
 func _ready() -> void:
 	game = WolvesG.game
@@ -28,7 +28,7 @@ func _ready() -> void:
 		"N": "New game",
 	})
 	$Help.close_help.connect(_on_help_close_help)
-	hud.set_lives_icon(sheep_tex, Vector2(0.2,0.2*0.8), Color(1,1,1,1))
+	hud.set_lives_icon(sheep_tex, Vector2(0.27, 0.27), Color(1,1,1,1))
 	hud.set_game(game)
 	hud.show()
 	hud.show_lives()	

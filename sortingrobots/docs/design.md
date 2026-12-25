@@ -31,8 +31,11 @@ sortingrobots/scripts/
 ├── tutorial.gd       the coached tutorial
 ```
 
-Shared, in `scripts/`: `parcel_art.gd` (the items), `belt_tread.gd` + `belt_hood.gd` (the belt),
-`factory_floor.gd` (the depot floor), `robot_arm.gd` (the robots), `sleek.gd` (palette, signs).
+├── hall.gd           the board's picture and what is laid over it (`hall.gdshader`, `hall_over.gdshader`, `rollers.gdshader`, `scan.gdshader`)
+├── robots.gd         the two robots in 3-D (`robot.gdshader`; parts in `art/robot/`)
+
+Shared, in `scripts/`: `parcel_art.gd` (the items), `sleek.gd` (palette). The old belt, floor and arm drawings (`belt_tread.gd`,
+`belt_hood.gd`, `factory_floor.gd`, `robot_arm.gd`) are now only Apprentice's (hidden).
 
 ## Rules and pairing
 
@@ -46,23 +49,12 @@ and "is it filled?", so those two are never shown together. A pool may safely co
 
 ## A round: the scanner
 
-- **The scanner gate** (`scanner_gate.gd`, one per belt, `_place_gate`): fixed at the belt's middle
-  (`SCAN_FRAC`), its opening `GATE_H` parcels long; a housing with an indicator light on each side of the
-  belt and a hazard-striped beam across it where parcels go in and come out, so the parcel inside stays
-  fully in view. Its light is CONSTANT: the opening always lit and its lamps always on. The light is
-  ADDED to what is under it (a child with an additive material), so the parcel inside is brightened as
-  under a lamp; drawn as an ordinary wash it was "too dim", and stronger it fogged the parcel. The
-  housings are slim, and each is only as wide as the space beside its belt allows -- the INNER ones,
-  where the two belts meet, take just under half the gap (`place(..., side_room)`), so the two gates
-  do not overlap in the middle (they did at first).
-  **The sweep**: a soft band of extra light moves down through the opening every `SWEEP_S` (2.2 s), so
-  the machine reads as scanning -- deliberately NOT a flicker (over a level a flicker irritates, and it
-  can bother people sensitive to it).
-  Tried and dropped the same day: a thin scanner LINE (it did not read as a place to act -- the user's
-  picture was a fixed machine the parcels pass under), and a light that came on as a parcel entered and
-  flashed green or red after a judgment, with the parcel's own light band (it started too early, and a
-  reacting light was not what was pictured). The verdict is the red stamp on a missed parcel and the
-  claw taking a right one.
+- **The scanner** (one per belt, part of the hall's picture; `scan.gdshader` its light): fixed at `scan_frac` of the belt (hall.gd
+  `gate_share()`), a post at each corner, a striped beam where parcels go in and out, a lit strip along each side. Its light is CONSTANT:
+  baked on the rollers, and ADDED, gently, to the parcel inside (stronger, it bleached the cards), with a soft band passing down through it
+  every 2.2 s -- deliberately NOT a flicker (it irritates, and can bother people sensitive to it).
+  Tried and dropped: a thin scanner LINE alone (it did not read as a place to act), and a light that reacted to the parcel or the
+  answer. The verdict is the red stamp on a missed parcel and the robot taking a right one.
 - `_update_scanner()` each frame: a parcel whose middle comes within `SCAN_HALF` of the gate's middle
   (mostly inside it) becomes LIVE on its belt (`set_spotlight`); one that has left the gate unjudged is
   resolved as LET RIDE.
@@ -138,29 +130,23 @@ every color must still come from `Sleek.PALETTE`; the cards draw them unlit for 
 The belt starts EMPTY and parcels only enter from the top (`_init_belts` spawns above the belt only):
 filling it at once made them pop in one by one at random places as their pictures finished rendering.
 
-### The depot
+### The hall (2026-12-25; the user: play was "quite dull compared to its poster")
 
-- **Floor** (`scripts/factory_floor.gd`, `FactoryFloor`, TOP-DOWN -- no horizon): dark warm concrete
-  with saw-cut joints, curing marks, stains and trolley scuffs; worn yellow lane lines along each belt
-  (the game feeds `belts` from `_position_robots`); litter -- stamped envelopes, torn-off shipping
-  labels, strips of tape -- never on a belt or behind the signs; and depot props in the free floor
-  (rendered by the parcels' own renderer: a stacked pallet, a loose pile of boxes, a pallet with one or
-  two left), one or two a side, each at its own height, size and kind -- four identical pallets in four
-  corners read as staged. Too narrow a margin gets none (Sorting Robots' two wide belts leave little).
-- **Belts**: a ROLLER conveyor (`scripts/belt_tread.gd`, steel rollers turning, shown by a GLINT -- a thin line of light across each roller's whole width
-  rolling over its front (alpha 0.34; 0.16 was too subtle), each roller a small step (`GLINT_STEP`)
-  behind the one above, the turn timed so the glints make a RIPPLE running down the belt at exactly the
-  parcels' pace (all in step, they pulsed in place; a physically true turn put each roller nearly half a
-  turn behind the next, where the eye cannot tell which way the ripple runs) -- that turns at the parcels' own pace (`_scroll_belts` sets the
-  treads' `speed` every frame, so it follows the staircase and stops when the tutorial holds the belts);
-  until 2026-11-15 a short dark dash at one spot on each roller, at a fixed speed, which read as a black
-  artifact -- brass side rails) under
-  a dark housing with a brass lip across each end, drawn OVER the items (`scripts/belt_hood.gd`), so a
-  parcel comes out from under the top one and goes back under the bottom one. Both games build the
-  belt the same way (it used to differ: here items slid in over the belt's top frame). `belt_edge.gd`
-  (fade strips past the belt's ends) is deleted.
-- **Rule signs** (`Sleek.header`): blue enamel depot signs with a cream rim.
-- Belts are 225 wide (310 on a phone); `item_h` follows from it (`belt_w * ParcelArt.ASPECT`).
+**One picture per layout holds everything that stands still** (`art/hall_m.webp`, `hall_d.webp`): the floor, the wall with its doors and
+the board for the average time, both conveyors, the tunnel each comes out of with the rule's display on it, the scanners, the housings at
+the belts' ends, goods standing about. It is ray-marched by `devtools/make_sorting_hall.py` (`devtools/scenes/sorting_hall.glsl`) with a
+camera without perspective at the parcels' own 50 degrees, so a belt is an upright rectangle and the parcels belong in the picture.
+**The board's numbers are in two places, `hall.gd` `PHONE` / `DESK` and the script's `L`: change both and render again.**
+- Its alpha is 1 where a thing stands OVER the parcels and a half elsewhere (never 0: a lossy picture loses the colors under a clear
+  pixel -- the first one came out smeared). `hall.gd` `_draw_tops` draws those strips again above the parcels, with the shade they throw.
+- **The rollers' turn** is one quad a belt (`rollers.gdshader`): a glint and scuffs over the still steel. Each roller is `GLINT_STEP` behind the
+  one above, so a RIPPLE runs down the belt at the parcels' own pace (a physically true turn puts each nearly half a turn behind the next,
+  and the eye cannot tell which way it runs).
+- **Stripes mean "look here"**: only the scanners have them. The user once found the screen "quite a bit of yellow".
+- The displays go dark when the rules hide (`_light_signs`, eased); they stay in place, so the hall is never empty. The board on the wall
+  shows the level's name first (the HUD's own label, `level_name`), then the average time.
+- Belts, labels and displays are PLACED by hall.gd's numbers (`_place`), taken out of the scene's columns. On a phone the belt comes out at
+  430 of 1200 and the scanner is at 720.
 
 ### The item in question, and the verdict
 
@@ -186,14 +172,16 @@ filling it at once made them pop in one by one at random places as their picture
   user disliked it, and the seal is the answer. A miss still shows: the main timeout path stamps a red
   ✗ on the box before it leaves the belt.
 
-### The robots
+### The robots (`robots.gd`, 2026-12-25)
 
-`scripts/robot_arm.gd` (`RobotBay`) bolts each base to the screen edge and the arm IS the claw:
-`hold(bay, flyer)` from `_claw_pull` hands it the flying item, real two-bone IK, jaws open while
-reaching. Orange-painted since the warm look. **It visibly reaches** (2026-11-03): the gripper travels
-from its resting spot to the item over `RobotBay.REACH_TIME` (0.3 s), closing as it arrives, and
-`_claw_pull` waits that long before the lift and the pull; after the item is gone it retracts from
-where it let go. It used to jump straight onto the item, so only the pull was animated.
+Real 3-D: sculpted parts (`devtools/make_sorting_robot.py`, then `make_hustler_res.gd` and `add_lods.gd`), a camera that looks as the picture's does,
+so `on_plane` / `to_screen` tie a point of the hall to a spot of the screen. Two equal links laid out from shoulder to wrist each
+frame; the gripper always hangs straight down. `take(belt, flyer)` (from `_claw_pull`): 0.30 s out and down on the lid, 0.10 s grip, then up
+and round out of the picture, **the parcel going exactly where the gripper goes**; taken again before that ends, the last parcel goes on by
+itself. On a desktop they stand on the floor beside the belts; on a phone, where the belts fill the width, on the tunnels' backs, waiting
+folded toward the viewer (straight up, the elbow stood over the clock). Between parcels they wait still and now and then shift their
+stance; **while neither moves the view is not rendered**. Lit in their own shader, no engine lights. Before: thin drawn sticks, mostly off
+a phone's screen.
 
 ### Rule labels use the prose font
 
@@ -290,89 +278,6 @@ The pitch between items is `item_h * randf_range(PITCH_MIN, PITCH_MAX)`, never a
 **1.04-1.30** (it was 1.111-1.806), so the belt holds enough items; the second belt's head start
 (`STAGGER_*`) is a fraction of `item_h` too.
 
-## The belts hug the inside, the verdict lands on the item
-
-Each belt box is aligned to the INNER edge of its half — `LeftBox` is `size_flags_horizontal = 8`
-(shrink-end), `RightBox` is `0` (begin) — so the two conveyors sit together in the middle and the
-robots have the outside to stand in. They were both shrink-CENTER, which put the free space between
-them and pushed the robots almost entirely off a phone screen.
-
-### The mark is monkeyc's, ported — not a variant of it
-
-`_mark_item()` / `_pop_mark()` here are monkeyc's, copied. Getting there took four wrong attempts,
-all of which came from one decision: this game discarded the highlight window BEFORE scoring, so the
-mark had nothing to attach to and had to invent its own frame, its own position and its own
-lifetime. Every problem followed from that — the tick appearing in the center of the screen, a
-second frame around the item, a frame that did not match the yellow one it replaced, and a crash
-when the item was freed under the label.
-
-The order is now monkeyc's: **mark first, while the panel is alive; tear down after.**
-
-| | |
-|---|---|
-| the frame | the highlight panel is INVISIBLE now; the item in question is marked by the parcel's rail lights and amber underglow (see Visual style) and the panel stays only as an anchor |
-| the verdict | a seal stamped on the parcel's front edge (`ParcelArt.stamp`); the old ✓/✗ label on the panel is the fallback for a non-parcel item only |
-| the punch | the seal lands from above with a small squash of the box |
-| growing further | is the PICK-UP, and belongs to the claw (`_claw_pull`). Nothing else swells |
-
-**A miss is marked like any other verdict, on the item, while it is still on the belt.** The timeout
-fires at `item_y >= h - item_h` — when the item reaches the BOTTOM of the belt — not at `item_y >= h`,
-after it has left. The old trigger came about 11 s after the window opened, at a moment when there
-was nothing on screen to attach a verdict to, so letting an item go by really did look like nothing
-had happened. It now calls `_mark_item(false)` with the panel still alive: same red X on the item,
-same red seal as a wrong answer. Measured: the miss scores at ~9.5 s with the panel
-and item both alive, glyph X, frame (1.0, 0.35, 0.0).
-
-(The score is `min(3, score)`, so a miss costs nothing at zero. That is the game's own floor, not a
-missing penalty — worth knowing, because it makes a naive "did the score drop?" test fail.)
-
-`_track_window_panel()` keeps the frame on the item every frame while the verdict is up. The panel
-only ever followed the item while the window was ROLLING OUT; after an answer nothing moved it, which
-never showed while the panel was discarded the instant the player answered. Now that it lives through
-the verdict and the belt keeps scrolling underneath, a frame left at a fixed y slides off the item it
-marks — measured, it drifted 7.5 units in 18 frames, and holds to 0.0 with the tracking. It does not
-track an item the claw has carried off: `_claw_pull` reparents it into a flyer, and chasing a node in
-another coordinate space would throw the frame across the screen.
-
-`_discard_window()` is no longer called from `_evaluate_answer()`; `_score_answer()` frees the panel
-after the verdict has been seen. The old center `FeedbackLabel` is removed from the tree outright in
-`_ready()` — an unused Label left in `ContentVBox` silently reserves its height.
-
-## _size_belts measures the column, it does not list it
-
-The belt gets the room left after everything ELSE in `ContentVBox`, and that "everything else" is
-**measured** — every visible child's `get_combined_minimum_size().y`, plus the container separations
-and `LeftSide`'s own rule-to-belt separation — rather than written out by hand.
-
-A hand-written subtraction misses a child the moment one is added or one stops being reparented
-away, and that is exactly how it broke: sortingrobots lifts its `FeedbackLabel` out of the flow in
-`_ready()`, monkeyc left it in at **alpha 0** — invisible but still occupying its height — so the
-belt height copied across overshot by that label, the column outgrew its VBox, the spacer collapsed
-and the status line rode up under the app's top bar. monkeyc's label is now `visible = false`, since
-a transparent Control still takes space and this game does not use the label at all.
-
-Checked at both canvas sizes: the column's combined minimum is inside the room MainLayout gives it,
-with slack, rather than overflowing it.
-
-## The belt EXPANDS; the computed height is only a floor
-
-`ContentVBox`, `BoxesRow`, `LeftSide`/`RightSide` and the belt boxes all carry
-`size_flags_vertical = SIZE_EXPAND_FILL`, and the two spacers no longer expand — so the belt takes
-whatever height is actually left rather than the height `_size_belts()` predicted. That computed
-value is now a MINIMUM only, a floor for a very short window.
-
-This is deliberate after two failed attempts at getting the number right by arithmetic: the belt came
-out too short, and the sizer could not be checked here because the containers never sort in a
-headless run (every node reports the same `global_position.y`, so measured positions are worthless).
-Letting the container do the arithmetic removes the guess entirely.
-
-`LeftSide`'s rule-to-belt separation is **12**, not 4, so the belt's top edge is unmistakably clear
-of the rule text above it.
-
-`TopSpacer` reserves a fixed 34 rather than expanding. It used to expand, and removing that expand
-(so the belt could have the room instead) let the column start right under the header, where the
-game's status line collided with the app's level string.
-
 ## What this game measures
 
 Session records are the v6 named-dictionary format (see `scripts/generic_game_util.gd`
@@ -454,20 +359,6 @@ the belt surface, parcels, arm, laser and lamps are live. Made up, never the boa
 ## Audio (2026-11-19)
 
 the MENU has its own loop (`art/sounds/sortingrobots_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `sortingrobots_menu`): the game's music with the poster's world in front -- servos, scanner beeps, air hisses, the conveyor; the GAME loop carries its world too, gentler (`GAME_WORLDS`): the conveyor, air hisses far off (no servos: the arm's "grab"); new action sounds (`devtools/make_game_sounds.py`): `stamp` on a parcel stamped wrong.
-
-## The rule signs (2026-12-06)
-
-The user: the rule boxes were "too plain" and should match the game's theme (they were flat navy enamel boxes,
-`Sleek.header`). Each rule over a belt is now a DEPOT SIGN (`scripts/rule_sign.gdshader`, `level.gd` `_rule_sign`): a
-scuffed, brushed gunmetal plate in a bevelled steel frame with cut corners, a domed rivet in each corner and a worn
-yellow-and-black hazard band along its foot, lit from the top left; the lettering a stencil white with a dark outline.
-One ColorRect behind each label (`show_behind_parent`), nothing animated; the label keeps its two-line height, so the
-belts are sized as before (its padding: 24 at the sides, 20 at the foot, above the band).
-The hazard band is decoration, not a sign of text overflowing. With it the screen had "quite a bit of yellow" (the
-user), so the same day the BELT FRAMES went to steel -- the panel's edge (`Sleek.BELT_EDGE`), the rails
-(`belt_tread.gd` `RAIL`), the housing lips and rivets (`belt_hood.gd` `LIP`) -- and the floor's lane lines to worn white
-paint (`factory_floor.gd` `PAINT`). Yellow now means "look here": the station's hazard strips and amber light round the
-parcel in question, and the signs' bands. (These shared files are also Apprentice's, hidden.)
 
 **A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
 the menu, and then as a level they had left.

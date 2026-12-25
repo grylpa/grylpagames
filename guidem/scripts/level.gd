@@ -209,7 +209,6 @@ func create_board() -> void:
 			if !board[row][col].ispipe:
 				add_empty(Vector2i(col,row))
 	show_hide_walls()
-	LawnScatter.scatter(self, board, game, 14)     # a few small things on the lawn
 	_place_weather()                # streetlights at night, rain in the rain
 				
 	for pipe in pipes:
@@ -586,9 +585,17 @@ var agent_cam = null
 # million blades and more. scripts/still_ground.gd draws it once per board, after the camera is set (and again if the
 # view or a part of it changes), and shows the picture; everything else stays live, above it.
 var _still: StillGround = null
+var _road: Control = null                # the painted ground (scripts/road_ground.gd)
 
 func _bake_ground() -> void:
 	if not is_inside_tree():
+		return
+	# the ground is being painted (road_ground.gd): it is drawn live until its picture is there, then baked with the rest
+	if _road != null and is_instance_valid(_road) and not _road.done:
+		if _still != null and is_instance_valid(_still):
+			_still.release()
+		if not _road.sig_done.is_connected(_bake_ground):
+			_road.sig_done.connect(_bake_ground, CONNECT_ONE_SHOT)
 		return
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
@@ -624,25 +631,27 @@ func create_camera(camscale):
 # only re-sows when that size actually changed.
 # The ground node is looked up with get_node_or_null because this script is not only on the
 # level scene: storm's blackout.tscn carries a copy of it too, and a hard $ path there throws.
+const ROAD_GROUND: GDScript = preload("res://scripts/road_ground.gd")
+var _field: Control = null
+
 func _fit_ground_to_board() -> void:
-	var field: Control = GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 14)
-	_tint_lawn(field)
+	_field = GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 14, null, true)
 
 # --- THE THEME: night and rain (2026-11-12) ----------------------------------------------------------
 # GuidemLevelConfig.THEMES. The lawn is tinted for the hour and the weather (_fit_ground_to_board), the asphalt has
 # its own (pipe.gd, asphalt.gdshader `weather`), and here: STREETLIGHTS at night, RAIN in the rain.
 # MOBILE CONTRAST (2026-11-12, measured at phone size, path cells against the cells round them): the
 # lawn darker and the roads dimmed less than first set -- night measured 1.4-2.0 and rain 1.4-2.1.
-const NIGHT_LAWN: Color = Color(0.22, 0.28, 0.38)
-const RAIN_LAWN: Color = Color(0.40, 0.45, 0.49)      # overcast, and dark enough that the wet roads stand out
 const LAMP_EVERY: int = 26          # about one streetlight per this many lawn cells
 var _weather_nodes: Array = []
+var _lamps: Array = []
 
 func _place_weather() -> void:
 	for n in _weather_nodes:
 		if is_instance_valid(n):
 			n.queue_free()
 	_weather_nodes.clear()
+	_lamps.clear()
 	if GuidemG.look == GuidemLevelConfig.LOOK_NIGHT:
 		_place_streetlights()
 	elif GuidemG.look == GuidemLevelConfig.LOOK_RAIN:
@@ -652,6 +661,7 @@ func _place_weather() -> void:
 				rain.roads.append((p as Node2D).position)
 		add_child(rain)
 		_weather_nodes.append(rain)
+	_road = ROAD_GROUND.lay(_field, board, game, ROAD_GROUND.HOTEL, GuidemG.look, 14, _lamps)
 
 func _place_streetlights() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -687,46 +697,7 @@ func _place_streetlights() -> void:
 		if near:
 			continue
 		taken.append(sp)
-		var lamp: StreetLamp = StreetLamp.new()
-		lamp.position = game.board_to_px(sp)
-		add_child(lamp)
-		_weather_nodes.append(lamp)
-
-# A streetlight seen from above: a dark round lamp head on its post, a warm glass, and a smooth pool of
-# light ADDED to the road and lawn round it (one radial gradient: stacked circles show as rings). No
-# shadow: it is the light.
-class StreetLamp extends Node2D:
-	var _glow: Node2D = null
-	static var _pool: GradientTexture2D = null
-	static func _pool_tex() -> GradientTexture2D:
-		if _pool == null:
-			var g: Gradient = Gradient.new()
-			g.set_color(0, Color(1, 1, 1, 1))
-			g.set_color(1, Color(1, 1, 1, 0))
-			g.add_point(0.35, Color(1, 1, 1, 0.55))
-			g.add_point(0.65, Color(1, 1, 1, 0.16))
-			_pool = GradientTexture2D.new()
-			_pool.gradient = g
-			_pool.fill = GradientTexture2D.FILL_RADIAL
-			_pool.fill_from = Vector2(0.5, 0.5)
-			_pool.fill_to = Vector2(1.0, 0.5)
-			_pool.width = 128
-			_pool.height = 128
-		return _pool
-	func _ready() -> void:
-		z_index = 2
-		_glow = Node2D.new()
-		var m: CanvasItemMaterial = CanvasItemMaterial.new()
-		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		_glow.material = m
-		_glow.show_behind_parent = true
-		_glow.draw.connect(func() -> void:
-			_glow.draw_texture_rect(_pool_tex(), Rect2(-58, -58, 116, 116), false, Color(0.62, 0.48, 0.24, 0.85)))
-		add_child(_glow)
-	func _draw() -> void:
-		draw_circle(Vector2.ZERO, 7.5, Color(0.14, 0.15, 0.17))
-		draw_circle(Vector2.ZERO, 5.0, Color(1.0, 0.90, 0.62))
-		draw_circle(Vector2(-1.4, -1.4), 1.6, Color(1, 1, 1, 0.85))
+		_lamps.append(game.board_to_px(sp))
 
 # Rain over whatever part of the board is on screen: thin slanted streaks falling, and now and then a
 # ripple ring spreading on a road. Above the board (z), under the HUD (that is another layer).
@@ -782,13 +753,3 @@ class RainFX extends Node2D:
 			var a: float = 1.0 - r.z
 			draw_arc(Vector2(r.x, r.y), 2.0 + 9.0 * r.z, 0.0, TAU, 20, Color(0.85, 0.90, 1.0, 0.45 * a), 1.2, true)
 
-# the lawn in the theme's light (the things on it are drawn under it and follow)
-func _tint_lawn(field: Control) -> void:
-	if field == null:
-		return
-	if GuidemG.look == GuidemLevelConfig.LOOK_NIGHT:
-		field.modulate = NIGHT_LAWN
-	elif GuidemG.look == GuidemLevelConfig.LOOK_RAIN:
-		field.modulate = RAIN_LAWN
-	else:
-		field.modulate = Color.WHITE

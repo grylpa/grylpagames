@@ -6,13 +6,20 @@ extends RefCounted
 
 const SHADER: Shader = preload("res://scripts/relief.gdshader")
 static var _skin: ShaderMaterial = null
+static var _painted: ShaderMaterial = null
 
 
-static func skin(ci: CanvasItem) -> void:
+# painted: its stamps are given an ACTOR'S COLOR, which paints only the parts made to take it (a monster's body, not its
+# eyes). Without it the whole thing takes any tint -- a scared sheep turns pink, the trees go dark with a night board
+# (2026-12-25: every skin was "painted", and all such tints were silently lost on things that have only colors of their own).
+static func skin(ci: CanvasItem, painted: bool = false) -> void:
 	if _skin == null:
 		_skin = ShaderMaterial.new()
 		_skin.shader = SHADER
-	ci.material = _skin
+		_skin.set_shader_parameter("whole", 1.0)
+		_painted = ShaderMaterial.new()
+		_painted.shader = SHADER
+	ci.material = _painted if painted else _skin
 	ci.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 

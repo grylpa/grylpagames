@@ -9,7 +9,6 @@ uniform float metal = 0.0;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform float fine = 1.0;
 uniform float deep = 0.0;
-uniform float only_below = 100.0;      // of the sleeve over the cups only its rolled end is drawn (his own up-axis)
 
 varying vec3 spot;
 varying vec3 facing;
@@ -20,9 +19,6 @@ void vertex() {
 }
 
 void fragment() {
-	if (spot.y > only_below) {
-		discard;
-	}
 	vec3 w = abs(facing);
 	w /= max(w.x + w.y + w.z, 0.001);
 	vec3 q = spot * fine;

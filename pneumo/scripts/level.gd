@@ -361,6 +361,7 @@ func _bake_ground() -> void:
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
 	_build_tube_net()
+	ROAD_GROUND.lay(_field, board, game, ROAD_GROUND.PLANT, 0, 17)
 	var nodes: Array = []
 	for n in [get_node_or_null("GrassField"), _tube_net] + pipes + empties:
 		if n != null and is_instance_valid(n):
@@ -951,7 +952,7 @@ func tutorial_has_door() -> bool:
 # The ground node is looked up with get_node_or_null because this script is not only on the
 # level scene: storm's blackout.tscn carries a copy of it too, and a hard $ path there throws.
 func _fit_ground_to_board() -> void:
-	var f: Control = GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 17)
+	var f: Control = GrassField.fit(self, get_node_or_null("TextureRect") as CanvasItem, game, 17, null, true)
 	if f == null:
 		return
 	# NOT A LAWN: the field is the shared ground node (so its sizing, its place behind the board and
@@ -965,6 +966,11 @@ func _fit_ground_to_board() -> void:
 		(blades as CanvasItem).hide()
 	f.draw.connect(func() -> void: _draw_plant_floor(f))
 	f.queue_redraw()
+	_field = f
+
+# the tanks, drums, crates and valves that stand about the plant, on the floor round the board
+const ROAD_GROUND: GDScript = preload("res://scripts/road_ground.gd")
+var _field: Control = null
 
 const PLANT_FLOOR_SHADER: Shader = preload("res://pneumo/scripts/plant_floor.gdshader")
 

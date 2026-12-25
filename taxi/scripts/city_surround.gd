@@ -37,6 +37,7 @@ static func build(level: Node, board: Array, game) -> void:
 	pen.set_meta("board", Rect2(sq.position - field.position, sq.size))
 	pen.set_meta("tile", tile)
 	pen.queue_redraw()
+	_build_pavement(field, sq, sq.grow(SIDEWALK * tile), tile)
 
 
 # the SQUARE's own extent (its road cells, the bays included), in level space: the board is larger --
@@ -476,29 +477,49 @@ static func _vent(d: CanvasItem, fr: Rect2, z: float, tile: float, cam: Vector2,
 
 # THE SIDEWALK: slabs on the board's own grid, each in four, a little uneven; the curb of the building line; the
 # streetlights (their light is added by build_night): a pole's base and the lamp's head from above
-static func _sidewalk(d: CanvasItem, br: Rect2, ring: Rect2, tile: float, rng: RandomNumberGenerator) -> void:
+static func _sidewalk(d: CanvasItem, _br: Rect2, ring: Rect2, _tile: float, _rng: RandomNumberGenerator) -> void:
 	d.draw_rect(ring, PAVE)
-	var cols: int = int(ceil(ring.size.x / (tile * 0.5)))
-	var rows: int = int(ceil(ring.size.y / (tile * 0.5)))
-	for j in rows:
-		for i in cols:
-			var r: Rect2 = Rect2(ring.position + Vector2(i, j) * tile * 0.5, Vector2.ONE * tile * 0.5)
-			if br.encloses(r):
-				continue
-			var k: float = rng.randf_range(-0.018, 0.018)
-			d.draw_rect(r.grow(-0.7), Color(PAVE.r + k, PAVE.g + k, PAVE.b + k + 0.004))
-	for j2 in rows + 1:
-		var y: float = ring.position.y + float(j2) * tile * 0.5
-		d.draw_line(Vector2(ring.position.x, y), Vector2(ring.end.x, y), JOINT, 1.0 if j2 % 2 == 0 else 0.6)
-	for i2 in cols + 1:
-		var x: float = ring.position.x + float(i2) * tile * 0.5
-		d.draw_line(Vector2(x, ring.position.y), Vector2(x, ring.end.y), JOINT, 1.0 if i2 % 2 == 0 else 0.6)
 	d.draw_rect(ring, Color(0.03, 0.03, 0.035), false, 3.0)
-	for p: Vector2 in _lamp_spots(br, tile):
-		d.draw_circle(p + Vector2(2.5, 3.5), 5.0, Color(0, 0, 0, 0.45))
-		d.draw_circle(p, 4.6, Color(0.20, 0.20, 0.22))
-		d.draw_circle(p, 3.0, Color(1.0, 0.86, 0.58))
-		d.draw_circle(p + Vector2(-0.9, -0.9), 1.1, Color(1, 1, 1, 0.9))
+
+
+# the slabs themselves (pavement.gdshader) over that, and the streetlights standing on them, seen from above: a ringed foot, the arm
+# reaching over the curb, the lantern at its end
+static func _build_pavement(field: Control, br: Rect2, ring: Rect2, tile: float) -> void:
+	for nm: String in ["Pavement", "Lanterns"]:
+		var was: Node = field.get_node_or_null(nm)
+		if was != null:
+			was.free()
+	var slabs: ColorRect = ColorRect.new()
+	slabs.name = "Pavement"
+	slabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slabs.position = ring.position - field.position
+	slabs.size = ring.size
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = preload("res://taxi/scripts/pavement.gdshader")
+	m.set_shader_parameter("square", Vector4(br.position.x, br.position.y, br.size.x, br.size.y))
+	m.set_shader_parameter("tile", tile)
+	slabs.material = m
+	field.add_child(slabs)
+	var pen: Node2D = Node2D.new()
+	pen.name = "Lanterns"
+	pen.position = -field.position
+	field.add_child(pen)
+	var spots: Array = _lamp_spots(br, tile)
+	pen.draw.connect(func() -> void:
+		for p: Vector2 in spots:
+			var c: Vector2 = br.get_center()
+			var out: Vector2 = Vector2(0.0, signf(p.y - c.y)) if p.y < br.position.y or p.y > br.end.y else Vector2(signf(p.x - c.x), 0.0)
+			var foot: Vector2 = p + out * 11.0
+			pen.draw_line(foot + Vector2(3.0, 4.2), p + Vector2(3.0, 4.2), Color(0, 0, 0, 0.35), 3.4, true)
+			pen.draw_circle(foot + Vector2(1.6, 2.2), 4.6, Color(0, 0, 0, 0.40), true, -1.0, true)
+			for k in 4:
+				var u: float = float(k) / 3.0
+				pen.draw_circle(foot - Vector2(0.9, 1.2) * u, 4.4 - 2.6 * u, Color(0.10, 0.11, 0.13).lerp(Color(0.52, 0.52, 0.56), u * u), true, -1.0, true)
+			pen.draw_line(foot, p, Color(0.09, 0.10, 0.12), 2.8, true)
+			pen.draw_line(foot + Vector2(-0.5, -0.7), p + Vector2(-0.5, -0.7), Color(0.55, 0.50, 0.46), 0.9, true)
+			for k2 in 6:
+				var v: float = float(k2) / 5.0
+				pen.draw_circle(p, 6.2 * (1.0 - 0.80 * v), Color(0.12, 0.11, 0.11).lerp(Color(1.0, 0.70, 0.30), smoothstep(0.0, 0.4, v)).lerp(Color(1.0, 0.98, 0.88), smoothstep(0.4, 1.0, v)), true, -1.0, true))
 
 
 # where the streetlights stand: along the sidewalk, a little out from the square, every few cells
@@ -562,7 +583,7 @@ static func build_night(level: Node, board: Array, game) -> void:
 		t += rng.randf_range(110.0, 220.0)
 	# the streetlights
 	for lp: Vector2 in _lamp_spots(br.grow(0.0), tile):
-		glows.append([lp, 70.0, Color(1.0, 0.80, 0.50), 0.55])
+		glows.append([lp, 70.0, Color(1.0, 0.80, 0.50), 0.30])
 	var tex: Texture2D = MainGlobals.menu_glow_texture()
 	pen.draw.connect(func() -> void:
 		for g in glows:

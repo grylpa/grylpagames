@@ -10,7 +10,7 @@ enum Kind { HAY, BOULDER, TROUGH }
 
 const RELIEF: GDScript = preload("res://scripts/relief.gd")
 const PIC: Texture2D = preload("res://wolves/art/things.png")
-const SHEETS: Array = [[Vector2(976, 520), 144.0, 1, 24.0], [Vector2(0, 728), 144.0, 3, 24.0], [Vector2(432, 728), 144.0, 1, 24.0]]
+const SHEETS: Array = [[Vector2(1024, 520), 144.0, 1, 24.0], [Vector2(0, 744), 144.0, 3, 24.0], [Vector2(432, 744), 144.0, 1, 24.0]]
 
 var kind: int = Kind.HAY
 var seed_v: int = 0

@@ -353,19 +353,19 @@ func _process(_delta: float) -> void:
 	var view: Rect2 = _canvas_to_px().affine_inverse() * Rect2(Vector2.ZERO, px)
 	var frame: int = Engine.get_frames_drawn()
 	# every tile the view touches ready? Then the screen leaves the ground out; else it draws it live this frame
-	var ready: bool = true
+	var _all_in: bool = true
 	var want: Array = []                 # [distance, tile]
 	var near: Rect2 = view.grow(_tile_units * 0.5)
 	for t: Vector2i in _tiles_in(near):
 		var in_view: bool = _tile_rect(t).intersects(view)
 		if _tiles.has(t):
 			if in_view and frame <= int(_tiles[t][2]) + 1:
-				ready = false
+				_all_in = false
 			continue
 		if in_view:
-			ready = false
+			_all_in = false
 		want.append([(_tile_rect(t).get_center() - view.get_center()).length_squared(), t])
-	if ready:
+	if _all_in:
 		main.canvas_cull_mask = main.canvas_cull_mask & ~BIT
 	else:
 		main.canvas_cull_mask = main.canvas_cull_mask | BIT

@@ -219,3 +219,10 @@ func _on_input_event(_viewport:Node, event:InputEvent, _shape_idx:int) -> void:
 # baked ground (level.gd _bake_ground, 2026-12-24)
 func still_parts() -> Array:
 	return [$PipeImageLR, $PipeImage4, $PipeImageURD, $PipeImageRD, _fill, _curb]
+
+
+# where the square lies, for its lamps' light and its painted name (night.gdshaderinc); level.gd hands it on before the ground is baked
+func set_square(r: Rect2, tile: float) -> void:
+	for m: ShaderMaterial in [_mat, _asphalt]:
+		m.set_shader_parameter("square", Vector4(r.position.x, r.position.y, r.size.x, r.size.y))
+		m.set_shader_parameter("tile", tile)

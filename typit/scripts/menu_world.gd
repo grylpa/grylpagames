@@ -296,7 +296,6 @@ func _build_live() -> void:
 	var ring_m: StandardMaterial3D = mat(Color(0.85, 0.86, 0.88), 0.15, 0.9)
 	for r in ROWS_KEYS.size():
 		var row: String = ROWS_KEYS[r]
-		var y: float = 60.0 + float(2 - r) * 0.0 + float(r) * -9.0 + 18.0
 		var z: float = 32.0 + float(r) * 30.0
 		var x0: float = -float(row.length() - 1) * 0.5 * KEY_PITCH + float(r) * 8.0
 		for i in row.length():

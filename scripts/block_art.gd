@@ -1,5 +1,6 @@
 class_name BlockArt
 extends Node2D
+const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
 # The drawn look of the BRICK blocks: any Sprite2D showing art/bricks1-3.png. It shows in Detour; Gorilla, Storm, Wolves and
 # Mind Palace draw props of their own instead. A PIER OF BRICK SEEN FROM ABOVE (2026-12-24): its top -- a ring of
@@ -46,6 +47,7 @@ static func dress(spr: Sprite2D) -> void:
 	# drawn in the 32 px the images were made at, whatever size they were shown
 	art.scale = Vector2(spr.texture.get_width(), spr.texture.get_height()) / (HALF * 2.0)
 	spr.self_modulate = Color(1, 1, 1, 0)
+	UNSEEN.mute(spr)
 	spr.add_child(art)
 
 

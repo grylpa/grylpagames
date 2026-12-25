@@ -329,14 +329,14 @@ func _lens_at(full: Vector2, bottom: float) -> Vector2:
 func _tick(delta: float) -> void:
 	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
 	var bottom: float = scene_bottom if scene_bottom > 0.0 else full.y * 0.62
-	var ready: bool = true
+	var _loaded: bool = true
 	for k in _cells_n():
 		if _photo(_who(k)) == null:
-			ready = false
+			_loaded = false
 			# (asked for HERE too: the cells are counted again once the menu says where its panel is -- on a phone
 			# the wall grew rows whose photos _setup never asked for, and the lens waited for them forever)
 			_request(_who(k))
-	_lens_a = fade_in(ready, _lens_a, delta)
+	_lens_a = fade_in(_loaded, _lens_a, delta)
 	var r: float = _lens_r()
 	var c: Vector2 = _lens_at(full, bottom)
 	_lens.position = c - Vector2(r, r)

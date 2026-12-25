@@ -71,18 +71,18 @@ const STAGGER_MAX: float = 1.042
 const ITEM_SPACING: float = 95.0
 
 # QUALITY CONTROL (2026-11-15). Both belts run continuously through a SCANNER line; each parcel is in
-# question while it is inside its belt's SCANNER GATE (scanner_gate.gd, fixed at the belt's middle and
+# question while it is inside its belt's SCANNER GATE (hall.gd, fixed at the belt's middle and
 # steadily lit), and the player
 # TAPS the belt to grab it when it passes that belt's rule, or lets it ride. Parcels come at irregular
 # spacing on both belts, so calls come every second or two and often nearly together on both sides:
 # the rule to apply switches with the belt the parcel is on -- the task-switching experiment this game
 # rests on (the stimulus's PLACE cues the task, Rogers & Monsell 1995), now at a pace. It replaced one
 # framed parcel at a time and a swipe, with long watching in between ("still a boring game").
-const SCAN_FRAC: float = 0.50             # the scanner gate's middle, as a share of the belt's height
-const GATE_H: float = 1.25                # x item_h: the gate's opening, along the belt
+var scan_frac: float = 0.50               # the scanner's middle, as a share of the belt's height (the hall's picture says)
 const SCAN_HALF: float = 0.475            # x item_h: a parcel is IN the gate while its middle is this near
 										  # the gate's middle (mostly inside it)
-const GATE_SCRIPT: GDScript = preload("res://sortingrobots/scripts/scanner_gate.gd")
+const HALL: GDScript = preload("res://sortingrobots/scripts/hall.gd")
+const ROBOTS: GDScript = preload("res://sortingrobots/scripts/robots.gd")
 const QC_PITCH_MIN: float = 1.15          # x item_h: parcel spacing on a belt, irregular
 const QC_PITCH_MAX: float = 2.70
 const SPEED_UP: float = 1.12              # the staircase on the belts' speed
@@ -102,25 +102,14 @@ var _show_until_ms: float = 0.0           # signs up again after a swap, until t
 var _prev_judged_belt: int = -1
 var _rt_switch: Array = []                # grab times after a judgment on the OTHER belt
 var _rt_repeat: Array = []                # and after one on the same belt
-var _gates: Array = []                    # the scanner gate on each belt (scanner_gate.gd)
-var _treads: Array = []                   # the belts' rollers, kept turning at the parcels' pace
 var _go_total: int = 0                    # parcels that matched their belt's rule (to grab) ...
 var _go_hit: int = 0                      # ... and how many were grabbed
 var _nogo_total: int = 0                  # parcels that did not (to let ride) ...
 var _nogo_cr: int = 0                     # ... and how many were let ride
-# Claw pick-up timing: the item is first popped slightly larger (the claw closing and lifting it
-# off the belt), and only then yanked off the side.
-const _GRAB_SCALE: float = 1.18
-const _GRAB_TIME: float = 0.14
-const _PULL_TIME: float = 0.55
-
-
 var belt_items: Array = [[], []]  # each entry: {ctrl, truth_l, truth_r}
 var belt_initialized: bool = false
 
-# Left from the framed-item version (before Quality Control): window_target_item / window_panel are
-# what _claw_pull grips, set for the moment of a grab; the rest stays only for _clear_belts.
-var window_panel: Panel = null
+# The parcel a robot is about to take (_claw_pull), set for the moment of a grab.
 var window_target_item: Control = null
 
 # The ✓/✗ overlay. Floated out of the vertical flow in _ready so it can sit exactly between the
@@ -143,102 +132,54 @@ var wrong_audio = preload("res://art/sounds/sortingrobots_wrong.ogg")
 signal sig_level_is_done(didwin: bool)
 signal started_playing
 
-# The belts and rule headers, restyled. The belts were the largest thing on screen and the
-# flattest: a PanelContainer with one flat color, no border, no radius and no shadow.
-# A factory FLOOR, drawn, in place of the tiled grass field this game shipped with.
-#
-# Top-down: the belts are conveyors seen from overhead, so the room has no horizon and no vanishing
-# point — every seam is parallel and the only depth comes from light and wear. Drawing a wall
-# meeting a floor, as the first attempt did, is a side-on view, and against top-down belts it read
-# as a conveyor standing upright against a wall.
-#
-# The old TextureRect is hidden rather than deleted: the scene file still owns it, and hiding is
-# reversible in a way that editing three .tscn files is not.
-# The depot floor; told where the belts are (_position_robots) for its lane lines and pallets.
-var _floor: FactoryFloor = null
+# THE BOARD IS THE POSTER'S HALL (2026-12-25, the user: play was "quite dull compared to its poster"): hall.gd's picture of the floor, the
+# conveyors, the tunnels with their displays and the scanners under the parcels, its strips that stand over them above, and the two robots
+# in real 3-D over everything (robots.gd). The belts and the labels are put where the picture has them.
+var _hall: Control = null
+# the HUD's level name (main.gd hands it over): it comes up on the wall's display as a level starts, and the average time takes its place
+var level_name: Label = null
+var _robots: Control = null
 
-func _add_backdrop_depth() -> void:
-	var bg = get_node_or_null("Background")
-	var fb: FactoryFloor = FactoryFloor.new()
-	_floor = fb
-	fb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(fb)
-	move_child(fb, 0)
-	if bg != null:
-		bg.visible = false
-
-# The robots the game is named after. An overlay across the level rather than nodes in the layout:
-# the belts sit in a tight HBox with no room beside them, and the arms have to hover OVER the belt
-# edge anyway, which is where a top-down arm serving a conveyor would be.
-var _robots: RobotBay = null
-
-# Keeps each robot beside its belt. Done every frame from the belts' own rects because the layout
-# resizes with the window and the belt height is computed at runtime (_size_belts).
-func _position_robots() -> void:
-	if _robots == null or not is_instance_valid(_robots):
-		return
-	var boxes: Array = [%LeftItemsContainer.get_parent(), %RightItemsContainer.get_parent()]
-	var bays: Array = []
-	for i in range(boxes.size()):
-		var b = boxes[i]
-		if b == null or not is_instance_valid(b):
-			continue
-		var r: Rect2 = Rect2(b.global_position - _robots.global_position, b.size)
-		bays.append({"rect": r, "side": -1 if i == 0 else 1})
-	_robots.bays = bays
-	if _floor != null and is_instance_valid(_floor):
-		var rects: Array = []
-		for i2 in range(boxes.size()):
-			var b2 = boxes[i2]
-			if b2 != null and is_instance_valid(b2) and (b2 as Control).is_visible_in_tree():
-				rects.append(Rect2((b2 as Control).global_position - _floor.global_position, (b2 as Control).size))
-		_floor.belts = rects
-
-func _apply_sleek_chrome() -> void:
-	_add_backdrop_depth()
-	for c in [%LeftItemsContainer, %RightItemsContainer]:
-		var box = c.get_parent()
-		if box is PanelContainer:
-			(box as PanelContainer).add_theme_stylebox_override("panel", Sleek.belt())
-			# A running tread UNDER the items. move_child(0) matters: a PanelContainer stretches
-			# every child to fill it, so without this the tread would be painted over the objects.
-			var tread: BeltTread = BeltTread.new()
-			box.add_child(tread)
-			box.move_child(tread, 0)
-			_treads.append(tread)
-			# ...and the housings over both ends, ABOVE the items: parcels come out from under the top
-			# one and go back under the bottom one (scripts/belt_hood.gd). Same belt in both games.
-			box.add_child(BeltHood.new())
-	_robots = RobotBay.new()
-	_robots.set_anchors_preset(Control.PRESET_FULL_RECT)
+func _dress() -> void:
+	$Background.visible = false
+	_hall = HALL.new()
+	add_child(_hall)
+	move_child(_hall, 0)
+	scan_frac = _hall.gate_share()
+	for b in 2:
+		var box: PanelContainer = _containers()[b].get_parent() as PanelContainer
+		box.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		box.custom_minimum_size = Vector2.ZERO
+		_place(box, _hall.belt_rect(b))
+		var lbl: Label = %LeftRuleLabel if b == 0 else %RightRuleLabel
+		_place(lbl, _hall.sign_rect(b))
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_lit(lbl, Color(1.0, 0.80, 0.42))
+	_place(%AvgTimeLabel, _hall.lay["avg"])
+	%AvgTimeLabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	%AvgTimeLabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lit(%AvgTimeLabel, Color(0.62, 0.86, 1.0))
+	add_child(_hall.over)
+	_robots = ROBOTS.new()
+	_robots.setup(_hall)
+	_robots.z_index = 60
 	add_child(_robots)
-	for lbl in [%LeftRuleLabel, %RightRuleLabel]:
-		if lbl is Label:
-			Sleek.header(lbl as Label)
-			_rule_sign(lbl as Label)
 
-# THE RULE OVER EACH BELT IS A DEPOT SIGN (2026-12-06; the user: the rule boxes were "too plain" and should match the
-# game's theme): a scuffed gunmetal plate in a bevelled steel frame, rivets, a hazard band along its foot
-# (rule_sign.gdshader), drawn behind the label as one quad; the lettering a stencil white. The label keeps its size.
-func _rule_sign(lbl: Label) -> void:
-	var sb: StyleBoxEmpty = StyleBoxEmpty.new()
-	sb.content_margin_left = 24.0
-	sb.content_margin_right = 24.0
-	sb.content_margin_top = 8.0
-	sb.content_margin_bottom = 20.0      # above the hazard band
-	lbl.add_theme_stylebox_override("normal", sb)
-	lbl.add_theme_color_override("font_color", Color(0.95, 0.93, 0.86))
-	lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.08, 0.9))
-	var plate: ColorRect = ColorRect.new()
-	plate.name = "Sign"
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.show_behind_parent = true
-	plate.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = preload("res://sortingrobots/scripts/rule_sign.gdshader")
-	plate.material = m
-	lbl.add_child(plate)
-	plate.resized.connect(func() -> void: m.set_shader_parameter("size", plate.size))
+# out of the scene's columns, to its own place on the picture
+func _place(c: Control, r: Rect2) -> void:
+	c.reparent(self, false)
+	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	c.position = r.position
+	c.size = r.size
+
+# letters of light on a dark display: the color, and a soft glow of it round them
+func _lit(lbl: Label, col: Color) -> void:
+	lbl.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	lbl.custom_minimum_size = Vector2.ZERO
+	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	lbl.add_theme_color_override("font_outline_color", Color(col.r, col.g * 0.8, col.b * 0.6, 0.16))
+	lbl.add_theme_constant_override("outline_size", 9)
 
 func _ready() -> void:
 	game = SortingRobotsG.game
@@ -249,84 +190,26 @@ func _ready() -> void:
 	# the robot arm is heard taking an item (devtools/make_action_sounds.py, "robot")
 	game.add_sound(self, "grab", preload("res://art/sounds/robot_grab.ogg"))
 	game.set_sound_volume("grab", -3.0)
-	_apply_sleek_chrome()
-	var layout: MarginContainer = $MainLayout
-	# ONE vertical layout for every platform: sit just under the header, reserve the app's bottom
-	# button bar, and hand whatever is left to the belts (see _size_belts). The old fixed 150px
-	# desktop top pad plus a hardcoded 420px belt made the content taller than the space actually
-	# available, so the belts ran under the bottom bar. Nothing here is platform-specific any more
-	# except the font/item sizes, which are about legibility rather than fit.
-	var bar_h: float = 70.0 if MainGlobals.is_mobile() else 44.0
-	var bottom_reserve: float = maxf(20.0, bar_h - MainGlobals.footer_height + 10.0)
-	layout.offset_top = MainGlobals.header_height + 12.0
-	layout.offset_bottom = -(MainGlobals.footer_height + bottom_reserve)
-	var belt_w: float = 225.0     # a turned parcel, its side showing, with cards that read (was 140, for tiles)
-	if MainGlobals.is_mobile():
+	var phone: bool = MainGlobals.is_mobile()
+	if phone:
 		pair_font_size = 48
-		belt_w = 310.0
-		%LeftRuleLabel.add_theme_font_size_override("font_size", 32)
-		%RightRuleLabel.add_theme_font_size_override("font_size", 32)
-		%AvgTimeLabel.add_theme_font_size_override("font_size", 36)
-	# The old centre label is removed from the tree outright: the verdict is drawn on the framed
-	# item (_mark_item), and an unused Label left in ContentVBox silently reserves its height.
+	# The old feedback label is removed outright: the verdict is drawn on the parcel itself.
 	var old_feedback: Node = %FeedbackLabel
 	old_feedback.get_parent().remove_child(old_feedback)
 	old_feedback.queue_free()
-	# Prose labels take the NO-FALLBACK face. The symbol font's line box is 2.09x the font size
-	# (the Noto Symbols fallback is very tall and a Font's line height is the MAX over its
-	# fallbacks), which on these WRAPPED rule labels nearly doubles the gap between lines --
-	# "Shape is / blue or red?" reading as two separate captions. Only the tick/cross needs
-	# symbols.
-	var f: Font = MainGlobals.get_system_sans_font()
 	var ft: Font = MainGlobals.get_text_font()
-	%LeftRuleLabel.add_theme_font_override("font", ft)
-	%RightRuleLabel.add_theme_font_override("font", ft)
-	%AvgTimeLabel.add_theme_font_override("font", ft)
-	# Fix both rule labels to a 2-line height so a 1-line and a 2-line rule
-	# occupy the same space (bottom-aligned), keeping the two belts aligned.
-	var rule_fs: int = 32 if MainGlobals.is_mobile() else 22
-	var two_line_h: float = f.get_height(rule_fs) * 2.0 + 6.0
-	%LeftRuleLabel.custom_minimum_size = Vector2(0, two_line_h)
-	%RightRuleLabel.custom_minimum_size = Vector2(0, two_line_h)
-	_size_belts(f, belt_w, two_line_h, layout)
+	for lbl: Label in [%LeftRuleLabel, %RightRuleLabel, %AvgTimeLabel]:
+		lbl.add_theme_font_override("font", ft)
+		lbl.add_theme_font_size_override("font_size", 32 if phone else 23)
+		lbl.add_theme_constant_override("line_spacing", 0)
+	%AvgTimeLabel.add_theme_font_size_override("font_size", 28 if phone else 22)
+	_dress()
 	# An item is a parcel framed at ParcelArt.ASPECT (height / width); the belt's own width sets it.
-	item_h = ceilf(belt_w * ParcelArt.ASPECT)
-	# 0, not -8: that was compensating for the symbol font's 2.09x line box, and these labels now
-	# use the prose face, where it would squeeze the wrapped lines together instead.
-	%LeftRuleLabel.add_theme_constant_override("line_spacing", 0)
-	%RightRuleLabel.add_theme_constant_override("line_spacing", 0)
+	item_h = 193.0 if phone else 140.0
 	%LeftItemsContainer.clip_contents = true
 	%RightItemsContainer.clip_contents = true
-	# Float the ✓/✗ out of the VBox flow so it can be positioned freely over the belts.
 	set_process(false)
 
-# Give the belts exactly the height left after the status line and the rule labels, instead of a
-# hardcoded 420/500. Derived from the space actually available, so the belts can never reach under
-# the app's bottom button bar on any window size or platform.
-func _size_belts(_f: Font, belt_w: float, rule_h: float, layout: MarginContainer) -> void:
-	# offset_bottom is negative, so adding it subtracts the reserved bottom space
-	var layout_h: float = float(MainGlobals.full_screen_size.y) - layout.offset_top + layout.offset_bottom
-	var content: VBoxContainer = $MainLayout/VBox/ContentVBox
-	# Measure what ELSE is in the column instead of listing it by hand. A hand-written subtraction
-	# misses a child the moment one is added or one stops being reparented away — which is exactly
-	# how this went wrong: sortingrobots lifts its FeedbackLabel out of the flow in _ready, monkeyc
-	# left it in at alpha 0, and the belt height copied across overshot by that label's height,
-	# pushing the whole column up under the app's top bar.
-	var used: float = 0.0
-	var shown: int = 0
-	for child in content.get_children():
-		if child is Control and (child as Control).visible:
-			shown += 1
-			if (child as Control).name != "BoxesRow":
-				used += (child as Control).get_combined_minimum_size().y
-	var sep: float = float(content.get_theme_constant("separation")) * float(maxi(shown - 1, 0))
-	# The rule label sits above the belt inside LeftSide/RightSide, with that VBox's own separation.
-	var side_sep: float = float(
-		$MainLayout/VBox/ContentVBox/BoxesRow/LeftSide.get_theme_constant("separation"))
-	# floor keeps the belt playable on a very short window; below that the content simply clips
-	var belt_h: float = maxf(200.0, layout_h - used - rule_h - side_sep - sep - 8.0)
-	$MainLayout/VBox/ContentVBox/BoxesRow/LeftSide/LeftBox.custom_minimum_size = Vector2(belt_w, belt_h)
-	$MainLayout/VBox/ContentVBox/BoxesRow/RightSide/RightBox.custom_minimum_size = Vector2(belt_w, belt_h)
 # --- Modality building ---
 
 func _build_modality(key: String) -> Dictionary:
@@ -479,8 +362,10 @@ func _containers() -> Array:
 # --- Endless conveyor ---
 
 func _process(delta: float) -> void:
-	_position_robots()
+	if level_name != null:
+		%AvgTimeLabel.modulate.a = clampf(1.0 - level_name.modulate.a / 0.15, 0.0, 1.0) if level_name.visible else 1.0
 	if game.paused() or game.level_is_done:
+		_hall.speed = 0.0
 		return
 	if not belt_initialized:
 		_init_belts()
@@ -504,9 +389,7 @@ var tutorial_want_truth: int = -1
 func _scroll_belts(delta: float) -> void:
 	# the rollers turn exactly as fast as the parcels ride (and stand still when the tutorial holds)
 	var v: float = 0.0 if tutorial_hold_belts else scroll_speed * _speed_mul * (item_h / SPEED_REF_ITEM_H)
-	for tread in _treads:
-		if is_instance_valid(tread):
-			(tread as BeltTread).speed = v
+	_hall.speed = v
 	if tutorial_hold_belts:
 		return
 	for si in 2:
@@ -618,9 +501,7 @@ func _clear_belts() -> void:
 			if entry["ctrl"] != null and is_instance_valid(entry["ctrl"]):
 				entry["ctrl"].queue_free()
 		belt_items[si] = []
-	if window_panel != null and is_instance_valid(window_panel):
-		window_panel.queue_free()
-		window_panel = null
+	_robots.clear()
 	window_target_item = null
 
 # --- Game flow ---
@@ -661,9 +542,6 @@ func new_game(from_scratch: bool = true) -> void:
 	_prev_judged_belt = -1
 	_rt_switch.clear()
 	_rt_repeat.clear()
-	for g2 in _gates:
-		if is_instance_valid(g2):
-			(g2 as Node2D).visible = true
 	_go_total = 0
 	_go_hit = 0
 	_nogo_total = 0
@@ -746,59 +624,22 @@ const RULE_NAMES: Dictionary = {
 func _rule_display(key: String) -> String:
 	return str(RULE_NAMES.get(key, key.capitalize()))
 
+# The robot of that belt takes the parcel: it leaves the belt for a node of its own, which the robot's gripper then carries off.
 func _claw_pull(to_right: bool) -> void:
-	# Reparent the ACTUAL item (unchanged — looks exactly as on the belt) into a flyer, keep the
-	# highlight RECTANGLE around it (border only, transparent fill, no ✓ overlay), and let a claw
-	# grip its edge. The claw first POPS the item a little larger so the pick-up reads as physical,
-	# and only then yanks it off the nearest side. It never freezes — the grab is a brief beat.
 	var item: Control = window_target_item
 	if item == null or not is_instance_valid(item):
 		return
-	var item_gpos: Vector2 = item.global_position
-	var item_size: Vector2 = item.size
-	if item_size.x < 1.0 or item_size.y < 1.0:
-		item_size = Vector2(item_h, item_h)
-	# The flyer's ORIGIN sits at the item's center so scaling it grows the item in place; with the
-	# origin at (0,0) the scale-up would drag the item toward the canvas corner instead.
-	var item_center: Vector2 = item_gpos + item_size * 0.5
 	var flyer: Node2D = Node2D.new()
-	flyer.z_index = 80
-	flyer.position = item_center
+	flyer.z_index = 40
+	flyer.position = item.global_position + item.size * 0.5
 	add_child(flyer)
-	var panel: Panel = window_panel
-	if panel != null and is_instance_valid(panel):
-		for ch in panel.get_children():
-			if ch is Label:
-				ch.queue_free()  # drop the ✓/✗ so nothing covers the item
-		var psb: StyleBoxFlat = panel.get_theme_stylebox("panel") as StyleBoxFlat
-		if psb != null:
-			psb.border_color = Color(0.2, 0.9, 0.3)  # correct pick-up → green frame
-			psb.bg_color = Color(psb.bg_color.r, psb.bg_color.g, psb.bg_color.b, 0.0)
-		panel.reparent(flyer, true)  # keep the (green) border rectangle around the item
-		window_panel = null
-	item.reparent(flyer, true)  # keep global transform so the item doesn't jump/change
-	# The ROBOT grips it — not a throwaway claw sprite parented to the flyer. It tracks this node's
-	# real position every frame, so the arm is dragged along with the item as it is yanked off, and
-	# retracts by itself once the flyer is freed. An arm that is not doing the picking is scenery.
-	if _robots != null and is_instance_valid(_robots):
-		_robots.hold(1 if to_right else 0, flyer)
+	item.reparent(flyer, true)
 	game.play_sound("grab")
-	var sw: float = float(MainGlobals.screen_size.x)
-	var dx: float = (sw + item_size.x + 80.0 - item_gpos.x) if to_right else (-(item_gpos.x + item_size.x + 560.0))
-	var tw: Tween = flyer.create_tween()
-	# 0) the arm reaches out to it first (RobotBay.REACH_TIME); the item waits for the gripper
-	tw.tween_interval(RobotBay.REACH_TIME)
-	# 1) grip and lift — a quick pop, slightly overshooting, so it reads as being picked up
-	tw.tween_property(flyer, "scale", Vector2(_GRAB_SCALE, _GRAB_SCALE), _GRAB_TIME) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	# 2) then yank it off the side, still held at the lifted size
-	tw.tween_property(flyer, "position:x", flyer.position.x + dx, _PULL_TIME) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(flyer.queue_free)
+	_robots.take(1 if to_right else 0, flyer)
 
 func _update_avg_label() -> void:
 	if times_to_answer.is_empty():
-		%AvgTimeLabel.text = "Average time : —"
+		%AvgTimeLabel.text = "Average time: –"
 	else:
 		%AvgTimeLabel.text = "Average time: %s" % GenericGameUtil.secs(mean_response_time_ms())
 
@@ -806,12 +647,19 @@ func _show_labels() -> void:
 	if current_pair.size() >= 2:
 		%LeftRuleLabel.text = _u(current_pair[int(_belt_rule[0])].get("label", ""))
 		%RightRuleLabel.text = _u(current_pair[int(_belt_rule[1])].get("label", ""))
-	%LeftRuleLabel.modulate.a = 1.0
-	%RightRuleLabel.modulate.a = 1.0
+	_light_signs(1.0)
+
+# the displays come on and go dark, never in one frame
+var _sign_tween: Tween = null
+func _light_signs(to: float) -> void:
+	if _sign_tween != null:
+		_sign_tween.kill()
+	_sign_tween = create_tween().set_parallel(true)
+	for lbl: Label in [%LeftRuleLabel, %RightRuleLabel]:
+		_sign_tween.tween_property(lbl, "modulate:a", to, 0.35)
 
 func _hide_labels() -> void:
-	%LeftRuleLabel.modulate.a = 0.0
-	%RightRuleLabel.modulate.a = 0.0
+	_light_signs(0.0)
 
 # TAP A BELT to grab the parcel at its scanner (left half / right half of the screen, or the arrow
 # keys). Not tapping lets it ride. (It used to be a swipe right/left on one framed item.)
@@ -925,8 +773,7 @@ func _update_scanner() -> void:
 		var h: float = _containers()[b].size.y
 		if h <= 0.0:
 			continue
-		_place_gate(b, h)
-		var scan_y: float = h * SCAN_FRAC
+		var scan_y: float = h * scan_frac
 		for entry in belt_items[b]:
 			if bool(entry["done"]):
 				continue
@@ -954,29 +801,11 @@ func _update_scanner() -> void:
 			elif mid - scan_y > item_h * SCAN_HALF:
 				_resolve(b, entry, false)
 
-# The scanner GATE on each belt, at its middle, over the parcels: lit amber while a parcel is in it.
-func _place_gate(b: int, h: float) -> void:
-	while _gates.size() <= b:
-		var g: Node2D = GATE_SCRIPT.new()
-		g.z_index = 6
-		add_child(g)
-		_gates.append(g)
-	var c: Control = _containers()[b]
-	var r: Rect2 = c.get_global_rect()
-	var top: float = r.position.y + h * SCAN_FRAC - item_h * GATE_H * 0.5
-	# each housing as wide as the space beside the belt allows: the INNER side (where the two belts
-	# meet) gets just under half the gap, so the two gates do not overlap in the middle
-	var other: Rect2 = _containers()[1 - b].get_global_rect()
-	var gap: float = (other.position.x - r.end.x) if b == 0 else (r.position.x - other.end.x)
-	var inner_room: float = maxf(2.0, gap * 0.5 - 2.0)
-	var room: Vector2 = Vector2(16.0, inner_room) if b == 0 else Vector2(inner_room, 16.0)
-	(_gates[b] as Node2D).call("place", r, top, item_h * GATE_H, room)
-
 # The parcel in question on belt b (the one nearest the gate's middle, if two are close), or null.
 func _live_entry(b: int):
 	var best = null
 	var best_d: float = INF
-	var scan_y: float = _containers()[b].size.y * SCAN_FRAC
+	var scan_y: float = _containers()[b].size.y * scan_frac
 	for entry in belt_items[b]:
 		if bool(entry["live"]) and not bool(entry["done"]):
 			var d: float = absf(entry["ctrl"].position.y + item_h * 0.5 - scan_y)
@@ -1041,7 +870,6 @@ func _resolve(b: int, entry: Dictionary, tapped: bool) -> void:
 			if ctrl != null and is_instance_valid(ctrl):
 				belt_items[b].erase(entry)
 				window_target_item = ctrl
-				window_panel = null
 				_claw_pull(b == 1)
 				window_target_item = null
 			_update_avg_label()

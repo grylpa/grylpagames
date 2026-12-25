@@ -274,26 +274,26 @@ func _build_still() -> void:
 		rkm.scale = Vector3(1.3, 0.6, 1.0)
 	# THE DINOSAUR wading in the shallows, side-on: its body, the long neck rising and arching, the small head, the
 	# tail trailing on the water, a ripple ring round it
-	var hide: StandardMaterial3D = mat(Color.WHITE, 0.6, 0.0, tex_speckle(128, Color(0.30, 0.30, 0.26), 0.30, 21), Vector3(3, 3, 1))
+	var skin_m: StandardMaterial3D = mat(Color.WHITE, 0.6, 0.0, tex_speckle(128, Color(0.30, 0.30, 0.26), 0.30, 21), Vector3(3, 3, 1))
 	var dc: Vector3 = Vector3(-60.0, 0.0, -1250.0)      # in the clear between the cards' wheel and the title
-	var body: MeshInstance3D = sphere(70.0, hide, dc + Vector3(0.0, 24.0, 0.0))
+	var body: MeshInstance3D = sphere(70.0, skin_m, dc + Vector3(0.0, 24.0, 0.0))
 	body.scale = Vector3(1.7, 0.85, 0.9)
 	var neck: PackedVector3Array = PackedVector3Array()
 	for i in 14:
 		var u: float = float(i) / 13.0
 		neck.append(dc + Vector3(-90.0 - u * 110.0, 50.0 + sin(u * 1.9) * 230.0, 0.0))
-	put(tube_mesh(neck, 13.0, 12), hide, Vector3.ZERO)
+	put(tube_mesh(neck, 13.0, 12), skin_m, Vector3.ZERO)
 	for i in 13:
-		sphere(13.0 + (1.0 - float(i) / 13.0) * 9.0, hide, neck[i])
-	var head: MeshInstance3D = sphere(18.0, hide, neck[13] + Vector3(-14.0, -2.0, 0.0))
+		sphere(13.0 + (1.0 - float(i) / 13.0) * 9.0, skin_m, neck[i])
+	var head: MeshInstance3D = sphere(18.0, skin_m, neck[13] + Vector3(-14.0, -2.0, 0.0))
 	head.scale = Vector3(1.6, 0.9, 0.9)
 	var tail: PackedVector3Array = PackedVector3Array()
 	for i in 12:
 		var u2: float = float(i) / 11.0
 		tail.append(dc + Vector3(110.0 + u2 * 220.0, 30.0 - u2 * 28.0, sin(u2 * 2.5) * 30.0))
-	put(tube_mesh(tail, 10.0, 10), hide, Vector3.ZERO)
+	put(tube_mesh(tail, 10.0, 10), skin_m, Vector3.ZERO)
 	for i in 12:
-		sphere(16.0 * (1.0 - float(i) / 12.0) + 3.0, hide, tail[i])
+		sphere(16.0 * (1.0 - float(i) / 12.0) + 3.0, skin_m, tail[i])
 	for rr in 2:
 		var ring2: TorusMesh = TorusMesh.new()
 		ring2.inner_radius = 150.0 + float(rr) * 60.0
