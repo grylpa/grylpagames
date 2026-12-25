@@ -198,3 +198,9 @@ func _draw_curb() -> void:
 		_curb.draw_line(p2, pin, lit, 1.0)
 	for i: int in _convex:
 		RoadCorners.draw_convex(_curb, i, t, cw, sh, stone, lit, shade)
+
+
+# what of this tile never changes while a board is played -- the road, its curb and its rounded corners -- for the level's
+# baked ground (level.gd _bake_ground, 2026-12-24)
+func still_parts() -> Array:
+	return [$PipeImageLR, $PipeImage4, $PipeImageURD, $PipeImageRD, _fill, _curb]

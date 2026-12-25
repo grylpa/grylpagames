@@ -10,6 +10,7 @@ extends RefCounted
 # (lit when it is free). Depth FOG in the city's haze color: a car far down the avenue comes out of the haze, never
 # popping in. A soft shadow lies under each.
 
+const GATHER: GDScript = preload("res://scripts/mesh_gather.gd")
 const POOL: int = 28
 const YELLOW: Color = Color(0.99, 0.78, 0.14)
 const SEDANS: Array = [Color(0.10, 0.14, 0.24), Color(0.30, 0.06, 0.07), Color(0.42, 0.44, 0.48), Color(0.06, 0.06, 0.07)]
@@ -77,6 +78,7 @@ func build(host: Control, lights: Array, eye: Vector3, target: Vector3, focal_fr
 	var body: ArrayMesh = _body_mesh(shared)
 	for _k in POOL:
 		cars.append(_make_car(body, shared))
+	GATHER.gather(root, [self])        # a car's wheels, lenses, trim: what never moves against it is drawn together
 
 # the viewport laid over the screen so that its center is the camera's center (the poster's `center`)
 func place(center: Vector2, full: Vector2) -> void:

@@ -234,6 +234,12 @@ func _ready() -> void:
 		n.z_index = z
 		z += 1
 		add_child(n)
+	for k in 3:
+		var holder: Node2D = Node2D.new()
+		holder.z_index = 1                 # on the trails, under the ants
+		_lying.append(holder)
+		add_child(holder)
+	preload("res://scripts/relief.gd").skin(_fg)
 	_bg.draw.connect(_draw_bg)
 	# The soil's grain, pebbles and clumps are a shader over the ground layer (soil.gdshader).
 	var soil: ShaderMaterial = ShaderMaterial.new()
@@ -1445,6 +1451,7 @@ func _redraw_all() -> void:
 		_bg.queue_redraw()
 		_trail_layer.queue_redraw()
 		_fg.queue_redraw()
+		_sync_lying()
 		_bake_ground()
 
 # THE GROUND IS DRAWN ONCE, IN WORLD TILES (2026-12-06; the user: "all games need to be fast on phones, too, and
@@ -1470,6 +1477,7 @@ func _bake_ground() -> void:
 # Which layers are stale this frame. The ants always; the trail a dozen times a second; the ground
 # only once the camera has moved far enough to be looking past what was drawn for it.
 func _refresh_layers(dt: float) -> void:
+	_sync_lying()
 	_fg.queue_redraw()
 	_trail_accum += dt
 	if _trail_accum >= 1.0 / TRAIL_HZ:
@@ -1496,26 +1504,55 @@ func _draw_trail() -> void:
 func _draw_fg() -> void:
 	if colonies.is_empty():
 		return
-	var vis: Rect2 = visible_world()
-	for f: Dictionary in food:
-		var p: Vector2 = f["pos"]
-		if vis.has_point(p):
-			AntsArt.draw_food(self._fg, p, FOOD_RADIUS,
-				float(f["crumbs"]) / maxf(float(f["start"]), 1.0), int(f["seed"]))
-	for o: AntObstacle in obstacles:
-		if vis.intersects(Rect2(o.pos - Vector2.ONE * o.bound_radius(),
-				Vector2.ONE * o.bound_radius() * 2.0)):
-			AntsArt.draw_obstacle(_fg, o)
+	var vis: Rect2 = visible_world().grow(20.0)
 	# On top of whatever crushed them, and under anything still walking.
 	for cp: Dictionary in corpses:
 		if vis.has_point(cp["pos"]):
 			AntsArt.draw_dead_ant(_fg, cp["pos"], cp["heading"])
-	for c: AntColony in colonies:
-		if vis.has_point(c.nest):
-			AntsArt.draw_nest(_fg, c.nest, AntColony.NEST_RADIUS, c.tint)
 	for a: Ant in _all:
 		if vis.has_point(a.pos):
 			AntsArt.draw_ant(_fg, a, _zoom)
+
+# WHAT LIES ON THE SOIL, EACH THING IN A NODE OF ITS OWN (2026-12-24), drawn again only when it changes: a nest is ~340 shapes, a
+# pile of leaves ~120, and all of them were worked out and drawn every frame under the ants. Each is one draw now
+# (scripts/shape_heap.gd). Water alone ripples, so it is drawn every frame.
+const HEAP: GDScript = preload("res://scripts/shape_heap.gd")
+var _lying: Array = []                 # [the food's holder, the obstacles', the nests']
+var _lying_of: Dictionary = {}         # what it is -> [its node, what it looked like when drawn]
+
+func _sync_lying() -> void:
+	var seen: Dictionary = {}
+	if not colonies.is_empty():
+		for f: Dictionary in food:
+			_lie(0, "food %s" % f["pos"], [f["crumbs"], f["start"], f["seed"]], seen, func(h: RefCounted) -> void:
+				AntsArt.draw_food(h, f["pos"], FOOD_RADIUS, float(f["crumbs"]) / maxf(float(f["start"]), 1.0), int(f["seed"])))
+		for o: AntObstacle in obstacles:
+			_lie(1, "o%d" % o.get_instance_id(), [o.pos, o.angle, o.half, o.kind, o.crumbs, Engine.get_frames_drawn() if o.kind == AntObstacle.Kind.WATER else 0], seen,
+				func(h: RefCounted) -> void: AntsArt.draw_obstacle(h, o))
+		for c: AntColony in colonies:
+			_lie(2, "nest %s" % c.nest, [c.tint], seen, func(h: RefCounted) -> void: AntsArt.draw_nest(h, c.nest, AntColony.NEST_RADIUS, c.tint))
+	for key: String in _lying_of.keys():
+		if not seen.has(key):
+			(_lying_of[key][0] as Node).queue_free()
+			_lying_of.erase(key)
+
+func _lie(where: int, key: String, look: Array, seen: Dictionary, paint: Callable) -> void:
+	seen[key] = true
+	if _lying_of.has(key):
+		if _lying_of[key][1] != look:
+			_lying_of[key][1] = look
+			_lying_of[key][2] = paint
+			(_lying_of[key][0] as Node2D).queue_redraw()
+		return
+	var n: Node2D = Node2D.new()
+	_lying_of[key] = [n, look, paint]
+	n.draw.connect(func() -> void:
+		if not _lying_of.has(key):
+			return
+		var heap: RefCounted = HEAP.new()
+		(_lying_of[key][2] as Callable).call(heap)
+		heap.send(n))
+	(_lying[where] as Node).add_child(n)
 
 # --- reporting (probe / design; nothing here is written to the player's record) ---
 

@@ -151,7 +151,7 @@ Reproduced by forcing that order (brightness 1.0 falling to 0.50 within 1.5 s); 
 while it is already dimming no longer starts it over.
 
 **Top speeds came down** (`level_config.gd`, 2026-11-12, "the fastest trains in level 9 are way too
-fast"): `max_speed_scale` 1.0 / 1.2 / 1.4 / 1.5 / 1.6 / 1.8 / 1.9 / 2.0 / 2.2 (it climbed to 3.0 at
+fast"): `max_speed_scale` 1.0 / 1.2 / 1.4 / 1.5 / 1.6 / 1.8 / 1.9 / 2.0 / 2.1 (it climbed to 3.0 at
 level 6 and 4.0 at level 9). A capsule's color tells its speed band, so the bands followed: below 1.3,
 below 1.75, above (they were 1.8 and 2.6, and the third color would never have shown).
 
@@ -245,9 +245,10 @@ Every per-level number lives in `pneumo/scripts/level_config.gd` (`PneumoLevelCo
 | `level_time` | seconds the level lasts |
 | `doors_reset` | a door that turned a capsule opens again once it has left (on at every level) |
 
-Since single capsules (2026-12-07): sent every 5000 / 2500 / 3000 / 2200 / 2200 / 2000 / 1800 / 1600 / 1400 ms, top
-speed 1.0 / 1.2 / 1.4 / 1.5 / 1.6 / 1.8 / 1.9 / 2.0 / 2.2, crashes allowed 5 5 4 4 3 3 3 2 2, deliveries 3-11, 90-170
-s. A first guess, to be tuned by play. The board grows with the level (`9 + level * 2`, less on mobile), which is not in
+Since single capsules (2026-12-07): sent every 5000 / 2500 / 3000 / 2200 / 2200 / 2000 / 1800 / 1700 / 1600 ms, top
+speed 1.0 / 1.2 / 1.4 / 1.5 / 1.6 / 1.8 / 1.9 / 2.0 / 2.1, crashes allowed 5 5 4 4 3 3 3 3 3, deliveries 3-11, 90-170
+s. Levels 8 and 9 were eased on 2026-12-25 (every 1600 and 1400 ms, top speed 2.2 at 9, 2 crashes allowed): even a player of three taps a
+second (`devtools/bot_players/pneumo.gd`) never passed them; now 6 and 4 of 6, as on level 7 (4 of 6). The board grows with the level (`9 + level * 2`, less on mobile), which is not in
 the table.
 
 ### The top level is endless (2026-12-05)
@@ -527,10 +528,9 @@ soft warm light from the top left that falls off to a cool shade.
 
 ## Look (2026-10)
 
-- **Capsules are drawn** (`pneumo/scripts/capsule_art.gd`): pneumatic-post canisters seen from
-  above -- a cylinder in the capsule's color shaded across its width, steel end caps cut from its own
-  outline with dark seal rings, a light band that rolls round it at a fixed rate while it moves; the lead
-  capsule has two small lamps in its front cap. A sibling that copies the carrier's transform, so the
+- **Capsules are sculpted** (`pneumo/scripts/capsule_art.gd`, 2026-12-24, `devtools/make_doors.py` -> `art/capsule.png`):
+  pneumatic-post canisters seen from above -- a cylinder in the capsule's color, steel ends, rubber seal rings, two small lamps in its
+  nose, a light band that rolls round it at a fixed rate while it moves. A sibling that copies the carrier's transform, so the
   bounce squash and the turn still apply.
 - **Inside corners are rounded** outward by `FILLET_R` (6) into the empty cell (`pipe.gd` `fillet_corners`,
   `fillet_polygon`; neighbors trim their walls, `_trim`; the floor leaves the fillet plain). The empty cells' rim is drawn
@@ -611,3 +611,8 @@ cells are now drawn once per board (`level.gd` `_bake_ground`, `scripts/still_gr
 (`scripts/door_art.gd` draws each look once). The doors stay LIVE: baked with the board, every tap rebuilt the picture,
 two slow frames a tap. Now ~900 draws, 0.3% slow frames, none at a tap. `devtools/bot_players/pneumo.gd` taps a random
 door every 1.5 s for the harness's play mode.
+
+**One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
+right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other
+(`on_game_is_done` -> `note_level_result`); it used to say neither. Leaving to the menu after the end no longer saves
+that level a second time (`_did_per_level_save` is set in `on_game_is_done` too).

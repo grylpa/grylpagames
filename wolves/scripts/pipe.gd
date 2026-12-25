@@ -6,7 +6,6 @@ var board_pos := Vector2i.ZERO
 var game:GenericGameUtil
 var has_brick := -1
 var has_coin := -1
-var is_grass := false
 var fences := [false, false, false, false]	# right,bottom,left,top
 
 var bricks:Array[Sprite2D] = []
@@ -32,23 +31,9 @@ func _ready() -> void:
 	pm.shader = preload("res://wolves/scripts/pen_floor.gdshader")
 	$PipeFloor2.material = pm
 
-# Inside the fence the ground is a flat WASH over the lawn, not a grass sprite.
-#
-# The lawn behind the whole board is one continuous field (scripts/grass_field.gd). This cell used
-# to lay a randomly ROTATED copy of the same grass.png on top of it and tint it green, which is a
-# mosaic twice over: the rotation breaks the tile's own seamless wrap, and the tile is the thing
-# the field replaced. All the tint was ever saying is "this side of the fence is the farm", so
-# that is all that is left — a translucent green over the real grass, which reads as shade rather
-# than as a second, differently-lit lawn.
-#
-# Drawn by the pipe itself so it sits UNDER the bricks, coins and fences, which are its children.
-const FIELD_WASH: Color = Color(0.13, 0.35, 0.14, 0.30)
-
-func _draw() -> void:
-	if not is_grass:
-		return
-	var t: float = float(game.tile_size)
-	draw_rect(Rect2(-t * 0.5, -t * 0.5, t, t), FIELD_WASH)
+# what never changes on this tile while a board is played: its field or its pen floor (level.gd _bake_ground)
+func still_parts() -> Array:
+	return [$PipeImageNoDir, $PipeFloor1, $PipeFloor2]
 
 func can_fill():
 	return has_brick < 0 and has_coin < 0

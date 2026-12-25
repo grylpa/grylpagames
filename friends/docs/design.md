@@ -33,7 +33,9 @@ friends/
     ├── level.gd                the game
     ├── main.gd                 orchestrator: menu, HUD, scores, save
     ├── menu_world.gd           the menu's poster: a walk in the park at sunset
-    └── walker.gd               a person walking side-on (the poster's people)
+    ├── walker.gd               how a person walks, side-on (the poster's people): the pose, and their shadow
+    ├── walkers_view.gd         the people in real 3-D, one picture over the poster
+    └── walker_body.gd          one person's sculpted body laid along that pose (+ walker_cloth.gdshader)
 ```
 
 The cards themselves are the SHARED card: `res://shared/scripts/card.gd`, preloaded as
@@ -257,7 +259,7 @@ returns for good when the mode has changed or the level is over.
 `_apply_look()`, called from `_ready()`. Everything was redone on the user's request ("better visuals,
 background, buttons, messages, everything"):
 
-- **The evening** (`scripts/dusk.gdshader`, on a `ColorRect` inside the Level's `TextureRect`): dusk,
+- **The evening** (`scripts/dusk.gdshader`, on a `ColorRect` rendered at 0.45 of the screen's size and shown enlarged in the Level's `TextureRect` -- there is nothing sharp in it, and at full size it was 7 of a laptop's 8 ms a frame, 2026-12-24): dusk,
   deep indigo at the top warming to plum and a low amber glow, with three layers of soft out-of-focus
   lights drifting slowly, thickest toward the bottom like a lit street, and a vignette. Kept dark so
   the photos are the brightest things on screen; it matches the evening-stroll ambient. It replaced
@@ -368,15 +370,16 @@ rushed -- "a strange pause"), and stands on its toe less long (`HEEL_OFF` 0.44, 
 behind as the knee folds early in the swing (`LIFT` 0.62: lower, it skimmed the ground and the legs only scissored);
 relaxed arms, the elbow a little bent; his cadence ~0.92 strides a second, theirs 1.3 times that (`_speed`, `_speed_of`: each person's speed on the screen
 from their own stride and size); EVERYONE THEIR OWN HEIGHT (`tall` in `PEOPLE`, 0.90-1.08: they were all the same); the arms
-swinging against the legs, the elbow bending more forward. The shapes: a torso with a back, a chest and hips (`_torso_outline`,
-a man's and a woman's), tapered limbs with calves and forearms (`_limb` profiles), shoes with a heel and a sole, a head
-in TRUE PROFILE (`HEAD`: brow, nose, lips, chin, jaw; an ear, an open eye, a brow line; a smile while greeting), hair by
-style (short, curly, bun, ponytail and long swinging with the step, bob), hats (a flat cap, a beanie), a coat or a skirt
-whose hem follows the knees, a scarf with an end thrown back, a shoulder bag. EVERYONE SWINGS THEIR ARMS (two had their hands in pockets: "some people don't move their hands at all.
-strange"). THE LIGHT is the sun
-behind them: every part in its own shade warmed by the sky (`AMB`), a soft roundness toward the sun, and a gold RIM
-round the WHOLE FIGURE's outline (all parts' rims first, then all parts over them -- drawn part by part it ran down the
-body as seams); the near arm set off from the body by a faint line that stops short of the shoulder and the elbow. Their
+swinging against the legs, the elbow bending more forward. EVERYONE SWINGS THEIR ARMS (two had their hands in pockets: "some
+people don't move their hands at all. strange").
+THE BODIES ARE REAL 3-D since 2026-12-24 (the user, of Pickpocket's new people: "these people look fantastic as does their walk.
+maybe you can apply this to the friends poster?"; they were side-on shapes with a rim of light): `walker.gd` stays the one that knows
+how a person walks, and `walker_body.gd` lays SCULPTED parts (`devtools/make_passersby.py`, the `friends` set, in `art/people/`:
+heads, hair, hats, coats, skirts, sleeves, hands, trousers, shoes, a scarf, a bag) along that skeleton, turned a little toward us
+(`VIEW_YAW`) so a face is seen and not an edge. `walkers_view.gd` renders all of them in one small world with a level, orthographic
+camera, a hundred of the screen's units to one of its own, so everyone stands exactly where the poster puts them, in the
+poster's light: a low sun behind them, the evening sky round them. The meshes carry simpler versions of themselves (LODs,
+`devtools/add_lods.gd`), the picture is smoothed 2x, and nothing is rendered while the poster is hidden. Their
 SHADOWS fall long toward us, away from the sun (`_paint_shadows`: the figure flattened onto the ground), and near a lamp a fainter one away from its lantern (an affine stand-in for the point light, through the body's middle), all drawn into
 one `CanvasGroup` so overlapping parts and people are no darker. A walker's shapes are built once a frame (the shadow and
 the body share them). Every shape is checked to triangulate in every pose (a scarf's end looped and would not fill: it is
@@ -415,3 +418,6 @@ frame -- a handful of draws, the motion worked out on the GPU.
 ## Speed (2026-12-06)
 
 The evening backdrop (`dusk.gdshader`) was 14.6 ms of GPU time a frame on a laptop's Intel graphics: every pixel worked out 27 light cells in full. A cell is now left as soon as the pixel is outside its light, and the disc is written `1 - smoothstep(0.8r, r, d)` (the same curve; reversed edges are undefined in GLSL). The same picture; slow frames 28% -> 2%.
+
+**A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
+the menu, and then as a level they had left. A level where nothing was right is kept as THAT level; it was filed under the one below.

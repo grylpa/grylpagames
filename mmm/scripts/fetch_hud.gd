@@ -179,7 +179,7 @@ func _draw_banner(o: int) -> void:
 	var br: float = lr.size.y * 0.34
 	var pad: float = lr.size.y * 0.16
 	var bc: Vector2 = Vector2(lr.position.x + pad + br, 0.0)
-	BADGE.draw(self, bc, br, _sym(o), _col(o))
+	BADGE.draw(self, bc, br, _sym(o), _col(o), 1.0, Transform2D(0.0, Vector2(s, s), 0.0, c))
 	var f: Font = get_theme_default_font()
 	var tf: Font = MainGlobals.get_text_font()
 	var tx: float = bc.x + br + pad
@@ -246,7 +246,7 @@ func _draw_recap() -> void:
 		var u: float = minf(1.0, ti / 0.18)
 		var bs: float = 0.4 + 0.6 * u + 0.15 * sin(u * PI)
 		var x: float = -lr.size.x * 0.46 + step * (float(i) + 0.5)
-		BADGE.draw(self, Vector2(x, y), br * bs, _sym(int(_recap[i])), _col(int(_recap[i])))
+		BADGE.draw(self, Vector2(x, y), br * bs, _sym(int(_recap[i])), _col(int(_recap[i])), 1.0, Transform2D(0.0, Vector2(s, s), 0.0, r.get_center()))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_room_name() -> void:
@@ -323,7 +323,7 @@ func _draw_announcement(a: Dictionary) -> void:
 	var r: Rect2 = Rect2(-big.size * 0.5, big.size)
 	_panel(r, accent, 5.0)
 	var bc: Vector2 = Vector2(r.position.x + pad + br, 0.0)
-	BADGE.draw(self, bc, br, _sym(o), _col(o))
+	BADGE.draw(self, bc, br, _sym(o), _col(o), 1.0, Transform2D(0.0, Vector2(scl, scl), 0.0, center))
 	var tx: float = bc.x + br + pad
 	var y: float = -(hfs + nfs + sfs) * 0.62
 	draw_string(f, Vector2(tx, y + hfs), head, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs, accent)

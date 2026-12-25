@@ -534,7 +534,7 @@ func _setup() -> void:
 	move_child(_fair_vpc, 0)
 	_fair_vp = SubViewport.new()
 	_fair_vp.own_world_3d = true
-	_fair_vp.msaa_3d = Viewport.MSAA_4X
+	_fair_vp.msaa_3d = Viewport.MSAA_2X      # (far, small and dark: 4X cost more than the booth)
 	_fair_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_fair_vpc.add_child(_fair_vp)
 	var world: Node3D = Node3D.new()
@@ -566,6 +566,7 @@ func _setup() -> void:
 	root.add_child(moon)
 	moon.rotation_degrees = Vector3(-35.0, 30.0, 0.0)
 	_build_fair()
+	GATHER.gather(root, [self])
 	root = keep
 
 func _shown_changed(shown: bool) -> void:

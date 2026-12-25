@@ -65,18 +65,22 @@ var _grab_offset: Vector2 = Vector2.ZERO
 
 # --- ui (built in code) ---
 var _bg: ColorRect = null
-var _board_bg: ColorRect = null
+var _wall: ShaderMaterial = null
+var _still: StillGround = null
+var _cut: float = 0.0                   # 0 the picture whole, 1 cut into tiles
+var _cut_to: float = 0.0
 var _board: Control = null
 var _caption: Label = null
 var _count: Label = null
 var _feedback: Label = null
-var _bar_track: ColorRect = null
+var _bar_track: Control = null
 var _bar_fill: ColorRect = null
 var _bar_full_w: float = 200.0
 var _bar_h: float = 14.0
 
-const BG: Color = Color(0.075, 0.09, 0.14)
-const BOARD_BG: Color = Color(0.05, 0.06, 0.09)
+const WALL: Shader = preload("res://mosaic/scripts/wall.gdshader")
+const TILE: Shader = preload("res://mosaic/scripts/piece.gdshader")
+const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
 const FLIP_SEC: float = 0.16
 const STAGGER_SEC: float = 0.30
 const FEEDBACK_SEC: float = 1.0
@@ -104,24 +108,26 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	_bg = ColorRect.new()
-	_bg.color = BG
+	_wall = ShaderMaterial.new()
+	_wall.shader = WALL
+	_bg.material = _wall
 	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
-	_board_bg = ColorRect.new()
-	_board_bg.color = BOARD_BG
-	_board_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_board_bg)
+	_still = StillGround.attach(self)
 	_board = Control.new()
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_board)
-	_bar_track = ColorRect.new()
-	_bar_track.color = Color(0, 0, 0, 0.38)
+	_bar_track = Control.new()
+	_bar_track.draw.connect(func() -> void:
+		LIT_BAR.draw(_bar_track, _bar_track.size, _bar_fill.size.x if _bar_fill.visible else 0.0, _bar_fill.color))
 	_bar_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bar_track)
 	_bar_fill = ColorRect.new()
 	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar_fill.visible = false
+	_bar_fill.self_modulate = Color(1, 1, 1, 0)          # (only its length and color count: the track draws it)
+	_bar_fill.visibility_changed.connect(_bar_track.queue_redraw)
 	add_child(_bar_fill)
 	_caption = _make_label(Color(1, 1, 1, 0.92))
 	add_child(_caption)
@@ -178,7 +184,9 @@ func _layout() -> void:
 	var bh: float = _cell_h * rows
 	# Right under the caption, not centred in what is left: a gap above the board read as a mistake.
 	_board_rect = Rect2((sw - bw) * 0.5, top, bw, bh)
-	_place(_board_bg, _board_rect.position.x - 6.0, _board_rect.position.y - 6.0, bw + 12.0, bh + 12.0)
+	_wall.set_shader_parameter("size", _bg.size)
+	_wall.set_shader_parameter("bed", Vector4(_board_rect.position.x, _board_rect.position.y, bw, bh))
+	_still.bake([_bg])
 	_place(_count, _board_rect.position.x, _board_rect.position.y + bh * 0.5 - 50.0, bw, 100.0)
 	_place(_feedback, 0.0, _board_rect.position.y + bh * 0.5 - 60.0, sw, 120.0)
 	for p: Dictionary in pieces:
@@ -299,6 +307,8 @@ func _clear_board() -> void:
 			(p["node"] as Node).queue_free()
 	pieces.clear()
 	_picture = null
+	_cut = 0.0
+	_cut_to = 0.0
 
 func _build_board() -> void:
 	var img: Image = MosaicPicture.make(picture_kind, cols, rows, rotation_on, _rng)
@@ -314,15 +324,24 @@ func _build_board() -> void:
 		tr_node.stretch_mode = TextureRect.STRETCH_SCALE
 		tr_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tr_node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		var tile: ShaderMaterial = ShaderMaterial.new()
+		tile.shader = TILE
+		tr_node.material = tile
+		# THE SHADOW a piece throws on the others while it is held (it lies behind the piece; the edges are the shader's)
 		var frame: Control = Control.new()
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+		frame.show_behind_parent = true
 		frame.visible = false
-		# The outline every piece wears from the shuffle until the picture is whole again.
 		frame.draw.connect(func() -> void:
-			var r: Rect2 = Rect2(Vector2.ZERO, frame.size)
-			frame.draw_rect(r, Color(0.04, 0.04, 0.06, 0.95), false, 3.0)
-			frame.draw_rect(r.grow(-2.5), Color(1, 1, 1, 0.55), false, 1.0))
+			if tr_node.z_index == 0:
+				return
+			var sb: StyleBoxFlat = StyleBoxFlat.new()
+			sb.bg_color = Color(0, 0, 0, 0.30)
+			sb.set_corner_radius_all(int(frame.size.x * 0.07))
+			sb.shadow_color = Color(0, 0, 0, 0.34)
+			sb.shadow_size = int(frame.size.x * 0.09)
+			frame.draw_style_box(sb, Rect2((Vector2(0.06, 0.10) * frame.size.x).rotated(-tr_node.rotation), frame.size)))
 		tr_node.add_child(frame)
 		_board.add_child(tr_node)
 		var p: Dictionary = {"node": tr_node, "frame": frame, "home": i, "cell": i, "turns": 0}
@@ -334,6 +353,7 @@ func _size_piece(p: Dictionary) -> void:
 	var n: TextureRect = p["node"]
 	n.size = Vector2(_cell_w, _cell_h)
 	n.pivot_offset = n.size * 0.5
+	(n.material as ShaderMaterial).set_shader_parameter("size", n.size)
 	n.rotation = float(p["turns"]) * PI * 0.5
 
 func cell_origin(cell: int) -> Vector2:
@@ -363,7 +383,9 @@ func _put(p: Dictionary, cell: int, animate: bool) -> void:
 	else:
 		n.position = dest
 
+# Cut into tiles, or whole again: eased, never in one frame (_process).
 func _set_frames(on: bool) -> void:
+	_cut_to = 1.0 if on else 0.0
 	for p: Dictionary in pieces:
 		(p["frame"] as Control).visible = on
 		(p["frame"] as Control).queue_redraw()
@@ -520,7 +542,11 @@ func _round_ended(was_solved: bool) -> void:
 		_enter(Phase.TIMEUP)
 		game.tutorial_notify("time_up")
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if _cut != _cut_to and not pieces.is_empty():
+		_cut = move_toward(_cut, _cut_to, dt / 0.30)
+		for p: Dictionary in pieces:
+			((p["node"] as TextureRect).material as ShaderMaterial).set_shader_parameter("cut", smoothstep(0.0, 1.0, _cut))
 	if not _can_play():
 		return
 	var now: float = game.game_time
@@ -598,6 +624,7 @@ func _show_bar(frac: float, col: Color) -> void:
 	_bar_fill.visible = true
 	_bar_fill.size = Vector2(_bar_full_w * clampf(frac, 0.0, 1.0), _bar_h)
 	_bar_fill.color = col
+	_bar_track.queue_redraw()
 
 # --- input: drag to swap, tap to turn ---------------------------------------------------------
 
@@ -632,6 +659,7 @@ func _input(event: InputEvent) -> void:
 			var n: TextureRect = pieces[_press_piece]["node"]
 			n.z_index = 20
 			n.scale = Vector2(1.08, 1.08)
+			(pieces[_press_piece]["frame"] as Control).queue_redraw()
 			game.tutorial_notify("drag_started")
 		if _dragging:
 			(pieces[_press_piece]["node"] as Control).position = mm.position + _grab_offset
@@ -642,6 +670,7 @@ func _drop() -> void:
 	var n: TextureRect = pieces[i]["node"]
 	n.z_index = 0
 	n.scale = Vector2.ONE
+	(pieces[i]["frame"] as Control).queue_redraw()
 	# Where the piece's middle is, not the finger: on a phone the finger covers the piece.
 	var target: int = cell_at(n.position + n.size * 0.5)
 	var from: int = int(pieces[i]["cell"])
@@ -655,6 +684,7 @@ func _cancel_drag() -> void:
 		var n: TextureRect = pieces[_press_piece]["node"]
 		n.z_index = 0
 		n.scale = Vector2.ONE
+		(pieces[_press_piece]["frame"] as Control).queue_redraw()
 		_put(pieces[_press_piece], int(pieces[_press_piece]["cell"]), false)
 	_press_piece = -1
 	_dragging = false

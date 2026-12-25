@@ -83,17 +83,27 @@ Defined in `scripts/level_config.gd` (`WhackLevelConfig.LEVELS` array). Number o
 | `interval_min_ms` | Minimum ms between targets |
 | `interval_max_ms` | Maximum ms between targets |
 | `show_ms` | Ms before target auto-disappears |
-| `hits_to_complete` | Hits to advance to next level |
+| `num_targets_in_round`, `num_rounds` | 5 x 4 = 20 presentations a level |
+| `pass_pct` | Share of them answered right to pass |
+| `num_decoys`, `no_real_chance` | Decoys beside the target; the chance a presentation has only decoys |
 
-| Level | Radius (px) | Min (ms) | Max (ms) | Show (ms) | Hits |
-|-------|-------------|----------|----------|-----------|------|
-| 1     | 48          | 1000     | 2500     | 2000      | 10   |
-| 2     | 40          | 900      | 2000     | 1500      | 12   |
-| 3     | 33          | 800      | 1800     | 1000      | 12   |
-| 4     | 27          | 700      | 1500     | 1000      | 15   |
-| 5     | 22          | 600      | 1200     | 800       | 15   |
-| 6     | 17          | 500      | 1000     | 700       | 20   |
-| 7     | 10          | 500      | 1000     | 500       | 999  |
+| Level | Radius | Min (ms) | Max (ms) | Show (ms) | Decoys | Pass |
+|-------|--------|----------|----------|-----------|--------|------|
+| 1     | 38     | 700      | 1500     | 2000      | 0      | 60%  |
+| 2     | 30     | 700      | 1200     | 1500      | 2      | 60%  |
+| 3     | 25     | 700      | 1200     | 1000      | 4      | 70%  |
+| 4     | 20     | 700      | 1500     | 1200      | 6      | 70%  |
+| 5     | 19     | 600      | 1200     | 950       | 12     | 75%  |
+| 6     | 17     | 500      | 1000     | 900       | 15     | 75%  |
+| 7     | 15     | 500      | 1000     | 850       | 20     | 70%  |
+
+**Levels 5-7 were eased on 2026-12-24** (radius 17 / 15 / 10, shown 800 / 700 / 500 ms, all at 80%): a bot that moves
+like a hand with a mouse (`devtools/bot_players/whack.gd`) could not pass level 7 even at its quickest (a third hit). Now
+an ordinary hand passes 5 two times in three, a quick one passes 6 every time and 7 one time in three.
+
+**Level 4 was eased on 2026-12-25** (it had 8 decoys and 1000 ms): its decoys are the target's OWN color, told apart only by the dot,
+one by one, so 8 of them were harder than level 5's 12 of other colors. An average player passed 1 of 11; now 9 of 10, then 4 of 10 on
+level 5 and 1 of 10 on 6.
 
 ---
 
@@ -167,7 +177,7 @@ there says "This is the top level: the next one is a step harder." The top level
 
 - **Scores tab**: Date | Score | Level
 - **Speed tab**: grouped by level, shows avg reaction time and avg distance (px)
-- **Chart tab**: Score, Avg Reaction Time, Avg Dist; x-axis toggle available
+- **Chart tab**: Score, Avg Reaction Time, Off center (the LOWEST play is the best, `progress_pct_low_is_better`); x-axis toggle available
 
 **Bottom bar in main menu:** help (`h`), mute (`t`), scores (`o`) buttons.
 
@@ -595,15 +605,16 @@ whatever the coach asked for: all 13 steps still complete, longest step 4.0 s.
 `whack/scripts/board_backdrop.gd` (`WhackBoardBackdrop`), attached to the level's `Background` node
 in place of the tiled `res://art/grass.png` that every screen in the app used to wear.
 
-It is a **fairground whack-a-mole box looked down into**: a striped fairground rail around the four
-sides, mown turf inside it with fine grass blades over the bands (`_blades`, drawn ONCE on their own
-layer, not with the lamp's per-frame redraw), and the stall lamp overhead as a pool of light on the grass.
+It is a **fairground whack-a-mole box looked down into** (`board.gdshader`, one shader drawn ONCE by `StillGround`, 2026-12-24; it
+was shapes): mown turf in two tones, blade over blade, combed one way and then the other as a mower leaves it, and round it a
+stuffed BOLSTER of red and cream cloth, tied in at every stripe, its shade on the grass. The stall lamp's pool of light breathes
+over it, live. The targets' holes stay `SIDE_MARGIN` (36) clear of the bolster (`level.gd`).
 
 **No earth patches** (2026-11-12): scattered over the turf with nothing ever coming out of them, they read
 as "strange unrelated rocks" and were removed. The soil is now THROWN UP BY EACH TARGET as it appears
-(`draw_area.gd`): eight clods of fresh soil with dark edges, at irregular angles and distances PAST the
+(`draw_area.gd`): eight sculpted clods of fresh soil, at irregular angles and distances PAST the
 countdown ring, scattering a little and fading within the first 35% of the target's life. Ragged
-polygons, never discs (a filled circle here is a target); spaced evenly they made a spiky ring, like a
+lumps, never discs (a filled circle here is a target); spaced evenly they made a spiky ring, like a
 gear.
 
 **Top-down, because that is how the game is seen.** The targets are circles lying on a surface with
@@ -626,27 +637,14 @@ a phone alike and none of the drawing needs to know what it is being displayed o
 **`_k()` is not correcting for a coordinate difference** — there isn't one. It corrects for APPARENT
 size: 20 units of rail that frame the board in a desktop window are a hairline on a phone held at
 arm's length. It is the same adjustment every font in this app makes (`36 if is_mobile() else 22`),
-applied to scenery instead of type. It returns 1.75 on mobile, and the rail, its segment length, its
-shadow and the earth patches all take it.
-
-**Each rail segment is a bead, not a stripe.** `_bulge()` adds a shallow circular arc swelling
-inward off the segment's inner edge, so the painted pieces read as rounded. The radius comes from
-the chord and the sagitta, `R = (L^2/4 + s^2) / 2s`, which is what keeps it shallow — a small
-sagitta on a long chord is a very large circle (44-unit chord, 5-unit swell, radius 51), so the bead
-swells a few units into the grass instead of ballooning across it. The sagitta is also clamped to
-18% of the chord, or the short part-width segment before each corner would take a full segment's
-swell and come out as a near-semicircular blob.
-
-**The rail's shadow is drawn FIRST, under the segments.** Drawn last it fell across the beads — they
-swell into exactly the band it covers — and every bead came out darker than the stripe it belongs
-to. They were always the same color; the shadow was what made them look different.
+applied to scenery instead of type. It returns 1.75 on mobile, and the bolster and its stripes take it.
 
 What keeps it clear of the game is placement and shape:
 
 - **Nothing filled and circular.** A filled circle on this board is a target and the player is being
-  timed against it. The earth is drawn as irregular polygons, never discs; the lamp is a soft
+  timed against it. The clods are irregular; the lamp is a soft
   texture.
-- **The middle is the quietest part.** The rail is at the edges, the earth patches hug them, and the
+- **The middle is the quietest part.** The bolster is at the edges, and the
   center carries the lamp pool and the mown bands and nothing else.
 - **Nothing moves fast.** The lamp breathes over five seconds and the pollen drifts. A sweep or a
   flash would pull the eye at exactly the moment the game is measuring where it went.
@@ -715,7 +713,7 @@ polkadots had to be fixed for. And the levels were wildly uneven: 5 hits at leve
 
 `pass_pct` now lives in the level table too, instead of the formula `mini(55 + 5 * (level - 1), 75)`
 the gate was using. A level is 20 presentations, so the only scores that exist are multiples of 5,
-and the table's values (60, 60, 70, 70, 80, 80, 80) land exactly on them; the formula's 55 and 65
+and the table's values (60, 60, 70, 70, 75, 75, 70) land exactly on them; the formula's 55 and 65
 did not.
 
 **The speed average counts only hits.** `_reaction_times` is appended in `_on_hit` and nowhere else,
@@ -762,7 +760,12 @@ Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; nam
 
 ## Look (2026-10)
 
-- Targets are domed buttons rising out of a burrow (draw_area.gd): earth ring, shadow, the dome in its
-  color with a darker rim and a thin crescent of gloss -- never a pale round highlight, which looked
-  like the white center dot that marks the real target. The earth patches are warm molehills with
-  pebbles, still irregular (board_backdrop.gd `_earth`).
+- Targets are PADDED BUTTONS rising out of a burrow, sculpted (2026-12-24, `draw_area.gd`, `devtools/make_whack_things.py`): torn
+  earth and turf round a hole, the button in its color, the white stud. The button is FLAT ON TOP with a rounded shoulder, so its
+  shine is a CRESCENT along the upper left -- never a pale round spot, which looked like the white stud that marks the real target.
+
+**The poster's speed (2026-12-24)**: the fair behind the stall is a second live view of little solids; they are joined into one mesh
+per kind of material (`scripts/mesh_gather.gd`) and that view is smoothed 2x, not 4x: 632 -> 171 draws a frame, 15 -> 13 ms.
+
+**A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
+the menu, and then as a level they had left. A level where nothing was right is kept as THAT level; it was filed under the one below.

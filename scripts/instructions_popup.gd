@@ -241,7 +241,14 @@ func _fit_card() -> void:
 		frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
 func _on_x_close_scene_button_pressed() -> void:
+	_close_and_go_on()
+
+func _close_and_go_on() -> void:
+	var then: Callable = _then
+	_then = Callable()
 	close_window()
+	if then.is_valid():
+		then.call_deferred()
 
 func _input(event) -> void:
 	if MainGlobals.ignore_keyboard_actions:
@@ -445,12 +452,18 @@ func offer_tutorial(host: Node, game_util) -> void:
 # strip that dismisses reads as a bug rather than an affordance.
 #
 # Shares the footer row with the tutorial offer: that one centred, this one hard right.
-func add_close_button() -> void:
+#
+# `then` (only when the text was opened by PLAY's "First time?"): what starts the game. The button then says "Play" and
+# it and the X start it; Esc only closes, back to the menu.
+var _then: Callable = Callable()
+
+func add_close_button(then: Callable = Callable()) -> void:
+	_then = then
 	_close_btn = Button.new()
-	_close_btn.text = "Got it"
+	_close_btn.text = "Play" if _then.is_valid() else "Got it"
 	_close_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2, 1.0))
 	_close_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_close_btn.pressed.connect(close_window)
+	_close_btn.pressed.connect(_close_and_go_on)
 	_style_footer_button(_close_btn)
 	# FILLED, in the app's gold: it is what nearly every player presses here, so it is the one
 	# button with weight -- the tutorial offer beside it stays an outline

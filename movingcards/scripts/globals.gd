@@ -9,9 +9,11 @@ var game: GenericGameUtil = GenericGameUtil.new("Moving Cards", "movingcards", 0
 # number from one play to the next (the old nine back pictures were shuffled the same way).
 var back_order: Array = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 
-func reset() -> void:
+# `from_scratch`: a new play (it was never said, so every play carried the same `times_run` and the first record had no
+# playing time, 2026-12-24)
+func reset(from_scratch: bool = false) -> void:
 	back_order.shuffle()
-	game.reset(false)
+	game.reset(from_scratch)
 
 func init_globals() -> void:
 	game.tile_size = 88

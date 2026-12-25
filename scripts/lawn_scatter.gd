@@ -17,6 +17,7 @@ extends RefCounted
 const DENSITY: float = 0.5           # items tried per free cell's worth of area
 const MARGIN: float = 4.0            # clear space kept round roads and docks
 const SHADOW: Color = Color(0, 0, 0, 0.26)
+const NATURE: GDScript = preload("res://scripts/nature.gd")      # the trees, bushes and stones, sculpted (2026-12-24)
 
 # `density` and `size` scale the defaults; `garden` favors bushes and trees (Detour's courtyard edge).
 static func scatter(level: Node, board: Array, game, seed_i: int, density: float = 1.0, size: float = 1.0,
@@ -96,6 +97,7 @@ static func scatter(level: Node, board: Array, game, seed_i: int, density: float
 			if not _free(board, origin, tile, c, rad2 + MARGIN) or _crowded(items, c, rad2):
 				continue
 			items.append({"kind": kind2, "p": c - field.position, "r": rad2, "seed": rng.randi(), "s": size})
+	NATURE.RELIEF.skin(pen)
 	pen.set_meta("items", items)
 	pen.queue_redraw()
 
@@ -140,7 +142,8 @@ static func _draw_all(pen: Node2D) -> void:
 	for it in items:
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 		rng.seed = int(it["seed"])
-		var p: Vector2 = it["p"]
+		var at: Vector2 = it["p"]
+		var p: Vector2 = at
 		var r: float = it["r"]
 		var k_s: float = float(it.get("s", 1.0))
 		pen.draw_set_transform(p, 0.0, Vector2(k_s, k_s))
@@ -149,36 +152,21 @@ static func _draw_all(pen: Node2D) -> void:
 		match String(it["kind"]):
 			"stones":
 				for k in rng.randi_range(1, 3):
-					var c: Vector2 = p + Vector2(rng.randf_range(-4, 4), rng.randf_range(-3, 3))
-					var sr: float = rng.randf_range(2.2, 3.8)
-					var col: Color = Color(0.54, 0.55, 0.51).lerp(Color(0.64, 0.61, 0.54), rng.randf())
-					pen.draw_colored_polygon(_blob(c + Vector2(0.8, 1.0), sr, rng), SHADOW)
-					pen.draw_colored_polygon(_blob(c, sr, rng), col)
-					pen.draw_circle(c - Vector2(sr * 0.3, sr * 0.3), sr * 0.35, col.lightened(0.18), true, -1.0, true)
+					var c: Vector2 = Vector2(rng.randf_range(-4, 4), rng.randf_range(-3, 3))
+					NATURE.put(pen, NATURE.STONE, rng.randi(), at + c * k_s, rng.randf_range(2.6, 4.2) * k_s, rng.randf() * TAU)
 			"bush":
-				var base: Color = Color(0.15, 0.36, 0.15)
-				for k in rng.randi_range(2, 4):
-					var c2: Vector2 = p + Vector2(rng.randf_range(-4, 4), rng.randf_range(-3, 3))
-					pen.draw_circle(c2 + Vector2(1.2, 1.6), 3.8, SHADOW, true, -1.0, true)
-				for k in rng.randi_range(2, 4):
-					var c3: Vector2 = p + Vector2(rng.randf_range(-4, 4), rng.randf_range(-3, 3))
-					var br: float = rng.randf_range(3.0, 4.6)
-					pen.draw_circle(c3, br, base, true, -1.0, true)
-					pen.draw_circle(c3 - Vector2(0.9, 1.0), br * 0.6, base.lightened(0.12), true, -1.0, true)
+				for k in rng.randi_range(1, 2):
+					var c3: Vector2 = Vector2(rng.randf_range(-3, 3), rng.randf_range(-3, 3))
+					NATURE.put(pen, NATURE.BUSH, rng.randi(), at + c3 * k_s, rng.randf_range(4.6, 6.4) * k_s, rng.randf() * TAU)
+			"tree":
+				var pine: bool = rng.randf() < 0.35
+				NATURE.put(pen, NATURE.CONIFER if pine else NATURE.CROWN, rng.randi(), at, r * k_s * 1.15, rng.randf() * TAU, Color.WHITE, 0.42)
 			"dirt":
 				pen.draw_colored_polygon(_blob(p, r, rng, 0.62), Color(0.34, 0.27, 0.17, 0.70))
 				pen.draw_colored_polygon(_blob(p + Vector2(1, 0.5), r * 0.6, rng, 0.6), Color(0.34, 0.27, 0.18, 0.45))
 			"sand":
 				pen.draw_colored_polygon(_blob(p, r, rng, 0.6), Color(0.62, 0.55, 0.40, 0.45))
 				pen.draw_colored_polygon(_blob(p - Vector2(1, 0.5), r * 0.55, rng, 0.6), Color(0.70, 0.63, 0.48, 0.35))
-			"tree":
-				var col2: Color = Color(0.09, 0.25, 0.11).lerp(Color(0.14, 0.30, 0.12), rng.randf())
-				pen.draw_circle(p + Vector2(2.4, 3.4), r, SHADOW, true, -1.0, true)
-				pen.draw_circle(p, r, col2, true, -1.0, true)
-				for k in 4:
-					var a: float = TAU * float(k) / 4.0 + rng.randf()
-					pen.draw_circle(p + Vector2(cos(a), sin(a)) * r * 0.45, r * 0.5, col2.lightened(0.05), true, -1.0, true)
-				pen.draw_circle(p - Vector2(r * 0.3, r * 0.35), r * 0.38, col2.lightened(0.13), true, -1.0, true)
 			"pond":
 				var shore: PackedVector2Array = _blob(p, r + 1.6, rng, 0.66)
 				pen.draw_colored_polygon(shore, Color(0.32, 0.33, 0.27, 0.8))

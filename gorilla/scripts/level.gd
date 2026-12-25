@@ -492,7 +492,10 @@ func _temple_edges() -> Array:
 				continue
 			var c: Vector2 = game.board_to_px(Vector2i(x, y))
 			for dir in 4:
-				if not cell.pipe.fences[dir]:
+				# (the maze's own edge, where the floor meets the forest, is a wall like any other)
+				var to: Vector2i = Vector2i(x, y) + [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP][dir]
+				var open: bool = to.y >= 0 and to.y < board.size() and to.x >= 0 and to.x < board[to.y].size() and board[to.y][to.x] != null and board[to.y][to.x].ispipe
+				if not cell.pipe.fences[dir] and (open or not cell.ispipe):
 					continue
 				var n: Vector2 = [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP][dir]
 				var mid: Vector2 = c + n * t * 0.5
@@ -504,58 +507,43 @@ func _temple_edges() -> Array:
 				out.append([mid + side * t * 0.5, mid - side * t * 0.5, absf(n.y) > 0.5])
 	return out
 
+# BUILT OF STONE (2026-12-24; they were flat pale strips): three sculpted blocks along each edge and a post where edges meet
+# (things.gd), standing up off the floor -- each shows its top and, below it, the face toward us -- moss on some. Laid from
+# the back of the maze to the front, so a nearer block covers what stands behind it. `StillGround` keeps it all as one
+# picture, so none of it costs anything while playing.
 # (handed its own node: an old node drawing after a rebuild must not draw on the new one)
+const THINGS: GDScript = preload("res://gorilla/scripts/things.gd")
+const WALL_DROP: float = 1.8           # the blocks' feet this far below the edge, so top and face together lie across it
+
 func _draw_temple_walls(shadow: bool, node: Node2D) -> void:
-	var h: float = TEMPLE_WALL * 0.5
+	if node.material == null:
+		THINGS.RELIEF.skin(node)
 	var wall_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	wall_rng.seed = 777
+	var k: float = float(game.tile_size) / 40.0
+	var pieces: Array = []             # [its place, its sheet, which of them]
+	var posts: Dictionary = {}
 	for e: Array in _temple_edges():
 		var a: Vector2 = e[0]
 		var b: Vector2 = e[1]
 		var horiz: bool = e[2]
-		var lo: Vector2 = Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(h, h)
-		var hi: Vector2 = Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(h, h)
-		var r: Rect2 = Rect2(lo, hi - lo)
+		if (b - a).dot(Vector2.RIGHT if horiz else Vector2.DOWN) < 0.0:
+			var c: Vector2 = a
+			a = b
+			b = c
+		for i in 3:
+			pieces.append([a.lerp(b, (float(i) + 0.5) * (34.0 / 40.0) / 3.0 + 3.0 / 40.0), THINGS.ACROSS if horiz else THINGS.DOWN, wall_rng.randi_range(0, 7)])
+		for p: Vector2 in [a, b]:
+			posts[Vector2i(roundi(p.x), roundi(p.y))] = p
+	for key: Vector2i in posts:
+		pieces.append([posts[key], THINGS.POST, wall_rng.randi_range(0, 3)])
+	pieces.sort_custom(func(p1: Array, p2: Array) -> bool: return (p1[0] as Vector2).y < (p2[0] as Vector2).y - 0.01 or (absf((p1[0] as Vector2).y - (p2[0] as Vector2).y) <= 0.01 and (p1[0] as Vector2).x < (p2[0] as Vector2).x))
+	for pc: Array in pieces:
+		var at: Vector2 = (pc[0] as Vector2) + Vector2(0.0, WALL_DROP * k)
 		if shadow:
-			node.draw_rect(Rect2(r.position + Vector2(2.0, 3.0), r.size), Color(0.0, 0.0, 0.0, 0.55))
-			continue
-		var stone: Color = Color(0.86, 0.83, 0.75)       # pale, bleached stone: well above the floor
-		node.draw_rect(r, stone)
-		# the blocks: joints across the wall every block's length, each block its own tone
-		var length: float = r.size.x if horiz else r.size.y
-		var nb: int = maxi(1, int(round(length / 11.0)))
-		var bl: float = length / float(nb)
-		for i in nb:
-			var k: float = wall_rng.randf_range(-0.05, 0.05)
-			var br: Rect2 = Rect2(r.position + (Vector2(float(i) * bl, 0) if horiz else Vector2(0, float(i) * bl)),
-				Vector2(bl, r.size.y) if horiz else Vector2(r.size.x, bl))
-			node.draw_rect(br.grow(-0.6), Color(stone.r + k, stone.g + k, stone.b + k * 0.8))
-		# lit top and left edges, dark bottom and right
-		node.draw_rect(Rect2(r.position, Vector2(r.size.x, 1.3)), Color(0.97, 0.95, 0.89))
-		node.draw_rect(Rect2(r.position, Vector2(1.0, r.size.y)), Color(0.66, 0.62, 0.53))
-		node.draw_rect(Rect2(r.position + Vector2(0, r.size.y - 1.4), Vector2(r.size.x, 1.4)), Color(0.50, 0.46, 0.38))
-		node.draw_rect(Rect2(r.position + Vector2(r.size.x - 1.0, 0), Vector2(1.0, r.size.y)), Color(0.52, 0.48, 0.40))
-		# a fine dark outline all round, so the edge is crisp against the floor
-		node.draw_rect(r, Color(0.14, 0.11, 0.08, 0.9), false, 0.9)
-		# moss on top in patches, and now and then a vine hanging down a side
-		var patches: int = wall_rng.randi_range(0, 2)
-		for p in patches:
-			var u: float = wall_rng.randf_range(0.15, 0.85)
-			var pc: Vector2 = r.position + (Vector2(u * r.size.x, r.size.y * 0.5) if horiz else Vector2(r.size.x * 0.5, u * r.size.y))
-			var pr: float = wall_rng.randf_range(1.6, 2.6)
-			node.draw_circle(pc, pr, Color(0.26, 0.40, 0.16, 0.9))
-			node.draw_circle(pc + Vector2(-0.8, -0.8), pr * 0.6, Color(0.38, 0.54, 0.22, 0.9))
-		if wall_rng.randf() < 0.18:
-			var u2: float = wall_rng.randf_range(0.2, 0.8)
-			var top: Vector2 = r.position + (Vector2(u2 * r.size.x, r.size.y) if horiz else Vector2(r.size.x, u2 * r.size.y))
-			var dirv: Vector2 = Vector2(0, 1) if horiz else Vector2(1, 0)
-			var pts: PackedVector2Array = PackedVector2Array()
-			for k2 in 6:
-				var f: float = float(k2) / 5.0
-				pts.append(top + dirv * f * 6.0 + Vector2(dirv.y, dirv.x) * sin(f * 5.0) * 1.0)
-			node.draw_polyline(pts, Color(0.20, 0.36, 0.14), 1.4, true)
-			for k3 in [2, 4]:
-				node.draw_circle(pts[k3] + Vector2(dirv.y, dirv.x) * 1.1, 1.0, Color(0.30, 0.50, 0.20))
+			THINGS.cast(node, pc[1], int(pc[2]), at + Vector2(3.2, 4.2) * k, k, 0.55)
+		else:
+			THINGS.stamp(node, pc[1], int(pc[2]), at, k)
 
 # The wall art leaves the corner square open where a wall runs right from a corner and another runs
 # down from it — see pipe.gd show_corner_patch(). A cell owns the patch for its OWN top-left corner,
@@ -1399,6 +1387,9 @@ func _tick_hunger() -> void:
 	var elapsed: int = int(game.game_time) - _hunger_started_ms - paused
 	var left: float = clampf(1.0 - float(elapsed) / float(_hunger_window_ms), 0.0, 1.0)
 	player.set_hunger(left, true)
+	if left <= 0.0 and game.tutorial_mode:
+		_restart_hunger()        # a new player reading the captions starved, and "Oh no!" came up over the lesson
+		return
 	if left <= 0.0:
 		_lose_life("Starved!\nKeep eating. You can't stand still")
 
@@ -1631,6 +1622,7 @@ func _finish_level(round_text: String) -> void:
 	_level_is_over = true
 	# No fanfare over a level that was not passed.
 	MainGlobals.global_level_is_done(passed)
+	game.emit_sig_level_is_done(passed, -1 if passed else _score_at_level_start)      # its record
 	if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 		MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 	# The last round's verdict still gets said — it is the answer the player just gave — and then
@@ -1738,7 +1730,7 @@ var _still: StillGround = null
 func _bake_ground() -> void:
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
-	var nodes: Array = [_wall_shade, _rim, _temple_shadow, _temple_walls]
+	var nodes: Array = [_wall_shade, _temple_shadow, _temple_walls]
 	var bg: Node = get_node_or_null("BgLayer")
 	if bg != null:
 		for n: Node in bg.get_children():
@@ -1803,61 +1795,12 @@ func _add_wall_shade() -> void:
 	_wall_shade.z_index = -1
 	_wall_shade.draw.connect(_draw_wall_shade.bind(_wall_shade))
 	add_child(_wall_shade)
-	if _rim != null and is_instance_valid(_rim):
-		_rim.queue_free()
-	_rim = Node2D.new()
-	_rim.draw.connect(_draw_rim.bind(_rim))
-	add_child(_rim)
 
 # THE BOARD'S RIM: the temple's OUTER WALL (2026-11-12) -- the same mossy stone as the inner walls
 # (_draw_temple_walls), centered on the edge where floor meets anything that is not floor, so it also
 # covers the inner walls' ends where they meet it. It was a thin white bar (the old wall art's).
 # The SAME thickness as the inner walls, shaded on all four sides like them (2026-11-12): at 8 against
 # their 6, and with its sides left flat pale, the border read as twice as heavy as the maze inside it.
-const RIM_W: float = TEMPLE_WALL  # (16, with walls of 13, was far too heavy; then 8, still too heavy)
-var _rim: Node2D = null
-
-func _draw_rim(node: Node2D) -> void:
-	var t: float = float(game.tile_size)
-	var h: float = RIM_W * 0.5
-	var stone: Color = Color(0.82, 0.79, 0.71)
-	var rim_rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rim_rng.seed = 991
-	for pass_i in 2:
-		for y in board.size():
-			for x in board[y].size():
-				var cell: OneCell = board[y][x]
-				if cell == null or not cell.ispipe:
-					continue
-				var c: Vector2 = game.board_to_px(Vector2i(x, y))
-				for dv: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					var q: Vector2i = Vector2i(x, y) + dv
-					if q.y >= 0 and q.y < board.size() and q.x >= 0 and q.x < board[q.y].size() and board[q.y][q.x] != null and board[q.y][q.x].ispipe:
-						continue
-					var n: Vector2 = Vector2(dv)
-					var side: Vector2 = Vector2(-n.y, n.x)
-					var mid: Vector2 = c + n * t * 0.5
-					var a0: Vector2 = mid + side * (t * 0.5 + h)
-					var a1: Vector2 = mid - side * (t * 0.5 + h)
-					var lo: Vector2 = Vector2(minf(a0.x, a1.x), minf(a0.y, a1.y)) - Vector2(absf(n.x), absf(n.y)) * h
-					var hi: Vector2 = Vector2(maxf(a0.x, a1.x), maxf(a0.y, a1.y)) + Vector2(absf(n.x), absf(n.y)) * h
-					var r: Rect2 = Rect2(lo, hi - lo)
-					if pass_i == 0:
-						node.draw_rect(Rect2(r.position + Vector2(2.0, 3.0), r.size), Color(0, 0, 0, 0.42))
-						continue
-					var k: float = rim_rng.randf_range(-0.04, 0.04)
-					node.draw_rect(r, Color(stone.r + k, stone.g + k, stone.b + k))
-					# a joint across it at the cell boundary, lit top and left, dark bottom and right
-					node.draw_line(mid - side * t * 0.5 - n * h, mid - side * t * 0.5 + n * h, Color(0.30, 0.27, 0.22), 1.0)
-					node.draw_rect(Rect2(r.position, Vector2(r.size.x, 1.4)), Color(0.96, 0.94, 0.88))
-					node.draw_rect(Rect2(r.position, Vector2(1.0, r.size.y)), Color(0.66, 0.62, 0.53))
-					node.draw_rect(Rect2(r.position + Vector2(0, r.size.y - 1.6), Vector2(r.size.x, 1.6)), Color(0.48, 0.44, 0.36))
-					node.draw_rect(Rect2(r.position + Vector2(r.size.x - 1.0, 0), Vector2(1.0, r.size.y)), Color(0.52, 0.48, 0.40))
-					node.draw_rect(r, Color(0.14, 0.11, 0.08, 0.9), false, 0.9)
-					if rim_rng.randf() < 0.35:
-						var pc: Vector2 = mid + side * rim_rng.randf_range(-t * 0.4, t * 0.4)
-						node.draw_circle(pc, rim_rng.randf_range(1.8, 3.0), Color(0.26, 0.40, 0.16, 0.9))
-
 func _draw_wall_shade(node: Node2D) -> void:
 	var t: float = float(game.tile_size)
 	var d: float = t * WALL_SHADE

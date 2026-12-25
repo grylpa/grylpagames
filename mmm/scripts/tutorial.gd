@@ -65,7 +65,7 @@ static func steps(level: Node, _game) -> Array:
 		},
 		{
 			"title": "The map",
-			"text": func(): return "Where is the %s?\n\nEvery room is gray here, so think of where it is in the castle, and tap that room. A wrong room costs a point and shows what's in it." % level.tutorial_request_name(),
+			"text": func(): return "Where is the %s?\n\nEvery room is gray here, so think of where it is in the castle, and tap that room. A wrong room costs a point." % level.tutorial_request_name(),
 			"await": {"event": "room_answered", "timeout": 180.0},
 			"hint_after": 20.0,
 			"hint": "Which way did you walk after leaving it?",

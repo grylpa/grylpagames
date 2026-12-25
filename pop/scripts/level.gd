@@ -282,7 +282,7 @@ func level_is_done(didwin: bool):
 			game.need_to_increase_level = passed
 			if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 				MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
-			var textadd = "\n\nAverage time: %d ms\nAccuracy: %d%%\n\n%s" % [mean_time_to_answer_ms(), pct, _progress_line(passed, need)]
+			var textadd = "\n\nAverage time: %s\nAccuracy: %d%%\n\n%s" % [GenericGameUtil.secs(mean_time_to_answer_ms()), pct, _progress_line(passed, need)]
 			game.show_level_done_popup(self, "", "", level, textadd, passed)
 	else:
 		# MainGlobals.sleep(1.0)
@@ -567,7 +567,7 @@ func _add_time_to_answer_ms(t_ms: int):
 	if t_ms <= 0:
 		return
 	times_to_answer.append(t_ms)
-	while times_to_answer.size() > 10:
+	while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 		times_to_answer.remove_at(0)
 
 # --- tutorial staging -------------------------------------------------------

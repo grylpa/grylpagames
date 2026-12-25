@@ -75,9 +75,15 @@ var clean_done: int = 0
 var puzzle_times_ms: Array = []
 
 # --- view ---
-var _bg: ColorRect = null
+var _bg: DrawnOnce = null              # the weighhouse: a still shader, drawn once (it was 8 ms of a laptop's frame)
 var _view: Control = null
 var _tickets: Control = null
+# WHAT THEY SHOW IS DRAWN ONCE (2026-12-24): the rack, the bench and the papers are ~700 shapes that change only on a tap,
+# yet were rendered every frame (9 of a laptop's 15 ms). Each is a DrawnOnce, redrawn when something on it changes.
+var _view_pic: DrawnOnce = null
+var _tickets_pic: DrawnOnce = null
+var _vd: Control = null                # the canvases they are being drawn on
+var _td: Control = null
 var _font: Font = null
 var _face: Font = null
 var _text_font: Font = null
@@ -138,26 +144,31 @@ func _build() -> void:
 	# is in the font for such texts)
 	_face = MainGlobals.get_text_font()
 	_text_font = MainGlobals.get_text_font()
-	_bg = ColorRect.new()
-	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bg = DrawnOnce.make(func(d: Control) -> void: d.draw_rect(Rect2(Vector2.ZERO, _bg.area.size), Color.WHITE))
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = BG_SHADER
-	_bg.material = m
+	_bg.inner_material = m
+	_bg.fine = false
 	add_child(_bg)
 	_view = Control.new()
 	_view.mouse_filter = Control.MOUSE_FILTER_STOP
-	_view.draw.connect(_draw_view)
 	_view.gui_input.connect(_on_view_input)
 	add_child(_view)
+	_view_pic = DrawnOnce.make(_draw_view)
+	_view_pic.fine = false
+	_view.add_child(_view_pic)
 	_tickets = Control.new()
 	_tickets.clip_contents = true
 	_tickets.mouse_filter = Control.MOUSE_FILTER_STOP
-	_tickets.draw.connect(_draw_tickets)
 	# the baked materials are drawn smaller than they were rendered: sample them through their mipmaps
 	_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_tickets.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_tickets.gui_input.connect(_on_tickets_input)
 	add_child(_tickets)
+	_tickets_pic = DrawnOnce.make(_draw_tickets)
+	_tickets_pic.fine = false
+	_tickets.add_child(_tickets_pic)
+	get_window().size_changed.connect(_redraw_pics)
 
 func _exit_tree() -> void:
 	if _gen_task >= 0:
@@ -245,7 +256,7 @@ func stop_level() -> void:
 	_free_solved_card()
 	selected = -1
 	focus = -1
-	_view.queue_redraw()
+	_view_pic.queue_redraw()
 
 func _start_generating() -> void:
 	if _gen_task >= 0 or _next != null:
@@ -283,7 +294,7 @@ func _begin_puzzle() -> void:
 		_waiting = true
 		_wait_t0 = Time.get_ticks_msec()
 		_msg = ""
-		_view.queue_redraw()
+		_view_pic.queue_redraw()
 		return
 	puzzle = _next
 	_next = null
@@ -729,7 +740,7 @@ func _say(text: String, col: Color = Color(0.95, 0.90, 0.80), ms: float = MSG_IN
 	_msg_col = col
 	_msg_until = Time.get_ticks_msec() + ms
 	if _view != null:
-		_view.queue_redraw()
+		_view_pic.queue_redraw()
 
 func _clear_message() -> void:
 	if _msg != "" and not _waiting and not _solved:
@@ -737,9 +748,9 @@ func _clear_message() -> void:
 
 func _redraw() -> void:
 	if _view != null:
-		_view.queue_redraw()
+		_view_pic.queue_redraw()
 	if _tickets != null:
-		_tickets.queue_redraw()
+		_tickets_pic.queue_redraw()
 
 # --- the materials, rendered once ----------------------------------------------------------------------
 # Wood, paint, slate, paper and leather are shaders (crate.gdshader, paper.gdshader, leather.gdshader)
@@ -817,11 +828,11 @@ func _layout() -> void:
 	_w = float(MainGlobals.screen_size.x)
 	_h = float(MainGlobals.screen_size.y)
 	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
-	_bg.position = Vector2.ZERO
-	_bg.size = full
-	(_bg.material as ShaderMaterial).set_shader_parameter("size", full)
+	_bg.area = Rect2(Vector2.ZERO, full)
+	(_bg.inner_material as ShaderMaterial).set_shader_parameter("size", full)
 	_view.position = Vector2.ZERO
 	_view.size = full
+	_view_pic.area = Rect2(Vector2.ZERO, full)
 	var mobile: bool = MainGlobals.is_mobile()
 	# THE RACK STARTS JUST UNDER THE TOP STRIP'S COUNTERS, with only a thin margin of it over the top row
 	# (weighhouse.gdshader: `head` 6 here, 6 there), and the workbench has no walnut frame: both were room
@@ -865,8 +876,10 @@ func _layout() -> void:
 	_tick_rect = Rect2(0.0, y, _w, foot - y)
 	_tickets.position = _tick_rect.position
 	_tickets.size = _tick_rect.size
+	_tickets_pic.area = Rect2(Vector2.ZERO, _tick_rect.size)
+	_redraw_pics()
 	_card = Vector2((_w - side * 2.0 - 10.0 * float(_ticket_cols() - 1)) / float(_ticket_cols()), _card_h())
-	var bgm: ShaderMaterial = _bg.material as ShaderMaterial
+	var bgm: ShaderMaterial = _bg.inner_material as ShaderMaterial
 	bgm.set_shader_parameter("board", Vector4(_board_rect.position.x, _board_rect.position.y, _board_rect.size.x, _board_rect.size.y))
 	bgm.set_shader_parameter("rows", float(rows))
 	bgm.set_shader_parameter("pitch", _cell.y + _gap)
@@ -978,7 +991,7 @@ func _animate_cards(delta: float) -> void:
 			_press_card.erase(ci)
 		moving = true
 	if moving or not _aside_pending.is_empty():
-		_tickets.queue_redraw()
+		_tickets_pic.queue_redraw()
 
 func _aside_rect(cr: Rect2) -> Rect2:
 	var sz: float = 58.0 if MainGlobals.is_mobile() else 44.0
@@ -1035,7 +1048,7 @@ func _animate_lift(delta: float) -> void:
 			_lift.erase(i)
 		else:
 			_lift[i] = cur
-		_view.queue_redraw()
+		_view_pic.queue_redraw()
 
 func _process(delta: float) -> void:
 	_poll_generation()
@@ -1050,7 +1063,7 @@ func _process(delta: float) -> void:
 	if not _dragging and absf(_scroll_v) > 1.0:
 		_scroll = clampf(_scroll + _scroll_v * delta, 0.0, _max_scroll())
 		_scroll_v *= pow(0.04, delta)
-		_tickets.queue_redraw()
+		_tickets_pic.queue_redraw()
 
 	var anim: bool = false
 	for i in _pops.keys():
@@ -1065,15 +1078,22 @@ func _process(delta: float) -> void:
 	if _press_on == "weight" and not _press_fired:
 		anim = true
 	if _swing_t0 >= 0.0 and now - _swing_t0 < 2200.0:
-		_tickets.queue_redraw()
+		_tickets_pic.queue_redraw()
 	if _msg != "" and now < _msg_until + 50.0:
 		anim = true
 	if anim or _waiting:
-		_view.queue_redraw()
+		_view_pic.queue_redraw()
 
 # --- drawing --------------------------------------------------------------------------------------------
 
-func _draw_view() -> void:
+func _redraw_pics() -> void:
+	_bg.queue_redraw()
+	_view_pic.queue_redraw()
+	_tickets_pic.queue_redraw()
+
+func _draw_view(d: Control) -> void:
+	_vd = d
+	d.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if puzzle == null:
 		_draw_message()
 		_draw_waiting()
@@ -1105,7 +1125,7 @@ func _draw_view() -> void:
 			if u < 1.0:
 				pop = 1.0 + 0.12 * sin(u * PI)
 		pop *= float(_lift.get(i, 1.0))
-		ART.draw_crate(_view, crate_rect(i), _crate_tex(i), i / cols, i % cols, cols, open_mask(i), crossed[i],
+		ART.draw_crate(_vd, crate_rect(i), _crate_tex(i), i / cols, i % cols, cols, open_mask(i), crossed[i],
 			placed[i], ring, pop, _face)
 	_draw_bench()
 	_draw_message()
@@ -1118,52 +1138,52 @@ func _draw_waiting() -> void:
 		return
 	var t: float = (Time.get_ticks_msec() - _wait_t0) / 1000.0
 	var fade: float = clampf(t / 0.25, 0.0, 1.0)
-	_view.draw_rect(Rect2(Vector2.ZERO, _view.size), Color(0.05, 0.03, 0.02, 0.55 * fade))
+	_vd.draw_rect(Rect2(Vector2.ZERO, _view.size), Color(0.05, 0.03, 0.02, 0.55 * fade))
 	var mob: bool = MainGlobals.is_mobile()
 	var cw: float = 400.0 if mob else 340.0
 	var ch: float = 220.0 if mob else 180.0
 	var ctr: Vector2 = Vector2(_w * 0.5, _board_rect.get_center().y)
 	var r: Rect2 = Rect2(ctr - Vector2(cw, ch) * 0.5, Vector2(cw, ch))
 	for k in 4:
-		_view.draw_rect(Rect2(r.position + Vector2(3, 6), r.size).grow(6.0 - float(k) * 1.5), Color(0, 0, 0, 0.12 * fade))
+		_vd.draw_rect(Rect2(r.position + Vector2(3, 6), r.size).grow(6.0 - float(k) * 1.5), Color(0, 0, 0, 0.12 * fade))
 	if not _tex_paper.is_empty() and _tex_paper[0] != null:
-		_view.draw_texture_rect(_tex_paper[0], r, false, Color(1, 1, 1, fade))
+		_vd.draw_texture_rect(_tex_paper[0], r, false, Color(1, 1, 1, fade))
 	else:
-		_view.draw_rect(r, Color(ART.PAPER, fade))
+		_vd.draw_rect(r, Color(ART.PAPER, fade))
 	# the balance, rocking as if a crate were being set on it
 	var pivot: Vector2 = Vector2(ctr.x, r.position.y + ch * 0.22)
 	var ang: float = deg_to_rad(11.0) * sin(t * 2.6)
 	var dir: Vector2 = Vector2(cos(ang), sin(ang))
 	var half: float = cw * 0.20
 	var ink: Color = Color(ART.INK, 0.9 * fade)
-	_view.draw_line(pivot, Vector2(pivot.x, pivot.y + ch * 0.36), ink, 3.0)
-	_view.draw_line(Vector2(pivot.x - 22.0, pivot.y + ch * 0.36), Vector2(pivot.x + 22.0, pivot.y + ch * 0.36), ink, 4.0)
-	_view.draw_line(pivot - dir * half, pivot + dir * half, ink, 4.0)
-	_view.draw_circle(pivot, 5.0, Color(ART.BRASS, fade))
+	_vd.draw_line(pivot, Vector2(pivot.x, pivot.y + ch * 0.36), ink, 3.0)
+	_vd.draw_line(Vector2(pivot.x - 22.0, pivot.y + ch * 0.36), Vector2(pivot.x + 22.0, pivot.y + ch * 0.36), ink, 4.0)
+	_vd.draw_line(pivot - dir * half, pivot + dir * half, ink, 4.0)
+	_vd.draw_circle(pivot, 5.0, Color(ART.BRASS, fade))
 	for side in [-1.0, 1.0]:
 		var end: Vector2 = pivot + dir * half * side
 		var py: float = end.y + ch * 0.18
-		_view.draw_line(end, Vector2(end.x - 18.0, py), Color(ART.INK, 0.5 * fade), 1.2)
-		_view.draw_line(end, Vector2(end.x + 18.0, py), Color(ART.INK, 0.5 * fade), 1.2)
-		_view.draw_arc(Vector2(end.x, py - 4.0), 22.0, 0.15, PI - 0.15, 12, ink, 3.0)
+		_vd.draw_line(end, Vector2(end.x - 18.0, py), Color(ART.INK, 0.5 * fade), 1.2)
+		_vd.draw_line(end, Vector2(end.x + 18.0, py), Color(ART.INK, 0.5 * fade), 1.2)
+		_vd.draw_arc(Vector2(end.x, py - 4.0), 22.0, 0.15, PI - 0.15, 12, ink, 3.0)
 	var fs: int = 30 if mob else 24
 	var title: String = "Stacking the crates" + ".".repeat(1 + int(t * 2.0) % 3)
 	var tw: float = _face.get_string_size("Stacking the crates...", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	_view.draw_string(_face, Vector2(ctr.x - tw * 0.5, r.position.y + ch * 0.76), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+	_vd.draw_string(_face, Vector2(ctr.x - tw * 0.5, r.position.y + ch * 0.76), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 	var sub: String = "Puzzle %d of %d" % [puzzles_done + 1, int(_cfg.get("puzzles", 3))]
 	var sfs: int = 20 if mob else 16
 	var sw: float = _text_font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
-	_view.draw_string(_text_font, Vector2(ctr.x - sw * 0.5, r.position.y + ch * 0.76 + sfs * 1.6), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, Color(ART.INK, 0.7 * fade))
+	_vd.draw_string(_text_font, Vector2(ctr.x - sw * 0.5, r.position.y + ch * 0.76 + sfs * 1.6), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, Color(ART.INK, 0.7 * fade))
 
 func _draw_bench() -> void:
 	var r: Rect2 = _bench_rect
 	# the workbench: green leather with a gold rule (leather.gdshader, baked), laid on the counter
 	for k in 4:
-		_view.draw_rect(Rect2(r.position + Vector2(0, 4), r.size).grow(5.0 - float(k)), Color(0, 0, 0, 0.12))
+		_vd.draw_rect(Rect2(r.position + Vector2(0, 4), r.size).grow(5.0 - float(k)), Color(0, 0, 0, 0.12))
 	if _tex_leather != null:
-		_view.draw_texture_rect(_tex_leather, r, false)
+		_vd.draw_texture_rect(_tex_leather, r, false)
 	else:
-		_view.draw_rect(r, Color(0.10, 0.22, 0.15))
+		_vd.draw_rect(r, Color(0.10, 0.22, 0.15))
 	if selected < 0 or _solved:
 		var placed_n: int = 0
 		for v in placed:
@@ -1182,25 +1202,25 @@ func _draw_bench() -> void:
 		var block: float = fs1 * 0.80 + gap + fs2 * 0.95
 		var y0: float = inner.position.y + (inner.size.y - block) * 0.5
 		var x0: float = inner.position.x + 6.0
-		_view.draw_string(_face, Vector2(x0, y0 + fs1 * 0.80), t1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1, Color(1.0, 0.94, 0.78))
-		_view.draw_string(_text_font, Vector2(x0, y0 + fs1 * 0.80 + gap + fs2 * 0.95), t2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Color(0.98, 0.94, 0.84, 0.92))
+		_vd.draw_string(_face, Vector2(x0, y0 + fs1 * 0.80), t1, HORIZONTAL_ALIGNMENT_LEFT, -1, fs1, Color(1.0, 0.94, 0.78))
+		_vd.draw_string(_text_font, Vector2(x0, y0 + fs1 * 0.80 + gap + fs2 * 0.95), t2, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Color(0.98, 0.94, 0.84, 0.92))
 		if not _solved:
 			var hr: Rect2 = _hint_rect()
 			# the hints left on the button ("Hint • 2"); spent, it greys (the tutorial's are unlimited)
 			var out_of: bool = not game.tutorial_mode and hints_left <= 0
-			_view.draw_rect(Rect2(hr.position + Vector2(0, 3), hr.size), Color(0, 0, 0, 0.4))
-			_view.draw_rect(hr, ART.BRASS if not out_of else Color(0.42, 0.38, 0.32))
-			_view.draw_rect(hr.grow(-3.0), Color(0.95, 0.80, 0.45) if not out_of else Color(0.58, 0.54, 0.47))
+			_vd.draw_rect(Rect2(hr.position + Vector2(0, 3), hr.size), Color(0, 0, 0, 0.4))
+			_vd.draw_rect(hr, ART.BRASS if not out_of else Color(0.42, 0.38, 0.32))
+			_vd.draw_rect(hr.grow(-3.0), Color(0.95, 0.80, 0.45) if not out_of else Color(0.58, 0.54, 0.47))
 			var ht: String = "Hint" if game.tutorial_mode else "Hint • %d" % hints_left
 			var hfs: int = 29 if MainGlobals.is_mobile() else 22
 			var hw: float = _face.get_string_size(ht, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs).x
-			_view.draw_string(_face, Vector2(hr.get_center().x - hw * 0.5, hr.get_center().y + hfs * 0.36), ht, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs, ART.INK if not out_of else Color(ART.INK, 0.55))
+			_vd.draw_string(_face, Vector2(hr.get_center().x - hw * 0.5, hr.get_center().y + hfs * 0.36), ht, HORIZONTAL_ALIGNMENT_LEFT, -1, hfs, ART.INK if not out_of else Color(ART.INK, 0.55))
 		return
 	# the crate being worked on, and its weights
 	# the crate being worked on: its letter on a weight in its color (no picture of the crate, no name)
 	var cols: int = _cols()
 	var ls: float = r.size.y - 12.0
-	ART.draw_letter_weight(_view, Rect2(r.position.x + BENCH_RULE + 4.0, r.position.y + 6.0, ls, ls),
+	ART.draw_letter_weight(_vd, Rect2(r.position.x + BENCH_RULE + 4.0, r.position.y + 6.0, ls, ls),
 		selected / cols, ART.LETTERS[selected % cols], _face)
 	var taken: int = _taken(selected)
 	for v in range(1, cols + 1):
@@ -1216,17 +1236,17 @@ func _draw_bench() -> void:
 		if _press_on == "weight" and _press_v == v and not _press_fired:
 			press = clampf((Time.get_ticks_msec() - _press_t) / LONG_PRESS_MS, 0.0, 1.0)
 		var wr: Rect2 = _bench_weight_rect(v)
-		ART.draw_weight(_view, wr, v, st, press, _face)
+		ART.draw_weight(_vd, wr, v, st, press, _face)
 		# THE LONG PRESS'S RING only once the finger is clearly HOLDING (RING_AFTER_MS), then filling over
 		# the rest: from the first moment, every plain tap flashed a quarter of it ("what is that?")
 		var held: float = press * LONG_PRESS_MS
 		if held > RING_AFTER_MS:
 			var ring: float = clampf((held - RING_AFTER_MS) / (LONG_PRESS_MS - RING_AFTER_MS), 0.0, 1.0)
-			_view.draw_arc(wr.get_center(), wr.size.x * 0.52, -PI * 0.5, -PI * 0.5 + TAU * ring, 32, ART.GLOW, 3.0)
+			_vd.draw_arc(wr.get_center(), wr.size.x * 0.52, -PI * 0.5, -PI * 0.5 + TAU * ring, 32, ART.GLOW, 3.0)
 	var xr: Rect2 = _bench_close_rect()
 	var xc: Vector2 = xr.get_center()
-	_view.draw_line(xc + Vector2(-7, -7), xc + Vector2(7, 7), Color(0.95, 0.88, 0.75, 0.7), 2.5)
-	_view.draw_line(xc + Vector2(-7, 7), xc + Vector2(7, -7), Color(0.95, 0.88, 0.75, 0.7), 2.5)
+	_vd.draw_line(xc + Vector2(-7, -7), xc + Vector2(7, 7), Color(0.95, 0.88, 0.75, 0.7), 2.5)
+	_vd.draw_line(xc + Vector2(-7, 7), xc + Vector2(7, -7), Color(0.95, 0.88, 0.75, 0.7), 2.5)
 
 func _draw_message() -> void:
 	var left: float = _msg_until - Time.get_ticks_msec()
@@ -1241,7 +1261,7 @@ func _draw_message() -> void:
 			> _msg_rect.size.y - 2.0:
 		fs -= 1
 		lines = maxi(lines, int((_msg_rect.size.y - 2.0) / _text_font.get_height(fs)))
-	_view.draw_multiline_string(_text_font, Vector2(_msg_rect.position.x + 4.0, _msg_rect.position.y + _text_font.get_ascent(fs) + 2.0), _msg,
+	_vd.draw_multiline_string(_text_font, Vector2(_msg_rect.position.x + 4.0, _msg_rect.position.y + _text_font.get_ascent(fs) + 2.0), _msg,
 		HORIZONTAL_ALIGNMENT_LEFT, _msg_rect.size.x - 8.0, fs, lines, Color(_msg_col, _msg_col.a * fade))
 
 func _draw_tickets_head() -> void:
@@ -1260,10 +1280,10 @@ func _draw_tickets_head() -> void:
 	var base_y: float = _head_rect.size.y - 8.0
 	# one color for the whole header, the word's gold (the user: the numbers were a paler cream)
 	var head_col: Color = Color(1.0, 0.88, 0.60)
-	_view.draw_string(_face, _head_rect.position + Vector2(4.0, base_y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, head_col)
+	_vd.draw_string(_face, _head_rect.position + Vector2(4.0, base_y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, head_col)
 	var tw: float = _face.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	_view.draw_string(_face, _head_rect.position + Vector2(tw + 14.0, base_y), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, head_col)
-	_view.draw_line(_head_rect.position + Vector2(4.0, base_y + 6.0), Vector2(_head_rect.end.x, _head_rect.position.y + base_y + 6.0), Color(0.85, 0.62, 0.32, 0.45), 1.0)
+	_vd.draw_string(_face, _head_rect.position + Vector2(tw + 14.0, base_y), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, head_col)
+	_vd.draw_line(_head_rect.position + Vector2(4.0, base_y + 6.0), Vector2(_head_rect.end.x, _head_rect.position.y + base_y + 6.0), Color(0.85, 0.62, 0.32, 0.45), 1.0)
 
 func _marked_count() -> int:
 	var n: int = 0
@@ -1272,7 +1292,9 @@ func _marked_count() -> int:
 			n += 1
 	return n
 
-func _draw_tickets() -> void:
+func _draw_tickets(d: Control) -> void:
+	_td = d
+	d.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if puzzle == null:
 		return
 	ART.set_marked_crate(selected if not _solved else -1)
@@ -1304,7 +1326,7 @@ func _draw_tickets() -> void:
 			st = 1
 		# askew on the counter; a full-width paper less (the same angle moves its ends twice as far)
 		var tilt_deg: float = float((ci * 37 + 11) % 7 - 3) * 0.45 * minf(1.0, 320.0 / _card.x)
-		ART.draw_ticket(_tickets, cr, puzzle.clues[ci], _cols(), st, _face,
+		ART.draw_ticket(_td, cr, puzzle.clues[ci], _cols(), st, _face,
 			_paper_tex(ci), _aside_rect(cr), swing, tilt_deg,
 			TipscalesG.show_rules)
 	# the scroll bar, while there is more
@@ -1313,7 +1335,7 @@ func _draw_tickets() -> void:
 		var h: float = _tick_rect.size.y
 		var bh: float = maxf(30.0, h * h / (h + ms))
 		var by: float = (h - bh) * (_scroll / ms)
-		_tickets.draw_rect(Rect2(_w - 6.0, by, 3.0, bh), Color(0.95, 0.85, 0.65, 0.35))
+		_td.draw_rect(Rect2(_w - 6.0, by, 3.0, bh), Color(0.95, 0.85, 0.65, 0.35))
 	ART.set_marked_crate(-1)
 
 # --- input ----------------------------------------------------------------------------------------------
@@ -1345,7 +1367,7 @@ func _on_view_input(ev: InputEvent) -> void:
 	if was == "weight":
 		if not _press_fired and selected >= 0 and _bench_weight_rect(_press_v).grow(8.0).has_point(p):
 			_toggle_cross(selected, _press_v)
-		_view.queue_redraw()
+		_view_pic.queue_redraw()
 		return
 	if p.distance_to(_press_pos) > TAP_SLOP * 2.0:
 		return
@@ -1398,15 +1420,15 @@ func _on_tickets_input(ev: InputEvent) -> void:
 			_drag_last = now
 			_scroll = clampf(_scroll - mm.relative.y, 0.0, _max_scroll())
 			_scroll_v = lerpf(_scroll_v, -mm.relative.y / dt, 0.5)
-			_tickets.queue_redraw()
+			_tickets_pic.queue_redraw()
 	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
 		var wb: InputEventMouseButton = ev
 		if wb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_scroll = clampf(_scroll + 60.0, 0.0, _max_scroll())
-			_tickets.queue_redraw()
+			_tickets_pic.queue_redraw()
 		elif wb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_scroll = clampf(_scroll - 60.0, 0.0, _max_scroll())
-			_tickets.queue_redraw()
+			_tickets_pic.queue_redraw()
 
 func _tap_ticket(p: Vector2) -> void:
 	var order: Array = ticket_order()

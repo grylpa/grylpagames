@@ -51,10 +51,10 @@ const LEVELS: Array = [
 	 "num_bombs_to_use": 5, "allowed_arrivals": 5, "level_time": 105},
 	{"level": 3, "time_between_dispatches_ms": 2500, "num_more_packets": 0, "max_speed_scale": 3.0,
 	 "num_bombs_to_use": 6, "allowed_arrivals": 4, "level_time": 120},
-	{"level": 4, "time_between_dispatches_ms": 2500, "num_more_packets": 0, "max_speed_scale": 3.5,
-	 "num_bombs_to_use": 7, "allowed_arrivals": 4, "level_time": 135},
-	{"level": 5, "time_between_dispatches_ms": 2000, "num_more_packets": 0, "max_speed_scale": 4.0,
-	 "num_bombs_to_use": 8, "allowed_arrivals": 3, "level_time": 150},
+	{"level": 4, "time_between_dispatches_ms": 2500, "num_more_packets": 0, "max_speed_scale": 3.2,
+	 "num_bombs_to_use": 7, "allowed_arrivals": 5, "level_time": 125},
+	{"level": 5, "time_between_dispatches_ms": 2400, "num_more_packets": 0, "max_speed_scale": 3.4,
+	 "num_bombs_to_use": 8, "allowed_arrivals": 5, "level_time": 130},
 ]
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step

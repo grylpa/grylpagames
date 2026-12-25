@@ -340,9 +340,52 @@ static func _glaze_at(col: Color, u: float) -> Color:
 	var streak: float = exp(-pow((u - 0.24) / 0.045, 2.0)) * 0.55 + exp(-pow((u - 0.80) / 0.03, 2.0)) * 0.12
 	return c.lerp(Color(1, 1, 1), streak)
 
-# A basket in TWO passes with the balls in between (a ball rests IN it): the back -- its shadow, the cup's glazed body
-# and its dark inside, the wooden shelf it stands on -- under the balls; the front -- its painted bands and rolled rim --
-# over them (basket_front).
+# How round a cup's mouth is seen: half its height on the screen (a little from above).
+const MOUTH: float = 8.0
+
+static func _mouth_arc(parts: Dictionary, grow: float, near: bool) -> PackedVector2Array:
+	var cup: PackedVector2Array = parts["cup"]
+	var c: Vector2 = (cup[0] + cup[1]) * 0.5
+	var rx: float = (cup[1].x - cup[0].x) * 0.5 + grow
+	var pts: PackedVector2Array = PackedVector2Array()
+	for k in 33:
+		var a: float = PI * float(k) / 32.0
+		pts.append(c + Vector2(-cos(a) * rx, sin(a) * (MOUTH + grow * 0.45) * (1.0 if near else -1.0)))
+	return pts
+
+# How round its FOOT is seen, half its height: rounder than the mouth, being further below the eye for its width.
+const FOOT: float = 8.5
+
+# A point of the foot's edge, u 0..1 across: its near side or its far one. Its middle stands on the shelf's top.
+static func _foot_at(cup: PackedVector2Array, u: float, near: bool) -> Vector2:
+	var h: float = sqrt(maxf(0.0, 1.0 - pow(u * 2.0 - 1.0, 2.0))) * FOOT
+	return cup[3].lerp(cup[2], u) + Vector2(0.0, -FOOT * 0.55 + (h if near else -h))
+
+# The round wall of a cup from its mouth's line down to the near side of its foot, in upright strips.
+static func _wall(ci: CanvasItem, cup: PackedVector2Array, color_at: Callable) -> void:
+	var n: int = 40
+	for k in n:
+		# closer together at the sides, where the foot's edge turns up quickly
+		var u0: float = 0.5 - 0.5 * cos(PI * float(k) / float(n))
+		var u1: float = 0.5 - 0.5 * cos(PI * float(k + 1) / float(n))
+		var c0: Color = color_at.call(u0)
+		var c1: Color = color_at.call(u1)
+		ci.draw_polygon(PackedVector2Array([cup[0].lerp(cup[1], u0), cup[0].lerp(cup[1], u1), _foot_at(cup, u1, true), _foot_at(cup, u0, true)]),
+			PackedColorArray([c0, c1, c1, c0]))
+
+# The whole foot, `f` of its size.
+static func _foot_oval(cup: PackedVector2Array, f: float) -> PackedVector2Array:
+	var c: Vector2 = (cup[2] + cup[3]) * 0.5 - Vector2(0.0, FOOT * 0.55)
+	var pts: PackedVector2Array = PackedVector2Array()
+	for k in 40:
+		var a: float = TAU * float(k) / 40.0
+		pts.append(c + Vector2(cos(a) * (cup[2].x - cup[3].x) * 0.5, sin(a) * FOOT) * f)
+	return pts
+
+# A basket is a CUP OF COLORED GLASS, round, seen a little from above (2026-12-24; it was a U of color with its front cut
+# away, which read as a flat frame). In TWO passes with the balls in between (a ball rests IN it): the back -- its shadow,
+# the far wall seen through the mouth, the thick glass of its two sides, the wooden shelf it stands on -- under the balls;
+# the front -- the near wall's thin glass, its gold bands and the near half of its rolled rim -- over them (basket_front).
 static func basket_back(ci: CanvasItem, p: PackedVector2Array, col: Color, hw: float) -> void:
 	if p.size() < 4:
 		return
@@ -352,21 +395,66 @@ static func basket_back(ci: CanvasItem, p: PackedVector2Array, col: Color, hw: f
 	# its shadow on the board, down and to the right, the shelf's included
 	ci.draw_colored_polygon(quad(cup[0] + Vector2(6.0, 10.0), cup[1] + Vector2(6.0, 10.0), Vector2(shelf.end.x + 6.0, shelf.end.y + 9.0),
 		Vector2(shelf.position.x + 6.0, shelf.end.y + 9.0)), Color(0.0, 0.0, 0.0, 0.34))
-	strips(ci, cup[0], cup[1], cup[2], cup[3], 16, func(u: float) -> Color: return _glaze_at(col, u))
-	# the glaze thickens toward the foot: a deeper tone at the bottom of the body
-	vgrad(ci, quad(cup[0].lerp(cup[3], 0.72), cup[1].lerp(cup[2], 0.72), cup[2], cup[3]), Color(col.darkened(0.6), 0.0), Color(col.darkened(0.6), 0.45))
-	# the inside: near black at the mouth, catching its own color at the bottom (a resting ball reads as IN it)
-	var cav: PackedVector2Array = parts["cavity"]
-	# the inside: the cup's own glaze in its shade, darkest under the rim, lighter toward the bottom where the light
-	# falls in (it was near black: a hole, not a cup); a resting ball still reads as IN it, under the rim and bands
-	vgrad(ci, cav, col.darkened(0.82), col.darkened(0.50))
-	hgrad(ci, quad(cav[0], cav[0].lerp(cav[1], 0.22), cav[3].lerp(cav[2], 0.22), cav[3]), Color(0, 0, 0, 0.45), Color(0, 0, 0, 0))
-	vgrad(ci, quad(parts["mouth_left"], parts["mouth_right"], Vector2(cav[1].x, cav[1].y + 22.0), Vector2(cav[0].x, cav[0].y + 22.0)),
-		Color(0.0, 0.0, 0.0, 0.45), Color(0.0, 0.0, 0.0, 0.0))
 	_shelf(ci, shelf)
+	# where it stands: its dark foot's shade on the shelf
+	var on_shelf: PackedVector2Array = PackedVector2Array()
+	for q0: Vector2 in _foot_oval(cup, 1.04):
+		on_shelf.append(q0 + Vector2(2.0, 1.2))
+	ci.draw_colored_polygon(on_shelf, Color(0, 0, 0, 0.35))
+	# the far wall: up to the far half of the mouth, round, in the glass's own shade
+	var far: PackedVector2Array = _mouth_arc(parts, 0.0, false)
+	var cols: PackedColorArray = PackedColorArray()
+	for q: Vector2 in far:
+		var u: float = (q.x - cup[0].x) / maxf(1.0, cup[1].x - cup[0].x)
+		cols.append(col.darkened(0.74).lerp(col.darkened(0.45), sin(PI * u)))
+	far.append(cup[1])
+	cols.append(col.darkened(0.74))
+	far.append(cup[0])
+	cols.append(col.darkened(0.74))
+	ci.draw_polygon(far.slice(0, 33), cols.slice(0, 33))
+	_wall(ci, cup, func(u2: float) -> Color: return col.darkened(0.74).lerp(col.darkened(0.45), pow(sin(PI * u2), 0.8)))
+	# its foot is thick solid glass, deep in color with a glow low in it; on that its round floor, exactly where a ball
+	# comes to rest (p's bottom)
+	ci.draw_colored_polygon(_foot_oval(cup, 0.97), col.darkened(0.42))
+	ci.draw_colored_polygon(_foot_oval(cup, 0.70), Color(col.lightened(0.15), 0.22))
+	var lift: Vector2 = Vector2(0.0, p[2].y - (cup[2].y - FOOT * 0.55))
+	for g in 6:
+		var floor_oval: PackedVector2Array = PackedVector2Array()
+		for q1: Vector2 in _foot_oval(cup, 0.96 - float(maxi(0, g - 1)) * 0.15):
+			floor_oval.append(q1 + (lift if g <= 1 else lift + Vector2(0.0, 0.6)))
+		ci.draw_colored_polygon(floor_oval, col.darkened(0.50) if g == 0 else Color(col.lightened(0.12), 0.11))
+	var rim_line: PackedVector2Array = PackedVector2Array()
+	for q2: Vector2 in _foot_oval(cup, 0.96):
+		rim_line.append(q2 + lift)
+	rim_line.append(rim_line[0])
+	ci.draw_polyline(rim_line, Color(col.lightened(0.20), 0.42), 1.1, true)
+	# under the near rim it is darker
+	vgrad(ci, quad(cup[0], cup[1], cup[1].lerp(cup[2], 0.35), cup[0].lerp(cup[3], 0.35)), Color(0, 0, 0, 0.30), Color(0, 0, 0, 0))
+	# the far half of the rolled rim
+	_rim(ci, parts, col, false)
+
+# Half of the rim: a round bead of glass, lit along its top.
+static func _rim(ci: CanvasItem, parts: Dictionary, col: Color, near: bool) -> void:
+	var w: float = 7.0 if near else 4.5
+	var line: PackedVector2Array = _mouth_arc(parts, COLLAR * 0.5, near)
+	var under: PackedVector2Array = PackedVector2Array()
+	var top: PackedVector2Array = PackedVector2Array()
+	for q: Vector2 in line:
+		under.append(q + Vector2(0.0, 2.2))
+		top.append(q - Vector2(0.0, w * 0.24))
+	if near:
+		ci.draw_polyline(under, Color(0, 0, 0, 0.35), w + 1.5, true)
+	ci.draw_polyline(line, col.darkened(0.12) if near else col.darkened(0.42), w, true)
+	ci.draw_polyline(top, col.lightened(0.38) if near else col.darkened(0.12), w * 0.32, true)
+	if near:
+		ci.draw_polyline(top.slice(5, 12), Color(1, 1, 1, 0.85), 2.0, true)
 
 static func _shelf(ci: CanvasItem, s: Rect2) -> void:
-	vgrad(ci, quad(s.position, Vector2(s.end.x, s.position.y), s.end, Vector2(s.position.x, s.end.y)), WOOD_LIT.lightened(0.15), WOOD_DARK)
+	# its top, seen a little from above like the cup, narrower at the back; then its front edge
+	var deep: float = FOOT * 1.7
+	vgrad(ci, quad(s.position + Vector2(5.0, -deep), Vector2(s.end.x - 5.0, s.position.y - deep), Vector2(s.end.x, s.position.y + 1.0), Vector2(s.position.x, s.position.y + 1.0)),
+		WOOD_LIT.darkened(0.30), WOOD_LIT.lightened(0.10))
+	vgrad(ci, quad(s.position, Vector2(s.end.x, s.position.y), s.end, Vector2(s.position.x, s.end.y)), WOOD_LIT.darkened(0.18), WOOD_DARK)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = int(s.position.x * 7.0 + s.position.y)
 	for k in 4:
@@ -382,25 +470,45 @@ static func basket_front(ci: CanvasItem, p: PackedVector2Array, col: Color, hw: 
 		return
 	var parts: Dictionary = basket_parts(p, hw)
 	var cup: PackedVector2Array = parts["cup"]
-	# two thin gold rings painted round the cup, on its walls (across the opening they read as the bars of a crate);
-	# they break the silhouette a plain U of color has: a magnet's
-	var cav: PackedVector2Array = parts["cavity"]
-	for frac: float in [0.30, 0.64]:
-		for side in 2:
-			var o0: Vector2 = cup[0].lerp(cup[3], frac) if side == 0 else cup[1].lerp(cup[2], frac)
-			var fy: float = o0.y
-			var cf: float = clampf((fy - cav[0].y) / maxf(1.0, cav[3].y - cav[0].y), 0.0, 1.0)
-			var i0: Vector2 = Vector2(cav[0].lerp(cav[3], cf).x if side == 0 else cav[1].lerp(cav[2], cf).x, fy)
-			ci.draw_line(o0 + Vector2(0, 1.2), i0 + Vector2(0, 1.2), Color(0, 0, 0, 0.30), 2.4, true)
-			ci.draw_line(o0, i0, BRASS, 2.2, true)
-			ci.draw_line(o0 - Vector2(0, 0.7), i0 - Vector2(0, 0.7), Color(BRASS_LIT, 0.8), 0.8, true)
-	for key: String in ["lip_left", "lip_right"]:
-		var lip: PackedVector2Array = parts[key]
-		strips(ci, lip[0], lip[1], lip[2], lip[3], 6, func(u: float) -> Color: return _glaze_at(col.lightened(0.1), 0.15 + u * 0.7))
-		ci.draw_line(lip[0], lip[1], Color(col.lightened(0.45), 0.65), 1.6, true)
+	# the near wall: thin tinted glass, thicker to the eye toward its sides, with a long streak of the lamp in it
+	var glass: Callable = func(u: float) -> Color:
+		var edge: float = pow(absf(u * 2.0 - 1.0), 5.0)
+		return Color(col.lightened(0.10), 0.14 + 0.62 * edge)
+	_wall(ci, cup, glass)
+	# the thick glass of its foot, round the near side
+	var foot: PackedVector2Array = PackedVector2Array()
+	var foot_lit: PackedVector2Array = PackedVector2Array()
+	for k3 in 41:
+		var fu: float = 0.5 - 0.5 * cos(PI * float(k3) / 40.0)
+		foot.append(_foot_at(cup, fu, true) - Vector2(0.0, 1.4))
+		foot_lit.append(_foot_at(cup, fu, true) - Vector2(0.0, 3.2))
+	ci.draw_polyline(foot, Color(col.darkened(0.25), 0.95), 3.4, true)
+	ci.draw_polyline(foot_lit, Color(col.lightened(0.45), 0.70), 1.1, true)
+	for s: Array in [[0.17, 0.235, 0.42], [0.255, 0.27, 0.30], [0.80, 0.825, 0.20]]:
+		var a0: Vector2 = cup[0].lerp(cup[1], float(s[0]))
+		var a1: Vector2 = cup[0].lerp(cup[1], float(s[1]))
+		var b0: Vector2 = cup[3].lerp(cup[2], float(s[0]))
+		var b1: Vector2 = cup[3].lerp(cup[2], float(s[1]))
+		vgrad(ci, quad(a0.lerp(b0, 0.20), a1.lerp(b1, 0.20), a1.lerp(b1, 0.90), a0.lerp(b0, 0.90)), Color(1, 1, 1, float(s[2])), Color(1, 1, 1, 0.03))
+	# two thin gold bands round it, bowed as a round thing's are
+	for frac: float in [0.36, 0.68]:
+		var l: Vector2 = cup[0].lerp(cup[3], frac)
+		var r: Vector2 = cup[1].lerp(cup[2], frac)
+		var band: PackedVector2Array = PackedVector2Array()
+		var cols: PackedColorArray = PackedColorArray()
+		for k in 25:
+			var a: float = PI * float(k) / 24.0
+			band.append(Vector2((l.x + r.x) * 0.5 - cos(a) * (r.x - l.x) * 0.5, l.y + sin(a) * MOUTH * 0.8))
+			cols.append(BRASS_DARK.lerp(BRASS_LIT, clampf(round_shade(float(k) / 24.0) - 0.2, 0.0, 1.0)))
+		var low: PackedVector2Array = PackedVector2Array()
+		for q: Vector2 in band:
+			low.append(q + Vector2(0.0, 1.4))
+		ci.draw_polyline(low, Color(0, 0, 0, 0.28), 2.0, true)
+		ci.draw_polyline_colors(band, cols, 2.0, true)
 	# the outline of the body, a rim of light down its lit side
-	ci.draw_line(cup[0], cup[3], Color(col.lightened(0.4), 0.7), 1.5, true)
-	ci.draw_line(cup[1], cup[2], Color(0.0, 0.0, 0.0, 0.40), 1.5, true)
+	ci.draw_line(cup[0], _foot_at(cup, 0.0, true), Color(col.lightened(0.5), 0.75), 1.5, true)
+	ci.draw_line(cup[1], _foot_at(cup, 1.0, true), Color(0.0, 0.0, 0.0, 0.40), 1.5, true)
+	_rim(ci, parts, col, true)
 
 # A basket's halo (its color, breathing) under it, and the score flash over it: live.
 static func basket_halo(ci: CanvasItem, p: PackedVector2Array, col: Color, hw: float, flash: float, pulse: float, glow_tex: Texture2D) -> void:
@@ -416,7 +524,7 @@ static func basket_flash(ci: CanvasItem, p: PackedVector2Array, hw: float, flash
 	if p.size() < 4 or flash <= 0.001:
 		return
 	var parts: Dictionary = basket_parts(p, hw)
-	ci.draw_colored_polygon(parts["cup"], Color(1.0, 1.0, 1.0, flash * 0.42))
+	_wall(ci, parts["cup"], func(_u: float) -> Color: return Color(1.0, 1.0, 1.0, flash * 0.42))
 	var mid: Vector2 = (Vector2(parts["mouth_left"]) + Vector2(parts["mouth_right"])) * 0.5
 	var ring: float = (1.0 - flash) * 62.0 + 20.0
 	ci.draw_arc(mid, ring, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, flash * 0.65), 3.0, true)

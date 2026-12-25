@@ -940,7 +940,7 @@ clip-art furniture in them. Now:
   from the cell, not MODEL_MATRIX; hairlines sized in screen pixels. Tried first and dropped: wooden
   boards ("unclear", "parquet"), small kitchen tiles two by two (a grid twice as fine as the cells),
   carpet -- drawn per cell on the CPU, and "dull" ("see what you did in Mind Palace").
-- **Walls** (`level._add_house_walls` / `_draw_house_walls`): white plaster, `HOUSE_WALL` 0.18 of a tile
+- **Walls** (`level._add_house_walls` / `_draw_house_walls`; since 2026-12-24 one mesh in `house_wall.gdshader`: plaster with worn, rounded edges lit from the upper left, the corners mitered): white plaster, `HOUSE_WALL` 0.18 of a tile
   (0.16 was "a thin white frame", 0.24 "too thick"), with a dark outline round every room and hallway, drawn like Mind
   Palace's (all the plaster, then all the lines; outside corners run on, inside corners stop the outer
   line short), a shadow falling outward -- UNDER the floor tiles (z -2), so the floor covers whatever falls
@@ -963,8 +963,8 @@ clip-art furniture in them. Now:
   wash over the lawn, the rain streaks caught in it; 2026-11-13 -- a flash seen only through the windows,
   the yard staying dark, read as something wrong with the windows). Both read one clock,
   `level._lightning_flash()`. The blackouts (main.gd) are separate and unchanged.
-- **Furniture in one style**, seen from above, lit from the top left, on a soft shadow, outlined, filling
-  its tile: the bricks are a BOOKCASE, an ARMCHAIR or a CABINET with a lamp (`home_prop.gd`,
+- **Furniture in one style**, seen from above, lit from the top left, on a soft shadow, filling
+  its tile, SCULPTED since 2026-12-24 (`devtools/make_storm_things.py`, one lit picture each in `art/things.png`; the drain too): the bricks are a BOOKCASE (from straight above: its top, a row of books between brass ends, two lying flat), an ARMCHAIR or a CABINET with a lamp (`home_prop.gd`,
   `StormHomeProp`, `has_brick % 3`, logic unchanged); the belongings (`room_art.gd` `draw_furniture`) are a
   POTTED PLANT from above, a TV on its MEDIA CONSOLE (its screen's light across the top), and a RUG filling
   the tile with a round medallion (it had a diamond: none in the app). Ruined: dulled, with a stain.
@@ -981,11 +981,9 @@ clip-art furniture in them. Now:
   bomb with a colored band, brass collar, curling fuse and spark, upright and centered; the player a
   glossy round creature with eyes that blink -- no feet since 2026-12-11, they flashed); turns and corners eased by
   `scripts/head_anim.gd` + `scripts/path_smoother.gd`.
-- Bricks are drawn by `scripts/block_art.gd`: three types (deep red long bricks; pale pink narrow
-  bricks; red with sandy ones mixed in) in one mortar.
-- Floor: a house room's material and color per room (see "A real home" above), veins running across tiles
-  (`storm/scripts/room_art.gd draw_floor`); furniture drawn there too -- a vase of flowers, a
-  television on its stand, a fringed rug kept inside its tile -- dark and stained when ruined.
+- Floor: a house room's material and color per room (see "A real home" above). THE FLOORS OF THE WHOLE HOUSE ARE ONE MESH
+  (`level._draw_floors`, 2026-12-24): a square a tile, its look in the corner colors (`pipe.floor_look`), redrawn only as the house is
+  built. The walls, their shade and the windows are a draw each (`scripts/shape_heap.gd`), not thousands.
 - Tool menu: the original outlined swatches, and BEHIND the menu the board blurred
   (`storm/scenes/menu_blur.gdshader`), fitted to where the slots actually land and owned by its popup;
   the slot over the tapped tile stays sharp. The bucket's handle is light steel with a dark edge.
@@ -1060,3 +1058,6 @@ stops.
 like strange blue flashes" -- the quick forward swing of each foot read as a flicker. `MonsterArt._draw_player` no
 longer draws them (`_draw_foot` removed); the feet are still worked out for the waddle (the body leans toward the foot
 that would be ahead), and the eyes and the blink stay.
+
+**One record for every level (2026-12-24).** Storm saves its level's record when the level ends (`_on_game_sig_level_is_done`);
+before, only the whole play was saved, as one record. A lost round is played again, so its level cannot be failed.

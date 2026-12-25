@@ -38,12 +38,13 @@ static func steps(level: Node, _game) -> Array:
 		{
 			"title": "Two jobs at once",
 			"text": "Meanwhile, someone on the street gets robbed. Watch the cups, and the street from the corner of your eye.",
-			"keep_clear": everything,
+			"keep_clear": [table_spot, near_band, crowd_l, crowd_r],
 		},
 		{
 			"text": "Follow the ball. Keep the street in the corner of your eye.",
 			"await": {"event": "street_frozen", "timeout": 30.0},
 			"watch_only": true,
+			"undimmed": true,          # the ball has to be followed and the street watched: not through a dark veil
 			"keep_clear": everything,
 		},
 		{

@@ -49,6 +49,7 @@ var ambient_audios := [
 signal started_playing
 signal sig_level_is_done(didwin:bool)
 
+const DUSK_SCALE: float = 0.45
 var _dusk: ColorRect = null
 var _swipe_start: Vector2 = Vector2.ZERO
 var _swipe_tracking: bool = false
@@ -86,7 +87,6 @@ func _apply_look() -> void:
 	# THE EVENING (dusk.gdshader): dusk and soft out-of-focus lights, behind everything. It was the
 	# shared dark-green backdrop with stars.
 	var ground: TextureRect = $TextureRect
-	ground.texture = null
 	if _dusk == null:
 		_dusk = ColorRect.new()
 		_dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -94,9 +94,21 @@ func _apply_look() -> void:
 		var mat: ShaderMaterial = ShaderMaterial.new()
 		mat.shader = preload("res://friends/scripts/dusk.gdshader")
 		_dusk.material = mat
-		ground.add_child(_dusk)
-		var fit: Callable = func() -> void: mat.set_shader_parameter("size", _dusk.size)
-		_dusk.resized.connect(fit)
+		# rendered at under half the size and shown enlarged (2026-12-24): there is nothing sharp in it -- soft lights
+		# drifting slowly -- and at the screen's own size it was 7 of a laptop's 8 ms a frame
+		var vp: SubViewport = SubViewport.new()
+		vp.disable_3d = true
+		vp.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+		vp.add_child(_dusk)
+		ground.add_child(vp)
+		ground.texture = vp.get_texture()
+		ground.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ground.stretch_mode = TextureRect.STRETCH_SCALE
+		var fit: Callable = func() -> void:
+			mat.set_shader_parameter("size", ground.size)
+			vp.size = Vector2i((ground.size * DUSK_SCALE).ceil()).max(Vector2i(8, 8))
+		ground.resized.connect(fit)
 		fit.call()
 	set_process(true)
 
@@ -431,7 +443,7 @@ func level_is_done(didwin: bool):
 		game.need_to_increase_level = passed and level < max_difficulty
 		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
-		var textadd = "\n\nAverage time: %d ms\nAccuracy: %d%%\n\n%s" % [mean_time_to_answer_ms(), pct, _progress_line(passed, need)]
+		var textadd = "\n\nAverage time: %s\nAccuracy: %d%%\n\n%s" % [GenericGameUtil.secs(mean_time_to_answer_ms()), pct, _progress_line(passed, need)]
 		game.show_level_done_popup(self, "", "", level, textadd, passed)
 	else:
 		# MainGlobals.sleep(1.0)
@@ -507,7 +519,7 @@ func _add_time_to_answer_ms(t_ms: int):
 	if t_ms <= 0:
 		return
 	times_to_answer.append(t_ms)
-	while times_to_answer.size() > 10:
+	while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 		times_to_answer.remove_at(0)
 
 func _on_ready_button_pressed() -> void:

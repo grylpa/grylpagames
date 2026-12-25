@@ -325,3 +325,10 @@ the weight (`_pan_front`); each pair's weight is its own DrawnOnce (`_weights`, 
 scaled about its foot by a Node2D around it (a Control's scaling is snapped too) -- ALWAYS visible, a weight not in use fully transparent: hidden and shown again, a picture is drawn again, and
 re-rendered at its scaled size it flickered for a frame at each change of pair, the "jitter" the user saw) and carried
 each frame to where the beam's ends hang (`_place_pans()` from `_process`, `_pan_rest` / `_pan_hang` set in `_layout`, `_balance_geom(full)` -> pivot, half length, hang). They are redrawn on a layout change (no crate pictures are baked for the poster any more). Up close they are a hair softer than drawn live.
+
+## What the screen shows is drawn once (2026-12-24)
+
+The rack, the bench and the clue papers are ~700 shapes that change only on a tap, yet they were rendered every frame (9 of a laptop's
+15 ms). `_view_pic` and `_tickets_pic` are `DrawnOnce` pictures now, redrawn when something on them changes, and `_bg` (the
+weighhouse, a still shader) a third. All three use `fine = false` (an 8-bit picture: half the memory; nothing here needs more).
+Pictures held while playing: 571 -> 156 MB. The poster's hidden pictures are given back too (`drawn_once.gd`).

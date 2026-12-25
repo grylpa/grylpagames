@@ -88,11 +88,19 @@ static func build(folder: String) -> Control:
 		var place: int = int((res["order"] as Dictionary).get(int(cmp["level_id"]), 0))
 		var lname: String = LevelProgress.level_name(res, place)
 		if lname.begins_with("Level "):
-			lname = lname.to_lower()
+			lname = "level" + lname.substr(5)      # ("Level 5 DP" keeps its tag)
 		var hdr: Label = _para("At %s: the last two weeks against the month before" % lname, MUTED, 17)
 		col.add_child(hdr)
+		# one table, so the numbers stand in a column whatever the names' lengths
+		var made: Array = []
+		var widest: float = MainGlobals.ui_font_size(120)
 		for row: Dictionary in cmp["rows"]:
-			col.add_child(_compare_row(row))
+			var line: Control = _compare_row(row)
+			widest = maxf(widest, (line.get_child(0) as Control).get_combined_minimum_size().x)
+			made.append(line)
+		for line2: Control in made:
+			(line2.get_child(0) as Control).custom_minimum_size.x = widest
+			col.add_child(line2)
 
 	# --- the game's own reading ------------------------------------------------------------------
 	var own: Dictionary = res.get("own", {})
@@ -149,13 +157,14 @@ static func _compare_row(row: Dictionary) -> Control:
 	name_l.custom_minimum_size.x = MainGlobals.ui_font_size(120)
 	h.add_child(name_l)
 	var acc: bool = str(row["kind"]) == "acc"
-	var a: String = ("%d%%" % roundi(float(row["then"]))) if acc else ("%.2f s" % (float(row["then"]) / 1000.0))
-	var b: String = ("%d%%" % roundi(float(row["now"]))) if acc else ("%.2f s" % (float(row["now"]) / 1000.0))
+	var metric: String = "pct_correct" if acc else ("rt_mean" if str(row["kind"]) == "speed" else str(row["kind"]))
+	var a: String = GameInstrument._value_text(metric, float(row["then"]))
+	var b: String = GameInstrument._value_text(metric, float(row["now"]))
 	var vals: Label = _line("%s  →  %s" % [a, b], TEXT, 17, true)
 	vals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(vals)
 	var verdict: String = str(row["verdict"])
-	var vc: Color = GREEN if verdict == "better" else (ORANGE if verdict == "a bit lower" else MUTED)
+	var vc: Color = GREEN if verdict == "better" else (ORANGE if verdict != "about the same" else MUTED)
 	var vl: Label = _line(verdict, vc, 17, true)
 	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(vl)

@@ -533,32 +533,19 @@ func _ensure_sword() -> void:
 	add_child(_sword)
 
 class PlayerSword extends Node2D:
+	const THINGS: GDScript = preload("res://gorilla/scripts/things.gd")
 	var u: float = 35.0
 	var age: float = 0.0
+
+	func _ready() -> void:
+		THINGS.RELIEF.skin(self)
 
 	func _draw() -> void:
 		var grip: Vector2 = Vector2(u * 0.50, u * 0.22)
 		var up: Vector2 = Vector2(0.22, -1.0).normalized()
-		var side: Vector2 = Vector2(-up.y, up.x)
-		var tip: Vector2 = grip + up * u * 0.95
-		var guard: Vector2 = grip + up * u * 0.16
 		var pulse: float = 0.5 + 0.5 * sin(age * 4.0)
 		for k in 4:
 			var f: float = 1.0 - float(k) / 4.0
 			draw_circle(grip + up * u * 0.55, u * (0.24 + 0.06 * pulse) * f, Color(0.75, 0.85, 1.0, 0.06))
-		# a dark edge first, so the blade reads on the pale floor
-		var blade: PackedVector2Array = PackedVector2Array([guard + side * u * 0.055, guard - side * u * 0.055,
-			tip - up * u * 0.11 - side * u * 0.045, tip, tip - up * u * 0.11 + side * u * 0.045])
-		draw_colored_polygon(blade, Color(0.20, 0.22, 0.26))
-		var inner: PackedVector2Array = PackedVector2Array([guard + side * u * 0.035, guard - side * u * 0.035,
-			tip - up * u * 0.12 - side * u * 0.03, tip - up * u * 0.03, tip - up * u * 0.12 + side * u * 0.03])
-		draw_colored_polygon(inner, Color(0.84, 0.87, 0.92))
-		draw_line(guard, tip - up * u * 0.08, Color(0.55, 0.58, 0.65), maxf(1.0, u * 0.015))
-		draw_line(guard + side * u * 0.02, tip - up * u * 0.13 + side * u * 0.015, Color(1, 1, 1, 0.85), maxf(1.0, u * 0.012))
-		var gl: Vector2 = guard + up * u * (0.1 + 0.6 * fmod(age * 0.6, 1.0))
-		draw_circle(gl, u * 0.04, Color(1, 1, 1, 0.85))
-		draw_line(guard + side * u * 0.19, guard - side * u * 0.19, Color(0.20, 0.15, 0.08), u * 0.075)
-		draw_line(guard + side * u * 0.17, guard - side * u * 0.17, Color(0.88, 0.68, 0.24), u * 0.05)
-		draw_line(grip, guard, Color(0.30, 0.18, 0.10), u * 0.075)
-		draw_circle(grip - up * u * 0.02, u * 0.05, Color(0.88, 0.68, 0.24))
+		THINGS.sword(self, grip, up, u * 0.95, age)
 

@@ -62,16 +62,12 @@ func _ready() -> void:
 	add_child(_tool_draw)
 	# the floor tile and the furniture are drawn (room_art.gd); their sprites stay for visibility,
 	# placement and the room's tint, with their own pixels hidden
-	# the room's floor (room_floor.gdshader): this tile's own copy of the material, told its cell and the
-	# room's kind in set_rot; the room's color is the sprite's tint
-	if _floor_mat_base == null:
-		_floor_mat_base = ShaderMaterial.new()
-		_floor_mat_base.shader = preload("res://storm/scripts/room_floor.gdshader")
-	_floor_mat = _floor_mat_base.duplicate() as ShaderMaterial
-	$PipeFloor2.material = _floor_mat
+	# (the floors are one drawing for the whole house, level._draw_floors: a tile only says how its own looks, floor_look)
+	$PipeFloor2.hide()
 	_furniture_art = Node2D.new()
 	_furniture_art.draw.connect(func() -> void:
 		StormRoomArt.draw_furniture(_furniture_art, _furniture_kind, furniture_ruined))
+	StormRoomArt.dress(_furniture_art)
 	_furniture_art.visible = false
 	_furniture_art.scale = Vector2(1.3, 1.3)     # most of the tile, so a piece reads at a glance
 	add_child(_furniture_art)
@@ -150,9 +146,8 @@ func pour(amount: float) -> void:
 				action_level = min(overflow_level, dt + action_level)
 
 const CORRIDOR_STONE: Color = Color(0.46, 0.44, 0.41)
-static var _floor_mat_base: ShaderMaterial = null
-var _floor_mat: ShaderMaterial = null
-var _floor_kind: int = -1          # the room's floor (room_floor.gdshader kind); -1 a corridor
+# How this tile's floor looks, for level._draw_floors: its color, and in the alpha its kind and checker (room_floor.gdshader)
+var floor_look: Color = Color(CORRIDOR_STONE, 0.0625)
 
 # [kind, checker, tint] of room `rid` from the level (the tiles are its children); a plain stone where
 # there is no level to ask (the blackout scene's copy)
@@ -171,19 +166,14 @@ func set_rot(board):
 	var look: Array = _look_of(rid)
 	var kind: int = int(look[0]) if rid >= 0 else -1
 	var checker: float = float(look[1]) if rid >= 0 else 0.0
-	_floor_kind = kind
-	if _floor_mat != null:
-		_floor_mat.set_shader_parameter("cell", Vector2(p))
-		_floor_mat.set_shader_parameter("kind", maxi(kind, 0))
-		_floor_mat.set_shader_parameter("checker", checker)
-	if board[p.y][p.x].room_id >= 0:
-		$PipeFloor2.modulate = look[2]
-	else:
-		# a CORRIDOR: the same marble in warm gray, as Mind Palace's (it was a photo of gray marble)
-		$PipeFloor1.hide()
-		$PipeFloor2.show()
-		$PipeFloor2.modulate = CORRIDOR_STONE
-		$PipeImageNoDir.hide()
+	# (a CORRIDOR: the same marble in warm gray, as Mind Palace's; it was a photo of gray marble)
+	$PipeFloor1.hide()
+	$PipeImageNoDir.hide()
+	var stone: Color = look[2] if rid >= 0 else CORRIDOR_STONE
+	floor_look = Color(stone, (float(maxi(kind, 0) * 2) + (1.0 if checker > 0.5 else 0.0) + 0.5) / 8.0)
+	var lv: Node = get_parent()
+	if lv != null and lv.has_method("floors_changed"):
+		lv.call("floors_changed")
 
 	# a "brick" is drawn as household furniture: a bookcase, an armchair or a cabinet (home_prop.gd),
 	# filling its tile; the brick sprites stay hidden

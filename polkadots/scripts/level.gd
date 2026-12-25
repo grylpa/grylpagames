@@ -106,27 +106,25 @@ func _process(_delta: float) -> void:
 	_timeout_bar.value = progress
 	_timeout_fill_style.bg_color = Color(0.3, 0.85, 0.3, 1.0).lerp(Color(0.9, 0.2, 0.2, 1.0), 1.0 - progress)
 
-func new_game(_from_scratch: bool = true, _keep_stats: bool = false) -> void:
-	if not _keep_stats:
-		_rounds_done = 0
-		_rounds_correct = 0
-		_total_response_time_ms = 0.0
-		# The HUD's correct/wrong pair belongs to the level being graded too. (_keep_stats is the
-		# last level looping on purpose, where a running average IS the point.)
-		PolkadotsG.game.corrects = 0
-		PolkadotsG.game.mistakes = 0
-		# The failed level's points go back HERE, with everything else, so the summary card is read
-		# against the score the player had while playing it.
-		if rollback_score_on_next_level:
-			rollback_score_on_next_level = false
-			PolkadotsG.game.score = score_at_level_start
-		# What the score was before this level. A failed level gives its points back (see main.gd):
-		# without that, failing forever is a way to earn forever.
-		score_at_level_start = PolkadotsG.game.score
-		# Repaint here, where the clearing happens: this game's main.gd does not refresh the HUD
-		# after rebuilding the level, so the counters read 0 while the labels still showed the
-		# level the player had just failed.
-		MainGlobals.global_update_hud()
+func new_game(_from_scratch: bool = true) -> void:
+	_rounds_done = 0
+	_rounds_correct = 0
+	_total_response_time_ms = 0.0
+	# The HUD's correct/wrong pair belongs to the level being graded too.
+	PolkadotsG.game.corrects = 0
+	PolkadotsG.game.mistakes = 0
+	# The failed level's points go back HERE, with everything else, so the summary card is read
+	# against the score the player had while playing it.
+	if rollback_score_on_next_level:
+		rollback_score_on_next_level = false
+		PolkadotsG.game.score = score_at_level_start
+	# What the score was before this level. A failed level gives its points back (see main.gd):
+	# without that, failing forever is a way to earn forever.
+	score_at_level_start = PolkadotsG.game.score
+	# Repaint here, where the clearing happens: this game's main.gd does not refresh the HUD
+	# after rebuilding the level, so the counters read 0 while the labels still showed the
+	# level the player had just failed.
+	MainGlobals.global_update_hud()
 	_first_round = true
 	if _from_scratch:
 		_level = PolkadotsG.starting_level
@@ -516,8 +514,12 @@ func _generate_and_show_dots(rid: int, force: bool = false) -> bool:
 # pinned at its corners, each option a cloth label with a stitched seam. Under the dots and the letters;
 # its color is the level's panel color, never changed (it is part of the stimulus).
 var _panel_cloth: PolkaCloth = null
+var _thread: ShaderMaterial = null
 
 func _dress_cloths() -> void:
+	if _thread == null:
+		_thread = ShaderMaterial.new()
+		_thread.shader = preload("res://polkadots/scripts/stitched.gdshader")
 	if _panel_cloth == null or not is_instance_valid(_panel_cloth):
 		_panel_cloth = PolkaCloth.new()
 		_panel_cloth.pins = true
@@ -577,6 +579,7 @@ func _ensure_option_buttons_count(n: int) -> void:
 		glyph.add_theme_font_override("font", MainGlobals.get_system_sans_font())
 		glyph.add_theme_color_override("font_color", _letters_color)
 		btn.add_child(glyph)
+		glyph.material = _thread
 		btn.set_meta("glyph", glyph)
 		%OptionsVBox.add_child(btn)
 		_option_buttons.append(btn)

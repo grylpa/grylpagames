@@ -23,7 +23,7 @@ bucketmadness/
     └── level.tscn
 ```
 
-Independent game: it has its own `bucketmadness/art/` folder (just the chooser tile) and otherwise uses shared assets and scripts: `scripts/ball_art.gd`, `chute_view.gd` (the felt), `bucket_stage.gd` (the near rail and pockets), `bucket_view.gd` (the target markers), `factory_backdrop.gd` (the room), `bottle_art.gd`, `bridge_art.gd`. No files reference or depend on rlmadness. Sounds from `res://art/sounds/`.
+Independent game: it has its own `bucketmadness/art/` folder (just the chooser tile) and otherwise uses shared assets and scripts: `scripts/ball_art.gd`, `chute_view.gd` (the felt), `bucket_stage.gd` and `table_end_art.gd` (the near rail and pockets), `bucket_view.gd` (the target markers), `factory_backdrop.gd` (the room), `bottle_art.gd`, `bridge_art.gd`. No files reference or depend on rlmadness. Sounds from `res://art/sounds/`.
 
 ## Autoloads
 
@@ -261,11 +261,26 @@ fit at all. Everything is now a pool table in a billiard room:
   OVER the balls (`_mouth`) so they roll out from under it; beer bottles on the side rails (two far,
   small, two nearer, bigger, all at different depths; real 3-D, four designs, none green:
   `scripts/bottle_art.gd`); blue chalk cubes on the rails.
-- **The near rail and pockets** (`scripts/bucket_stage.gd`, `BucketStage`): one rail across the
-  table's end with a CORNER POCKET at each end (the two rules) and a SIDE POCKET in the middle (neither
-  rule) whose string NET hangs from a brass ring under the rail. A separate row of containers under the
-  table read as buckets; a net hanging free read as a basketball hoop. The pocket a ball is heading for
-  lights up; the table's two near legs (thick turned wood) go down to the floor.
+- **The near rail and pockets** are REAL 3-D rendered once (`scripts/table_end_art.gd` + `table_end.gdshader`, 2026-12-24; the
+  user: "they look like frontal holes where they should actually be horizontal holes (but seen from an angle)" -- they were
+  ellipses on a flat band with their far half hidden under the felt, so half a disc cut into the front of a board). The rail
+  has a flat TOP (diamonds, a chalk cube) and a front board under it; three round holes go down through the top (cloth, slate,
+  leather, then black) with a raised rim: stitched leather at the corners (the two rules), brass in the middle (neither
+  rule), whose string NET hangs behind the board and shows below it. The camera is worked out from the felt's trapezoid
+  (`fit`), `FLAT` (0.55) being how flat a circle lying on the table looks; `project()` is the same view in numbers. A corner
+  hole is slid a little with its depth (`lean`), or the wide view made it look tilted.
+  `BucketStage` shows the picture under the felt's edge, `ChuteView.end_picture` the part that lies on the felt, and
+  `BucketStage._front` the holes' near side again OVER the balls, so a ball stops with its foot over the hole and goes down
+  behind the rim, darkening (`BallArt.sink_into(..., rim)`; without `rim` it shrinks into the dark, as the menu's does). The
+  picture is made per size and screen sharpness; headless it is never made (a plain board stands in). The pocket a ball is
+  heading for lights up; the table's two near legs go down to the floor. A separate row of containers under the table read as
+  buckets; a net hanging free read as a basketball hoop.
+- **The net lives** (`bucket_stage.gd` `net_catch` / `_tick_net` / `_draw_net`, 2026-12-24; the user: "too static when the
+  balls are thrown there"): each ball sent to the middle shows in the net once it is under the rim (`BallArt.gone_in`), the
+  cords bulge round it, its weight pulls the net down and swings it, it squeezes out behind the NEITHER plaque and the net
+  swings itself still. Springs throughout; one ball rests on the other, never in it.
+- **Sent balls roll in `BucketStage.ball_lane()`**, clipped at the far rail's lower edge (`ChuteView.far_rail`): answered very
+  early, the balls are still up behind that rail, and on the bare stage they stood in the air above the table.
 - **The room** (`scripts/factory_backdrop.gd`): green damask walls, a wainscot, a wooden floor; the
   three-shade green billiard lamp; cues leaning on both walls; a triangle rack on a hook; a scoring
   wire; the MECHANICAL BRIDGE standing against the wall (`scripts/bridge_art.gd`, 3-D: a pole with a
@@ -473,10 +488,10 @@ STILL do not fall into the pocket" -- the old mouth was a disc under solid felt 
 near rail are built as slabs with a round bite out of their edge (`_notched_slab`, its outline triangulated, its walls
 and the bite's curved wall), `HOLE_R` 1.5 ball radii centered just inside the rail (`POCKET`, `RAIL_IN_Z`); under it a
 deep open leather cup (stopping above the apron's foot -- deeper, it hung out under the table); the rail's cut edge
-bound in a brass POCKET IRON (a crescent plate and its bead); a long green billiard lamp on chains with three bulbs -- five spot lights pour
+bound in a brass POCKET IRON (a crescent plate and its bead); THREE GREEN GLASS SHADES on a brass bar over it (`_shades`, 2026-12-24; one long box lamp before) -- wide spot lights pour
 light down the WHOLE table (unlit, its far end vanished and the balls there seemed to float); paneled walls, and
-on the far wall, lit by picture lights, a rack of cues, a bead scoreboard and a framed print; bottles of beer
-(glass, labels, caps) on the far rail; TWO CUES lying on the felt along the left cushion, one a little across the other,
+on the far wall, lit by picture lights, a rack of cues, a DARTBOARD (`_dartboard`), a bead scoreboard and a framed print, and a WINDOW
+on the street at night (`_night_street`); TURNED bottles of beer (`_turned`: true lathe shapes; glass, labels, caps) on the far rail; TWO CUES lying on the felt along the left cushion, one a little across the other,
 with their wraps, butt caps, ferrules and chalked tips, and a cube of chalk on the rail (one cue lay half off the table at
 a slant that read as the table standing on the floor, the user).
 THE HALL round it (more going on, the user): a BAR along the back wall at the right -- counter, brass foot rail,
@@ -512,3 +527,6 @@ each board its own grain (`seed`). The lettering is ENGRAVED: dark brown with a 
 outline. One ColorRect behind each label, nothing animated; it fades with the label. Then (the user: "too narrow vertically and very hard to read") the lettering went from 16 (26 on a
 phone) to 22 through `MainGlobals.set_font_size`, with 15 / 17 above and below it and 20 at the sides (the screws moved
 8.5 in from the plate's ends): a short rule fits one line, a long one three.
+
+**A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
+the menu, and then as a level they had left.

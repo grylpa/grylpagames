@@ -15,6 +15,7 @@ var time_col_name: String = "Avg Time"
 var show_monotonic_toggle: bool = true
 # Set by GenericGameUtil (see its progress_is_score / show_summary_tab).
 var progress_is_score: bool = false
+var progress_pct_low_is_better: bool = false
 var show_summary_tab: bool = true
 # The per-level rows, where a game's records each cover several levels (Storm): [time, score, level].
 # Read by the per-level tab and the per-level chart; _raw_scores stays one row per record.
@@ -780,6 +781,16 @@ func _build_book_level(in_sec: bool, monotonic: bool, has_pct: bool) -> void:
 	var best_so_far: float = -1.0
 	var passes: int = 0
 	var judged: int = 0
+	# passes over EVERY play here, one without a time included (Gorilla: a level with no baby rescued has none, and "0 of
+	# 17" stood beside 24 plays)
+	for row3: Array in _progress_rows():
+		if use_levels and _level_of(row3) != _table_level:
+			continue
+		var rec3: Dictionary = _records_by_ts.get(int(row3[0]), {})
+		var p3: int = LevelProgress.passed_of(game_key, rec3) if not rec3.is_empty() else -1
+		if p3 >= 0:
+			judged += 1
+			passes += p3
 	var entries: Array = []
 	var vals: Array = []
 	var strip: Array = []
@@ -793,9 +804,6 @@ func _build_book_level(in_sec: bool, monotonic: bool, has_pct: bool) -> void:
 		strip.append([v, rec_flag])
 		var rec: Dictionary = _records_by_ts.get(int(row2[0]), {})
 		var passed: int = LevelProgress.passed_of(game_key, rec) if not rec.is_empty() else -1
-		if passed >= 0:
-			judged += 1
-			passes += passed
 		if not keep:
 			continue
 		var e: Dictionary = {"ts": int(row2[0]), "value": v, "text": fmt_v.call(v), "record": rec_flag,
@@ -822,6 +830,10 @@ func _build_book_level(in_sec: bool, monotonic: bool, has_pct: bool) -> void:
 		extra.append(["Passed", "%d of %d" % [passes, judged]])
 	var opts: Dictionary = {"higher_better": hb, "unit": unit, "best_label": best_label, "strip_where": where, "last": fmt_v.call(vals[vals.size() - 1]), "strip": strip.slice(maxi(0, strip.size() - 40)),
 		"count_label": "Plays here" if use_levels else "Plays", "extra": extra}
+	# this table holds only the plays with a time to show; the number of plays is ALL of them ("Plays here 17" stood beside
+	# "Passed 0 of 24")
+	if judged > entries.size() and not monotonic:
+		opts["count"] = judged
 	if monotonic:
 		opts["count_label"] = "New bests"
 	grid.add_child(ScoreBook.build(entries, opts))
@@ -1247,11 +1259,11 @@ func create_chart() -> void:
 			for row in _raw_scores:
 				if row.size() <= _progress_pct_pos:
 					continue
+				# a play with nothing right has no time to show (0 or 9999), but its 0% is a play all the same: it was left
+				# out, so the worst plays were missing from the line (2026-12-24). Nothing timed AND 0% may be no play at all.
 				var time_ms: int = row[_progress_time_pos]
-				if time_ms <= 0 or time_ms == 9999:
-					continue
 				var pct: int = int(row[_progress_pct_pos])
-				if pct < 0:
+				if pct < 0 or (time_ms <= 0 and pct == 0 and not _progress_time_format.ends_with("%")):
 					continue
 				var level: int = _level_of(row)
 				if not level_pts.has(level):
@@ -1270,7 +1282,8 @@ func create_chart() -> void:
 	else:
 		_chart_control.y_max_override = -1.0
 	_chart_control.y_integer_only = (_chart_metric == 2 and _progress_pct_integer)
-	_chart_control.higher_better = not (_chart_metric == 1 and not _progress_time_is_pct and not progress_is_score)
+	_chart_control.higher_better = not (_chart_metric == 1 and not _progress_time_is_pct and not progress_is_score) \
+			and not (_chart_metric == 2 and progress_pct_low_is_better)
 	_chart_control.y_min_padding = 0.1 if (_chart_metric == 1 and not _progress_time_is_pct) else 0.0
 	if _chart_metric == 1 and not _progress_time_is_pct and _progress_time_format == "%d ms":
 		_chart_control.y_label_divisor = 1000.0

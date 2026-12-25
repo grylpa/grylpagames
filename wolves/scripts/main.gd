@@ -62,14 +62,14 @@ func _ready() -> void:
 		call_deferred("start_tutorial")
 
 # The controls, for the device in hand (2026-11-13): a phone has no keys, so no keys are mentioned.
-# Every level has two dogs.
+# Levels 1-3 have two dogs, 4-5 three (2026-12-24).
 func _controls_text() -> String:
 	if MainGlobals.is_mobile():
 		return "Draw a path with your finger and the dog walks along it.\n\n" + \
-			"You have two dogs. A path goes to the dog nearest where you start drawing it."
+			"You have two dogs, and three from level 4. A path goes to the dog nearest where you start drawing it."
 	return "Draw a path with your mouse, or use the arrow keys. Space stops the dog.\n\n" + \
-		"You have two dogs. A path goes to the dog nearest where you start drawing it. " + \
-		"The arrow keys move the dog with the gold outline; Tab passes them to the other dog."
+		"You have two dogs, and three from level 4. A path goes to the dog nearest where you start drawing it. " + \
+		"The arrow keys move the dog with the gold outline; Tab passes them to the next dog."
 
 var _tutorial_saved_level: int = -1
 
@@ -237,6 +237,7 @@ func add_score_line_vals(score_row: Array) -> Array:
 	return []
 
 func on_game_is_done(_didwin:bool, _wasaborted:bool):
+	_did_per_level_save = true      # going to the menu after this saved the ended level a second time (2026-12-24)
 	game.save_score(get_game_score(_didwin, _wasaborted))
 
 func _save_ongoing_score():

@@ -42,10 +42,10 @@ const LEVELS: Array = [
 	 "allowed_collisions": 3, "level_time": 140},
 	{"level": 7, "doors_reset": true, "min_deliveries": 9, "time_between_dispatches_ms": 1800, "max_speed_scale": 1.9,
 	 "allowed_collisions": 3, "level_time": 150},
-	{"level": 8, "doors_reset": true, "min_deliveries": 10, "time_between_dispatches_ms": 1600, "max_speed_scale": 2.0,
-	 "allowed_collisions": 2, "level_time": 160},
-	{"level": 9, "doors_reset": true, "min_deliveries": 11, "time_between_dispatches_ms": 1400, "max_speed_scale": 2.2,
-	 "allowed_collisions": 2, "level_time": 170},
+	{"level": 8, "doors_reset": true, "min_deliveries": 10, "time_between_dispatches_ms": 1700, "max_speed_scale": 2.0,
+	 "allowed_collisions": 3, "level_time": 160},
+	{"level": 9, "doors_reset": true, "min_deliveries": 11, "time_between_dispatches_ms": 1600, "max_speed_scale": 2.1,
+	 "allowed_collisions": 3, "level_time": 170},
 ]
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step

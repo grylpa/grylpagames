@@ -13,7 +13,6 @@ class OneCell:
 	var isreceiver := false
 	
 var times_to_answer := []
-var _round_start_ms := 0
 
 var start_dispatch := false
 var time_between_dispatches_ms = 5000
@@ -251,9 +250,11 @@ func create_board() -> void:
 	game.level_is_ready = true
 		
 var next_agent_id := 1
-func _record_answer_time():
-	var t := MainGlobals.timems() - _round_start_ms
-	if t > 0 and t < 60000:
+# How long it took, from its setting off (game time: a pause does not count). Every one counts: over 60 s was thrown away
+# until 2026-12-24, so the slower a player was, the more of their times were missing and the FASTER they looked.
+func _record_answer_time(agent: Object) -> void:
+	var t: int = roundi(float(game.game_time) - float(agent.get_meta("out_ms", game.game_time)))
+	if t > 0:
 		times_to_answer.append(t)
 
 func mean_time_to_answer_ms() -> int:
@@ -263,8 +264,8 @@ func mean_time_to_answer_ms() -> int:
 	return roundi(float(s) / times_to_answer.size())
 
 func add_agent_at(p: Vector2i, direction: int, agent_type: int = 1):
-	_round_start_ms = MainGlobals.timems()
 	var agent = agent_scene.instantiate()
+	agent.set_meta("out_ms", game.game_time)
 	agent.direction = direction
 	agent.board_pos = p
 	agent.body_ids = range(1, GuidemG.num_packets+1+num_more_packets)
@@ -353,9 +354,10 @@ func tick():
 				delivered_one.emit()
 				if !game.is_sound_playing("delivery"):
 					game.play_sound("delivery")
+				# every car, not only the level's last (2026-12-24)
+				_record_answer_time(agent)
+				game.record_count("cars_parked")
 				if game.packets_left == 0:
-					_record_answer_time()
-					game.record_count("cars_parked")
 					level_is_done(true)
 					return
 				# removed_agents.append(iagent)
@@ -461,6 +463,7 @@ func level_is_done(didwin: bool):
 	if didwin:
 		game.need_to_increase_level = true
 		MainGlobals.global_level_is_done(true)
+		game.emit_sig_level_is_done(true)      # its record
 		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 		game.show_level_done_popup(self, "","", level)
@@ -590,7 +593,13 @@ func _bake_ground() -> void:
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
 	var nodes: Array = []
-	for n: Node in [get_node_or_null("GrassField")]:
+	var parts: Array = [get_node_or_null("GrassField")]
+	for e in empties:
+		parts.append(e)
+	for pipe in pipes:
+		if is_instance_valid(pipe):
+			parts.append_array(pipe.still_parts())     # the roads tile by tile were thousands of draws a frame (2026-12-24)
+	for n: Variant in parts:
 		if n != null and is_instance_valid(n):
 			nodes.append(n)
 	_still.bake(nodes)

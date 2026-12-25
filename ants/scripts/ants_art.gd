@@ -233,13 +233,28 @@ const SPRAY_TINT: Color = Color(0.792, 0.886, 0.945)
 
 static func draw_spray(ci: CanvasItem, pts: PackedFloat32Array, zoom: float) -> void:
 	var rr: float = maxf(13.0, 15.0 / maxf(zoom, 0.2))
+	var tex: Texture2D = _disc()
 	var i: int = 0
 	while i < pts.size():
 		var v: float = pts[i + 2]
 		var col: Color = SPRAY_TINT
 		col.a = clampf(v * 0.055, 0.0, 0.30)
-		ci.draw_circle(Vector2(pts[i], pts[i + 1]), rr, col)
+		ci.draw_texture_rect(tex, Rect2(pts[i] - rr, pts[i + 1] - rr, rr * 2.0, rr * 2.0), false, col)
 		i += 3
+
+static var _disc_tex: ImageTexture = null
+
+# a plain round spot as a picture: a run of the same picture is one draw, a run of circles is one each
+static func _disc() -> Texture2D:
+	if _disc_tex == null:
+		var n: int = 64
+		var img: Image = Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d: float = Vector2(float(x) + 0.5 - 32.0, float(y) + 0.5 - 32.0).length()
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(31.5 - d, 0.0, 1.0)))
+		_disc_tex = ImageTexture.create_from_image(img)
+	return _disc_tex
 
 # The can itself, for the menu swatch: a body with a window showing how much is left, and a puff.
 static func draw_spray_can(ci: CanvasItem, mid: Vector2, h: float, left: float) -> void:
@@ -362,7 +377,7 @@ static func draw_rub(ci: CanvasItem, at: Vector2, r: float, fade: float, fresh: 
 # the PELLETS the workers carried up, paler on the lit side; the hole is dark and deepest in the
 # middle, with its far (lower right) wall catching the light. The hole is exactly r * 0.62, as before:
 # AntColony.at_hole() is measured against the drawn entrance.
-static func draw_nest(ci: CanvasItem, at: Vector2, r: float, tint: Color) -> void:
+static func draw_nest(ci: Variant, at: Vector2, r: float, tint: Color) -> void:
 	var light: Vector2 = Vector2(-0.55, -0.70)
 	# its shadow, then the mound in rings from the foot up to the crest, each drifting toward the light
 	# (a broad mound, clearly a hill of dug-out earth: it was barely wider than its hole and the same
@@ -421,7 +436,7 @@ static func pile_edge(rr: float, ang: float, seed_val: int) -> float:
 # THE FOOD is a pile of torn LEAF pieces -- still the game's green, so the color rule holds -- each a
 # small jagged polygon with its own shade, a paler lit edge and a vein, heaped inside the pile's lobed
 # outline over a soft shadow. (Drawn as overlapping green discs, it read as slime.)
-static func draw_food(ci: CanvasItem, at: Vector2, r: float, left_frac: float, seed_val: int) -> void:
+static func draw_food(ci: Variant, at: Vector2, r: float, left_frac: float, seed_val: int) -> void:
 	var rr: float = pile_radius(r, left_frac)
 	if left_frac <= 0.0:
 		return
@@ -446,7 +461,7 @@ static func draw_food(ci: CanvasItem, at: Vector2, r: float, left_frac: float, s
 			FOOD_BODY.lerp(FOOD_DARK, 0.40 * _hash01(i, seed_val, 13, seed_val)), i * 7 + seed_val)
 
 # One torn piece of leaf: an irregular polygon, a paler lit edge toward the top left, a darker vein.
-static func _leaf_bit(ci: CanvasItem, p: Vector2, cr: float, rot: float, col: Color, h: int) -> void:
+static func _leaf_bit(ci: Variant, p: Vector2, cr: float, rot: float, col: Color, h: int) -> void:
 	var pts: PackedVector2Array = PackedVector2Array()
 	var lit: PackedVector2Array = PackedVector2Array()
 	var nv: int = 5 + (h % 2)
@@ -460,9 +475,6 @@ static func _leaf_bit(ci: CanvasItem, p: Vector2, cr: float, rot: float, col: Co
 	var vein: Vector2 = Vector2.from_angle(rot + 0.6) * cr * 0.7
 	ci.draw_line(p - vein, p + vein, col.darkened(0.35), maxf(0.6, cr * 0.10), true)
 
-# An ant is drawn at two levels of detail. Legs and antennae on a 3-px ant are a smear, and 200
-# smears cost more than they show, so past a certain zoom the ant becomes the dash it looks like
-# from that distance anyway.
 # A dead ant, left where it died: drawn exactly like a living one, in red. Nothing else.
 #
 # Several cleverer versions came before this -- flattened bodies, straightened legs, one and two
@@ -471,100 +483,38 @@ static func _leaf_bit(ci: CanvasItem, p: Vector2, cr: float, rot: float, col: Co
 # to say.
 const DEAD_ANT: Color = Color(0.620, 0.100, 0.080)
 
+# THE ANT IS SCULPTED since 2026-12-24 (devtools/make_ants.py, scripts/relief.gd): sixteen steps of its walk in one picture, three
+# legs and three in turn, one quad an ant and all of them drawn together (it was ~22 shapes each, ~900 draws a frame). The
+# canvas item must wear RELIEF.skin.
+const RELIEF: GDScript = preload("res://scripts/relief.gd")
+const ANT_PIC: Texture2D = preload("res://ants/art/ant.png")
+const WALK: Array = [Vector2(0, 0), 80.0, 8, 9]            # (a body length is 10 of its units)
+const LEAF: Array = [Vector2(0, 160), 40.0, 1, 3.2]
+const ANT_TINT: Color = Color(0.150, 0.098, 0.075)
+
 static func draw_dead_ant(ci: CanvasItem, at: Vector2, heading: float) -> void:
-	var fwd: Vector2 = Vector2.from_angle(heading)
-	var side: Vector2 = Vector2(-fwd.y, fwd.x)
-	var body_len: float = Ant.body_len()
-	var gaster: Vector2 = at - fwd * body_len * 0.34
-	var thorax: Vector2 = at + fwd * body_len * 0.04
-	var head: Vector2 = at + fwd * body_len * 0.36
-	var lw: float = maxf(0.8, body_len * 0.075)
-	for i in 3:
-		var base: Vector2 = thorax + fwd * (body_len * COXA[i])
-		for s in [-1.0, 1.0]:
-			var ka: float = float(KNEE_SPLAY[i])
-			var fa: float = float(FOOT_SPLAY[i])
-			var knee: Vector2 = base + (side * s * cos(ka) + fwd * sin(ka)) * body_len * 0.34
-			var foot: Vector2 = base + (side * s * cos(fa) + fwd * sin(fa)) * body_len * 0.60
-			ci.draw_line(base, knee, DEAD_ANT, lw, true)
-			ci.draw_line(knee, foot, DEAD_ANT, lw * 0.85, true)
-	for s2 in [-1.0, 1.0]:
-		var tip: Vector2 = head + fwd * body_len * 0.42 + side * s2 * body_len * 0.30
-		ci.draw_line(head + fwd * body_len * 0.10, tip, DEAD_ANT, lw * 0.8, true)
-	ci.draw_circle(gaster, body_len * 0.235, DEAD_ANT)
-	ci.draw_circle(thorax, body_len * 0.150, DEAD_ANT)
-	ci.draw_circle(head, body_len * 0.175, DEAD_ANT)
+	ci.draw_set_transform(at, heading, Vector2.ONE)
+	RELIEF.stamp(ci, ANT_PIC, WALK, 0, Vector2.ZERO, Ant.body_len() * 0.1, DEAD_ANT)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+# From far away it never gets smaller than seven screen pixels long.
 static func draw_ant(ci: CanvasItem, a: Ant, zoom: float) -> void:
-	var fwd: Vector2 = Vector2.from_angle(a.heading)
-	var side: Vector2 = Vector2(-fwd.y, fwd.x)
-	var body_len: float = Ant.body_len()
-	if body_len * zoom < 5.0:
-		ci.draw_line(a.pos - fwd * body_len * 0.4, a.pos + fwd * body_len * 0.4,
-			ANT_BODY, maxf(1.0, 2.2 / maxf(zoom, 0.1)), false)
-		if a.state == Ant.State.HOMING:
-			ci.draw_circle(a.pos + fwd * body_len * 0.55, maxf(1.0, 1.6 / maxf(zoom, 0.1)),
-				LURE_TINT if a.carrying_bait else CRUMB)
-		return
-
-	var gaster: Vector2 = a.pos - fwd * body_len * 0.34
-	var thorax: Vector2 = a.pos + fwd * body_len * 0.04
-	var head: Vector2 = a.pos + fwd * body_len * 0.36
-
-	# Six legs, three a side, in a tripod gait: left-front moves with right-middle and left-rear.
-	# It is what makes a moving dot read as an insect rather than as a slider.
-	#
-	# They are NOT parallel. A real ant's front pair reaches forward, the middle pair straight out,
-	# and the hind pair sweeps back -- so seen from above the front and hind legs cross into an X
-	# with the middle pair sticking out through it. Drawn as three parallel oars, which is what
-	# this was, an ant reads like a woodlouse.
-	var lw: float = maxf(0.8, body_len * 0.075)
-	for i in 3:
-		var base: Vector2 = thorax + fwd * (body_len * COXA[i])
-		var swing: float = sin(a.gait + float(i) * 2.1) * 0.30
-		for s in [-1.0, 1.0]:
-			var ph: float = swing * (1.0 if ((i % 2) == 0) == (s > 0.0) else -1.0)
-			# The knee splays less than the foot, which is what gives a leg its elbow rather than
-			# making it a straight spoke.
-			var ka: float = float(KNEE_SPLAY[i]) + ph
-			var fa: float = float(FOOT_SPLAY[i]) + ph
-			var out_k: Vector2 = side * s * cos(ka) + fwd * sin(ka)
-			var out_f: Vector2 = side * s * cos(fa) + fwd * sin(fa)
-			var knee: Vector2 = base + out_k * body_len * 0.34
-			var foot: Vector2 = base + out_f * body_len * 0.60
-			ci.draw_line(base, knee, ANT_BODY, lw, true)
-			ci.draw_line(knee, foot, ANT_BODY, lw * 0.85, true)
-
-	for s in [-1.0, 1.0]:
-		var tip: Vector2 = head + fwd * body_len * 0.42 + side * s * body_len * 0.30 \
-			+ side * s * sin(a.gait * 0.7) * body_len * 0.06
-		ci.draw_line(head + fwd * body_len * 0.10, tip, ANT_BODY, lw * 0.8, true)
-
-	ci.draw_circle(gaster, body_len * 0.235, ANT_BODY)
-	ci.draw_circle(a.pos - fwd * body_len * 0.13, body_len * 0.07, ANT_BODY)    # the waist (petiole)
-	ci.draw_circle(thorax, body_len * 0.150, ANT_BODY)
-	ci.draw_circle(head, body_len * 0.175, ANT_BODY)
-	ci.draw_circle(head + (side * 0.4 - fwd * 0.2) * body_len * 0.08 + Vector2(-0.4, -0.5) * body_len * 0.06,
-		body_len * 0.055, Color(ANT_SHEEN.r, ANT_SHEEN.g, ANT_SHEEN.b, 0.50))
-	# One highlight on the gaster: a chitin shine, and the thing that keeps a black ant from
-	# disappearing into dark soil.
-	ci.draw_circle(gaster - fwd * body_len * 0.05, body_len * 0.085,
-		Color(ANT_SHEEN.r, ANT_SHEEN.g, ANT_SHEEN.b, 0.55))
-
+	var k: float = maxf(Ant.body_len(), 7.0 / maxf(zoom, 0.1)) * 0.1
+	var step: int = posmod(int(a.gait / TAU * 16.0), 16)
+	ci.draw_set_transform(a.pos + Vector2(0.9, 1.4) * k, a.heading, Vector2.ONE)
+	RELIEF.cast(ci, ANT_PIC, WALK, step, Vector2.ZERO, k, 0.34)
+	ci.draw_set_transform(a.pos, a.heading, Vector2.ONE)
+	RELIEF.stamp(ci, ANT_PIC, WALK, step, Vector2.ZERO, k, ANT_TINT)
 	if a.state == Ant.State.HOMING:
-		# What it is carrying, in the colour of where it came from -- so a stream of ants working
+		# What it is carrying, in the color of where it came from -- so a stream of ants working
 		# your bait is visibly a stream working your bait, and not a raid on the real pile.
-		var bit: Vector2 = head + fwd * body_len * 0.26
-		var bc: Color = LURE_TINT if a.carrying_bait else CRUMB
-		var bs: float = body_len * 0.22
-		ci.draw_colored_polygon(PackedVector2Array([bit + fwd * bs, bit + side * bs * 0.85,
-			bit - fwd * bs * 0.8 + side * bs * 0.2, bit - side * bs * 0.9]), bc)
-		ci.draw_line(bit - fwd * bs * 0.6, bit + fwd * bs * 0.7, bc.darkened(0.35), maxf(0.6, bs * 0.15), true)
+		RELIEF.stamp(ci, ANT_PIC, LEAF, 0, Vector2(6.6, 0.0) * k, k, LURE_TINT if a.carrying_bait else CRUMB)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # One obstacle, drawn from the SAME outline its collision uses (AntObstacle.outline), so what an
 # ant cannot walk through and what the player sees are the same shape by construction.
-static func draw_obstacle(ci: CanvasItem, o: AntObstacle) -> void:
+static func draw_obstacle(ci: Variant, o: AntObstacle) -> void:
 	var ring: PackedVector2Array = o.outline(40)
 	# A dropped shadow, so a stone sits ON the soil rather than being a hole cut in it.
 	var shadow: PackedVector2Array = PackedVector2Array()
@@ -594,7 +544,7 @@ static func draw_obstacle(ci: CanvasItem, o: AntObstacle) -> void:
 # THE STONE: a smooth gray pebble -- rings drifting toward the light from the top left, each paler,
 # so it rounds up off the soil, a soft shine near the top, and a faint darker edge. Smooth, pale and
 # plain where the ground's rocks are red, rough and layered.
-static func _draw_stone(ci: CanvasItem, o: AntObstacle, ring: PackedVector2Array) -> void:
+static func _draw_stone(ci: Variant, o: AntObstacle, ring: PackedVector2Array) -> void:
 	ci.draw_colored_polygon(ring, STONE_DARK)
 	var light_dir: Vector2 = Vector2(-0.55, -0.70)
 	# many fine steps, each a small change, so no contour line shows (eight read as a relief map)
@@ -615,7 +565,7 @@ static func _draw_stone(ci: CanvasItem, o: AntObstacle, ring: PackedVector2Array
 # THE TWIG: a stick with height -- bands along it from its shaded underside to its lit top, wavy bark
 # grooves, a couple of knots and a stub where a side shoot broke off. Long and dark, so it reads by
 # silhouette. (Paler cut wood at the ends was tried: its tips taper, and rings on a point looked odd.)
-static func _draw_twig(ci: CanvasItem, o: AntObstacle, ring: PackedVector2Array) -> void:
+static func _draw_twig(ci: Variant, o: AntObstacle, ring: PackedVector2Array) -> void:
 	var along: Vector2 = Vector2.from_angle(o.angle)
 	var side: Vector2 = Vector2(-along.y, along.x)
 	var lit_side: float = -1.0 if side.dot(Vector2(-0.55, -0.70)) < 0.0 else 1.0
@@ -651,7 +601,7 @@ static func _draw_twig(ci: CanvasItem, o: AntObstacle, ring: PackedVector2Array)
 # THE WATER: a pool -- a hole, not a lump, so the opposite of the stone: deepest and darkest in the
 # middle, a bright wet rim, the sky's reflection as a soft streak on the far side from the light, and
 # a slow ripple that spreads and fades.
-static func _draw_water(ci: CanvasItem, o: AntObstacle, ring: PackedVector2Array) -> void:
+static func _draw_water(ci: Variant, o: AntObstacle, ring: PackedVector2Array) -> void:
 	ci.draw_polyline(_closed(ring), Color(0.30, 0.22, 0.15, 0.55), 3.5, true)   # wet soil round it
 	ci.draw_colored_polygon(ring, WATER_BODY)
 	for k in 14:
@@ -697,7 +647,7 @@ static func _rock_tone(base: Color, brown: Color, o: AntObstacle, mid: Color) ->
 	c = mid.lerp(c, contrast)
 	return Color(clampf(c.r * bright, 0.0, 1.0), clampf(c.g * bright, 0.0, 1.0), clampf(c.b * bright, 0.0, 1.0))
 
-static func _draw_rock(ci: CanvasItem, o: AntObstacle) -> void:
+static func _draw_rock(ci: Variant, o: AntObstacle) -> void:
 	var mid_tone: Color = ROCK_BODY.lerp(ROCK_BROWN_BODY, _hash01(o.seed_val, 1, 12, 31))
 	var rock_body: Color = _rock_tone(ROCK_BODY, ROCK_BROWN_BODY, o, mid_tone)
 	var rock_lit: Color = _rock_tone(ROCK_LIT, ROCK_BROWN_LIT, o, mid_tone)
@@ -762,7 +712,7 @@ static func _draw_rock(ci: CanvasItem, o: AntObstacle) -> void:
 const LURE_TINT: Color = Color(0.949, 0.780, 0.353)
 const LURE_DARK: Color = Color(0.588, 0.412, 0.098)
 
-static func _draw_lure(ci: CanvasItem, o: AntObstacle) -> void:
+static func _draw_lure(ci: Variant, o: AntObstacle) -> void:
 	var left: float = float(o.crumbs) / maxf(float(o.crumbs_at_start), 1.0)
 	var rr: float = maxf(o.half.x * sqrt(clampf(left, 0.0, 1.0)), 7.0)
 	var ring: PackedVector2Array = PackedVector2Array()
@@ -788,7 +738,7 @@ const GLASS_WALL: Color = Color(0.82, 0.93, 1.0, 0.55)
 const GLASS_EDGE: Color = Color(0.30, 0.45, 0.58, 0.90)
 const GLASS_SHINE: Color = Color(1.0, 1.0, 1.0, 0.45)
 
-static func _draw_cloche(ci: CanvasItem, o: AntObstacle, ring: PackedVector2Array) -> void:
+static func _draw_cloche(ci: Variant, o: AntObstacle, ring: PackedVector2Array) -> void:
 	var r_in: float = AntObstacle.CLOCHE_INNER * (o.half.x / AntObstacle.CLOCHE_OUTER)
 	var r_out: float = o.half.x
 	ci.draw_circle(o.pos, r_in, GLASS_TINT)

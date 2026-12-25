@@ -67,6 +67,7 @@ func _ready() -> void:
 	# Chart metric 2 (Pct tab): wrong keys % -- [10] = mistake_rate
 	game.progress_pct_pos = 10
 	game.progress_pct_label = "Wrong keys"
+	game.progress_pct_low_is_better = true
 	game.progress_pct_format = "%d%%"
 
 	game.scores_callback = func(row: Array) -> Array:

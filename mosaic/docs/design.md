@@ -72,19 +72,22 @@ there says "This is the top level: the next one is a step harder."
 
 ## The pictures -- `picture.gd`
 
-Made on the CPU -- spans drawn with `Image.fill_rect`, the sky computed at a quarter of the resolution
-and scaled up -- so a headless probe makes the same pictures the game does. `PIECE_PX` (128) is the
-drawing resolution of one piece; pieces are shown with linear filtering at up to about 190 px.
+Made on the CPU, so a headless probe makes the same pictures the game does. `PIECE_PX` (224) is one piece's own resolution; it is
+shown at 130-340 pixels. A picture is TRIED SMALL (`DRAFT_PX`, 32 a piece) and only the one that passes the rule below is made at full
+size -- so the same seed must give the same picture at any size: nothing in `draw()` may draw random numbers in a count that
+depends on the size.
 
 The four kinds are a **difficulty dial for how much of the score is memory**. A continuous picture can
 be rebuilt by matching edges, like a jigsaw, without remembering anything:
 
-- **scenery** -- sky (a gradient lit round the sun), clouds, two ranges of hills, fields, trees and
-  houses. Coherent, memorable; edges help a lot.
-- **poster** -- a diagonal-gradient ground and a few large flat shapes (discs, rings, bands,
-  triangles, half discs) with a scatter of dots. Fewer edge cues.
-- **quilt** -- every piece its own swatch (stripes, dots, checks, rings, chevrons, a big dot) in its
-  own color, nothing crossing an edge. Pure memory of where each piece was.
+- **scenery** -- nineteen LANDSCAPES (2026-12-24; they were flat hills and disc trees): mountains, lakes, coasts, fields, woods,
+  canyons, ray traced once (`devtools/mosaic_scene.gdshader`, `make_mosaic_scenes.gd`) and shipped in `art/scenes/`. A round takes a
+  window of one, somewhere in it, as it is or mirrored, so the same landscape comes back cut in other places. Coherent,
+  memorable; edges help a lot.
+- **poster** -- CUT PAPER: a background and a few large shapes, each casting its shadow (`_cut_out`, `_lay`, `art/paper.png`). Fewer
+  edge cues.
+- **quilt** -- every piece its own square of stuffed, stitched cloth (`art/cloth.png`): stripes, dots, checks, rings, chevrons, a big
+  dot, in its own color, nothing crossing an edge. Pure memory of where each piece was.
 - **dino** -- one of the shared dino cards, **whole, never cropped**: scaled to the board's width, its
   height following the card's own proportions (rounded to whole rows), so the board takes the card's
   shape and its pieces are a little taller than wide. Finite, so it shares its levels with other kinds.
@@ -92,23 +95,27 @@ be rebuilt by matching edges, like a jigsaw, without remembering anything:
 **No two pieces may look alike.** Two plain-sky squares are interchangeable, so a correct answer could
 look wrong. `make()` draws, compares every pair of pieces at 6 x 6 px (mean channel difference under
 `SAME_BELOW` is "the same") and draws again until they all differ. On a level with rotation it also
-compares each piece with itself turned -- its right way up must be knowable -- using the most-changed
-quarter of the piece (`TURN_SAME_BELOW`), since one dot in a corner is enough for a person and hardly
-moves an average. Three things make that pass:
+compares each piece with itself turned -- its right way up must be knowable. ONE visible difference is enough for a person -- a bird in
+a corner of open sky -- and hardly moves an average, so a pair, or a piece against itself turned, also counts as different when
+its most-changed ninth does (`SPOT_SAME_BELOW`). What makes that pass:
 
-- a soft **light falloff** across the whole picture (`_light`): a big flat shape can cover whole
-  pieces in one color, identical and the same whichever way up, and this gives each a lighter and a
-  darker side (scenery and poster);
-- **`busy`** drawing on rotation levels: more, smaller shapes and denser dots on a poster; more
-  clouds, a flock of birds, more trees and houses on a scenery picture;
-- a **darker shaded corner** on every quilt swatch, at a random corner;
-- **flowers in the fields** of a scenery picture on a rotation level.
+- a soft **light falloff** across the whole picture (`_light`): a big flat shape can cover whole pieces in one color, and this gives
+  each a lighter and a darker side (posters, and scenery on a rotation level);
+- **`busy`** drawing on rotation levels: more, smaller shapes on a poster;
+- a **darker shaded corner** on every quilt square, at a random corner;
+- **a bird in open sky, another dot on cut paper** (`_help`): laid in the pieces that still look like another or like themselves
+  turned.
 
-Measured on the table's rotation levels (20 pictures each, within 40 tries): scenery 4 x 4 20 of
-20 (mean 1.6 tries), poster 5 x 5 20 of 20 (4.2), scenery 5 x 5 19 of 20 (12.6). `margin()` says
-how far a picture clears the rule (1 or more passes). If a kind still fails after `TRIES`: **without
-rotation it falls back to a quilt**, which always passes -- the rule matters more than the kind;
-**with rotation** a quilt is not allowed, so the attempt that came closest stands.
+`margin()` says how far a picture clears the rule (1 or more passes); a try must clear it by `SURE` (1.12), since the full-size
+picture is not quite the same. If a kind still fails after `TRIES`: **without rotation a poster falls back to a quilt**, which always
+passes -- the rule matters more than the kind; otherwise the closest attempt stands, with `_help`.
+
+## How it looks (2026-12-24)
+
+The board is the poster's own hall: a WALL of dressed stone in candle light (`wall.gdshader`) with a sunk bed for the picture and a
+border of glass and gold tesserae round it, drawn once (`StillGround`). Whole, the picture is seamless; cut, each piece is a glazed
+TILE of its own (`piece.gdshader`): rounded corners, a beveled edge lit from the upper left WHICHEVER WAY THE PIECE IS TURNED -- so
+the light never tells which way is up -- and a gap to its neighbors.
 
 ## A round -- `level.gd`
 
@@ -233,3 +240,8 @@ Made up, never the board.
 ## Audio (2026-11-19)
 
 the MENU has its own loop (`art/sounds/mosaic_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `mosaic_menu`): the game's music with the poster's world in front -- tiles clinking, the nipper; new action sounds (`devtools/make_game_sounds.py`): `pick` as a tile is lifted, `flip` as the pieces turn.
+
+## Menu poster frame rate (2026-12-24)
+
+The mosaic's own picture (two thousand tesserae) is drawn once (`cached_layer(_draw_pic)`); only the glint, the ripple and the drifting
+pieces are live: 2,044 -> 95 draws a frame, 8.4 -> 5.1 ms on a laptop.

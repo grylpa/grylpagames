@@ -20,12 +20,12 @@ var LEVELS: Array = [
 	{"id": 2, "name": "2", "coin_size": "big",   "board_time_sec": 30.0, "gap_sec": 1.0, "duration_sec": 80,  "num_coins": 6,  "overlap": "none", "pass_pct": 70},
 	{"id": 3, "name": "3", "coin_size": "med",   "board_time_sec": 28.0, "gap_sec": 1.0, "duration_sec": 90,  "num_coins": 7,  "overlap": "med", "pass_pct": 75},
 	{"id": 4, "name": "4", "coin_size": "med",   "board_time_sec": 28.0, "gap_sec": 1.0, "duration_sec": 100, "num_coins": 8,  "overlap": "med", "pass_pct": 75},
-	{"id": 5, "name": "5", "coin_size": "med",   "board_time_sec": 26.0, "gap_sec": 0.9, "duration_sec": 110, "num_coins": 9,  "overlap": "med", "pass_pct": 80},
-	{"id": 6, "name": "6", "coin_size": "small", "board_time_sec": 26.0, "gap_sec": 0.9, "duration_sec": 120, "num_coins": 10, "overlap": "max", "pass_pct": 80},
-	{"id": 7, "name": "7", "coin_size": "small", "board_time_sec": 24.0, "gap_sec": 0.9, "duration_sec": 140, "num_coins": 12, "overlap": "max", "pass_pct": 80},
-	# 8 gets 26 s a board (2026-12-05; was 22): measured, a careful player needs ~26 s on its boards (14 small coins, heavy
-	# overlap) and made only ~4% of them in time.
-	{"id": 8, "name": "8", "coin_size": "small", "board_time_sec": 26.0, "gap_sec": 0.8, "duration_sec": 180, "num_coins": 14, "overlap": "max", "pass_pct": 80},
+	# 5 to 8 get 31, 34, 41 and 43 s a board (2026-12-25; were 26, 26, 28 and 32): measured, an average player needs about 25 to 42 s
+	# on their boards (more and smaller coins, heavy overlap) and never passed any of the four.
+	{"id": 5, "name": "5", "coin_size": "med",   "board_time_sec": 31.0, "gap_sec": 0.9, "duration_sec": 110, "num_coins": 9,  "overlap": "med", "pass_pct": 80},
+	{"id": 6, "name": "6", "coin_size": "small", "board_time_sec": 34.0, "gap_sec": 0.9, "duration_sec": 120, "num_coins": 10, "overlap": "max", "pass_pct": 80},
+	{"id": 7, "name": "7", "coin_size": "small", "board_time_sec": 41.0, "gap_sec": 0.9, "duration_sec": 140, "num_coins": 12, "overlap": "max", "pass_pct": 80},
+	{"id": 8, "name": "8", "coin_size": "small", "board_time_sec": 43.0, "gap_sec": 0.8, "duration_sec": 180, "num_coins": 14, "overlap": "max", "pass_pct": 80},
 ]
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step

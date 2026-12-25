@@ -91,7 +91,6 @@ func show_main_menu() -> void:
 	main_menu.show_continue_and_start_new(false)
 	main_menu.show()
 	$Level.hide()
-	# normal theme on the menu screen; the reversed theme is only used on the level screen
 	MainGlobals.update_bottom_bar(["help", "mute", "scores"])
 	MainGlobals.add_action_button(null)
 
@@ -144,7 +143,7 @@ func show_level() -> void:
 	get_viewport().gui_release_focus()
 	$Level.show()
 	main_menu.hide()
-	MainGlobals.update_bottom_bar(["help", "mute"], Color.YELLOW, true)
+	MainGlobals.update_bottom_bar(["help", "mute"])
 	MainGlobals.add_action_button(null)
 
 func new_game(from_scratch: bool = true) -> void:

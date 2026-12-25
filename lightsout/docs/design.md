@@ -328,8 +328,11 @@ lights on; with the fix, at full light.)
   material (on the shared one, every side open, it was never shaded).
 - **Rock** where the lawn was (`mine_rock.gdshader` on a ColorRect over the GrassField's area, the lawn
   hidden, no lawn things): dark blocky masses with cracks, broad nearly level coal STRATA (thin wiggly
-  bands read as scribbles), a rare mineral fleck. The walls' lip is a dark rock edge catching warm light
-  (pipe.gd `_draw_curb`), the empty cells' rim dark rock (empty_space.gd `RIM_MINE`).
+  bands read as scribbles), a rare mineral fleck. THE ROCK STANDS UP (2026-12-24; dark squares
+  with a shade all round read as pits): light from the top left, a bright rim toward it, the rock's SOUTH FACE below its
+  top, and a shadow thrown down and to the right on the tunnel floor. Rock and floor shaders both read the board from
+  a texture of its cells (`level.gd` `_tell_cells`: rock, dock, floor), corners rounded as `RoadCorners` does. In the mine
+  the tiles draw no curb and the empty cells no rim (a dark frame made pits of them again).
 - **Lanterns** on the rock beside the tunnels (the garden lamps, `mine`): warmer and FLICKERING.
 - **Lights off**: the tunnels AND the rock dim (`PATHS_DARK_MINE` 0.62, `ROCK_DARK_MINE` 0.26; the rock
   shader multiplies in its tint like the path shader), the tunnels much LESS than the rock, so they stay
@@ -402,3 +405,18 @@ stops.
 like strange blue flashes" -- the quick forward swing of each foot read as a flicker. `MonsterArt._draw_player` no
 longer draws them (`_draw_foot` removed); the feet are still worked out for the waddle (the body leans toward the foot
 that would be ahead), and the eyes and the blink stay.
+
+**One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
+right after the verdict), won or lost. A failed level keeps the points it began with. Leaving to the menu after the end no longer saves
+that level a second time (`_did_per_level_save` is set in `on_game_is_done` too).
+
+**The time of a run (2026-12-24)** runs from its setting off, in game time (a pause does not count), and every one is kept. Times
+over 60 s used to be thrown away, so the slower a player was the more of their times were missing, and the FASTER they looked
+(Dispatch: a weak bot player 39 s, a sharp one 52 s).
+
+**A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
+the menu, and then as a level they had left.
+
+## Fewer draws (2026-12-24)
+
+Each tile's curb is one draw, not forty (`scripts/shape_heap.gd`, `pipe.gd` `HEAP`), on top of the board's still ground.

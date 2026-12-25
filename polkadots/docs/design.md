@@ -85,7 +85,7 @@ Settings saved as `[starting_difficulty]`.
 5. **Timeout**: If no tap within `timeout_sec`, the round counts as wrong.
 6. **Option hide**: If `option_display_sec > 0`, option labels are hidden after that time (the player must have already noted them).
 
-**Last-level loop (level 8):** At max difficulty, `sig_level_is_done` is emitted directly (silent save) and the game loops at level 8 — no popup, no difficulty increase. Running stats (`rounds_done`, `rounds_correct`, `total_response_time_ms`) persist across loops via `keep_stats=true` in `new_game()`.
+**The top level (level 8)** ends like every other: its pass or fail, its record and the card ("This is the top level: the next one is a step harder."), and the next one is a step harder. Until 2026-12-24 it looped silently with its counts running on (`keep_stats`, gone), so after the first pass every single answer "ended" a level and saved a record.
 
 ---
 
@@ -200,7 +200,7 @@ they are moving on:
 - passed -> `Level passed — on to level N.`
 - failed -> `You need at least NN% accuracy to pass to the next level.`
 
-The last level is unaffected: it loops with cumulative stats and never shows the card.
+The last level shows the card too (2026-12-24).
 
 ## "complete!" only when it was
 
@@ -241,8 +241,7 @@ Failing the gate replays the level, and `Level.new_game()` clears `_rounds_done`
 `_total_response_time_ms` and the HUD's `game.corrects` / `game.mistakes` — the pair the player can
 see, which used to still show the failed attempt.
 
-The exception is `_keep_stats`, which is the last level looping on purpose: there a running average
-over everything played at that level IS the point, so nothing is cleared.
+The last level is no exception (2026-12-24): it ends, is saved and starts clean like the rest.
 
 The repaint sits next to the clearing (`MainGlobals.global_update_hud()`), not in `main.gd`.
 Whether the HUD is refreshed after the level is rebuilt differs per game — polkadots never did it —
@@ -363,8 +362,8 @@ games): a bell chime for right, a soft low bell note for wrong. They replaced an
   the cushion showed through the menu button. The panels are the stimulus; the ground stays all but plain.
 - **Cloth** (`polka_cloth.gd`, `PolkaCloth`, laid by `level._dress_cloths()` UNDER the dots and the
   letters): the dot panel is a square of fabric (corners 5, not 16) pinned at its corners with
-  yellow-headed pins (red vanished on the red panels); every option is a cloth label. Both carry a faint
-  weave and a STITCHED seam inside the edge. Their colors all come from the level's panel color, which is
+  yellow-headed pins (red vanished on the red panels), each going into the cloth, under a little fold, and out again; every option is a cloth label. Both carry a faint
+  weave and a STITCHED seam inside the edge, since 2026-12-24 by a shader (`cloth.gdshader`: threads over and under, a turned hem, soft folds, a dip at each pin) that lays on LIGHT AND SHADE ONLY and is drawn once. The option letters are EMBROIDERED (`stitched.gdshader`: satin stitch, shade only) and each dot is a BEAD sewn on (`dots_display.gd` `_bead`: full color nearly to its edge, a thin shadow), so sizes and colors read as before. Their colors all come from the level's panel color, which is
   never changed: it is part of the stimulus.
 
 **The panels' FORM, not their colors** (`level.gd` `_apply_layout`): the panel, letter and dot colors are

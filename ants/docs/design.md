@@ -31,8 +31,9 @@ adapts by a mechanism you can learn to read.
   said in words (`speed_word()`: Steady / Brisk / Fast / Very fast / Frantic against level 1's
   pace; `world_words()`: "1 screen", "2 x 2 screens") instead of percentages of internal bases.
 
-Allowances are set from measurement, not taste: an unopposed colony delivers 181 / 237 / 520 / 769 /
-996 over each level's time, and the allowances ask for the same **58% cut on every level**.
+Allowances are set from measurement, not taste: an unopposed colony delivers 215 / 617 / 1192 / 1961 /
+2394 over each level's time, and the allowances (135 / 375 / 800 / 1250 / 1500) ask for a cut of
+a little over a third on every level (see "The allowances had to be re-measured").
 Difficulty is the number of routes to cover against a stock that grows more slowly — not a harder
 sum. Ant counts came *down* when the game arrived (level 5 went from 400 to 120): a bigger colony
 only raises the rate past anything nine obstacles could answer, and it was what made a phone
@@ -952,7 +953,7 @@ one layer up: a window in seconds is a window in metres in disguise.
 
 ### The allowances had to be re-measured
 
-`allowance` is 42% of what an unopposed colony takes, so every one of those numbers depended on
+`allowance` was 42% of what an unopposed colony takes, so every one of those numbers depended on
 speed, time, colonies, piles and ants — all of which changed. The table had always said "set from
 measurement" and there was no tool that took the measurement; `devtools/measure_ants.gd` is that
 tool now. Unopposed 215/617/1192/1961/2394, giving **90/259/501/824/1005**.
@@ -960,6 +961,14 @@ tool now. Unopposed 215/617/1192/1961/2394, giving **90/259/501/824/1005**.
 Each figure is the **mean of three runs**. One pass is not a measurement: the colony's search is
 random, and the same level came back 710 and then 548 on consecutive runs — a 25% swing, wider than
 the gap between two rungs of the ladder.
+
+**Levels 2-5 were eased on 2026-12-24** to **375/800/1250/1500** (61-67% of the unopposed haul; they were 259/501/824/1005,
+42%). A bot playing at real speed with one hand (`devtools/bot_players/ants.gd`, `BOT_FENCE=1`: rings the nests, then
+answers the busiest road, 1.8 s a move) passed level 1 and lost every run of 2-5: with 2 to 6 nests and as many as 8
+piles there is more road than tools. Played to the end it let through about 250-290 / 620-830 / 620-1000 / 1060-1470, plus
+five for each ant crushed; the allowances are set round that. 
+**Level 1 followed on 2026-12-25**, 90 -> 135 (63%): an average hand (2.4 s a move) lost it every time while passing 2 to 5 two times in
+three, the first level the hardest. Now it passes 6 of 6. `measure_ants.gd`'s own suggestion (42%) holds for no level any more.
 
 ## Colonies behave differently, and nothing tells you how
 
@@ -1531,3 +1540,12 @@ its menu was SILENT -- the loop is registered as "garden", which `globals.gd` no
 
 To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): `_proj` reads the camera from plain fields (`_set_cam`), not the dictionary; the sun's warmth (14 screen-wide discs) is drawn once between the ants and the motes (`_warm`); the motes are their own live layer.
 THE ANTS ARE DRAWN ON THE GPU (2026-11-20; on the CPU, even with analytic outlines, they were 13 ms of a phone's frame and the poster ran at 30 fps): `_life` is a MultiMeshInstance2D, one instance per ant, its mesh (`_ant_mesh`) a square per part in the drawing's order -- the shadow, six upper then six lower leg segments, three body slots (ellipse, sheen, glint), the waist, the antennae, the crumb's four discs. The `ANT` shader works every part out from the ant's place, heading and stride with the same formulas and the camera as uniforms: the tripod gait with planted feet, the slope's pitch (the mound's height `gh` is in the shader), each body part's outline as the ellipse whose matrix is the sum of its projected half-axes' outer products (Cholesky `L`, the square carried through it), the body slots taking the parts far first, lines and discs with a one-pixel soft edge. `_place_ants` sorts the ants far to near each frame (the instance order) and hands each over: its exact screen place in the transform (full precision; the shader works the shape out relative to it), and in the HALF-precision custom data its ground x, z, heading and distance walked mod STRIDE; in the color its number * 2 + carrying and its fade. Frozen frames match the CPU drawing (edges a touch smoother). A level of detail for far ants was tried earlier and gained nothing.
+
+## The look since 2026-12-24
+
+- **The ant is sculpted** (`ants_art.gd` `draw_ant`, `devtools/make_ants.py` -> `art/ant.png`): sixteen steps of its walk in one picture,
+  three legs and three in turn, one quad an ant, and all of them drawn together (it was ~22 shapes each, ~900 draws a frame). An
+  ant that is red is a dead ant.
+- **What lies on the soil is in nodes of its own** (`level.gd` `_sync_lying`): a nest is ~340 shapes and a pile of leaves ~120, and all
+  of them were worked out and drawn every frame under the ants. Each is drawn again only when it changes, as one draw
+  (`scripts/shape_heap.gd`). Water alone ripples, so it is drawn every frame.

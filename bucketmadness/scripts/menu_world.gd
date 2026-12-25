@@ -39,9 +39,8 @@ func _aim() -> Vector3:
 func _fov() -> float:
 	return 48.0
 
-# the lamp hangs higher on a desktop, whose short band put it behind the title
 func _lamp_y() -> float:
-	return 470.0 if mobile else 700.0
+	return 470.0 if mobile else 480.0
 
 func _environment(env: Environment) -> void:
 	env.background_color = Color(0.03, 0.02, 0.02)
@@ -52,7 +51,7 @@ func _build_lights() -> void:
 	# the billiard lamp's three bulbs pouring light down onto the felt; a dim warm fill for the room
 	# light along the WHOLE table (unlit, its far end vanished into the room and the balls there seemed to float)
 	for k in 5:
-		spot(Vector3(0.0, _lamp_y(), -200.0 - float(k) * 300.0), Vector3(0.0, TABLE_Y, -200.0 - float(k) * 300.0), Color(1.0, 0.92, 0.74), 5.5, 900.0, 44.0)
+		spot(Vector3(0.0, _lamp_y(), -200.0 - float(k) * 300.0), Vector3(0.0, TABLE_Y, -200.0 - float(k) * 300.0), Color(1.0, 0.92, 0.74), 3.6, 1000.0, 62.0)
 	light(Vector3(0.0, 400.0, 200.0), Color(1.0, 0.80, 0.55), 0.7, 1400.0)
 	# a low light from the front and right, so the apron's carving, the beads and the turned legs catch highlights on
 	# their clearcoat and read against the rug
@@ -261,6 +260,131 @@ func _labels(n: int, base: Color) -> ImageTexture:
 
 # --- the room and the table: baked --------------------------------------------------------------------------------
 
+# A solid turned from a profile of (radius, height) points, its faces smooth along the profile where it is smooth
+func _turned(prof: PackedVector2Array, segs: int = 48) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: int = prof.size()
+	for k in n:
+		var along: Vector2 = prof[mini(n - 1, k + 1)] - prof[maxi(0, k - 1)]
+		var nr: Vector2 = Vector2(-along.y, along.x).normalized()      # out of the profile, for one drawn from the top down
+		if nr.x < 0.0:
+			nr = -nr
+		for j in segs + 1:
+			var a: float = TAU * float(j) / float(segs)
+			st.set_normal(Vector3(cos(a) * nr.x, nr.y, sin(a) * nr.x))
+			st.set_uv(Vector2(float(j) / float(segs), float(k) / float(n - 1)))
+			st.add_vertex(Vector3(cos(a) * prof[k].x, prof[k].y, sin(a) * prof[k].x))
+	for k in n - 1:
+		for j in segs:
+			var i0: int = k * (segs + 1) + j
+			for ix in [i0, i0 + segs + 1, i0 + 1, i0 + 1, i0 + segs + 1, i0 + segs + 2]:
+				st.add_index(ix)
+	return GATHER.commit(st)
+
+# A BILLIARD LAMP: `count` green glass shades going away from `front` along the table, each `r` wide at its rim, under one
+# brass bar hung on two chains from `top_y`. The glass glows where its bulb is (brighter toward the rim), white inside
+func _shades(front: Vector3, count: int, gap: float, r: float, brass: StandardMaterial3D, top_y: float) -> void:
+	var fade: Gradient = Gradient.new()
+	fade.set_color(0, Color(0.0, 0.03, 0.015))
+	fade.set_color(1, Color(0.10, 0.52, 0.26))
+	var fade_t: GradientTexture2D = GradientTexture2D.new()
+	fade_t.gradient = fade
+	fade_t.fill_from = Vector2(0.0, 0.25)
+	fade_t.fill_to = Vector2(0.0, 1.0)
+	var glass: StandardMaterial3D = mat(Color(0.03, 0.26, 0.14), 0.12, 0.0)
+	glass.clearcoat_enabled = true
+	glass.emission_enabled = true
+	glass.emission_texture = fade_t
+	glass.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	glass.emission = Color.WHITE
+	var dome: PackedVector2Array = PackedVector2Array()
+	for k in 15:
+		var u: float = float(k) / 14.0
+		# a bell: a shoulder at the top, flaring out to the rim
+		dome.append(Vector2(r * (0.20 + 0.52 * sin(u * PI * 0.5) + 0.28 * u * u * u), r * 0.80 * (1.0 - u)))
+	var inner: PackedVector2Array = PackedVector2Array()
+	for q: Vector2 in dome:
+		inner.append(Vector2(q.x * 0.965, q.y - r * 0.02))
+	var rim: TorusMesh = TorusMesh.new()
+	rim.inner_radius = r * 0.97
+	rim.outer_radius = r * 1.05
+	var bar_y: float = r * 1.42
+	for k in count:
+		var c: Vector3 = front + Vector3(0.0, 0.0, -gap * float(k))
+		for mi: MeshInstance3D in [put(_turned(dome), glass, c), put(_turned(inner), glow(Color(1.0, 0.93, 0.74)), c), put(rim, brass, c),
+				cyl(r * 0.10, r * 0.24, r * 0.20, brass, c + Vector3(0.0, r * 0.88, 0.0), Vector3.ZERO, null, 24),
+				cyl(r * 0.05, r * 0.05, bar_y - r * 0.9, brass, c + Vector3(0.0, (bar_y + r * 0.9) * 0.5, 0.0), Vector3.ZERO, null, 12),
+				sphere(r * 0.09, brass, c + Vector3(0.0, bar_y, 0.0)),
+				sphere(r * 0.24, glow(Color(1.0, 0.97, 0.86)), c + Vector3(0.0, r * 0.06, 0.0))]:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var run: float = gap * float(count - 1)
+	cyl(r * 0.05, r * 0.05, run + r * 0.8, brass, front + Vector3(0.0, bar_y, -run * 0.5), Vector3(90.0, 0.0, 0.0), null, 12)
+	for e in [0.18, 0.82]:
+		var foot: Vector3 = front + Vector3(0.0, bar_y, -run * e)
+		cyl(1.3, 1.3, top_y - foot.y, brass, Vector3(foot.x, (foot.y + top_y) * 0.5, foot.z), Vector3.ZERO, null, 8)
+
+# The street through a wet window: dusk blue over dark house fronts, lit windows, soft discs of far lamps and signs, and
+# drops running down the glass
+func _night_street(w: int, h: int) -> ImageTexture:
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGB8)
+	var discs: Array = []
+	for k in 26:
+		var near: float = h01(k * 13 + 5)
+		discs.append([Vector2(h01(k * 31 + 2) * float(w), float(h) * (0.42 + 0.46 * h01(k * 17 + 9))), 5.0 + 13.0 * near,
+			[Color(1.0, 0.72, 0.36), Color(1.0, 0.84, 0.58), Color(0.95, 0.30, 0.24), Color(0.42, 0.68, 1.0), Color(1.0, 0.62, 0.28)][k % 5], 0.28 + 0.34 * h01(k * 7)])
+	for y in h:
+		for x in w:
+			var v: float = float(y) / float(h)
+			var c: Color = Color(0.05, 0.08, 0.17).lerp(Color(0.16, 0.17, 0.28), v)
+			var house: int = x / 52
+			var roof: float = 0.20 + 0.22 * h01(house * 19 + 3)
+			c = c.lerp(Color(0.045, 0.05, 0.085), smoothstep(roof - 0.012, roof + 0.012, v))
+			var wx: float = fposmod(float(x), 52.0)
+			var wy: float = fposmod(v * float(h) - roof * float(h), 34.0)
+			if v > roof + 0.05 and v < 0.80 and h01(house * 5 + int(wx / 17.0) * 3 + int((v - roof) * float(h) / 34.0) * 11) > 0.55:
+				var inside: float = smoothstep(2.0, 5.0, fposmod(wx, 17.0)) * (1.0 - smoothstep(11.0, 14.0, fposmod(wx, 17.0))) * smoothstep(8.0, 11.0, wy) * (1.0 - smoothstep(23.0, 26.0, wy))
+				c = c.lerp(Color(0.80, 0.58, 0.30), inside * 0.55)
+			for q: Array in discs:
+				var d: float = Vector2(float(x), float(y)).distance_to(q[0] as Vector2) / float(q[1])
+				if d < 1.1:
+					var col: Color = q[2]
+					var a: float = float(q[3]) * (1.0 - smoothstep(0.86, 1.08, d)) * (0.72 + 0.28 * smoothstep(0.4, 0.95, d))
+					c = Color(c.r + col.r * a, c.g + col.g * a, c.b + col.b * a)
+			# the drops' tracks: thin, a little brighter at one side
+			var _run: int = x / 9
+			var tx: float = fposmod(float(x) + 0.7 * sin(float(y) * 0.05 + float(_run)), 9.0) - 4.5
+			if h01(_run * 23 + 1) > 0.74 and v > h01(_run * 41) * 0.6:
+				c = c.lerp(c.lightened(0.18), (1.0 - smoothstep(0.4, 1.5, absf(tx))) * 0.35)
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+# A dartboard's face: twenty wedges dark and pale, the two narrow rings red and green, the wires between them
+func _dartboard(n: int) -> ImageTexture:
+	var img: Image = Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var v: Vector2 = (Vector2(float(x), float(y)) + Vector2(0.5, 0.5)) / float(n) * 2.0 - Vector2.ONE
+			var d: float = v.length()
+			var turn: float = fposmod((v.angle() / TAU) * 20.0 + 0.5, 20.0)
+			var odd: bool = int(turn) % 2 == 1
+			var c: Color = Color(0.09, 0.08, 0.07) if odd else Color(0.80, 0.71, 0.52)
+			if d < 0.05:
+				c = Color(0.66, 0.10, 0.09)
+			elif d < 0.11:
+				c = Color(0.07, 0.36, 0.17)
+			elif (d > 0.52 and d < 0.59) or (d > 0.90 and d < 0.97):
+				c = Color(0.66, 0.10, 0.09) if odd else Color(0.07, 0.36, 0.17)
+			var off: float = minf(fposmod(turn, 1.0), 1.0 - fposmod(turn, 1.0)) * TAU / 20.0 * d
+			if d > 0.11 and off < 0.008:
+				c = Color(0.62, 0.60, 0.55)
+			c = c.darkened(0.12 * h01(x * 11 + y * 17))
+			c.a = 1.0 if d < 0.985 else 0.0
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
 func _build_still() -> void:
 	var rail_wood: StandardMaterial3D = mat(Color.WHITE, 0.2, 0.0, tex_wood(128, Color(0.36, 0.15, 0.06), 4), Vector3(1, 14, 1))
 	rail_wood.clearcoat_enabled = true
@@ -382,30 +506,33 @@ func _build_still() -> void:
 	for bk2 in 25:
 		iron_bead.append(POCKET * Vector3(1.0, 0.0, 1.0) + Vector3(iron_pts[bk2].x, TABLE_Y + 16.0, iron_pts[bk2].y))
 	put(tube_mesh(iron_bead, 2.2, 8), brass, Vector3.ZERO)
-	# THE LAMP: a long green shade over the table on two chains, its three bulbs
-	var lamp_z: float = -680.0
-	var shade: StandardMaterial3D = mat(Color(0.10, 0.36, 0.22), 0.25, 0.3)
-	shade.clearcoat_enabled = true
-	box(Vector3(120.0, 30.0, 680.0), shade, Vector3(0.0, _lamp_y() + 20.0, lamp_z))
-	box(Vector3(130.0, 4.0, 690.0), brass, Vector3(0.0, _lamp_y() + 4.0, lamp_z))
-	for ch in [-1.0, 1.0]:
-		cyl(1.2, 1.2, 600.0, brass, Vector3(0.0, _lamp_y() + 335.0, lamp_z + ch * 260.0))
-	for k in 3:
-		sphere(10.0, glow(Color(1.0, 0.95, 0.80)), Vector3(0.0, _lamp_y() - 4.0, -380.0 - float(k) * 300.0))
-	# on the far wall: a rack of cues, a bead scoreboard, a framed print
-	box(Vector3(260.0, 14.0, 20.0), rail_wood, Vector3(-420.0, 160.0, FAR_Z - 400.0))
-	box(Vector3(260.0, 14.0, 20.0), rail_wood, Vector3(-420.0, 420.0, FAR_Z - 400.0))
+	# THE LAMP: three turned green glass shades under a brass bar on two chains (it was one long box: from the table's foot
+	# only its end showed, a green block with a picture frame standing on it -- a chess pawn)
+	_shades(Vector3(0.0, _lamp_y(), -380.0), 3, 300.0, 62.0, brass, _lamp_y() + 640.0)
+	# on the far wall, each with a clear space of its own (the rack hung over the window, the print behind the lamp): a rack
+	# of cues, a bead scoreboard, a dartboard
+	var rack_x: float = -262.0
+	box(Vector3(224.0, 250.0, 6.0), mat(Color.WHITE, 0.45, 0.0, tex_wood(64, Color(0.24, 0.11, 0.05), 12)), Vector3(rack_x, 290.0, FAR_Z - 412.0))
+	box(Vector3(236.0, 14.0, 24.0), rail_wood, Vector3(rack_x, 160.0, FAR_Z - 400.0))
+	box(Vector3(236.0, 14.0, 24.0), rail_wood, Vector3(rack_x, 420.0, FAR_Z - 400.0))
 	for cq in 6:
-		var cqx: float = -520.0 + float(cq) * 40.0
-		cyl(3.0, 5.5, 300.0, mat(Color.WHITE, 0.3, 0.0, tex_wood(64, Color(0.70, 0.48, 0.26), cq)), Vector3(cqx, 290.0, FAR_Z - 392.0), Vector3.ZERO, null, 12)
+		var cqx: float = rack_x - 88.0 + float(cq) * 35.0
+		cyl(3.0, 5.5, 210.0, mat(Color.WHITE, 0.3, 0.0, tex_wood(64, Color(0.80, 0.58, 0.34), cq)), Vector3(cqx, 338.0, FAR_Z - 390.0), Vector3.ZERO, null, 12)
+		cyl(5.6, 6.6, 66.0, mat([Color(0.10, 0.08, 0.08), Color(0.34, 0.08, 0.06), Color(0.07, 0.14, 0.26)][cq % 3], 0.35), Vector3(cqx, 200.0, FAR_Z - 390.0), Vector3.ZERO, null, 12)
+		cyl(5.8, 5.8, 3.0, brass, Vector3(cqx, 234.0, FAR_Z - 390.0), Vector3.ZERO, null, 12)
 	box(Vector3(300.0, 70.0, 10.0), rail_wood, Vector3(380.0, 420.0, FAR_Z - 405.0))
 	for wire in 2:
 		cyl(0.8, 0.8, 280.0, brass, Vector3(380.0, 405.0 + float(wire) * 30.0, FAR_Z - 396.0), Vector3(0.0, 0.0, 90.0), null, 6)
 		for bead in 14:
 			var bxp: float = 250.0 + float(bead) * 12.0 + (90.0 if bead > 5 + wire * 3 else 0.0)
 			sphere(5.0, mat(Color(0.95, 0.94, 0.88) if bead % 5 != 4 else Color(0.15, 0.12, 0.10), 0.3), Vector3(bxp, 405.0 + float(wire) * 30.0, FAR_Z - 394.0))
-	box(Vector3(180.0, 140.0, 8.0), mat(Color(0.75, 0.58, 0.28), 0.3, 0.7), Vector3(0.0, 560.0, FAR_Z - 406.0))
-	box(Vector3(160.0, 120.0, 2.0), mat(Color.WHITE, 0.8, 0.0, _labels(64, Color(0.20, 0.30, 0.22))), Vector3(0.0, 560.0, FAR_Z - 401.0))
+	var dart: Vector3 = Vector3(330.0, 590.0, FAR_Z - 404.0)
+	cyl(82.0, 82.0, 10.0, mat(Color(0.05, 0.04, 0.04), 0.6), dart, Vector3(90.0, 0.0, 0.0), null, 48)
+	var face: QuadMesh = QuadMesh.new()
+	face.size = Vector2(150.0, 150.0)
+	var face_m: StandardMaterial3D = mat(Color.WHITE, 0.85, 0.0, _dartboard(256))
+	face_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	put(face, face_m, dart + Vector3(0.0, 0.0, 6.0))
 	_hall(rail_wood, brass, leather)
 	# BOTTLES of beer on the far rail: glass bodies, necks, labels, caps
 	for b in 4:
@@ -455,15 +582,22 @@ func _hall(wood: StandardMaterial3D, brass: StandardMaterial3D, leather: Standar
 	for sh in 3:
 		var sy: float = 180.0 + float(sh) * 62.0
 		box(Vector3(500.0, 5.0, 26.0), wood, Vector3(bar_x, sy, back_z + 18.0))
-		for bt in 13:
-			var bx: float = bar_x - 230.0 + float(bt) * 38.0 + 8.0 * h01(sh * 20 + bt)
-			var gc: Color = [Color(0.40, 0.20, 0.06, 0.8), Color(0.12, 0.34, 0.14, 0.8), Color(0.75, 0.70, 0.60, 0.6), Color(0.55, 0.10, 0.10, 0.8)][(bt + sh) % 4]
-			var gm: StandardMaterial3D = mat(gc, 0.05, 0.2)
+		for bt in 10:
+			# each a bottle of its own shape -- tall, round-shouldered, squat -- glass lit from behind, a paper label, a cap
+			var kind: int = (bt * 7 + sh * 5) % 3
+			var bw: float = [11.0, 13.0, 15.5][kind]
+			var bh: float = [50.0, 44.0, 36.0][kind] * (0.94 + 0.12 * h01(sh * 30 + bt))
+			var at: Vector3 = Vector3(bar_x - 222.0 + float(bt) * 49.0 + 7.0 * h01(sh * 20 + bt), sy + 2.5, back_z + 20.0)
+			var gc: Color = [Color(0.42, 0.20, 0.05), Color(0.10, 0.30, 0.13), Color(0.62, 0.50, 0.30), Color(0.40, 0.09, 0.07), Color(0.12, 0.22, 0.34)][(bt * 3 + sh * 2) % 5]
+			var gm: StandardMaterial3D = mat(gc, 0.08, 0.1)
+			gm.clearcoat_enabled = true
 			gm.emission_enabled = true
-			gm.emission = Color(gc.r, gc.g, gc.b) * 0.6
-			var hgt: float = 34.0 + 12.0 * h01(sh * 30 + bt)
-			cyl(7.0, 7.0, hgt, gm, Vector3(bx, sy + 3.0 + hgt * 0.5, back_z + 20.0), Vector3.ZERO, null, 12)
-			cyl(2.5, 6.0, 12.0, gm, Vector3(bx, sy + 3.0 + hgt + 6.0, back_z + 20.0), Vector3.ZERO, null, 10)
+			gm.emission = gc * 0.35
+			var prof: PackedVector2Array = PackedVector2Array([Vector2(bw * 0.30, bh), Vector2(bw * 0.28, bh * 0.80), Vector2(bw * 0.34, bh * 0.72),
+				Vector2(bw * 0.72, bh * 0.63), Vector2(bw * 0.96, bh * 0.54), Vector2(bw, bh * 0.44), Vector2(bw, bh * 0.05), Vector2(bw * 0.9, 0.0)])
+			put(_turned(prof, 20), gm, at)
+			cyl(bw * 0.36, bw * 0.36, 4.0, mat([Color(0.70, 0.56, 0.26), Color(0.10, 0.09, 0.09)][bt % 2], 0.35, 0.6), at + Vector3(0.0, bh + 1.5, 0.0), Vector3.ZERO, null, 12)
+			cyl(bw * 1.03, bw * 1.03, bh * 0.22, mat([Color(0.86, 0.80, 0.64), Color(0.72, 0.60, 0.34), Color(0.52, 0.14, 0.11)][(bt + sh) % 3], 0.8), at + Vector3(0.0, bh * 0.24, 0.0), Vector3.ZERO, null, 20)
 	light(Vector3(bar_x, 230.0, back_z + 60.0), Color(1.0, 0.70, 0.40), 1.6, 300.0)
 	for st in 4:
 		var stx: float = bar_x - 200.0 + float(st) * 130.0
@@ -519,8 +653,7 @@ func _hall(wood: StandardMaterial3D, brass: StandardMaterial3D, leather: Standar
 			cyl(12.0, 9.0, TABLE_Y - 24.0, wood, t2 + Vector3(l2x * 120.0, (TABLE_Y - 24.0) * 0.5, l2z * 210.0), Vector3.ZERO, null, 12)
 	sphere(12.0, mat(Color(0.95, 0.94, 0.88), 0.2), t2 + Vector3(30.0, TABLE_Y + 12.0, 60.0))
 	sphere(12.0, mat(Color(0.85, 0.15, 0.12), 0.2), t2 + Vector3(-40.0, TABLE_Y + 12.0, -80.0))
-	box(Vector3(70.0, 22.0, 300.0), mat(Color(0.10, 0.36, 0.22), 0.25, 0.3), t2 + Vector3(0.0, 440.0, 0.0))
-	cyl(1.0, 1.0, 400.0, brass, t2 + Vector3(0.0, 650.0, 0.0))
+	_shades(t2 + Vector3(0.0, 430.0, 110.0), 2, 200.0, 46.0, brass, 1060.0)
 	spot(t2 + Vector3(0.0, 420.0, 0.0), t2 + Vector3(0.0, TABLE_Y, 0.0), Color(1.0, 0.90, 0.70), 3.0, 700.0, 40.0)
 	# FRAMED PRINTS on the side walls, each under a little picture light
 	for pw in 4:
@@ -530,13 +663,18 @@ func _hall(wood: StandardMaterial3D, brass: StandardMaterial3D, leather: Standar
 		box(Vector3(6.0, 150.0, 200.0), brass, fr)
 		box(Vector3(2.0, 130.0, 180.0), mat(Color.WHITE, 0.8, 0.0, _labels(64, [Color(0.20, 0.30, 0.40), Color(0.40, 0.22, 0.18)][pw % 2])), fr + Vector3(-side * 3.5, 0.0, 0.0))
 		light(fr + Vector3(-side * 60.0, 110.0, 0.0), Color(1.0, 0.85, 0.62), 1.2, 240.0)
-	# A WINDOW onto the street in the back wall's left, a neon sign's red glow outside
+	# A WINDOW onto the street at night in the back wall's left: wet panes, the street's lamps and signs out of focus
 	var wz: float = FAR_Z - 404.0
-	box(Vector3(300.0, 260.0, 2.0), mat(Color(0.20, 0.06, 0.10), 0.1), Vector3(-560.0, 300.0, wz))
-	box(Vector3(160.0, 50.0, 1.0), glow(Color(1.0, 0.25, 0.30)), Vector3(-540.0, 330.0, wz - 2.0))
+	var pane: QuadMesh = QuadMesh.new()
+	pane.size = Vector2(300.0, 260.0)
+	var pane_m: StandardMaterial3D = glow(Color.WHITE)
+	pane_m.albedo_texture = _night_street(300, 260)
+	put(pane, pane_m, Vector3(-560.0, 300.0, wz + 1.0))
+	box(Vector3(330.0, 10.0, 30.0), wood, Vector3(-560.0, 156.0, wz + 14.0))
+	box(Vector3(300.0, 6.0, 6.0), wood, Vector3(-560.0, 330.0, wz + 4.0))
 	for wb in [[Vector3(316.0, 14.0, 10.0), Vector3(-560.0, 436.0, wz + 4.0)], [Vector3(316.0, 14.0, 10.0), Vector3(-560.0, 164.0, wz + 4.0)], [Vector3(12.0, 270.0, 10.0), Vector3(-716.0, 300.0, wz + 4.0)], [Vector3(12.0, 270.0, 10.0), Vector3(-404.0, 300.0, wz + 4.0)], [Vector3(8.0, 260.0, 8.0), Vector3(-560.0, 300.0, wz + 4.0)]]:
 		box(wb[0], wood, wb[1])
-	light(Vector3(-560.0, 300.0, wz + 120.0), Color(1.0, 0.30, 0.35), 1.2, 400.0)
+	light(Vector3(-560.0, 300.0, wz + 120.0), Color(0.55, 0.66, 1.0), 0.7, 360.0)
 	# sconces down the side walls, each a pool of warm light on the panelling
 	for sw in [-1.0, 1.0]:
 		for sz in [-200.0, -900.0, -1600.0]:

@@ -147,7 +147,7 @@ func _sheet_mesh(w: float, h: float) -> ArrayMesh:
 				st.set_uv(c[1])
 				st.add_vertex(c[0])
 	st.generate_normals()
-	return st.commit()
+	return GATHER.commit(st)
 
 # --- the desk and the machine's body: baked --------------------------------------------------------------------
 
@@ -174,7 +174,7 @@ func _half_tube(r: float, length: float, th: float) -> ArrayMesh:
 			for v2 in [Vector3(e * length * 0.5, 0.0, 0.0), Vector3(e * length * 0.5, sin(b0) * r, cos(b0) * r), Vector3(e * length * 0.5, sin(b1) * r, cos(b1) * r)]:
 				st.add_vertex(v2)
 	st.generate_normals()
-	return st.commit()
+	return GATHER.commit(st)
 
 func _build_still() -> void:
 	var desk: StandardMaterial3D = mat(Color.WHITE, 0.35, 0.0, tex_wood(256, Color(0.38, 0.20, 0.10), 11), Vector3(2, 1, 1))

@@ -23,10 +23,18 @@ taxi/scripts/
 
 `TaxiLevelConfig.LEVELS` (`level_config.gd`) is the whole progression, read by `increase_difficulty()` (since
 2026-12-05; the values sat in an `if level ==` ladder there while the table said only "1 round"): `board_size`,
-`max_board`, `dispatch_ms` and `num_taxis` per level. Level 1 is a 21×21 board with 4 taxis and a customer every 5 s;
-by level 6 it is 31×31, and dispatch intervals tighten to 2 s. The fleet is the table's (4 at level 1, one more a
+`max_board`, `dispatch_ms`, `num_taxis` and `idle_tank` per level. Level 1 is a 21×21 board with 4 taxis and a customer every 5 s;
+by level 6 it is 31×31, and dispatch intervals tighten step by step to 2 s. The fleet is the table's (4 at level 1, one more a
 level); it used to be set at level 1 and grown by one per pass, so a level started from the menu could get a
 different fleet than the same level reached by playing up. On mobile the board is cut by (10, 6) tiles.
+
+**A gentler climb (2026-12-25): `idle_tank`**, how many times longer a STANDING taxi's tank lasts than the minute of
+`time_to_empty_fuel_tank_on_idle_sec` (1 at level 1 up to 4.4 at 9; `TaxiG.idle_tank`, set by `increase_difficulty()`, read by `agent.gd`).
+Every tank emptied in a minute, so each taxi the fleet grew by was one more trip to the pump a minute: a player giving an order every
+two seconds passed level 1 and nothing after it (0 of 32 plays on 2-9; all lost to dry tanks). The trips a minute now stay at about 3.
+Passengers used to come faster on level 2 (every 2.5 s) than on 3 to 7; now 5, 4.2, 3.8, 3.5, 3.2, 3, 2.8, 2.4 and 2 s. The same player
+passes levels 2 to 5 about four times in five, 6 and 7 about half the time or better, 8 two in six and 9 one in six; one who gives an order
+a second passes 9 every time (3 of 3).
 
 ### The top level is endless (2026-12-05)
 
@@ -59,7 +67,7 @@ The user: the actors' motion was "not very responsive". The level's `tick()` run
 - **Money.** `score_delivered_passenger()` is +200 (and +10 s); picking up scores separately;
   buying a taxi costs `TaxiG.prices_for_taxi` (5000) and adds a life.
 - **Fuel.** `agent.gd` burns `dt / tile_size / num_tiles_for_empty_fuel_tank` while moving and
-  `time_idle_ms / time_to_empty_fuel_tank_on_idle_sec` while stopped — so a parked taxi with its
+  `time_idle_ms / (time_to_empty_fuel_tank_on_idle_sec * idle_tank)` while stopped — so a parked taxi with its
   motor running still drains. At zero, `out_of_gas` latches and that taxi never moves again.
 
 ## How it looks (the 2026-10-24 pass)
@@ -295,3 +303,25 @@ Nothing visible changed; the game was played after the change by the level bots 
 ## The still ground is one picture (2026-12-06)
 
 The user: "all games need to be fast on phones, too, and certainly on intels". The lawn with the sidewalk and shop lights round the square (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (9.3 of ~19 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 30% -> 0.8%.
+
+**One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
+right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other
+(`on_game_is_done` -> `note_level_result`); it used to say neither. Leaving to the menu after the end no longer saves
+that level a second time (`_did_per_level_save` is set in `on_game_is_done` too).
+
+**A play ends once (2026-12-24).** With no points left the "Game over" screen came up but the game went on behind it, and every
+second of the clock ended it again: up to 16 lost levels saved for one play. `GenericGameUtil.add_score_and_time` now stops the
+play itself (`playing = false`), and so does `on_out_of_gas`. A passenger removed while riding no longer raises an error each frame.
+
+**A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
+the menu, and then as a level they had left.
+
+## The roads are drawn once (2026-12-24)
+
+Tile by tile, with their curbs and rounded corners, the roads were thousands of draws a frame. What never changes on a tile (`pipe.gd`
+`still_parts`) is part of the board's one still picture now (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks, lamps and
+everything that moves stay live over it.
+
+**Sculpted (2026-12-24)**: the cab and the passengers' badges, the docks and the doors are the shared lit pictures
+(`devtools/make_actors.py`, `make_docks.py`, `make_doors.py`). **The poster's** cars are joined into one mesh per kind of material
+(`scripts/mesh_gather.gd`): 245 -> 173 draws a frame.

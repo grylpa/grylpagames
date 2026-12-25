@@ -8,7 +8,7 @@ class OneCell:
 	var istarget: bool = false
 	
 var times_to_answer: Array = []
-var _round_start_ms: int = 0
+var _round_start_ms: float = 0.0
 
 var halt: bool = false
 var start_dispatch: bool = false
@@ -301,7 +301,8 @@ func create_board() -> void:
 		agent_positions.append(p)
 
 	start_dispatch = true
-		
+	_bake_ground.call_deferred()
+
 var time_to_start_camera: int = -1
 
 func _process(_delta: float) -> void:
@@ -349,9 +350,11 @@ func _note_stop_visit(agent, stop_id: int) -> void:
 
 var _order_errors_seen: Dictionary = {}
 
-func _record_answer_time():
-	var t = MainGlobals.timems() - _round_start_ms
-	if t > 0 and t < 60000:
+# How long it took, from its setting off (game time: a pause does not count). Every one counts: over 60 s was thrown away
+# until 2026-12-24, so the slower a player was, the more of their times were missing and the FASTER they looked.
+func _record_answer_time() -> void:
+	var t: int = roundi(float(game.game_time) - _round_start_ms)
+	if t > 0:
 		times_to_answer.append(t)
 
 func mean_time_to_answer_ms() -> int:
@@ -508,12 +511,15 @@ func get_adjacent_target_id(q):
 func level_is_done(didwin: bool):
 	game.level_is_done = true
 	game.stop_sound("motor")
-	if not game.tutorial_mode:
-		BE.send_event("level_done", "Delemfp", {
-			"level": level,
-			"didwin": int(didwin),
-			"num_packets": DelemfpG.num_packets
-		})
+	if game.tutorial_mode:
+		# the lesson's yard is done: the coach has the last word. (The level card came up over the closing caption.)
+		start_dispatch = false
+		return
+	BE.send_event("level_done", "Delemfp", {
+		"level": level,
+		"didwin": int(didwin),
+		"num_packets": DelemfpG.num_packets
+	})
 	start_dispatch = false
 	if agent_cam and agent_cam.enabled:
 		agent_cam.enabled = false
@@ -523,11 +529,10 @@ func level_is_done(didwin: bool):
 		# advance the level on its own, which made the `rounds` column in the config dead text and
 		# meant the board grew under the player every single time they finished one.
 		round_in_level += 1
-		# The coach's session is one lesson, not round 1 of 5: a "Round 1 of Level 1" panel would
-		# land on its closing caption, and the tutorial has always ended on the level card.
-		if game.tutorial_mode or round_in_level >= rounds_per_level:
+		if round_in_level >= rounds_per_level:
 			round_in_level = 0
 			MainGlobals.global_level_is_done(true)
+			game.emit_sig_level_is_done(true)      # its record
 			if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 				MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 			game.show_level_done_popup(self, "","", level)
@@ -591,7 +596,7 @@ func move_dir(dir):
 
 var agent_cam = null
 func create_camera():
-	_round_start_ms = MainGlobals.timems()
+	_round_start_ms = game.game_time
 	if agents.size() == 0:
 		return
 	agent_cam = Camera2D.new()
@@ -779,6 +784,30 @@ func tutorial_dispatch_label() -> Control:
 		return null
 	var lbl = tutorial_hud.get_node_or_null("Dispatch")
 	return lbl if lbl is Control and (lbl as Control).is_visible_in_tree() else null
+
+# THE ROADS, DRAWN ONCE (2026-12-24): tile by tile, with their curbs and rounded corners, they were ~1,300 draws a frame. The
+# camera follows the truck, so they are kept as world tiles (scripts/still_ground.gd bake_world), made as it nears them.
+var _still: StillGround = null
+var _still_home: Node2D = null           # the pictures hang beside it, in the board's own space
+
+func _bake_ground() -> void:
+	if not is_inside_tree():
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+		_still_home = Node2D.new()
+		add_child(_still_home)
+	var nodes: Array = [_still_home]
+	var area: Rect2 = Rect2()
+	for e: Variant in empties:
+		if is_instance_valid(e):
+			nodes.append(e)
+	for pipe: Variant in pipes:
+		if is_instance_valid(pipe):
+			nodes.append_array(pipe.still_parts())
+			var cell: Rect2 = Rect2((pipe as Node2D).position, Vector2.ZERO).grow(float(game.tile_size))
+			area = cell if not area.has_area() else area.merge(cell)
+	_still.bake_world(nodes, area, 400.0)
 
 # The lawn: ONE continuous field over the whole board (scripts/grass_field.gd), with the per-cell
 # grass sprites hidden. Tiling — plain, rotated or drawn — is a mosaic of one image however it is

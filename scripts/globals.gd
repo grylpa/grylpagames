@@ -415,7 +415,8 @@ func take_pending_tutorial(folder: String) -> bool:
 	mark_tutorial_offered(folder)
 	return true
 
-# Whether this game's tutorial is still NEW to the player (2026-11-22): it has one, they have never
+# Whether how to play this game -- its tutorial, or its text where it has none (2026-12-24) -- is still NEW to the
+# player (2026-11-22): they have never
 # played the game, and they have neither started the tutorial nor said they would play without it.
 # The game's menu then makes "How to play" call for attention and PLAY asks first (main_menu.gd).
 # A first run used to START the tutorial on its own, so the player never saw the game's poster.
@@ -424,8 +425,6 @@ func take_pending_tutorial(folder: String) -> bool:
 # true whenever a scores file exists: someone who has already played is not pressed to learn it.
 func tutorial_unseen(folder: String, has_played_before: bool) -> bool:
 	if has_played_before or folder.is_empty():
-		return false
-	if not MainCfg.has_tutorial(folder):
 		return false
 	return not (folder in tutorials_auto_shown) and not (folder in tutorials_done)
 
@@ -569,10 +568,11 @@ func are_opposite(v1: Vector2, v2: Vector2, tolerance := 0.9) -> bool:
 	var d = v1.normalized().dot(v2.normalized())
 	return d < -tolerance
 
-var _active_tweens: = {}
+var _active_tweens: Dictionary = {}      # a tween's id -> the tween
+var _tween_sweep_at: int = 64
 
 func kill_active_tweens():
-	for t in _active_tweens.keys():
+	for t: Tween in _active_tweens.values():
 		if t:
 			t.kill()
 	_active_tweens.clear()
@@ -594,9 +594,18 @@ func menu_glow_texture() -> Texture2D:
 	return _menu_glow
 
 func make_tween():
-	var t = get_tree().root.create_tween()
-	_active_tweens[t] = true
-	t.finished.connect(func(): _active_tweens.erase(t))
+	var t: Tween = get_tree().root.create_tween()
+	# By its id: the handler used to hold the tween itself, and a tween whose own signal holds it is never freed -- every
+	# one of them stayed in memory until the app was closed (2026-12-24).
+	var id: int = t.get_instance_id()
+	_active_tweens[id] = t
+	t.finished.connect(func() -> void: _active_tweens.erase(id))
+	# one whose node was freed first never "finishes": swept out now and then
+	if _active_tweens.size() > _tween_sweep_at:
+		for k: int in _active_tweens.keys():
+			if not (_active_tweens[k] as Tween).is_valid():
+				_active_tweens.erase(k)
+		_tween_sweep_at = maxi(64, _active_tweens.size() * 2)
 	return t
 
 func dist_from_array(p, arr):

@@ -60,7 +60,8 @@ func _ready() -> void:
 	game.progress_level_pos = POS_SCORE_DIFFICULTY
 	game.progress_time_pos = POS_SCORE_MEAN_REACTION_MS
 	game.progress_pct_pos = POS_SCORE_MEAN_DIST_PX
-	game.progress_pct_label = "Avg Dist"
+	game.progress_pct_label = "Off center"
+	game.progress_pct_low_is_better = true
 	game.progress_pct_format = "%d px"
 	game.sig_level_is_done.connect(_on_game_sig_level_is_done)
 
@@ -194,11 +195,10 @@ func get_game_score(_didwin: bool, _wasaborted: bool) -> Array:
 	# Keep the WHOLE distribution, not just its mean: spread and drift are what move first.
 	game.record_times($Level._reaction_times, "react")
 	var last_level: int = $Level.level
-	if $Level.num_corrects_in_level_so_far == 0:
-		last_level = max(1, last_level - 1)
 	return [_didwin, _wasaborted, last_level, $Level.mean_reaction_ms(_wasaborted), $Level.mean_distance_px(_wasaborted)]
 
 func on_game_is_done(_didwin: bool, _wasaborted: bool) -> void:
+	_did_per_level_save = true      # going to the menu after this saved the ended level a second time (2026-12-24)
 	game.save_score(get_game_score(_didwin, _wasaborted))
 
 func add_score_line_vals(score_row: Array) -> Array:

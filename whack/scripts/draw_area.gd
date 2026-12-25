@@ -18,8 +18,21 @@ static func _pop_font() -> Font:
 		_font = sf
 	return _font
 
+# SCULPTED (2026-12-24, devtools/make_whack_things.py; scripts/relief.gd draws them): the burrow, the padded button in the
+# target's color, the white stud, the clods. The button is flat on top with a rounded shoulder, so its shine is a CRESCENT
+# along the upper left, never a pale spot: a round light spot looked like the white stud that marks the real target
+# (the user, 2026-10-29).
+const RELIEF: GDScript = preload("res://scripts/relief.gd")
+const PIC: Texture2D = preload("res://whack/art/things.png")
+const BURROW: Array = [Vector2(0, 0), 176.0, 3, 18.5]        # (a button's radius is 10 of the sculpture's units)
+const BUTTON: Array = [Vector2(528, 0), 160.0, 1, 12.0]
+const STUD: Array = [Vector2(688, 0), 64.0, 1, 3.4]
+const CLOD: Array = [Vector2(0, 176), 48.0, 4, 4.0]
+
+
 func _ready() -> void:
 	level_node = get_parent()
+	RELIEF.skin(self)
 
 func _draw() -> void:
 	if level_node == null:
@@ -36,16 +49,22 @@ func _draw() -> void:
 		var radius: float = t["radius"]
 		var color: Color = t["color"]
 		var age: float = t["age"]
-		# A DOMED BUTTON RISING OUT OF A BURROW: a dark earth ring under it, a soft shadow, the dome
-		# in the target's color with a darker rim and a crescent of gloss. Was a
-		# flat disc. The color and the white center dot are unchanged in meaning -- the dot is the
-		# ONLY difference on a same-color decoy -- so the dot stays crisp, white and centered.
+		# A PADDED BUTTON COME UP OUT OF A BURROW: torn earth and turf round a dark hole, the button's own shadow, the button
+		# in the target's color. The color and the white center stud mean what they always did -- the stud is the ONLY
+		# difference on a same-color decoy -- so it stays crisp, white and centered.
+		var seed_v: float = pos.x * 0.37 + pos.y * 0.91
+		var k_s: float = radius / 10.0
+		var which: int = int(seed_v) % 3
+		draw_set_transform(pos, fposmod(seed_v * 0.7, TAU), Vector2.ONE)
+		var k_b: float = maxf(k_s, (radius + 14.0) / 13.0)          # its torn earth shows round the countdown ring (radius + 9)
+		RELIEF.cast(self, PIC, BURROW, which, Vector2.ZERO, k_b * 1.05, 0.50)
+		RELIEF.stamp(self, PIC, BURROW, which, Vector2.ZERO, k_b)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# THE SOIL IT THROWS UP (2026-11-12): as a target pops up, clods of turned earth are thrown out
-		# round its burrow, scatter a little and fade within the first part of its life. Ragged
-		# polygons, never discs: a filled circle on this board is a target.
+		# round its burrow, scatter a little and fade within the first part of its life. Lumps,
+		# never discs: a filled circle on this board is a target.
 		var burst: float = clampf(age / 0.35, 0.0, 1.0)
 		if burst < 1.0:
-			var seed_v: float = pos.x * 0.37 + pos.y * 0.91
 			for k in 8:
 				var hk: float = fposmod(sin(seed_v + float(k) * 12.9898) * 43758.5453, 1.0)
 				# IRREGULAR: random angles and distances (spaced evenly they made a spiky ring, like a gear)
@@ -55,30 +74,15 @@ func _draw() -> void:
 				var dist: float = radius + 12.0 + radius * (0.15 + 1.1 * hk2 * hk2 + 0.5 * burst)
 				var cc: Vector2 = pos + Vector2(cos(a), sin(a)) * dist
 				var cr: float = maxf(3.0, radius * (0.16 + 0.10 * hk))
-				var clod: PackedVector2Array = PackedVector2Array()
-				for v in 5:
-					var av: float = TAU * float(v) / 5.0 + hk * 3.0
-					clod.append(cc + Vector2(cos(av), sin(av)) * cr * (0.7 + 0.5 * fposmod(hk * 7.0 + float(v) * 0.37, 1.0)))
 				var fade: float = 1.0 - burst
-				# lighter fresh soil with a dark edge, so it reads on the dark turf
-				draw_colored_polygon(clod, Color(0.50, 0.35, 0.21, 0.95 * fade))
-				var ring_c: PackedVector2Array = clod.duplicate()
-				ring_c.append(clod[0])
-				draw_polyline(ring_c, Color(0.16, 0.10, 0.05, 0.9 * fade), 1.0, true)
-				draw_line(clod[0], clod[1], Color(0.66, 0.50, 0.32, 0.9 * fade), 1.0, true)
-		draw_circle(pos, radius * 1.16, Color(0.16, 0.11, 0.07))
-		draw_circle(pos + Vector2(0.0, radius * 0.06), radius * 1.06, Color(0.08, 0.05, 0.03))
-		draw_circle(pos + Vector2(radius * 0.07, radius * 0.11), radius, Color(0, 0, 0, 0.45))
-		draw_circle(pos, radius, color.darkened(0.30))
-		draw_circle(pos - Vector2(radius, radius) * 0.06, radius * 0.88, color)
-		# the gloss is a thin CRESCENT along the upper-left edge, never a pale disc: a round light
-		# spot looked like the white center dot that marks the real target (user, 2026-10-29)
-		draw_arc(pos - Vector2(radius, radius) * 0.04, radius * 0.74, PI * 1.05, PI * 1.45, 16,
-			color.lightened(0.45), radius * 0.10, true)
+				draw_set_transform(cc, hk * 9.0 + burst * 4.0 * (hk - 0.5), Vector2.ONE)
+				RELIEF.cast(self, PIC, CLOD, k % 4, Vector2(2.0, 3.0), cr / 2.2, 0.45 * fade)
+				RELIEF.stamp(self, PIC, CLOD, k % 4, Vector2.ZERO, cr / 2.2, Color(1, 1, 1, fade))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		RELIEF.cast(self, PIC, BUTTON, 0, pos + Vector2(0.08, 0.14) * radius, k_s, 0.60)
+		RELIEF.stamp(self, PIC, BUTTON, 0, pos, k_s, color)
 		if t["draw_dot"]:
-			draw_circle(pos, radius * 0.24, Color(0, 0, 0, 0.25))
-			draw_circle(pos, radius * 0.22, Color(1.0, 1.0, 1.0, 0.95))
-		draw_arc(pos, radius, 0.0, TAU, 48, color.darkened(0.55), 2.0, true)
+			RELIEF.stamp(self, PIC, STUD, 0, pos, k_s)
 		# Countdown arc: starts full, depletes clockwise as age approaches 1.0
 		var remaining: float = 1.0 - age
 		var arc_end: float = -PI * 0.5 + remaining * TAU

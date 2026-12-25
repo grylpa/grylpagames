@@ -1738,7 +1738,7 @@ func _on_session_complete() -> void:
 	if not active_mode and has_data:
 		var mother_cmds: Array = _get_mother_commands()
 		_rt_ms = calc_reaction_time(mother_cmds, _key_poll)
-		_reaction_label.text = "Avg reaction time: %d ms" % _rt_ms
+		_reaction_label.text = "Average answer time: %s" % GenericGameUtil.secs(_rt_ms)
 		_reaction_label.visible = true
 	else:
 		_rt_ms = 0

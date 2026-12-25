@@ -75,14 +75,17 @@ func _cols() -> int:
 
 func _box(full: Vector2, bottom: float) -> Rect2:
 	var top: float = 220.0 if mobile else 132.0
-	return Rect2(Vector2(14.0, top), Vector2(full.x - 28.0, bottom - top + 30.0))
+	# down to the paneling's rail and no further (2026-12-24): the portraits ran on behind the level bar and the buttons
+	return Rect2(Vector2(14.0, top), Vector2(full.x - 28.0, bottom - top - 8.0))
 
 func _cell_size(full: Vector2, bottom: float) -> Vector2:
 	var cw: float = _box(full, bottom).size.x / float(_cols())
-	return Vector2(cw, cw * ASPECT)
+	# whole rows only: the rows share the wall's height
+	return Vector2(cw, _box(full, bottom).size.y / float(_rows(full, bottom)))
 
 func _rows(full: Vector2, bottom: float) -> int:
-	return int(ceil(_box(full, bottom).size.y / _cell_size(full, bottom).y)) + 1
+	var box: Rect2 = _box(full, bottom)
+	return maxi(2, roundi(box.size.y / (box.size.x / float(_cols()) * ASPECT)))
 
 func _cells_n() -> int:
 	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
@@ -101,7 +104,8 @@ func _frame_rect(k: int, full: Vector2, bottom: float) -> Rect2:
 	# SALON HANGING (a regular grid of faces read like the game's board): sizes from small to large, every other
 	# row shifted half a frame, each hung a little off its place
 	var shrink: float = 0.62 + 0.30 * h01(k + 20)
-	var sz: Vector2 = cs * shrink
+	var fit: float = minf(cs.x, cs.y / ASPECT)          # a portrait keeps its shape whatever the row's height
+	var sz: Vector2 = Vector2(fit, fit * ASPECT) * shrink
 	var c: Vector2 = box.position + Vector2((float(col) + 0.5 + (0.5 if row % 2 == 1 else 0.0) - 0.25) * cs.x, (float(row) + 0.5) * cs.y)
 	c += Vector2(h01(k + 40) - 0.5, h01(k + 60) - 0.5) * cs * (1.0 - shrink) * 0.9
 	return Rect2(c - sz * 0.5, sz)
@@ -200,6 +204,66 @@ func _draw_wall(d: Control, lens_c: Vector2, zoom: float, view: Rect2, in_lens: 
 			else:
 				d.draw_rect(inner, Color(0.30, 0.28, 0.26))
 	d.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if not in_lens:
+		_draw_paneling(d, full, bottom)
+
+# THE PANELING under the portraits (2026-12-24, the user: the poster made the level bar and what is below it hard to see):
+# dark walnut below a molded rail, raised panels, nothing bright or busy -- the menu's controls stand on it.
+func _draw_paneling(d: Control, full: Vector2, bottom: float) -> void:
+	# (brighter than it looks here: the menu lays its dark fade over it)
+	var wood: Color = Color(0.25, 0.15, 0.095)
+	var rail_h: float = 18.0 if mobile else 13.0
+	var y0: float = bottom + 2.0
+	d.draw_rect(Rect2(0.0, y0, full.x, full.y - y0 + 12.0), wood)
+	# the grain: long thin streaks, hardly lighter or darker than the wood
+	for k in 150:
+		var gy: float = y0 + h01(k * 7 + 900) * (full.y - y0)
+		var gx: float = h01(k * 7 + 901) * full.x
+		var gl: float = 60.0 + 220.0 * h01(k * 7 + 902)
+		var gc: Color = Color(0.0, 0.0, 0.0, 0.16) if k % 2 == 0 else Color(0.55, 0.34, 0.20, 0.07)
+		var pts: PackedVector2Array = PackedVector2Array()
+		for j in 7:
+			pts.append(Vector2(gx - gl * 0.5 + gl * float(j) / 6.0, gy + sin(float(j) * 0.9 + float(k)) * 1.6))
+		d.draw_polyline(pts, gc, 1.4, true)
+	# raised panels: a groove, bevels lit from above, a field a shade lighter toward its top
+	var n: int = 4 if mobile else 5
+	var gap: float = 20.0
+	var pw: float = (full.x - gap * float(n + 1)) / float(n)
+	var top: float = y0 + rail_h + 22.0
+	var ph: float = full.y - top - 14.0
+	for k in n:
+		var r: Rect2 = Rect2(gap + float(k) * (pw + gap), top, pw, ph)
+		d.draw_rect(r.grow(3.0), Color(0.03, 0.018, 0.012, 0.75))
+		var b: float = 12.0
+		var i: Rect2 = r.grow(-b)
+		var tr0: Vector2 = Vector2(r.end.x, r.position.y)
+		var bl0: Vector2 = Vector2(r.position.x, r.end.y)
+		var tr1: Vector2 = Vector2(i.end.x, i.position.y)
+		var bl1: Vector2 = Vector2(i.position.x, i.end.y)
+		d.draw_colored_polygon(PackedVector2Array([r.position, tr0, tr1, i.position]), Color(0.50, 0.32, 0.20))
+		d.draw_colored_polygon(PackedVector2Array([r.position, i.position, bl1, bl0]), Color(0.36, 0.22, 0.14))
+		d.draw_colored_polygon(PackedVector2Array([tr0, r.end, i.end, tr1]), Color(0.20, 0.12, 0.075))
+		d.draw_colored_polygon(PackedVector2Array([bl0, bl1, i.end, r.end]), Color(0.11, 0.065, 0.042))
+		var hi: Color = Color(0.34, 0.21, 0.135)
+		var lo: Color = Color(0.25, 0.15, 0.095)
+		d.draw_polygon(PackedVector2Array([i.position, tr1, i.end, bl1]), PackedColorArray([hi, hi, lo, lo]))
+		for g in 9:
+			var y1: float = i.position.y + i.size.y * (0.04 + 0.92 * h01(k * 31 + g + 700))
+			d.draw_line(Vector2(i.position.x + 4.0, y1), Vector2(i.end.x - 4.0, y1 + 3.0 * (h01(k * 31 + g + 730) - 0.5)), Color(0.0, 0.0, 0.0, 0.13), 1.3, true)
+	# the rail: a molding with a rounded top that catches the gallery light, a brass bead, and its shade on the wood
+	for k in 10:
+		d.draw_rect(Rect2(0.0, y0 + rail_h + float(k) * 1.6, full.x, 1.6), Color(0.0, 0.0, 0.0, 0.42 * (1.0 - float(k) / 10.0)))
+	for k in int(rail_h):
+		var v: float = float(k) / rail_h
+		var shine: float = exp(-pow((v - 0.22) / 0.20, 2.0))
+		d.draw_rect(Rect2(0.0, y0 + float(k), full.x, 1.0), Color(0.30, 0.18, 0.11).lerp(Color(0.86, 0.58, 0.35), shine).darkened(0.45 * v))
+	d.draw_rect(Rect2(0.0, y0 + rail_h - 4.0, full.x, 2.0), Color(0.98, 0.78, 0.40, 0.9))
+	# the ends fall away from the light
+	for k in 10:
+		var w: float = full.x * 0.02
+		var sh: Color = Color(0.0, 0.0, 0.0, 0.30 * (1.0 - float(k) / 10.0))
+		d.draw_rect(Rect2(float(k) * w, y0, w, full.y - y0 + 12.0), sh)
+		d.draw_rect(Rect2(full.x - float(k + 1) * w, y0, w, full.y - y0 + 12.0), sh)
 
 # --- the search ---------------------------------------------------------------------------------------------------
 
@@ -228,6 +292,9 @@ func _target(cyc: int) -> int:
 
 func _target_raw(cyc: int) -> int:
 	# a face well inside the wall (not under the pinned card, not at the very edge)
+	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
+	var bottom: float = scene_bottom if scene_bottom > 0.0 else full.y * 0.62
+	var w: float = 128.0 if mobile else 96.0            # the pinned card's width
 	var n: int = _cells_n()
 	var cols: int = _cols()
 	var k: int = int(h01(cyc * 17 + 3) * float(n))
@@ -235,9 +302,13 @@ func _target_raw(cyc: int) -> int:
 		var col: int = k % cols
 		var row: int = k / cols
 		var rows: int = n / cols
-		if col >= 1 and col <= cols - 2 and row >= 1 and row <= rows - 3:
-			return k
-		k = (k + 7) % n
+		if col >= 1 and col <= cols - 2 and row >= 1 and row <= rows - 2:
+			# the whole glass on the screen, and clear of the card
+			var c: Vector2 = _frame_rect(k, full, bottom).get_center()
+			var far: Vector2 = c + Vector2(_lens_r(), _lens_r())
+			if far.x <= full.x - 10.0 and (far.x <= full.x - w - 34.0 or far.y <= bottom - w * 1.45 - 40.0):
+				return k
+		k = (k + 1) % n          # (7 never left its column on the desktop wall, 7 columns wide)
 	return k
 
 func _lens_r() -> float:

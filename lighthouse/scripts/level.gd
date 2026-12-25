@@ -69,6 +69,21 @@ var _route_line: Line2D = null
 # The sea is a shader (sea.gdshader) on _sea_bg, lit like everything in the dark layer. _waves_node
 # draws the foam breaking on the rocks each frame, and is where the shaders get the game's clock.
 var _sea_bg: Node2D = null
+# SCULPTED AND LIT (2026-12-24, devtools/make_lighthouse_things.py): the launch and the lantern house always show (scripts/relief.gd
+# lights them from the upper left); the wreck, the boats that cross and the rocks take the beam itself (lit_relief, rock).
+const RELIEF: GDScript = preload("res://scripts/relief.gd")
+const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
+const PIC: Texture2D = preload("res://lighthouse/art/things.png")
+const WAVES: Texture2D = preload("res://lighthouse/art/waves.png")
+const LIT_RELIEF: Shader = preload("res://lighthouse/scripts/lit_relief.gdshader")
+const ROCK: Shader = preload("res://lighthouse/scripts/rock.gdshader")
+const LAUNCH: Array = [Vector2(0, 0), 224.0, 1, 13.0]          # (boats are 20 long, the tower's rock 10 in radius)
+const TRAWLER: Array = [Vector2(224, 0), 208.0, 1, 11.4]
+const TOWER: Array = [Vector2(432, 0), 224.0, 1, 9.0]
+const WRECK: Array = [Vector2(0, 224), 224.0, 2, 11.6]
+const FOAM: Shader = preload("res://lighthouse/scripts/foam.gdshader")
+var _rocks: Node2D = null
+var _wrecks: Node2D = null
 const SEA_SHADER: Shader = preload("res://lighthouse/scripts/sea.gdshader")
 var _sea_mat: ShaderMaterial = null
 # Seen WITHOUT the lights, above the dark (night_air.gdshader): a faint moonlit sheen over the whole
@@ -81,6 +96,7 @@ var _haze: Node2D = null
 var _haze_mat: ShaderMaterial = null
 var _vignette: Node2D = null
 var _waves_node: Node2D = null
+var _foam_mat: ShaderMaterial = null
 
 # One per obstacle: {kind: "rock"|"wreck"|"cliff", poly: PackedVector2Array (sea coords), center:
 # Vector2, r: float, seen: bool, deck: Array (wreck planks)}. `seen` is set the first time any light
@@ -185,12 +201,12 @@ var _drawn: Array = []
 # --- ui (built in code) ---
 var _caption: Label = null
 var _feedback: Label = null
-var _bar_track: ColorRect = null
+var _bar_track: Control = null
 var _bar_fill: ColorRect = null
 var _bar_full_w: float = 200.0
 var _bar_h: float = 14.0
 
-const BG: Color = Color(0.02, 0.03, 0.06)
+const BG: Color = Color(0.004, 0.006, 0.012)
 # What the dark leaves of the sea. Nearly black ON PURPOSE: at a few percent, pale rock stayed a
 # shade above the sea around it and every obstacle showed as a faint silhouette in the dark.
 const NIGHT: Color = Color(0.010, 0.013, 0.025)
@@ -249,18 +265,37 @@ func _build_ui() -> void:
 	_sea_bg = Node2D.new()
 	_sea_mat = ShaderMaterial.new()
 	_sea_mat.shader = SEA_SHADER
+	_sea_mat.set_shader_parameter("waves", WAVES)
 	_sea_bg.material = _sea_mat
 	_sea_bg.draw.connect(func() -> void:
 		if _sea.size.x > 0.0:
 			_sea_bg.draw_rect(_sea, Color.WHITE))
 	_world_layer.add_child(_sea_bg)
 	_waves_node = Node2D.new()
+	_foam_mat = ShaderMaterial.new()
+	_foam_mat.shader = FOAM
+	_waves_node.material = _foam_mat
 	_waves_node.draw.connect(_draw_waves)
 	_world_layer.add_child(_waves_node)
 	_world = Node2D.new()
 	_world.draw.connect(_draw_world)
 	_world_layer.add_child(_world)
+	_rocks = Node2D.new()
+	var stone: ShaderMaterial = ShaderMaterial.new()
+	stone.shader = ROCK
+	_rocks.material = stone
+	_rocks.draw.connect(_draw_rocks)
+	_world_layer.add_child(_rocks)
+	var lit: ShaderMaterial = ShaderMaterial.new()
+	lit.shader = LIT_RELIEF
+	_wrecks = Node2D.new()
+	_wrecks.material = lit
+	_wrecks.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_wrecks.draw.connect(_draw_wrecks)
+	_world_layer.add_child(_wrecks)
 	_traffic_node = Node2D.new()
+	_traffic_node.material = lit
+	_traffic_node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_traffic_node.draw.connect(_draw_traffic)
 	_world_layer.add_child(_traffic_node)
 	_beam = PointLight2D.new()
@@ -278,11 +313,12 @@ func _build_ui() -> void:
 	_shimmer_mat = ShaderMaterial.new()
 	_shimmer_mat.shader = AIR_SHADER
 	_shimmer_mat.set_shader_parameter("mode", 0)
+	_shimmer_mat.set_shader_parameter("waves", WAVES)
+	_shimmer_mat.set_shader_parameter("size", Vector2(MainGlobals.full_screen_size))
 	_shimmer.material = _shimmer_mat
 	_shimmer.draw.connect(func() -> void:
 		if _sea.size.x > 0.0:
-			_shimmer.draw_rect(_sea, Color.WHITE))
-	add_child(_shimmer)
+			_shimmer.draw_rect(Rect2(Vector2.ZERO, Vector2(MainGlobals.full_screen_size)), Color.WHITE))
 	_haze = Node2D.new()
 	_haze_mat = ShaderMaterial.new()
 	_haze_mat.shader = AIR_SHADER
@@ -293,6 +329,7 @@ func _build_ui() -> void:
 	_vignette = Node2D.new()
 	_vignette.draw.connect(_draw_vignette)
 	add_child(_vignette)
+	add_child(_shimmer)                 # over the sea's soft edge: the moonlit water runs on to the screen's own
 
 	_route_line = Line2D.new()
 	_route_line.width = 4.0
@@ -308,16 +345,20 @@ func _build_ui() -> void:
 	_glows.draw.connect(_draw_glows)
 	add_child(_glows)
 	_overlay = Node2D.new()
+	RELIEF.skin(_overlay)
 	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 
-	_bar_track = ColorRect.new()
-	_bar_track.color = Color(1, 1, 1, 0.10)
+	_bar_track = Control.new()
+	_bar_track.draw.connect(func() -> void:
+		LIT_BAR.draw(_bar_track, _bar_track.size, _bar_fill.size.x if _bar_fill.visible else 0.0, _bar_fill.color))
 	_bar_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bar_track)
 	_bar_fill = ColorRect.new()
 	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar_fill.visible = false
+	_bar_fill.self_modulate = Color(1, 1, 1, 0)          # (only its length and color count: the track draws it)
+	_bar_fill.visibility_changed.connect(_bar_track.queue_redraw)
 	add_child(_bar_fill)
 	_caption = _make_label(Color(1, 1, 1, 0.92))
 	add_child(_caption)
@@ -729,45 +770,8 @@ func _make_obstacle(kind: String, c: Vector2, r: float) -> Dictionary:
 				var a2: float = a0 + TAU * float(i) / float(n2)
 				poly.append(c + Vector2(cos(a2), sin(a2)) * r * _rng.randf_range(0.72, 1.1))
 	var o: Dictionary = {"kind": kind, "poly": poly, "center": c, "r": r, "seen": false, "deck": deck,
-		"phase": _rng.randf_range(0.0, TAU), "facets": []}
-	if kind != "wreck":
-		o["facets"] = _rock_facets(poly, c, r, kind)
+		"phase": _rng.randf_range(0.0, TAU)}
 	return o
-
-# A rock as LOW-POLY STONE: its outline at the waterline, a ring part way up (shrunk, jittered, raised)
-# and a peak, joined into triangles. Each face is shaded by how squarely it faces the lighthouse --
-# the beam always comes from there, so the shading is baked once, and a rock lit by the beam is bright
-# on the side toward the lamp and dark away from it. The boat's lamp only lights; it does not reshade.
-func _rock_facets(poly: PackedVector2Array, c: Vector2, r: float, kind: String) -> Array:
-	var hgt: float = r * (0.55 if kind == "cliff" else 0.8)
-	var peak: Vector3 = Vector3(c.x + _rng.randf_range(-0.15, 0.15) * r, c.y + _rng.randf_range(-0.15, 0.15) * r, hgt)
-	var low: Array = []
-	var mid: Array = []
-	for p: Vector2 in poly:
-		low.append(Vector3(p.x, p.y, 0.0))
-		var m: Vector2 = c + (p - c) * _rng.randf_range(0.48, 0.66)
-		mid.append(Vector3(m.x, m.y, hgt * _rng.randf_range(0.55, 0.75)))
-	var lamp: Vector3 = Vector3(_lh_pos.x, _lh_pos.y, r * 3.0 + 60.0 * _k)
-	var stones: Array = [Color(0.50, 0.48, 0.46), Color(0.44, 0.43, 0.45), Color(0.52, 0.47, 0.40)]
-	var stone: Color = Color(0.46, 0.42, 0.38) if kind == "cliff" else stones[_rng.randi_range(0, stones.size() - 1)]
-	var out: Array = []
-	var n: int = poly.size()
-	for i in n:
-		var j: int = (i + 1) % n
-		for tri: Array in [[low[i], low[j], mid[j]], [low[i], mid[j], mid[i]], [mid[i], mid[j], peak]]:
-			var a: Vector3 = tri[0]
-			var b: Vector3 = tri[1]
-			var d: Vector3 = tri[2]
-			var nrm: Vector3 = (b - a).cross(d - a).normalized()
-			if nrm.z < 0.0:
-				nrm = -nrm
-			var mid_pt: Vector3 = (a + b + d) / 3.0
-			var to_lamp: Vector3 = (lamp - mid_pt).normalized()
-			var lit: float = 0.22 + 1.0 * maxf(0.0, nrm.dot(to_lamp))
-			var col: Color = Color(stone.r * lit, stone.g * lit, stone.b * lit * 1.04).lerp(
-				Color(0.30, 0.34, 0.30), 0.12 * _rng.randf())
-			out.append([PackedVector2Array([Vector2(a.x, a.y), Vector2(b.x, b.y), Vector2(d.x, d.y)]), col])
-	return out
 
 # Is there a way from the start to the pier for a boat? A grid search over the sea at a boat's
 # width, a cell blocked where a boat there would touch something.
@@ -993,39 +997,10 @@ func _draw_traffic() -> void:
 			for sgn in [-1.0, 1.0]:
 				var w: Vector2 = p - f * (L * 0.5 + u * L * 0.9) + side * sgn * Wd * (0.35 + 0.9 * u)
 				_traffic_node.draw_circle(w, (1.0 + 1.2 * u) * _k, Color(0.85, 0.92, 1.0, 0.32 * (1.0 - u)))
-		var hull: PackedVector2Array = hull_at(p, h, L, (Wd * 0.5) / L)
-		# shadow on the water, down-right
-		var shadow: PackedVector2Array = PackedVector2Array()
-		for q: Vector2 in hull:
-			shadow.append(q + Vector2(3.0, 4.5) * _k)
-		_traffic_node.draw_colored_polygon(shadow, Color(0.0, 0.0, 0.0, 0.40))
-		# the hull, its shaded side (the half facing down-right), a rim
-		_traffic_node.draw_colored_polygon(hull, paint)
-		var shade_side: float = 1.0 if side.dot(Vector2(0.6, 0.8)) > 0.0 else -1.0
-		# a darker band along the shaded side, inside the hull
-		var band: PackedVector2Array = PackedVector2Array()
-		for k2 in 9:
-			var u: float = 0.08 + 0.84 * float(k2) / 8.0
-			var wq: float = Wd * 0.5 * pow(sin(minf(u / 0.62, 1.0) * PI * 0.5), 0.75) * 0.72
-			band.append(p + f * L * (0.5 - u) + side * shade_side * wq)
-		_traffic_node.draw_polyline(band, paint.darkened(0.35), maxf(1.5, Wd * 0.22), true)
-		var deck: PackedVector2Array = PackedVector2Array()
-		for q4: Vector2 in hull:
-			deck.append(p + (q4 - p) * 0.72 - side * shade_side * Wd * 0.05)
-		_traffic_node.draw_colored_polygon(deck, paint.lightened(0.22))
-		_traffic_node.draw_line(p + f * L * 0.36, p - f * L * 0.40, Color(0.97, 0.97, 0.95, 0.85), maxf(1.2, Wd * 0.10), true)
-		# the wheelhouse: a box with height -- its dark side, then its lit roof offset toward the light
-		var cab_c: Vector2 = p - f * L * 0.10
-		var cab: PackedVector2Array = PackedVector2Array([cab_c + f * L * 0.14 + side * Wd * 0.26,
-			cab_c - f * L * 0.14 + side * Wd * 0.26, cab_c - f * L * 0.14 - side * Wd * 0.26,
-			cab_c + f * L * 0.14 - side * Wd * 0.26])
-		var cab_side: PackedVector2Array = PackedVector2Array()
-		for q5: Vector2 in cab:
-			cab_side.append(q5 + Vector2(1.5, 2.2) * _k)
-		_traffic_node.draw_colored_polygon(cab_side, Color(0.45, 0.47, 0.52))
-		_traffic_node.draw_colored_polygon(cab, Color(0.96, 0.96, 0.94))
-		_traffic_node.draw_line(cab[0], cab[3], Color(0.45, 0.70, 0.88), maxf(1.2, Wd * 0.12), true)   # windows at the front
-		_traffic_node.draw_polyline(hull + PackedVector2Array([hull[0]]), paint.darkened(0.55), 1.4 * _k, true)
+		_traffic_node.draw_set_transform(p, h, Vector2.ONE)
+		RELIEF.cast(_traffic_node, PIC, TRAWLER, 0, (Vector2(3.0, 4.5) * _k).rotated(-h), L / 20.0, 0.55)
+		RELIEF.stamp(_traffic_node, PIC, TRAWLER, 0, Vector2.ZERO, L / 20.0, paint)
+		_traffic_node.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 # --- drawing ---------------------------------------------------------------------------------------
 
@@ -1033,14 +1008,44 @@ func _draw_world() -> void:
 	if _sea.size.x <= 0.0:
 		return
 	_draw_pier()
-	# The lighthouse's rock, with a SOFT edge that fades into the water. A hard disc with a foam ring
-	# round it, lit evenly by the lantern's glow, read as a sharp constant ring rather than a glow.
-	var rock: Color = Color(0.42, 0.40, 0.38)
-	for k in 10:
-		var t: float = float(k) / 9.0
-		_world.draw_circle(_lh_pos, _lh_r * lerpf(1.3, 0.7, t), Color(rock, lerpf(0.10, 1.0, t * t)))
 	for o: Dictionary in obstacles:
-		_draw_obstacle(o)
+		_draw_soft_shadow(o["poly"], o["center"], float(o["r"]) * (0.28 if str(o["kind"]) == "wreck" else 0.40))
+	_rocks.queue_redraw()
+	_wrecks.queue_redraw()
+
+
+# THE ROCKS, the lighthouse's own among them: rock.gdshader makes stone of a fan of triangles from the outline to the middle.
+func _draw_rocks() -> void:
+	if _sea.size.x <= 0.0:
+		return
+	_rock(_tower_rock(), _lh_pos, _lh_r * 1.1, 0.2, 0.37)
+	for o: Dictionary in obstacles:
+		if str(o["kind"]) != "wreck":
+			_rock(o["poly"], o["center"], float(o["r"]), fposmod(float(o["phase"]) * 3.1, 1.0), float(o["phase"]) / TAU)
+
+
+func _rock(poly: PackedVector2Array, c: Vector2, r: float, stone: float, own: float) -> void:
+	var edge: Color = Color(0.0, stone, own, r / 200.0)
+	var top: Color = Color(1.0, stone, own, r / 200.0)
+	var pts: PackedVector2Array = PackedVector2Array([c])
+	var cols: PackedColorArray = PackedColorArray([top])
+	var idx: PackedInt32Array = PackedInt32Array()
+	var n: int = poly.size()
+	for i in n:
+		pts.append(poly[i])
+		cols.append(edge)
+		idx.append_array([0, 1 + i, 1 + (i + 1) % n])
+	RenderingServer.canvas_item_add_triangle_array(_rocks.get_canvas_item(), idx, pts, cols)
+
+
+func _draw_wrecks() -> void:
+	for o: Dictionary in obstacles:
+		if str(o["kind"]) != "wreck":
+			continue
+		var along: Vector2 = (o["poly"] as PackedVector2Array)[0] - (o["center"] as Vector2)
+		_wrecks.draw_set_transform(o["center"], along.angle(), Vector2.ONE)
+		RELIEF.stamp(_wrecks, PIC, WRECK, int(float(o["phase"]) * 10.0) % 2, Vector2.ZERO, along.length() / 10.0)
+	_wrecks.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 # The pier: a walkway of boards running out from the top edge and a wider landing across its end,
 # its boards the other way. Every board its own shade of weathered wood with a dark gap between, a
@@ -1101,53 +1106,51 @@ func _board(i: int) -> Color:
 	var h: float = fposmod(sin(float(i) * 12.9898) * 43758.5453, 1.0)
 	return Color(0.50, 0.37, 0.24).lerp(Color(0.62, 0.50, 0.36), h).darkened(0.12 * fposmod(h * 7.0, 1.0))
 
-# Every frame while playing: the game's clock to the three shaders (the sea, the moonlit sheen, the
-# mist), so they stand still when the game does, and the foam.
+# Every frame while playing: the game's clock to the four shaders (the sea, the moonlit sheen, the mist, the foam), so they
+# stand still when the game does.
+func _tick_waves() -> void:
+	var t: float = game.game_time / 1000.0
+	for m: ShaderMaterial in [_sea_mat, _shimmer_mat, _haze_mat, _foam_mat]:
+		m.set_shader_parameter("t", t)
+		m.set_shader_parameter("k", _k)
+
+# Water breaking on every rock, wreck and the lighthouse's own: a strip round each, laid when the sea is, that foam.gdshader
+# moves. In the dark layer, so seen only where lit. (Flecks worked out one by one here every frame were hundreds of circles.)
 func _draw_waves() -> void:
 	if _sea.size.x <= 0.0:
 		return
-	var t: float = game.game_time / 1000.0
-	for m: ShaderMaterial in [_sea_mat, _shimmer_mat, _haze_mat]:
-		m.set_shader_parameter("t", t)
-		m.set_shader_parameter("k", _k)
-	_draw_foam(t)
-
-# Water breaking on every rock, wreck and the lighthouse's own: FLECKS of foam a little way off the
-# edge, in patches with gaps between, pushed outward and fading as each wave's wash runs back (two
-# waves at a time, on each thing's own phase). In the dark layer, so seen only where lit. (A whole
-# ring at the edge, drawn first, read as an outline round everything.)
-const FOAM_STEP: float = 5.0              # 680-wide units between flecks along an edge
-func _draw_foam(t: float) -> void:
+	_tick_waves()
 	for o: Dictionary in obstacles:
-		_foam_round(o["poly"], o["center"], float(o["phase"]), t)
-	var ring: PackedVector2Array = PackedVector2Array()
-	for i in 24:
-		ring.append(_lh_pos + Vector2.from_angle(TAU * float(i) / 24.0) * _lh_r * 0.95)
-	_foam_round(ring, _lh_pos, 1.3, t)
+		_foam_round(o["poly"], o["center"], float(o["phase"]) / TAU)
+	_foam_round(_tower_rock(), _lh_pos, 0.37)
 
-func _foam_round(poly: PackedVector2Array, c: Vector2, ph: float, t: float) -> void:
-	var step: float = FOAM_STEP * _k
-	for wave in 2:
-		var cyc: float = fposmod(t * 0.45 + ph / TAU + float(wave) * 0.5, 1.0)
-		var fade: float = (1.0 - cyc) * (1.0 - cyc)
-		var along: float = 0.0
-		for j in poly.size():
-			var a: Vector2 = poly[j]
-			var b: Vector2 = poly[(j + 1) % poly.size()]
-			var seg: float = a.distance_to(b)
-			var d: float = 0.0
-			while d < seg:
-				var p: Vector2 = a.lerp(b, d / seg)
-				# patches: foam where this wave breaks, gaps where it does not
-				var patch: float = sin(along * 0.11 / _k + ph * 3.0 + float(wave) * 2.1) * 0.6 \
-					+ sin(along * 0.29 / _k + ph * 5.0 + t * 0.7) * 0.4
-				if patch > 0.05:
-					var out: Vector2 = (p - c).normalized()
-					var off: float = (2.5 + 9.0 * cyc + 2.0 * sin(along * 0.7 / _k + ph)) * _k
-					_waves_node.draw_circle(p + out * off, (0.9 + 0.8 * patch) * _k,
-						Color(0.88, 0.94, 1.0, 0.50 * fade * minf(1.0, patch * 1.6)))
-				d += step
-				along += step
+func _foam_round(poly: PackedVector2Array, c: Vector2, own: float) -> void:
+	const OUT: float = 15.0
+	var pts: PackedVector2Array = PackedVector2Array()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	var cols: PackedColorArray = PackedColorArray()
+	var idx: PackedInt32Array = PackedInt32Array()
+	var n: int = poly.size()
+	var along: float = 0.0
+	for i in n + 1:
+		var p: Vector2 = poly[i % n]
+		if i > 0:
+			along += p.distance_to(poly[i - 1]) / _k
+		var out: Vector2 = (p - c).normalized()
+		pts.append_array([p - out * 2.0 * _k, p + out * OUT * _k])
+		uvs.append_array([Vector2(along, -2.0), Vector2(along, OUT)])
+		cols.append_array([Color(own, 0, 0), Color(own, 0, 0)])
+		if i > 0:
+			var j: int = i * 2
+			idx.append_array([j - 2, j - 1, j, j - 1, j + 1, j])
+	RenderingServer.canvas_item_add_triangle_array(_waves_node.get_canvas_item(), idx, pts, cols, uvs)
+
+func _tower_rock() -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	for i in 40:
+		var a: float = TAU * float(i) / 40.0
+		out.append(_lh_pos + Vector2.from_angle(a) * _lh_r * (1.10 + 0.10 * sin(a * 3.0 + 1.0) + 0.07 * sin(a * 7.0)))
+	return out
 
 # A shadow on the water cast away from the lighthouse, SOFT: four faint copies stepping out and
 # growing a little, so it darkens the water without a hard second edge. (One hard copy read as a
@@ -1160,42 +1163,6 @@ func _draw_soft_shadow(poly: PackedVector2Array, c: Vector2, reach: float) -> vo
 		for p: Vector2 in poly:
 			shade.append(c + (p - c) * (1.0 + 0.08 * f) + away * reach * f)
 		_world.draw_colored_polygon(shade, Color(0.0, 0.02, 0.05, 0.16))
-
-func _draw_obstacle(o: Dictionary) -> void:
-	var poly: PackedVector2Array = o["poly"]
-	var c: Vector2 = o["center"]
-	match str(o["kind"]):
-		"wreck":
-			_draw_soft_shadow(poly, c, float(o["r"]) * 0.28)
-			# the planking, then the dark inside of the hull and its ribs
-			_world.draw_colored_polygon(poly, Color(0.44, 0.31, 0.19))
-			var inner: PackedVector2Array = PackedVector2Array()
-			for p2: Vector2 in poly:
-				inner.append(c + (p2 - c) * 0.80)
-			_world.draw_colored_polygon(inner, Color(0.16, 0.10, 0.06))
-			var segs: Array = o["deck"]
-			for si in segs.size() - 1:
-				_world.draw_line(segs[si][0], segs[si][1], Color(0.52, 0.38, 0.23), 1.8 * _k, true)
-			# the stern under water: the sea laid over the hull's back third (poly[0] is the bow)
-			var bow: Vector2 = poly[0] - c
-			var sunk: PackedVector2Array = PackedVector2Array()
-			for p3: Vector2 in poly:
-				if (p3 - c).dot(bow) < -0.08 * bow.length_squared():
-					sunk.append(p3)
-			if sunk.size() >= 3:
-				_world.draw_colored_polygon(sunk, Color(0.12, 0.26, 0.40, 0.75))
-			_world.draw_polyline(poly + PackedVector2Array([poly[0]]), Color(0.20, 0.13, 0.07), 1.6 * _k, true)
-			_world.draw_line(segs.back()[0], segs.back()[1], Color(0.30, 0.21, 0.13), 3.0 * _k, true)
-		_:
-			# its shadow on the water, cast away from the lighthouse, then a dark wet band at the
-			# waterline, then the faces
-			_draw_soft_shadow(poly, c, float(o["r"]) * 0.40)
-			var wet: PackedVector2Array = PackedVector2Array()
-			for p: Vector2 in poly:
-				wet.append(p)
-			_world.draw_colored_polygon(wet, Color(0.10, 0.11, 0.12))
-			for f: Array in o["facets"]:
-				_world.draw_colored_polygon(f[0], f[1])
 
 # The beam's own texture, laid exactly over the light (same center, turn and scale), for the mist.
 func _draw_haze() -> void:
@@ -1266,41 +1233,25 @@ func _draw_overlay() -> void:
 func _draw_lantern() -> void:
 	var r: float = _lh_r
 	var c: Vector2 = _lh_pos
-	var _hot: Vector2 = Vector2.from_angle(beam_angle)
-	# the tower's shadow, the gallery deck (lit a little from the glass), the railing
-	_overlay.draw_circle(c + Vector2(2.0, 3.0) * _k, r * 0.86, Color(0, 0, 0, 0.45))
-	_overlay.draw_circle(c, r * 0.84, Color(0.14, 0.15, 0.18))
-	for k in 4:
-		var f: float = float(k) / 3.0
-		_overlay.draw_circle(c, r * lerpf(0.80, 0.64, f), Color(0.20, 0.20, 0.23).lerp(Color(0.28, 0.25, 0.22), f))
-	_overlay.draw_arc(c, r * 0.81, 0.0, TAU, 48, Color(0.55, 0.57, 0.61), 1.2 * _k, true)
-	for i in 16:
-		_overlay.draw_circle(c + Vector2.from_angle(TAU * float(i) / 16.0) * r * 0.81, 1.0 * _k, Color(0.75, 0.77, 0.80))
+	RELIEF.cast(_overlay, PIC, TOWER, 0, c + Vector2(4.0, 6.0) * _k, r / 10.0, 0.55)
+	RELIEF.stamp(_overlay, PIC, TOWER, 0, c, r / 10.0)
 	# the glass: dark amber all round, and lit only where the lens is pointing -- a hot white arc
 	# toward the beam, fading to the dark glass within about a quarter turn either side. (It was lit
 	# evenly all round, which made the whole tower glow in every direction but the beam's.)
 	var seg: int = 48
 	for i in seg:
+		if _glass_lit(TAU * float(i) / float(seg)) <= 0.0 and _glass_lit(TAU * float(i + 1) / float(seg)) <= 0.0:
+			continue                             # (dark glass is the picture's own)
 		var a0: float = TAU * float(i) / float(seg)
 		var a1: float = TAU * float(i + 1) / float(seg)
-		var q: PackedVector2Array = PackedVector2Array([c + Vector2.from_angle(a0) * r * 0.44,
-			c + Vector2.from_angle(a0) * r * 0.62, c + Vector2.from_angle(a1) * r * 0.62, c + Vector2.from_angle(a1) * r * 0.44])
+		var q: PackedVector2Array = PackedVector2Array([c + Vector2.from_angle(a0) * r * 0.50,
+			c + Vector2.from_angle(a0) * r * 0.59, c + Vector2.from_angle(a1) * r * 0.59, c + Vector2.from_angle(a1) * r * 0.50])
 		var k0: float = _glass_lit(a0)
 		var k1: float = _glass_lit(a1)
 		_overlay.draw_polygon(q, PackedColorArray([GLASS_DARK.lerp(GLASS_HOT, k0), GLASS_DARK.lerp(GLASS_RIM, k0),
 			GLASS_DARK.lerp(GLASS_RIM, k1), GLASS_DARK.lerp(GLASS_HOT, k1)]))
-	for i in 10:
-		var a: Vector2 = Vector2.from_angle(TAU * float(i) / 10.0 + 0.3)
-		_overlay.draw_line(c + a * r * 0.44, c + a * r * 0.62, Color(0.25, 0.17, 0.08, 0.55), 1.1 * _k, true)
-	# the cap: a red dome, a warm rim where the glass lights it, a highlight, the vent knob
-	_overlay.draw_circle(c, r * 0.45, Color(0.20, 0.12, 0.08))
-	_overlay.draw_arc(c, r * 0.435, beam_angle - 0.9, beam_angle + 0.9, 16, Color(1.0, 0.80, 0.45, 0.85), r * 0.04, true)
-	_overlay.draw_circle(c, r * 0.42, Color(0.55, 0.13, 0.11))
-	for k in 6:
-		var f2: float = float(k) / 5.0
-		_overlay.draw_circle(c + Vector2(-0.07, -0.09) * r * f2, r * lerpf(0.40, 0.08, f2),
-			Color(0.50, 0.12, 0.10).lerp(Color(0.86, 0.36, 0.30), f2 * f2))
-	_overlay.draw_circle(c + Vector2(-0.03, -0.035) * r, r * 0.07, Color(0.92, 0.80, 0.70))
+	# the cap's rim catches the glow
+	_overlay.draw_arc(c, r * 0.485, beam_angle - 0.9, beam_angle + 0.9, 16, Color(1.0, 0.80, 0.45, 0.80), r * 0.035, true)
 
 const GLASS_DARK: Color = Color(0.30, 0.19, 0.10)
 const GLASS_RIM: Color = Color(1.0, 0.86, 0.52)
@@ -1363,32 +1314,10 @@ func _draw_boat() -> void:
 	# wake: a faint V of foam spreading behind the stern, only while under way
 	# short and soft, fading out along its length: drawn as long even lines it read as two poles
 	_draw_wake(stern, side, L)
-	var hull: PackedVector2Array = _hull_outline(1.0)
-	var shadow: PackedVector2Array = PackedVector2Array()
-	for q: Vector2 in hull:
-		shadow.append(q + Vector2(2.5, 3.5) * _k)
-	_overlay.draw_colored_polygon(shadow, Color(0, 0, 0, 0.45))
-	# the outboard motor, hanging off the transom
-	var mot: Vector2 = stern - fwd * L * 0.05
-	_overlay.draw_colored_polygon(PackedVector2Array([mot + side * L * 0.05, mot - fwd * L * 0.09 + side * L * 0.04,
-		mot - fwd * L * 0.09 - side * L * 0.04, mot - side * L * 0.05]), Color(0.18, 0.18, 0.20))
-	# hull (white rim), then the wooden deck inside it, with planks along it
-	_overlay.draw_colored_polygon(hull, Color(0.95, 0.94, 0.90))
-	var deck: PackedVector2Array = PackedVector2Array()
-	for q2: Vector2 in hull:
-		deck.append(p + (q2 - p) * 0.80 - fwd * L * 0.02)
-	_overlay.draw_colored_polygon(deck, Color(0.66, 0.47, 0.29))
-	for lane in [-0.5, 0.0, 0.5]:
-		_overlay.draw_line(p + fwd * L * 0.30 + side * L * 0.06 * lane, p - fwd * L * 0.40 + side * L * 0.11 * lane,
-			Color(0.46, 0.31, 0.18, 0.7), 1.0 * _k, true)
-	# the open cockpit aft, and a windscreen in front of it
-	var ck: Vector2 = p - fwd * L * 0.16
-	_overlay.draw_colored_polygon(PackedVector2Array([ck + fwd * L * 0.10 + side * L * 0.11, ck - fwd * L * 0.20 + side * L * 0.12,
-		ck - fwd * L * 0.20 - side * L * 0.12, ck + fwd * L * 0.10 - side * L * 0.11]), Color(0.28, 0.20, 0.14))
-	_overlay.draw_line(ck + fwd * L * 0.12 + side * L * 0.12, ck + fwd * L * 0.12 - side * L * 0.12, Color(0.55, 0.78, 0.92), 2.4 * _k, true)
-	_overlay.draw_polyline(hull + PackedVector2Array([hull[0]]), Color(0.32, 0.30, 0.28), 1.2 * _k, true)
-	# the lamp at the bow
-	_overlay.draw_circle(p + fwd * L * 0.40, 2.6 * _k, Color(1.0, 0.95, 0.70))
+	_overlay.draw_set_transform(p, boat_heading, Vector2.ONE)
+	RELIEF.cast(_overlay, PIC, LAUNCH, 0, (Vector2(2.5, 3.5) * _k).rotated(-boat_heading), L / 20.0, 0.60)
+	RELIEF.stamp(_overlay, PIC, LAUNCH, 0, Vector2.ZERO, L / 20.0)
+	_overlay.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 # THE WAKE is the boat's real track: the stern's positions over the last WAKE_SEC (_wake), drawn as
 # two arms of foam that spread out and fade as they age, and a churned line between them. It follows
@@ -1409,6 +1338,23 @@ func _track_wake() -> void:
 	var fwd: Vector2 = Vector2.from_angle(boat_heading)
 	_wake.append([boat_pos - fwd * _boat_len * _k * 0.5, fwd.orthogonal(), now, _pace])
 
+# a soft fleck of foam (32 px: small enough that relief.gdshader passes it unchanged)
+var _fleck: GradientTexture2D = null
+
+func _foam_dot() -> GradientTexture2D:
+	if _fleck == null:
+		var g: Gradient = Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)])
+		_fleck = GradientTexture2D.new()
+		_fleck.gradient = g
+		_fleck.fill = GradientTexture2D.FILL_RADIAL
+		_fleck.fill_from = Vector2(0.5, 0.5)
+		_fleck.fill_to = Vector2(1.0, 0.5)
+		_fleck.width = 32
+		_fleck.height = 32
+	return _fleck
+
 func _draw_wake(stern: Vector2, side: Vector2, L: float) -> void:
 	var now: float = game.game_time
 	var pts: Array = _wake.duplicate()
@@ -1423,7 +1369,9 @@ func _draw_wake(stern: Vector2, side: Vector2, L: float) -> void:
 		var flick: float = 0.6 + 0.4 * sin(float(w[2]) * 0.37)
 		for sgn in [-1.0, 1.0]:
 			var at: Vector2 = (w[0] as Vector2) + (w[1] as Vector2) * sgn * L * (0.12 + 0.42 * age)
-			_overlay.draw_circle(at, (1.0 + 1.6 * age) * _k, Color(0.90, 0.95, 1.0, 0.30 * fade * flick))
+			var fr: float = (2.6 + 4.2 * age) * _k
+			_overlay.draw_texture_rect(_foam_dot(), Rect2(at - Vector2(fr, fr), Vector2(fr, fr) * 2.0), false,
+				Color(0.86, 0.94, 1.0, 0.55 * fade * flick))
 	# the churned water straight behind the motor
 	var mid: PackedVector2Array = PackedVector2Array()
 	var mid_cols: PackedColorArray = PackedColorArray()
@@ -1739,6 +1687,7 @@ func _show_bar(frac: float, col: Color) -> void:
 	_bar_fill.visible = true
 	_bar_fill.size = Vector2(_bar_full_w * clampf(frac, 0.0, 1.0), _bar_h)
 	_bar_fill.color = col
+	_bar_track.queue_redraw()
 
 func _process(dt: float) -> void:
 	if not _can_play():
@@ -1777,7 +1726,7 @@ func _process(dt: float) -> void:
 					game.show_game_popup(self, summary_title(), summary_text())
 	_glows.queue_redraw()
 	_overlay.queue_redraw()
-	_waves_node.queue_redraw()
+	_tick_waves()
 	_traffic_node.queue_redraw()
 	_haze.queue_redraw()
 

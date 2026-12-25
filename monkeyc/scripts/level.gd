@@ -1024,7 +1024,7 @@ func _ask_for_rule(belt_idx: int) -> void:
 	while not _question_answered:
 		await get_tree().process_frame
 	times_to_answer.append(game.game_time - _question_start_time)
-	while times_to_answer.size() > 20:
+	while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 		times_to_answer.remove_at(0)
 	if question_panel != null and is_instance_valid(question_panel):
 		question_panel.queue_free()
@@ -1288,7 +1288,7 @@ func _level_done() -> void:
 	# something they need told.
 	var extra: String = "\n\nAccuracy: %d%%\nMean time: %s" % [
 		pct,
-		("%d ms" % mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A"
+		GenericGameUtil.secs(mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A"
 	]
 	extra += "\n\n" + _progress_line(passed, need)
 	# `passed` and the level id: this game can END a level without PASSING it, so the card must not

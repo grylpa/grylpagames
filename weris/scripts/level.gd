@@ -386,7 +386,7 @@ func _resolve_find(is_correct: bool, elapsed_ms: int, timed_out: bool):
 		game.add_correct_or_mistake(1, 0)
 		if elapsed_ms > 0:
 			times_to_answer.append(elapsed_ms)
-			while times_to_answer.size() > 20:
+			while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 				times_to_answer.remove_at(0)
 		num_corrects_in_level_so_far += 1
 		var first_name = WerisG.get_person_name(target_idx).split(" ")[0]
@@ -461,7 +461,7 @@ func level_is_done(didwin: bool):
 		game.need_to_increase_level = passed and level < max_difficulty
 		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
-		var textadd = "\n\nAverage find time: %d ms\nAccuracy: %d%%\n\n%s" % [mean_time_to_answer_ms(), pct, _progress_line(passed, need)]
+		var textadd = "\n\nAverage find time: %s\nAccuracy: %d%%\n\n%s" % [GenericGameUtil.secs(mean_time_to_answer_ms()), pct, _progress_line(passed, need)]
 		game.show_level_done_popup(self, "", "", level, textadd, passed)
 	else:
 		sig_level_is_done.emit(didwin)

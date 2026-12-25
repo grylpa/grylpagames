@@ -20,12 +20,12 @@ extends Node2D
 
 const LEN: float = 15.0          # half length, along x
 const RAD: float = 10.5          # half width
-const CAP: float = 4.0
-const LIGHT_DIR: Vector2 = Vector2(-0.45, -0.9)
-const SHADOW_OFS: Vector2 = Vector2(1.6, 2.4)
-const STEEL: Color = Color(0.70, 0.73, 0.78)
-const SEAL: Color = Color(0.10, 0.10, 0.12)
-const LAMP: Color = Color(1.0, 0.95, 0.75)
+const SHADOW_OFS: Vector2 = Vector2(2.2, 3.3)
+# sculpted since 2026-12-24 (devtools/make_doors.py, scripts/relief.gd): steel ends, rubber seal rings, two lamps in the nose
+const RELIEF: GDScript = preload("res://scripts/relief.gd")
+const PIC: Texture2D = preload("res://pneumo/art/capsule.png")
+const CANISTER: Array = [Vector2(0, 0), 192.0, 1, 18]
+const BAND: Array = [Vector2(192, 0), 80.0, 1, 8]
 # THE ROLL DOES NOT SPEED UP WITH THE CAPSULE (2026-11-12): the band turned 0.035 per unit traveled, so a
 # level-9 capsule at 4x spun nine turns a second and strobed. It now turns at ROLL_PER_S whenever the
 # capsule is moving, at any speed, and at IDLE_ROLL_PER_S while it waits to be thrown.
@@ -46,6 +46,7 @@ static func attach(_carrier: Node2D, _sprite: CanvasItem, _lead: bool) -> Pneumo
 	art.lead = _lead
 	art.process_priority = 100
 	art._roll = randf()
+	RELIEF.skin(art)
 	_sprite.self_modulate = Color(1, 1, 1, 0)
 	var host: Node = _carrier.get_parent()
 	host.add_child(art)
@@ -89,78 +90,15 @@ func _hue() -> Color:
 	return Color(c.r, c.g, c.b, 1.0)
 
 
-func _stadium(half_len: float, rad: float) -> PackedVector2Array:
-	var pts: PackedVector2Array = PackedVector2Array()
-	var st: float = half_len - rad
-	for k in 13:
-		var a: float = -PI * 0.5 + PI * float(k) / 12.0
-		pts.append(Vector2(st + cos(a) * rad, sin(a) * rad))
-	for k in 13:
-		var a: float = PI * 0.5 + PI * float(k) / 12.0
-		pts.append(Vector2(-st + cos(a) * rad, sin(a) * rad))
-	return pts
-
-
 func _draw() -> void:
 	var hue: Color = _hue()
-	var ink: Color = hue.darkened(0.65)
-	var inv: Transform2D = get_global_transform().affine_inverse()
-	var light: Vector2 = inv.basis_xform(LIGHT_DIR).normalized()
-	var ofs: Vector2 = inv.basis_xform(SHADOW_OFS)
-	# which side of the cylinder faces the light: +1 when local -y is toward it
-	var lit_side: float = -signf(light.y) if absf(light.y) > 0.05 else -1.0
-	var body: PackedVector2Array = _stadium(LEN, RAD * 0.92)
-	# a SOFT shadow on the tube's bottom, a little apart from the canister (2026-12-07: it rides inside the tube, over its
-	# floor, and a hard-edged copy of its outline read as painted on): three widening layers, faint at the rim
-	for k in 3:
-		var grow: float = 1.0 + 0.10 * float(k)
-		var sh: PackedVector2Array = PackedVector2Array()
-		for p: Vector2 in body:
-			sh.append(p * grow + ofs * 1.4)
-		draw_colored_polygon(sh, Color(0, 0, 0, [0.16, 0.10, 0.06][k]))
-	# the cylinder: shaded ACROSS its width (a round tube lit from one side)
-	var cols: PackedColorArray = PackedColorArray()
-	for p: Vector2 in body:
-		var t: float = clampf(-p.y / RAD * lit_side, -1.0, 1.0)
-		cols.append(hue.lightened(0.25 * t) if t > 0.0 else hue.darkened(-0.35 * t))
-	draw_polygon(body, cols)
-	# the label band, rolling round the canister: its middle runs across the visible width as the
-	# capsule travels, narrowing toward the edges where the cylinder turns away
-	var band_y: float = sin(_roll * TAU) * RAD * 0.75
-	var band_w: float = 3.2 * sqrt(maxf(0.05, 1.0 - pow(band_y / RAD, 2.0)))
-	if cos(_roll * TAU) > -0.2:     # on the far side half the time: hidden there
-		var x0: float = -LEN + CAP + 2.5
-		var x1: float = LEN - CAP - 2.5
-		draw_rect(Rect2(x0, band_y - band_w * 0.5, x1 - x0, band_w), Color(hue.lightened(0.55), 0.85))
-	# the highlight along the length, toward the light
-	var hy: float = -RAD * 0.45 * lit_side
-	draw_line(Vector2(-LEN + CAP + 2.0, hy), Vector2(LEN - CAP - 2.0, hy),
-		Color(1, 1, 1, 0.35), 1.8, true)
-	# the rear cap, and the front: a cap on a packet, a steel nose with two lamps on the lead
-	# capsule -- both cut from the canister's own outline, so they never stick out of it
-	_cap(body, -LEN - 1.0, -LEN + CAP, lit_side)
-	if lead:
-		_cap(body, LEN - CAP, LEN + 1.0, lit_side)     # the same size as the rear cap: the body centered
-		for sy: float in [-1.0, 1.0]:
-			draw_circle(Vector2(LEN - 2.0, 3.0 * sy), 1.3, LAMP, true, -1.0, true)
-	else:
-		_cap(body, LEN - CAP, LEN + 1.0, lit_side)
-	var closed: PackedVector2Array = body.duplicate()
-	closed.append(body[0])
-	draw_polyline(closed, ink, 1.4, true)
-
-
-# A steel end cap: the part of the canister outline between x0 and x1, shaded like the body, with a
-# dark seal ring on its inner edge.
-func _cap(body: PackedVector2Array, x0: float, x1: float, lit_side: float) -> void:
-	var strip: PackedVector2Array = PackedVector2Array([Vector2(x0, -RAD * 2.0), Vector2(x1, -RAD * 2.0),
-		Vector2(x1, RAD * 2.0), Vector2(x0, RAD * 2.0)])
-	for piece: PackedVector2Array in Geometry2D.intersect_polygons(body, strip):
-		var cols: PackedColorArray = PackedColorArray()
-		for p: Vector2 in piece:
-			var t: float = clampf(-p.y / RAD * lit_side, -1.0, 1.0)
-			cols.append(STEEL.lightened(0.3 * t) if t > 0.0 else STEEL.darkened(-0.4 * t))
-		draw_polygon(piece, cols)
-	var inner: float = x1 if x0 < 0.0 else x0
-	var h: float = RAD * 0.92 - 0.6
-	draw_line(Vector2(inner, -h), Vector2(inner, h), SEAL, 1.3, true)
+	# its shadow on the duct's floor, a little apart from the canister: it rides inside the tube
+	RELIEF.cast(self, PIC, CANISTER, 0, get_global_transform().affine_inverse().basis_xform(SHADOW_OFS), 1.03, 0.34)
+	RELIEF.stamp(self, PIC, CANISTER, 0, Vector2.ZERO, 1.0, hue)
+	# the label rolling round the canister: it crosses the visible width as the capsule travels, narrowing toward the edges
+	# where the cylinder turns away, hidden on the far side
+	var up: float = cos(_roll * TAU)
+	if up > 0.06:
+		draw_set_transform(Vector2(0.0, sin(_roll * TAU) * RAD * 0.86), 0.0, Vector2(1.0, up))
+		RELIEF.stamp(self, PIC, BAND, 0, Vector2.ZERO, 1.0, hue)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

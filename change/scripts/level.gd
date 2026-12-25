@@ -23,6 +23,7 @@ var overlap_key: String = "med"
 var show_level_instruction: bool = false
 
 # --- coin denominations (values in money; parallel relative sizes: a dime < a quarter, etc.) ---
+const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
 const DENOMS: Array = [0.01, 0.05, 0.10, 0.25, 0.50, 1.00]
 const DENOM_REL: Array = [0.84, 0.96, 0.80, 1.00, 1.16, 1.06]
 const DENOM_WEIGHT: Array = [2, 5, 5, 5, 3, 2]  # picking bias (fewer pennies / dollars)
@@ -62,7 +63,11 @@ const RoundCard = preload("res://change/scripts/round_card.gd")
 var _feedback: RoundCard = null   # the round's verdict card (round_card.gd)
 var _bar_track: ColorRect = null
 var _bar_fill: ColorRect = null
-var _basket_panel: Panel = null
+var _basket_panel: ColorRect = null
+var _tray_mat: ShaderMaterial = null
+var _tag: Control = null            # the price tag that says what is owed
+var _tag_text: String = ""         # what is written on it (kept while it fades)
+var _still: StillGround = null
 var _basket_label: Label = null
 var _pay_btn: Button = null
 var _felt: ColorRect = null
@@ -108,24 +113,33 @@ func _ready() -> void:
 # --- UI construction --------------------------------------------------------
 
 func _build_ui() -> void:
-	# the table: felt, behind everything (felt.gdshader)
+	# the shop's counter, behind everything (counter.gdshader; it was a green cloth, 2026-12-24). It and the tray are drawn
+	# once (StillGround) and shown as one picture
 	_felt = ColorRect.new()
 	_felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_felt_mat = ShaderMaterial.new()
-	_felt_mat.shader = preload("res://change/scripts/felt.gdshader")
+	_felt_mat.shader = preload("res://change/scripts/counter.gdshader")
 	_felt.material = _felt_mat
 	add_child(_felt)
 	_bar_track = ColorRect.new()
-	_bar_track.color = Color(0, 0, 0, 0.38)
+	_bar_track.color = Color(0, 0, 0, 0)
+	_bar_track.draw.connect(_draw_bar)
 	_bar_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bar_track)
 	_bar_fill = ColorRect.new()
 	_bar_fill.color = Color(0.3, 0.8, 0.4, 1.0)
 	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar_fill.visible = false
+	_bar_fill.self_modulate = Color(1, 1, 1, 0)      # (only its length and color count: _draw_bar draws it)
 	add_child(_bar_fill)
 
+	_tag = Control.new()
+	_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tag.modulate.a = 0.0
+	_tag.draw.connect(_draw_tag)
+	add_child(_tag)
 	_target_label = _make_label(56, Color(1, 0.94, 0.6, 1.0))
+	_target_label.self_modulate = Color(1, 1, 1, 0)  # (the tag shows the words; this holds their place and the text itself)
 	_target_label.text = ""
 	add_child(_target_label)
 
@@ -134,19 +148,12 @@ func _build_ui() -> void:
 		_instruction.text = "Drag coins into the tray to pay the exact amount, then press Pay"
 		add_child(_instruction)
 
-	# tray/basket (drawn behind the coins; no sum is ever shown here): a WOODEN TRAY lined with
-	# velvet -- a frame with its grain and a lit top edge, the lining recessed under a shadow from
-	# the frame. (It was a dark translucent box with a yellow outline.)
-	_basket_panel = Panel.new()
+	# the tray (drawn behind the coins; no sum is ever shown here): a turned wooden frame round a sunk leather bed
+	_basket_panel = ColorRect.new()
 	_basket_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var st: StyleBoxFlat = StyleBoxFlat.new()
-	st.bg_color = TRAY_WOOD
-	st.set_corner_radius_all(18)
-	st.shadow_color = Color(0, 0, 0, 0.35)
-	st.shadow_size = 10
-	st.shadow_offset = Vector2(0, 5)
-	_basket_panel.add_theme_stylebox_override("panel", st)
-	_basket_panel.draw.connect(_draw_tray)
+	_tray_mat = ShaderMaterial.new()
+	_tray_mat.shader = preload("res://change/scripts/tray.gdshader")
+	_basket_panel.material = _tray_mat
 	add_child(_basket_panel)
 	_basket_label = _make_label(26, Color(1.0, 0.86, 0.52, 0.55))
 	_basket_label.text = "TRAY"
@@ -169,22 +176,78 @@ func _build_ui() -> void:
 	_pay_btn.text = "PAY"
 	_pay_btn.z_index = 100
 	_pay_btn.focus_mode = Control.FOCUS_NONE
-	_pay_btn.add_theme_font_size_override("font_size", 40)
 	_style_pay_button()
 	_pay_btn.pressed.connect(_on_pay_pressed)
 	add_child(_pay_btn)
 
 func _style_pay_button() -> void:
-	var mk = func(bg: Color) -> StyleBoxFlat:
-		var s: StyleBoxFlat = StyleBoxFlat.new()
-		s.bg_color = bg
-		s.set_corner_radius_all(14)
-		s.set_content_margin_all(8)
-		return s
-	_pay_btn.add_theme_stylebox_override("normal", mk.call(Color(0.16, 0.55, 0.28, 1.0)))
-	_pay_btn.add_theme_stylebox_override("hover", mk.call(Color(0.20, 0.63, 0.33, 1.0)))
-	_pay_btn.add_theme_stylebox_override("pressed", mk.call(Color(0.12, 0.44, 0.22, 1.0)))
-	_pay_btn.add_theme_color_override("font_color", Color(1, 1, 1, 1))
+	GameButton.style(_pay_btn, Color(0.42, 0.80, 0.46), Color(0.04, 0.13, 0.06), MainGlobals.ui_font_size(30))
+
+
+# the time left: a groove cut into the counter, a lit bar lying in it
+func _draw_bar() -> void:
+	LIT_BAR.draw(_bar_track, _bar_track.size, _bar_fill.size.x if _bar_fill.visible else 0.0, _bar_fill.color, Color(0.045, 0.022, 0.014, 0.94))
+
+
+# WHAT IS OWED, on the poster's paper price tag, its string lying across the counter
+func _draw_tag() -> void:
+	var f: Font = MainGlobals.get_text_font()
+	var fs: int = int(_tag.size.y * 0.66)
+	var tw: float = f.get_string_size(_tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var h: float = _tag.size.y * 1.14
+	var w: float = tw + h * 1.35
+	var c: Vector2 = _tag.size * 0.5
+	var nose: float = h * 0.46
+	var x0: float = c.x - w * 0.5
+	var x1: float = c.x + w * 0.5
+	var y0: float = c.y - h * 0.5
+	var y1: float = c.y + h * 0.5
+	var body: PackedVector2Array = PackedVector2Array([Vector2(x0 + nose, y0), Vector2(x1 - 3.0, y0), Vector2(x1, y0 + 3.0), Vector2(x1, y1 - 3.0), Vector2(x1 - 3.0, y1),
+		Vector2(x0 + nose, y1), Vector2(x0, c.y + h * 0.17), Vector2(x0, c.y - h * 0.17)])
+	for k in 5:
+		var sh: PackedVector2Array = PackedVector2Array()
+		for q: Vector2 in body:
+			sh.append(c + (q - c) * (1.0 + 0.012 * float(k - 2)) + Vector2(3.0, 5.0))
+		_tag.draw_colored_polygon(sh, Color(0, 0, 0, 0.12))
+	var cols: PackedColorArray = PackedColorArray()
+	for q2: Vector2 in body:
+		var u: float = (q2.x - x0) / w * 0.5 + (q2.y - y0) / h * 0.5
+		cols.append(Color(0.985, 0.925, 0.765).lerp(Color(0.850, 0.745, 0.545), u))
+	_tag.draw_polygon(body, cols)
+	# paper: fibers, a soft stain, the lit upper edge and the shaded lower one, a ruled border
+	var fib: RandomNumberGenerator = RandomNumberGenerator.new()
+	fib.seed = 41
+	for k2 in 90:
+		var at: Vector2 = Vector2(fib.randf_range(x0 + nose, x1 - 8.0), fib.randf_range(y0 + 3.0, y1 - 3.0))
+		_tag.draw_line(at, at + Vector2.from_angle(fib.randf() * TAU) * fib.randf_range(2.0, 6.0), Color(0.45, 0.30, 0.14, fib.randf_range(0.04, 0.12)), 0.8, true)
+	_tag.draw_line(Vector2(x0 + nose, y0 + 0.7), Vector2(x1 - 3.0, y0 + 0.7), Color(1, 1, 0.95, 0.75), 1.4, true)
+	_tag.draw_line(Vector2(x0 + nose, y1 - 0.7), Vector2(x1 - 3.0, y1 - 0.7), Color(0.40, 0.26, 0.12, 0.55), 1.4, true)
+	var rule: PackedVector2Array = PackedVector2Array([Vector2(x0 + nose + 3.0, y0 + 5.5), Vector2(x1 - 6.0, y0 + 5.5), Vector2(x1 - 6.0, y1 - 5.5), Vector2(x0 + nose + 3.0, y1 - 5.5)])
+	_tag.draw_polyline(rule, Color(0.62, 0.20, 0.14, 0.50), 1.3, true)
+	# the brass eyelet, and the string through it
+	var eye: Vector2 = Vector2(x0 + nose * 0.62, c.y)
+	_tag.draw_circle(eye, h * 0.115, Color(0.50, 0.34, 0.11), true, -1.0, true)
+	_tag.draw_circle(eye + Vector2(-0.8, -0.9), h * 0.095, Color(0.96, 0.80, 0.42), true, -1.0, true)
+	_tag.draw_circle(eye, h * 0.060, Color(0.09, 0.045, 0.02), true, -1.0, true)
+	for strand in 2:
+		for pass_i in 2:
+			var pts: PackedVector2Array = PackedVector2Array()
+			for i in 21:
+				var v: float = float(i) / 20.0
+				var run: Vector2 = eye.lerp(Vector2(-24.0, c.y - h * 0.30), v) + Vector2(0.0, sin(v * PI * 1.35 + float(strand) * 0.55) * h * (0.26 + 0.13 * float(strand)))
+				pts.append(run + (Vector2(2.0, 3.0) if pass_i == 0 else Vector2.ZERO))
+			_tag.draw_polyline(pts, Color(0, 0, 0, 0.30) if pass_i == 0 else (Color(0.78, 0.18, 0.14) if strand == 0 else Color(0.93, 0.88, 0.78)), 1.8, true)
+	var base: Vector2 = Vector2(c.x - tw * 0.5 + nose * 0.40, c.y + (f.get_ascent(fs) - f.get_descent(fs)) * 0.5)
+	_tag.draw_string(f, base + Vector2(1.0, 1.4), _tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.98, 0.90, 0.65))
+	_tag.draw_string(f, base, _tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.50, 0.075, 0.060))
+
+
+# the tag comes and goes softly with its amount
+func _tick_tag(delta: float) -> void:
+	if _target_label.text != "" and _target_label.text != _tag_text:
+		_tag_text = _target_label.text
+		_tag.queue_redraw()
+	_tag.modulate.a = move_toward(_tag.modulate.a, 1.0 if _target_label.text != "" else 0.0, delta * 5.0)
 
 func _make_label(font_size: int, col: Color) -> Label:
 	var lbl: Label = Label.new()
@@ -203,35 +266,6 @@ func _place(c: Control, x: float, y: float, w: float, h: float) -> void:
 	c.size = Vector2(w, h)
 	c.custom_minimum_size = Vector2(w, h)
 
-const TRAY_WOOD: Color = Color(0.44, 0.28, 0.16)
-const TRAY_VELVET: Color = Color(0.34, 0.07, 0.11)
-const TRAY_FRAME: float = 11.0
-
-func _draw_tray() -> void:
-	var sz: Vector2 = _basket_panel.size
-	var p: Panel = _basket_panel
-	# the frame's grain: faint lines along each side
-	for k in 4:
-		var t: float = (float(k) + 0.5) / 4.0 * TRAY_FRAME
-		var gc: Color = Color(0.0, 0.0, 0.0, 0.10) if k % 2 == 0 else Color(1.0, 0.9, 0.7, 0.07)
-		p.draw_line(Vector2(18.0, t), Vector2(sz.x - 18.0, t), gc, 1.0)
-		p.draw_line(Vector2(18.0, sz.y - t), Vector2(sz.x - 18.0, sz.y - t), gc, 1.0)
-		p.draw_line(Vector2(t, 18.0), Vector2(t, sz.y - 18.0), gc, 1.0)
-		p.draw_line(Vector2(sz.x - t, 18.0), Vector2(sz.x - t, sz.y - 18.0), gc, 1.0)
-	# a lit top edge
-	p.draw_line(Vector2(18.0, 1.5), Vector2(sz.x - 18.0, 1.5), Color(1.0, 0.9, 0.7, 0.30), 2.0)
-	# the velvet lining, recessed
-	var inner: StyleBoxFlat = StyleBoxFlat.new()
-	inner.bg_color = TRAY_VELVET
-	inner.set_corner_radius_all(10)
-	var r: Rect2 = Rect2(Vector2(TRAY_FRAME, TRAY_FRAME), sz - Vector2(TRAY_FRAME, TRAY_FRAME) * 2.0)
-	p.draw_style_box(inner, r)
-	# the frame's shadow falling on the lining from the top and left
-	for k2 in 6:
-		var f: float = 1.0 - float(k2) / 6.0
-		p.draw_rect(Rect2(r.position + Vector2(10.0, float(k2) * 2.0), Vector2(r.size.x - 20.0, 2.0)), Color(0, 0, 0, 0.13 * f))
-		p.draw_rect(Rect2(r.position + Vector2(float(k2) * 2.0, 10.0), Vector2(2.0, r.size.y - 20.0)), Color(0, 0, 0, 0.09 * f))
-
 func _layout() -> void:
 	var sw: float = float(MainGlobals.screen_size.x)
 	var sh: float = float(MainGlobals.screen_size.y)
@@ -241,7 +275,6 @@ func _layout() -> void:
 	MainGlobals.set_font_size(_target_label, 48)
 	if show_level_instruction:
 		MainGlobals.set_font_size(_instruction, 24)
-	MainGlobals.set_font_size(_pay_btn, 34)
 
 	# full-screen drag catcher, and the felt under everything
 	_place(_catcher, 0.0, 0.0, sw, sh)
@@ -264,6 +297,9 @@ func _layout() -> void:
 	var target_top: float = hh + (92.0 if mob else 80.0)
 	var target_h: float = 66.0 if mob else 50.0
 	_place(_target_label, 0.0, target_top, sw, target_h)
+	_place(_tag, 0.0, target_top, sw, target_h)
+	_tag.queue_redraw()
+	_bar_track.queue_redraw()
 	var instr_top: float = target_top + target_h + (2.0 if mob else 2.0)
 	var instr_h: float = 62.0 if mob else 46.0
 	if show_level_instruction:
@@ -287,8 +323,13 @@ func _layout() -> void:
 	var basket_h: float = clampf(region_h * 0.42, 130.0, 380.0)
 	var basket_top: float = region_bottom - basket_h
 	_basket_rect = Rect2(side, basket_top, sw - side * 2.0, basket_h)
-	_place(_basket_panel, _basket_rect.position.x, _basket_rect.position.y, _basket_rect.size.x, _basket_rect.size.y)
-	_place(_basket_label, _basket_rect.position.x, _basket_rect.position.y + 6.0, _basket_rect.size.x, 34.0)
+	var room: float = 14.0        # (round the tray, for its shadow: tray.gdshader `margin`)
+	_place(_basket_panel, _basket_rect.position.x - room, _basket_rect.position.y - room, _basket_rect.size.x + room * 2.0, _basket_rect.size.y + room * 2.0)
+	_tray_mat.set_shader_parameter("size", _basket_rect.size)
+	if _still == null:
+		_still = StillGround.attach(self)
+	_still.bake([_felt, _basket_panel])
+	_place(_basket_label, _basket_rect.position.x, _basket_rect.position.y + 26.0, _basket_rect.size.x, 34.0)
 
 	var pile_bottom: float = basket_top - (16.0 if mob else 12.0)
 	_pile_rect = Rect2(side, play_top, sw - side * 2.0, maxf(80.0, pile_bottom - play_top))
@@ -720,7 +761,7 @@ func _resolve(is_correct: bool, timed_out: bool, paid: float) -> void:
 		total_corrects += 1
 		var elapsed: float = game.game_time - _show_start_ms
 		times_to_answer.append(maxf(elapsed, 0.0))
-		while times_to_answer.size() > 20:
+		while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 			times_to_answer.remove_at(0)
 		var bonus: int = maxi(0, 10 - int(elapsed / 2500.0))
 		game.add_score_and_time(15 + bonus, 0)
@@ -781,6 +822,8 @@ func _can_play() -> bool:
 	return game.playing and not game.paused() and not game.level_is_done and game.level_is_ready
 
 func _process(_dt: float) -> void:
+	_tick_tag(_dt)
+	_bar_track.queue_redraw()
 	if not _can_play():
 		return
 	var now: float = game.game_time
@@ -858,7 +901,7 @@ func _level_done(didwin: bool) -> void:
 		MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 	var extra: String = "\n\nAccuracy: %d%%\nMean time: %s\n\n%s" % [
 		pct_correct(),
-		("%d ms" % mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A",
+		GenericGameUtil.secs(mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A",
 		_progress_line(passed, need)
 	]
 	game.show_level_done_popup(self, "", "", current_level_id, extra, passed)

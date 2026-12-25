@@ -72,6 +72,7 @@ func _ready() -> void:
 	game.progress_time_format = "%d ms"
 	game.progress_pct_pos = POS_MISSED_CYCLES
 	game.progress_pct_label = "Missed"
+	game.progress_pct_low_is_better = true
 	game.progress_pct_format = "%d"
 	game.progress_pct_integer = true
 

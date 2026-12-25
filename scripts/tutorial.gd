@@ -100,6 +100,7 @@ var _blocking: bool = true
 # talking step, so it looks as inert as it behaves. Without it such a step is indistinguishable
 # from one inviting a tap.
 var _watch_only: bool = false
+var _undimmed: bool = false             # a watch-only step whose whole scene is what has to be watched ("undimmed")
 
 # Rects the caption must not sit on while the player is playing: the controls the step is telling
 # them to use. Set per game before run() — each entry is a Callable returning a Rect2, a Control,
@@ -343,7 +344,10 @@ func _layout_skip() -> void:
 	_skip_btn.position = Vector2(screen.x - sz.x - PANEL_MARGIN,
 		float(_game.header_height if _game != null else 60) + 6.0)
 
+var _skipped: bool = false
+
 func _on_skip_pressed() -> void:
+	_skipped = true
 	abort()
 
 # --- Step machine -----------------------------------------------------------
@@ -369,6 +373,7 @@ func _enter_step(i: int) -> void:
 	# Talking steps freeze the game and eat input; doing steps let the player play underneath.
 	_blocking = _await_event.is_empty()
 	_watch_only = bool(step.get("watch_only", false))
+	_undimmed = bool(step.get("undimmed", false))
 
 	# Zones this step in particular must not be covered by, falling back to the runner-wide list.
 	var step_clear = step.get("keep_clear", null)
@@ -504,7 +509,9 @@ func _update_footer() -> void:
 	# none. (A continuous progress bar would be the way to show position, if it is ever wanted.)
 	var parts: Array = []
 	if _blocking:
-		parts.append("tap to continue")
+		# the last step says so when the tap starts the game (the tutorial came from PLAY)
+		var to_game: bool = _game != null and _game.after_learning.is_valid() and _idx == _steps.size() - 1
+		parts.append("tap to play" if to_game else "tap to continue")
 	elif _watch_only:
 		# A watch-only step is dimmed and takes no input, exactly like a talking step, but it is
 		# NOT waiting on the player, so it cannot say "tap to continue". Left blank it was worse
@@ -625,16 +632,27 @@ func _finish(completed: bool) -> void:
 	# Records completion (and clears the "running" marker either way), so the How-to-play list can
 	# drop a tutorial you have already finished to the bottom.
 	MainGlobals.mark_tutorial_done(completed)
+	# come from PLAY: finished or skipped, the game starts (GenericGameUtil.after_learning); left by M or Esc, the menu
+	var then: Callable = Callable()
 	if _game != null:
+		then = _game.take_after_learning()
+		if not completed and not _skipped:
+			then = Callable()
 		_game.tutorial_runner = null
-		# Silence whatever the tutorial's own session started, however it was started.
-		_silence_now_and_shortly()
+		# Silence whatever the tutorial's own session started, however it was started. Not again a moment later when
+		# the game starts now: that would silence the game's own sounds.
+		if then.is_valid():
+			_silence_everything()
+		else:
+			_silence_now_and_shortly()
 		# Restore the real session BEFORE the callback, so whoever resumes the game sees the
 		# player's own state rather than the tutorial's.
 		_game.end_tutorial()
 	if _on_done.is_valid():
 		_on_done.call(completed)
 	finished.emit(completed)
+	if then.is_valid():
+		then.call_deferred()        # after the menu's own deferred work, before anything is drawn
 	queue_free()
 
 func _exit_tree() -> void:
@@ -1114,7 +1132,7 @@ func _draw_dim() -> void:
 	if not _has_spot:
 		# On a doing step we must not dim — the player is looking at the board and playing on it.
 		# Unless the step is watch-only, where the whole point is that acting is not wanted.
-		if _blocking or _watch_only:
+		if _blocking or (_watch_only and not _undimmed):
 			for r in dim_rects(full, _holes()):
 				_dim.draw_rect(r, DIM_COLOR)
 		_draw_demo_path()

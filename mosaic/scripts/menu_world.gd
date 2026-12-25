@@ -79,10 +79,8 @@ func _setup() -> void:
 		_laid_for = -2.0
 	else:
 		_img_task = WorkerThreadPool.add_task(_make_picture)
-	_pic = Control.new()
-	_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pic.draw.connect(func() -> void: _draw_pic(_pic))
-	add_child(_pic)
+	_pic = cached_layer(_draw_pic)         # its 650 tesserae never change: 1,950 shapes a frame when they were sent each time
+	_pic.set("fine", false)
 	_live = Control.new()
 	_live.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_live.draw.connect(func() -> void: _draw_live(_live))
@@ -334,7 +332,7 @@ func _tick(delta: float) -> void:
 	if _img == null:
 		return
 	_live_a = 1.0 if _img_task < 0 else fade_in(true, _live_a, delta)
-	_pic.modulate = Color(1, 1, 1, _live_a)
+	_pic.modulate = Color(_live_a, _live_a, _live_a, _live_a)       # (a drawn-once layer's color is premultiplied)
 	_live.modulate = Color(1, 1, 1, _live_a)
 	if absf(scene_bottom - _laid_for) > 0.5:
 		_laid_for = scene_bottom
@@ -342,7 +340,7 @@ func _tick(delta: float) -> void:
 		_pic.queue_redraw()
 	_live.queue_redraw()
 
-func _draw_pic(d: Control) -> void:
+func _draw_pic(d: CanvasItem) -> void:
 	if _tiles.is_empty():
 		return
 	var pr: Rect2 = _pic_rect()

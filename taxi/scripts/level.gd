@@ -658,6 +658,7 @@ func level_is_done(didwin: bool):
 	start_dispatch = false
 	if didwin:
 		MainGlobals.global_level_is_done(true)
+		game.emit_sig_level_is_done(true)      # its record
 		game.need_to_increase_level = true
 		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
@@ -679,6 +680,7 @@ func increase_difficulty(increase=true):
 	game.forced_board_size = Vector2i(bs, bs)
 	time_between_dispatches_ms = int(cfg["dispatch_ms"])
 	num_of_taxis = int(cfg["num_taxis"])
+	TaxiG.idle_tank = float(cfg.get("idle_tank", 1.0))
 	if MainGlobals.is_mobile():
 		var bsh = 10
 		var bsv = 6
@@ -1133,7 +1135,13 @@ func _bake_ground() -> void:
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
 	var nodes: Array = []
-	for n: Node in [get_node_or_null("GrassField")]:
+	var parts: Array = [get_node_or_null("GrassField")]
+	for e in empties:
+		parts.append(e)
+	for pipe in pipes:
+		if is_instance_valid(pipe):
+			parts.append_array(pipe.still_parts())     # the roads tile by tile were thousands of draws a frame (2026-12-24)
+	for n: Variant in parts:
 		if n != null and is_instance_valid(n):
 			nodes.append(n)
 	_still.bake(nodes)
@@ -1286,6 +1294,9 @@ func on_out_of_gas(taxi):
 			return
 	if game.score > TaxiG.prices_for_taxi:
 		return
+	if not game.playing:
+		return      # over already: the points ran out on this same breakdown
+	game.playing = false
 	game.game_is_done(false, false)
 
 func on_clicked_target(target):

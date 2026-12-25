@@ -126,7 +126,7 @@ func new_game(from_scratch = true):
 		_on_game_popup_closed()
 		return
 	game.show_game_popup(self, "Level %d" % level,
-		"Center visible: %d ms\nPeriphery flash: %d ms" % [lvl["center_ms"], lvl["periph_ms"]])
+		"Center shows for: %s\nEdge flashes for: %s" % [GenericGameUtil.secs(lvl["center_ms"]), GenericGameUtil.secs(lvl["periph_ms"])])
 
 func use_b12(b):
 	return b == 1 or (b == 2 and game.rng.randi() % 2 == 0)
@@ -619,7 +619,7 @@ func level_is_done(didwin: bool):
 			game.need_to_increase_level = passed
 			if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 				MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
-			var textadd = "\n\nAverage time: %d ms\nAccuracy: %d%%\n\n%s" % [mean_time_to_answer_ms(), pct, _progress_line(passed, need)]
+			var textadd = "\n\nAverage time: %s\nAccuracy: %d%%\n\n%s" % [GenericGameUtil.secs(mean_time_to_answer_ms()), pct, _progress_line(passed, need)]
 			game.show_level_done_popup(self, "", "", level, textadd, passed)
 	else:
 		sig_level_is_done.emit(didwin)
@@ -708,7 +708,7 @@ func _add_time_to_answer_ms(t_ms: int):
 	if t_ms <= 0:
 		return
 	times_to_answer.append(t_ms)
-	while times_to_answer.size() > 10:
+	while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 		times_to_answer.remove_at(0)
 
 var agent_cam = null

@@ -6,9 +6,9 @@ extends RefCounted
 # Four kinds, chosen per level (MosaicLevelConfig "picture"), from most to least help to a player
 # who would rather solve it as a jigsaw than remember it -- a continuous picture can be rebuilt by
 # matching edges, so the kind is a difficulty dial for how much of the score is memory:
-#   scenery  sky, sun, clouds, hills, trees and houses: coherent, memorable, edges help a lot
-#   poster     a background and a few large flat shapes: fewer edge cues
-#   quilt      every piece its own swatch, nothing crosses an edge: pure memory of where it was
+#   scenery    a landscape -- mountains, lakes, coasts, fields, woods, canyons -- coherent, memorable, edges help a lot
+#   poster     cut paper: a background and a few large shapes, each casting its shadow: fewer edge cues
+#   quilt      every piece its own square of cloth, nothing crosses an edge: pure memory of where it was
 #   dino       one of the shared dino cards (res://art/dinos): finite, so an occasional treat
 #
 # EVERY PIECE MUST LOOK DIFFERENT FROM EVERY OTHER. Two plain-sky squares are interchangeable, so a
@@ -16,8 +16,10 @@ extends RefCounted
 # pieces at low resolution, and draws again until they all differ -- and on a level with rotation,
 # until no piece looks the same turned, since its correct orientation would be unknowable.
 #
-# Everything is drawn as horizontal spans with Image.fill_rect (fast, in C++); only the sky is
-# computed per pixel, at a quarter of the resolution and scaled up.
+# THE LANDSCAPES (2026-12-24; they were flat hills and disc trees drawn here) are nineteen traced pictures, mosaic/art/scenes
+# (devtools/make_mosaic_scenes.gd). Each game takes a window of one, somewhere in it, as it is or mirrored, so the same
+# landscape comes back cut in other places. The posters and quilts are still made here, as horizontal spans with
+# Image.fill_rect (fast, in C++). Both kinds are TRIED SMALL, and only the one that passes the rule is made at full size.
 
 # Every kind there is -- what an empty "picture" list in the level table means.
 const KINDS: Array = ["scenery", "poster", "quilt", "dino"]
@@ -25,36 +27,81 @@ const KINDS: Array = ["scenery", "poster", "quilt", "dino"]
 # pieces are not square. (Whether a quilt SHOULD be rotated is the level table's business.)
 const ROTATABLE: Array = ["scenery", "poster", "quilt"]
 
-const PIECE_PX: int = 128           # drawing resolution of one piece (shown at up to ~190 px)
+const PIECE_PX: int = 224           # a piece's own resolution (it is shown at 130-340 pixels)
+const DRAFT_PX: int = 32            # and that of a try
 const SIG_PX: int = 6               # pieces are compared at this size
 const SAME_BELOW: float = 0.055     # mean channel difference under which two pieces are "the same"
-# Turned, a piece only needs ONE visible difference for its right way up to be knowable -- a dot in
-# a corner is enough to a person and hardly moves an average. So the rotation test looks at the
-# most-changed quarter of the piece, not the whole of it.
-const TURN_SAME_BELOW: float = 0.10
-const TRIES: int = 40
+# ONE visible difference is enough to a person -- a bird in a corner of open sky -- and hardly moves an average. So a pair, or a
+# piece against itself turned, also counts as different when its most-changed ninth does by this much.
+const SPOT_SAME_BELOW: float = 0.10
+const TRIES: int = 24
 
 static var _dino_paths: Array = []
 
 static func make(kind: String, cols: int, rows: int, rotation_on: bool, rng: RandomNumberGenerator) -> Image:
-	var best: Image = null
+	var best_seed: int = 0
 	var best_margin: float = -INF
 	for _attempt in TRIES:
-		var img: Image = draw(kind, cols, rows, rng, rotation_on)
-		var m: float = margin(img, cols, rows, rotation_on)
-		if m >= 1.0:
-			return img
+		var sd: int = rng.randi()
+		var m: float = margin(draw(kind, cols, rows, _seeded(sd), rotation_on, DRAFT_PX), cols, rows, rotation_on)
 		if m > best_margin:
 			best_margin = m
-			best = img
-	# Out of tries -- possible on the finest grids (measured at 5 x 6 with rotation: 3, 7 and 6
-	# scenery pictures, posters and dino cards in 10 pass within 40 tries). Without rotation a quilt always
-	# passes -- its squares are independent swatches, each with a shaded corner -- and the rule
-	# matters more than the kind. With rotation the attempt that came closest stands instead: the level
-	# table keeps quilts off rotation levels, and a fallback should not bring that combination back.
-	if not rotation_on and kind != "quilt":
+			best_seed = sd
+		if m >= SURE:
+			break
+	# Out of tries -- possible on the finest grids. Without rotation a quilt always passes -- its squares are independent
+	# swatches, each with a shaded corner -- and the rule matters more than the kind. A landscape gets birds instead, in the
+	# pieces that need them.
+	if best_margin < 1.0 and not rotation_on and kind == "poster":
 		return make("quilt", cols, rows, false, rng)
-	return best
+	var img: Image = draw(kind, cols, rows, _seeded(best_seed), rotation_on, PIECE_PX)
+	if kind == "scenery" or (kind == "poster" and rotation_on):
+		_help(img, kind, cols, rows, rotation_on, rng)
+	return img
+
+const SURE: float = 1.12            # a try must clear the rule by this much: the full-size picture is not quite the same
+
+# The pieces that still look like another, or like themselves turned: open sky gets a bird, cut paper another dot.
+static func _help(img: Image, kind: String, cols: int, rows: int, rotation_on: bool, rng: RandomNumberGenerator) -> void:
+	for _pass in 5:
+		var weak: Array = []
+		var sigs: Array = []
+		for i in cols * rows:
+			sigs.append(signature(img, cols, rows, i % cols, int(float(i) / cols)))
+		for i in sigs.size():
+			var bad: bool = false
+			for j in i:
+				bad = bad or not j in weak and apart(sigs[i], sigs[j]) < SURE
+			if rotation_on:
+				for t in range(1, 4):
+					bad = bad or apart(sigs[i], turned_sig(sigs[i], t), false) < SURE
+			if bad:
+				weak.append(i)
+		if weak.is_empty():
+			return
+		for i: int in weak:
+			var r: Rect2i = piece_rect(img, cols, rows, i % cols, int(float(i) / cols))
+			var at: Vector2 = Vector2(r.position) + Vector2(r.size) * Vector2(rng.randf_range(0.30, 0.70), 0.28 if rng.randf() < 0.6 else 0.70)
+			if kind == "poster":
+				_lay(img, [DOTS, [[at.x, at.y, float(r.size.x) * rng.randf_range(0.10, 0.15), Color.from_hsv(rng.randf(), 0.7, 0.30)]]], Color.WHITE, 0.5)
+			else:
+				_bird(img, at, float(r.size.x) * rng.randf_range(0.42, 0.58), rng.randi_range(0, 3), rng.randf() < 0.5)
+
+static func _bird(img: Image, at: Vector2, wide: float, which: int, mirrored: bool) -> void:
+	var b: Image = (load("res://mosaic/art/birds.png") as Texture2D).get_image().get_region(Rect2i(which * 128, 0, 128, 80))
+	b.convert(Image.FORMAT_RGBA8)
+	b.resize(int(wide), int(wide * 80.0 / 128.0), Image.INTERPOLATE_LANCZOS)
+	if mirrored:
+		b.flip_x()
+	var was: Image.Format = img.get_format()
+	img.convert(Image.FORMAT_RGBA8)
+	img.blend_rect(b, Rect2i(Vector2i.ZERO, b.get_size()), Vector2i(at) - Vector2i(Vector2(b.get_size()) * 0.5))
+	img.convert(was)
+
+static func _seeded(sd: int) -> RandomNumberGenerator:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = sd
+	return r
 
 # How far a picture clears the rule, as a fraction of the threshold it is closest to failing:
 # 1 or more passes. The pair test and (with rotation) the turn test both count.
@@ -65,31 +112,30 @@ static func margin(img: Image, cols: int, rows: int, rotation_on: bool) -> float
 			sigs.append(signature(img, cols, rows, c, r))
 	var worst: float = INF
 	for i in sigs.size():
+		if rotation_on:
+			for t in range(1, 4):
+				worst = minf(worst, apart(sigs[i], turned_sig(sigs[i], t), false))
 		for j in range(i + 1, sigs.size()):
-			worst = minf(worst, difference(sigs[i], sigs[j]) / SAME_BELOW)
-	if rotation_on:
-		for r in rows:
-			for c in cols:
-				for t in range(1, 4):
-					worst = minf(worst, peak_difference(sigs[r * cols + c], signature(img, cols, rows, c, r, t)) / TURN_SAME_BELOW)
+			worst = minf(worst, apart(sigs[i], sigs[j]))
 	return worst
 
 # `busy`: more, smaller things -- for a level with rotation, where every piece also needs a visible
-# right way up and a big flat shape covering a whole piece has none.
-static func draw(kind: String, cols: int, rows: int, rng: RandomNumberGenerator, busy: bool = false) -> Image:
-	var w: int = cols * PIECE_PX
-	var h: int = rows * PIECE_PX
+# right way up and a big flat shape covering a whole piece has none. `px`: a piece's side. THE SAME SEED GIVES THE SAME
+# PICTURE AT ANY SIZE: nothing here may draw random numbers in a count that depends on the size.
+static func draw(kind: String, cols: int, rows: int, rng: RandomNumberGenerator, busy: bool = false, px: int = PIECE_PX) -> Image:
+	var w: int = cols * px
+	var h: int = rows * px
 	match kind:
 		"poster":
 			return _light(_poster(w, h, rng, busy), rng)
 		"quilt":
-			return _quilt(cols, rows, rng)
+			return _quilt(cols, rows, rng, px)
 		"dino":
 			var d: Image = _dino(w, rows, rng)
 			if d != null:
 				return d
-			return _light(_scenery(w, h, rng, busy), rng)
-	return _light(_scenery(w, h, rng, busy), rng)
+	var img: Image = _scenery(cols, rows, rng, px)
+	return _light(img, rng) if busy else img
 
 # A soft light falloff across the whole picture, from one side to the other. A big flat shape can
 # cover whole pieces in one colour -- identical to each other, and the same whichever way up -- and
@@ -123,37 +169,48 @@ static func piece_rect(img: Image, cols: int, rows: int, col: int, row: int) -> 
 	var ph: int = int(img.get_height() / float(rows))
 	return Rect2i(col * pw, row * ph, pw, ph)
 
-static func signature(img: Image, cols: int, rows: int, col: int, row: int, turns: int = 0) -> Image:
+# A piece as 6 x 6 colors (108 bytes), each the average of its part.
+static func signature(img: Image, cols: int, rows: int, col: int, row: int) -> PackedByteArray:
 	var piece: Image = img.get_region(piece_rect(img, cols, rows, col, row))
-	piece.resize(SIG_PX, SIG_PX, Image.INTERPOLATE_BILINEAR)
+	if piece.get_width() > SIG_PX * 8:
+		piece.resize(SIG_PX * 4, SIG_PX * 4, Image.INTERPOLATE_TRILINEAR)
+	piece.convert(Image.FORMAT_RGB8)
+	piece.resize(SIG_PX, SIG_PX, Image.INTERPOLATE_TRILINEAR)
+	return piece.get_data()
+
+static func turned_sig(sig: PackedByteArray, turns: int) -> PackedByteArray:
+	var out: PackedByteArray = sig
 	for _i in turns:
-		piece.rotate_90(CLOCKWISE)
-	return piece
+		var from: PackedByteArray = out
+		out = PackedByteArray()
+		out.resize(from.size())
+		for y in SIG_PX:
+			for x in SIG_PX:
+				for k in 3:
+					out[(x * SIG_PX + SIG_PX - 1 - y) * 3 + k] = from[(y * SIG_PX + x) * 3 + k]
+	return out
 
-static func difference(a: Image, b: Image) -> float:
-	var total: float = 0.0
-	for y in SIG_PX:
-		for x in SIG_PX:
-			var ca: Color = a.get_pixel(x, y)
-			var cb: Color = b.get_pixel(x, y)
-			total += absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b)
-	return total / float(SIG_PX * SIG_PX * 3)
-
-# The mean over the most different quarter of the pixels.
-static func peak_difference(a: Image, b: Image) -> float:
-	var diffs: Array = []
-	for y in SIG_PX:
-		for x in SIG_PX:
-			var ca: Color = a.get_pixel(x, y)
-			var cb: Color = b.get_pixel(x, y)
-			diffs.append((absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b)) / 3.0)
-	diffs.sort()
-	diffs.reverse()
-	var n: int = maxi(1, int(diffs.size() * 0.25))
-	var total: float = 0.0
-	for i in n:
-		total += float(diffs[i])
-	return total / float(n)
+# How different two pieces are: 1 or more is different enough. By their average, or by their most-changed ninth (a piece
+# against itself turned: by that alone).
+static func apart(a: PackedByteArray, b: PackedByteArray, by_mean: bool = true) -> float:
+	var total: int = 0
+	var top: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
+	for i in range(0, a.size(), 3):
+		var d: int = absi(a[i] - b[i]) + absi(a[i + 1] - b[i + 1]) + absi(a[i + 2] - b[i + 2])
+		total += d
+		if d > top[0]:
+			top[0] = d
+			if d > top[1]:
+				top[0] = top[1]
+				top[1] = d
+				if d > top[2]:
+					top[1] = top[2]
+					top[2] = d
+					if d > top[3]:
+						top[2] = top[3]
+						top[3] = d
+	var spot: float = float(top[0] + top[1] + top[2] + top[3]) / (4.0 * 3.0 * 255.0) / SPOT_SAME_BELOW
+	return maxf(spot, float(total) / (float(a.size()) * 255.0) / SAME_BELOW) if by_mean else spot
 
 static func pieces_distinct(img: Image, cols: int, rows: int, rotation_on: bool) -> bool:
 	return margin(img, cols, rows, rotation_on) >= 1.0
@@ -213,107 +270,42 @@ static func _poly(img: Image, pts: PackedVector2Array, col: Color) -> void:
 static func _rect(img: Image, x: float, y: float, w: float, h: float, col: Color) -> void:
 	img.fill_rect(Rect2i(int(x), int(y), int(w), int(h)).intersection(Rect2i(0, 0, img.get_width(), img.get_height())), col)
 
-static func _band(img: Image, cx: float, cy: float, length: float, width: float, ang: float, col: Color) -> void:
-	var u: Vector2 = Vector2.from_angle(ang)
-	var v: Vector2 = Vector2(-u.y, u.x)
-	var c0: Vector2 = Vector2(cx, cy)
-	_poly(img, PackedVector2Array([c0 - u * length - v * width, c0 + u * length - v * width,
-		c0 + u * length + v * width, c0 - u * length + v * width]), col)
-
-static func _hue(rng: RandomNumberGenerator, h: float, s: float, v: float) -> Color:
-	return Color.from_hsv(fposmod(h + rng.randf_range(-0.03, 0.03), 1.0), clampf(s, 0.0, 1.0), clampf(v, 0.0, 1.0))
-
 # --- scenery ---------------------------------------------------------------------------------
 
-static func _scenery(w: int, h: int, rng: RandomNumberGenerator, busy: bool = false) -> Image:
-	var img: Image = Image.create(w, h, false, Image.FORMAT_RGB8)
-	var dusk: bool = rng.randf() < 0.4
-	var top: Color = Color(0.20, 0.42, 0.78) if not dusk else Color(0.24, 0.20, 0.46)
-	var low: Color = Color(0.72, 0.86, 0.96) if not dusk else Color(0.98, 0.62, 0.42)
-	top = top.lerp(Color.from_hsv(rng.randf(), 0.5, 0.7), 0.15)
-	var horizon: float = h * rng.randf_range(0.42, 0.55)
-	var sun: Vector2 = Vector2(w * rng.randf_range(0.15, 0.85), horizon * rng.randf_range(0.25, 0.7))
-	# the sky: a vertical gradient warmed and lightened round the sun, so no two sky pieces match
-	var q: int = 4
-	var sky: Image = Image.create(maxi(1, int(float(w) / q)), maxi(1, int(float(h) / q) + 1), false, Image.FORMAT_RGB8)
-	var diag: float = Vector2(w, h).length()
-	for y in sky.get_height():
-		for x in sky.get_width():
-			var t: float = float(y * q) / maxf(horizon, 1.0)
-			var base: Color = top.lerp(low, clampf(t, 0.0, 1.0))
-			var d: float = Vector2(x * q, y * q).distance_to(sun) / diag
-			var glow: float = clampf(1.0 - d * 2.2, 0.0, 1.0)
-			base = base.lerp(Color(1.0, 0.95, 0.80) if not dusk else Color(1.0, 0.80, 0.55), glow * glow * 0.75)
-			base = base.lerp(Color(0.10, 0.12, 0.30), clampf(float(x * q) / float(w) - 0.5, 0.0, 0.5) * 0.25)
-			sky.set_pixel(x, y, base)
-	# over the WHOLE height: the hills dip below the horizon in places, and a sky that stopped at
-	# the horizon left a black strip there
-	sky.resize(w, h, Image.INTERPOLATE_BILINEAR)
-	img.blit_rect(sky, Rect2i(0, 0, w, h), Vector2i.ZERO)
-	_disc(img, sun.x, sun.y, h * rng.randf_range(0.05, 0.08), Color(1.0, 0.95, 0.70) if not dusk else Color(1.0, 0.85, 0.55))
-	# clouds: a few clusters of discs
-	for _k in (rng.randi_range(5, 7) if busy else rng.randi_range(2, 4)):
-		var cx: float = rng.randf_range(0.0, w)
-		var cy: float = rng.randf_range(horizon * 0.12, horizon * 0.75)
-		var s: float = h * rng.randf_range(0.035, 0.06) * (0.75 if busy else 1.0)
-		var cc: Color = Color(1, 1, 1) if not dusk else Color(1.0, 0.86, 0.80)
-		for j in 5:
-			_disc(img, cx + (j - 2) * s * 0.9, cy + absf(j - 2) * s * 0.25, s * (1.2 - absf(j - 2) * 0.2), cc)
-	# birds -- a flock of small Vs -- so that pieces of open sky have something to show their right way up
-	if busy:
-		for _k in rng.randi_range(14, 20):
-			var bx: float = rng.randf_range(0.0, w)
-			var by: float = rng.randf_range(horizon * 0.1, horizon * 0.85)
-			var bs: float = h * rng.randf_range(0.012, 0.02)
-			var bc: Color = Color(0.15, 0.15, 0.22)
-			_poly(img, PackedVector2Array([Vector2(bx - bs * 1.6, by - bs * 0.6), Vector2(bx, by + bs * 0.2), Vector2(bx + bs * 1.6, by - bs * 0.6),
-				Vector2(bx + bs * 1.6, by - bs * 0.2), Vector2(bx, by + bs * 0.7), Vector2(bx - bs * 1.6, by - bs * 0.2)]), bc)
-	# two ranges of hills, far and pale, near and darker
-	var far_col: Color = _hue(rng, rng.randf_range(0.55, 0.75), 0.30, 0.55 if not dusk else 0.40)
-	var near_col: Color = _hue(rng, rng.randf_range(0.22, 0.38), 0.55, 0.55 if not dusk else 0.35)
-	for ridge in 2:
-		var col: Color = far_col if ridge == 0 else near_col
-		var base_y: float = horizon + (0.0 if ridge == 0 else h * 0.12)
-		var amp: float = h * (0.10 if ridge == 0 else 0.07)
-		var f1: float = rng.randf_range(1.0, 2.5)
-		var f2: float = rng.randf_range(3.0, 6.0)
-		var p1: float = rng.randf() * TAU
-		var p2: float = rng.randf() * TAU
-		for x in w:
-			var t: float = float(x) / float(w) * TAU
-			var top_y: float = base_y - amp * (0.6 * sin(f1 * t + p1) + 0.4 * sin(f2 * t + p2) + 0.5)
-			img.fill_rect(Rect2i(x, int(top_y), 1, h - int(top_y)), col)
-	# fields in the foreground: bands of green and gold, so the bottom rows have features too
-	var ground_top: float = horizon + h * 0.16
-	var nbands: int = rng.randi_range(3, 5)
-	for b in nbands:
-		var y0: float = ground_top + (h - ground_top) * float(b) / nbands
-		var y1: float = ground_top + (h - ground_top) * float(b + 1) / nbands
-		var tilt: float = rng.randf_range(-0.12, 0.12) * h
-		var fc: Color = _hue(rng, rng.randf_range(0.12, 0.33), rng.randf_range(0.45, 0.7), rng.randf_range(0.45, 0.75) * (0.75 if dusk else 1.0))
-		_poly(img, PackedVector2Array([Vector2(0, y0), Vector2(w, y0 + tilt), Vector2(w, y1 + tilt), Vector2(0, y1)]), fc)
-	# flowers in the fields, on a rotation level: field pieces otherwise differ only by their bands
-	if busy:
-		for _k in rng.randi_range(40, 60):
-			var fx: float = rng.randf_range(0.0, w)
-			var fy: float = rng.randf_range(ground_top, h)
-			var fr: float = h * rng.randf_range(0.006, 0.012)
-			var fcol: Color = [Color(1, 1, 1), Color(1.0, 0.85, 0.2), Color(0.95, 0.4, 0.5), Color(0.6, 0.5, 0.95)][rng.randi_range(0, 3)]
-			_disc(img, fx, fy, fr, fcol)
-	# trees and houses along the near hills and the fields
-	for _k in (rng.randi_range(9, 13) if busy else rng.randi_range(4, 7)):
-		var tx: float = rng.randf_range(0.0, w)
-		var ty: float = rng.randf_range(horizon + h * 0.10, h * 0.95)
-		var s: float = h * rng.randf_range(0.03, 0.06) * (0.6 + 0.6 * (ty - horizon) / (h - horizon))
-		if rng.randf() < 0.65:
-			_rect(img, tx - s * 0.12, ty - s * 0.4, s * 0.24, s * 1.0, Color(0.30, 0.20, 0.12))
-			_disc(img, tx, ty - s * 0.9, s * 0.75, _hue(rng, rng.randf_range(0.25, 0.38), 0.6, 0.35 if not dusk else 0.25))
-		else:
-			var wall: Color = _hue(rng, rng.randf_range(0.0, 1.0), 0.25, 0.9 if not dusk else 0.6)
-			_rect(img, tx - s, ty - s, s * 2.0, s * 1.2, wall)
-			_poly(img, PackedVector2Array([Vector2(tx - s * 1.2, ty - s), Vector2(tx, ty - s * 1.9), Vector2(tx + s * 1.2, ty - s)]),
-				_hue(rng, rng.randf_range(0.0, 0.08), 0.65, 0.65))
-			_rect(img, tx - s * 0.25, ty - s * 0.55, s * 0.5, s * 0.75, Color(0.25, 0.18, 0.14))
+const SCENES: int = 19
+static var _small: Dictionary = {}          # number -> the landscape shrunk, for the tries
+
+static func _scene(k: int) -> Image:
+	var tex: Texture2D = load("res://mosaic/art/scenes/scene_%02d.webp" % (k + 1)) as Texture2D
+	var img: Image = tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGB8)
+	return img
+
+static func _scenery(cols: int, rows: int, rng: RandomNumberGenerator, px: int) -> Image:
+	var k: int = rng.randi_range(0, SCENES - 1)
+	var part: float = rng.randf_range(0.80, 1.0)            # how much of the landscape the picture takes in
+	var at: Vector2 = Vector2(rng.randf(), rng.randf())
+	var mirrored: bool = rng.randf() < 0.5
+	var img: Image = null
+	if px == DRAFT_PX:
+		if not _small.has(k):
+			var full: Image = _scene(k)
+			full.resize(DRAFT_PX * 7, DRAFT_PX * 7, Image.INTERPOLATE_TRILINEAR)
+			_small[k] = full
+		img = _small[k]
+	else:
+		img = _scene(k)
+	var side: float = float(img.get_width())
+	var win: Vector2 = Vector2(cols, rows) / float(maxi(cols, rows)) * side * part
+	var from: Vector2 = (Vector2(side, side) - win) * at
+	img = img.get_region(Rect2i(Vector2i(from), Vector2i(win)))
+	if mirrored:
+		img.flip_x()
+	# never blown up by much: past its own pixels a bigger picture shows nothing more
+	var p: int = px if px == DRAFT_PX else mini(px, int(ceilf(win.x / float(cols) * 1.2)))
+	img.resize(cols * p, rows * p, Image.INTERPOLATE_BILINEAR if px == DRAFT_PX else Image.INTERPOLATE_CUBIC)
 	return img
 
 # --- poster ------------------------------------------------------------------------------------
@@ -336,59 +328,148 @@ static func _poster(w: int, h: int, rng: RandomNumberGenerator, busy: bool = fal
 			lo.set_pixel(gx, gy, g0.lerp(g1, t))
 	lo.resize(w, h, Image.INTERPOLATE_BILINEAR)
 	img.blit_rect(lo, Rect2i(0, 0, w, h), Vector2i.ZERO)
-	# a diagonal two-tone split of the ground first
-	var a: Vector2 = Vector2(rng.randf_range(0, w), 0)
-	var b: Vector2 = Vector2(rng.randf_range(0, w), h)
-	var split: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
-	_poly(split, PackedVector2Array([a, Vector2(w, 0), Vector2(w, h), b]), Color((pal[4] as Color).r, (pal[4] as Color).g, (pal[4] as Color).b, 0.45))
 	img.convert(Image.FORMAT_RGBA8)
-	img.blend_rect(split, Rect2i(0, 0, w, h), Vector2i.ZERO)
-	img.convert(Image.FORMAT_RGB8)
+	# the ground is two sheets: the second laid over the first along a slanting cut
+	var a: Vector2 = Vector2(rng.randf_range(0, w), -2)
+	var b: Vector2 = Vector2(rng.randf_range(0, w), h + 2)
+	_lay(img, [CORNERS, PackedVector2Array([a, Vector2(w + 2, -2), Vector2(w + 2, h + 2), b])], g0.lerp(pal[4], 0.45))
 	var big: float = minf(w, h)
 	var scale_k: float = 0.55 if busy else 1.0
 	for k in (rng.randi_range(10, 13) if busy else rng.randi_range(5, 7)):
 		var col: Color = pal[k % 4]
 		var cx: float = rng.randf_range(0.0, w)
 		var cy: float = rng.randf_range(0.0, h)
-		match rng.randi_range(0, 4):
-			0:
-				_disc(img, cx, cy, big * scale_k * rng.randf_range(0.14, 0.30), col)
-			1:
-				var ro: float = big * scale_k * rng.randf_range(0.16, 0.30)
-				_ring(img, cx, cy, ro, ro * rng.randf_range(0.55, 0.75), col)
-			2:
-				_band(img, cx, cy, big * scale_k * rng.randf_range(0.4, 0.8), big * rng.randf_range(0.04, 0.08), rng.randf() * PI, col)
-			3:
-				var r: float = big * scale_k * rng.randf_range(0.18, 0.32)
-				var t0: float = rng.randf() * TAU
-				_poly(img, PackedVector2Array([Vector2(cx, cy) + Vector2.from_angle(t0) * r,
-					Vector2(cx, cy) + Vector2.from_angle(t0 + TAU / 3.0) * r,
-					Vector2(cx, cy) + Vector2.from_angle(t0 + 2.0 * TAU / 3.0) * r]), col)
-			_:
-				var r2: float = big * scale_k * rng.randf_range(0.15, 0.28)
-				var pts: PackedVector2Array = PackedVector2Array()
-				var st: float = rng.randf() * TAU
-				for i in 13:
-					pts.append(Vector2(cx, cy) + Vector2.from_angle(st + PI * float(i) / 12.0) * r2)
-				_poly(img, pts, col)
+		var form: int = rng.randi_range(0, 4)
+		var r0: float = big * scale_k * rng.randf_range(0.15, 0.30)
+		var v: float = rng.randf()
+		var turned: float = rng.randf() * TAU
+		_lay(img, _cut_out(form, Vector2(cx, cy), r0, v, turned, big), col)
 	# a scatter of dots of several sizes, light and dark, so large flat areas carry detail too
+	var dots: Array = []
 	for _k in (rng.randi_range(60, 80) if busy else rng.randi_range(26, 40)):
 		var dc: Color = (pal[0] as Color).darkened(0.35) if rng.randf() < 0.6 else (pal[3] as Color).lightened(0.45)
-		_disc(img, rng.randf_range(0, w), rng.randf_range(0, h), big * rng.randf_range(0.010, 0.035), dc)
+		dots.append([rng.randf_range(0, w), rng.randf_range(0, h), big * rng.randf_range(0.010, 0.035), dc])
+	_lay(img, [DOTS, dots], Color.WHITE, 0.5)
+	_over(img, "res://mosaic/art/paper.png", 256 if w > 400 else 0)
+	img.convert(Image.FORMAT_RGB8)
 	return img
+
+# The sheets of paper: [what, its points or numbers], in the picture's own pixels.
+const CORNERS: int = 0              # a polygon
+const DISC: int = 1                 # [center, radius, hole's radius]
+const DOTS: int = 2                 # [[x, y, radius, color], ...]
+
+static func _cut_out(form: int, c: Vector2, r: float, v: float, turned: float, big: float) -> Array:
+	var pts: PackedVector2Array = PackedVector2Array()
+	match form:
+		0:
+			return [DISC, [c, r, 0.0]]
+		1:
+			return [DISC, [c, r, r * (0.55 + 0.20 * v)]]
+		2:
+			var u: Vector2 = Vector2.from_angle(turned)
+			var side: Vector2 = Vector2(-u.y, u.x) * big * (0.04 + 0.04 * v)
+			u *= r * 2.6
+			pts = PackedVector2Array([c - u - side, c + u - side, c + u + side, c - u + side])
+		3:
+			for i in 3:
+				pts.append(c + Vector2.from_angle(turned + TAU * float(i) / 3.0) * r * 1.1)
+		_:
+			for i in 37:
+				pts.append(c + Vector2.from_angle(turned + PI * float(i) / 36.0) * r)
+	return [CORNERS, pts]
+
+# Draws a sheet moved by `off` and scaled by `k`; `plain`: every part in `col` (its shadow).
+static func _paint_sheet(on: Image, sheet: Array, off: Vector2, k: float, col: Color, plain: bool) -> void:
+	match int(sheet[0]):
+		CORNERS:
+			var pts: PackedVector2Array = PackedVector2Array()
+			for q: Vector2 in sheet[1]:
+				pts.append((q + off) * k)
+			_poly(on, pts, col)
+		DISC:
+			var c: Vector2 = ((sheet[1][0] as Vector2) + off) * k
+			if float(sheet[1][2]) > 0.0:
+				_ring(on, c.x, c.y, float(sheet[1][1]) * k, float(sheet[1][2]) * k, col)
+			else:
+				_disc(on, c.x, c.y, float(sheet[1][1]) * k, col)
+		DOTS:
+			for d: Array in sheet[1]:
+				_disc(on, (d[0] + off.x) * k, (d[1] + off.y) * k, d[2] * k, col if plain else d[3])
+
+static func _box_of(sheet: Array) -> Rect2:
+	match int(sheet[0]):
+		CORNERS:
+			var r: Rect2 = Rect2(sheet[1][0], Vector2.ZERO)
+			for q: Vector2 in sheet[1]:
+				r = r.expand(q)
+			return r
+		DISC:
+			return Rect2(sheet[1][0], Vector2.ZERO).grow(float(sheet[1][1]))
+	var all: Rect2 = Rect2(sheet[1][0][0], sheet[1][0][1], 0, 0)
+	for d: Array in sheet[1]:
+		all = all.merge(Rect2(d[0], d[1], 0, 0).grow(d[2]))
+	return all
+
+# ONE SHEET OF PAPER LAID ON: its shadow on what is under it, itself, a light edge along the upper left. All of it is worked out
+# inside the sheet's own box, the shadow at an eighth of the size. The tries (a small image) take the flat shape alone.
+static func _lay(img: Image, sheet: Array, col: Color, lift: float = 1.0) -> void:
+	var w: int = img.get_width()
+	if w <= 400:
+		_paint_sheet(img, sheet, Vector2.ZERO, 1.0, col, false)
+		return
+	var k: float = float(w) / 640.0
+	var box: Rect2i = Rect2i(_box_of(sheet).grow(24.0 * k * lift)).intersection(Rect2i(Vector2i.ZERO, img.get_size()).grow(int(24.0 * k)))
+	if box.size.x < 2 or box.size.y < 2:
+		return
+	var off: Vector2 = -Vector2(box.position)
+	var all: Rect2i = Rect2i(Vector2i.ZERO, box.size)
+	var f: float = 1.0 / (7.0 * k * lift)
+	var shade: Image = Image.create(maxi(2, int(box.size.x * f)), maxi(2, int(box.size.y * f)), false, Image.FORMAT_RGBA8)
+	_paint_sheet(shade, sheet, off, f, Color(0, 0, 0, 0.44), true)
+	shade.resize(box.size.x, box.size.y, Image.INTERPOLATE_BILINEAR)
+	img.blend_rect(shade, all, box.position + Vector2i((Vector2(5.0, 8.0) * k * lift).round()))
+	var paper: Image = Image.create(box.size.x, box.size.y, false, Image.FORMAT_RGBA8)
+	if lift == 1.0:
+		_paint_sheet(paper, sheet, off, 1.0, col.lightened(0.34), false)
+		img.blend_rect(paper, all, box.position)
+		paper.fill(Color(0, 0, 0, 0))
+		off += Vector2(maxf(1.0, 1.6 * k), maxf(1.0, 2.0 * k))
+	_paint_sheet(paper, sheet, off, 1.0, col, false)
+	img.blend_rect(paper, all, box.position)
+
+# Light and shade from a picture (white or black, with alpha) over the whole image, tile by tile; `side` 0: left out.
+static var _overlays: Dictionary = {}
+static func _over(img: Image, path: String, side: int) -> void:
+	if side <= 0:
+		return
+	var key: String = "%s %d" % [path, side]
+	if not _overlays.has(key):
+		var o: Image = (load(path) as Texture2D).get_image()
+		if o.is_compressed():
+			o.decompress()
+		o.convert(Image.FORMAT_RGBA8)
+		o.resize(side, side, Image.INTERPOLATE_LANCZOS)
+		_overlays[key] = o
+	for y in range(0, img.get_height(), side):
+		for x in range(0, img.get_width(), side):
+			img.blend_rect(_overlays[key], Rect2i(0, 0, side, side), Vector2i(x, y))
 
 # --- quilt -------------------------------------------------------------------------------------
 
 const PATTERNS: Array = ["hstripes", "vstripes", "diag", "dots", "checks", "rings", "chevron", "big_dot"]
 
-static func _quilt(cols: int, rows: int, rng: RandomNumberGenerator) -> Image:
-	var p: int = PIECE_PX
-	var img: Image = Image.create(cols * p, rows * p, false, Image.FORMAT_RGB8)
+static func _quilt(cols: int, rows: int, rng: RandomNumberGenerator, p: int) -> Image:
+	var img: Image = Image.create(cols * p, rows * p, false, Image.FORMAT_RGBA8)
 	var combos: Array = []
 	for pat in PATTERNS:
 		for hi in 8:
 			combos.append([pat, hi])
-	combos.shuffle()
+	for i in range(combos.size() - 1, 0, -1):          # (Array.shuffle takes no generator: the try and the picture must agree)
+		var j: int = rng.randi_range(0, i)
+		var hold: Array = combos[i]
+		combos[i] = combos[j]
+		combos[j] = hold
 	var h0: float = rng.randf()
 	for r in rows:
 		for c in cols:
@@ -397,6 +478,8 @@ static func _quilt(cols: int, rows: int, rng: RandomNumberGenerator) -> Image:
 			var base: Color = Color.from_hsv(hue, rng.randf_range(0.45, 0.7), rng.randf_range(0.70, 0.92))
 			var ink: Color = Color.from_hsv(fposmod(hue + rng.randf_range(0.35, 0.6), 1.0), 0.6, rng.randf_range(0.25, 0.5))
 			img.blit_rect(_swatch(p, str(combo[0]), base, ink, rng), Rect2i(0, 0, p, p), Vector2i(c * p, r * p))
+	_over(img, "res://mosaic/art/cloth.png", p if p > DRAFT_PX else 0)
+	img.convert(Image.FORMAT_RGB8)
 	return img
 
 # One square of the quilt. A shaded corner, at a random corner, makes every swatch look different
@@ -404,7 +487,7 @@ static func _quilt(cols: int, rows: int, rng: RandomNumberGenerator) -> Image:
 # unknowable on a level with rotation.
 static func _swatch(p: int, pat: String, base: Color, ink: Color, rng: RandomNumberGenerator) -> Image:
 	# Drawn on its own square and copied in, so nothing (the diagonal stripes) spills into a neighbour.
-	var img: Image = Image.create(p, p, false, Image.FORMAT_RGB8)
+	var img: Image = Image.create(p, p, false, Image.FORMAT_RGBA8)
 	img.fill(base)
 	var corner: int = rng.randi_range(0, 3)
 	var s: float = float(p)

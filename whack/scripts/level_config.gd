@@ -18,6 +18,8 @@ class_name WhackLevelConfig
 # use_many_colors_for_decoys: if true, each decoy cycles through a varied color palette (not blue)
 #                             ignored when same_color_decoy is true
 # Number of levels is derived from LEVELS.size().
+# Level 4 (2026-12-25): 6 decoys and 1.2 s, were 8 and 1.0. Decoys of the target's OWN color are told apart only by the dot, one by one, so
+# 8 of them made it harder than level 5, whose 12 are of other colors (an average player passed 1 of 11 there, 2 of 3 on level 5).
 
 const LEVELS: Array = [
 	{
@@ -68,24 +70,24 @@ const LEVELS: Array = [
 		"radius":                     20.0,
 		"interval_min_ms":            700.0,
 		"interval_max_ms":           1500.0,
-		"show_ms":                   1000.0,
+		"show_ms":                   1200.0,
 		"num_targets_in_round":       5,
 		"num_rounds":                  4,
 		"pass_pct":                   70,
-		"num_decoys":                    8,
+		"num_decoys":                    6,
 		"no_real_chance":              0.3,
 		"same_color_decoy":            true,
 		"use_many_colors_for_decoys": true,
 	},
 	{
 		"level":                      5,
-		"radius":                     17.0,
+		"radius":                     19.0,
 		"interval_min_ms":            600.0,
 		"interval_max_ms":           1200.0,
-		"show_ms":                    800.0,
+		"show_ms":                    950.0,
 		"num_targets_in_round":       5,
 		"num_rounds":                  4,
-		"pass_pct":                   80,
+		"pass_pct":                   75,
 		"num_decoys":                    12,
 		"no_real_chance":              0.3,
 		"same_color_decoy":            false,
@@ -93,13 +95,13 @@ const LEVELS: Array = [
 	},
 	{
 		"level":                      6,
-		"radius":                     15.0,
+		"radius":                     17.0,
 		"interval_min_ms":            500.0,
 		"interval_max_ms":           1000.0,
-		"show_ms":                    700.0,
+		"show_ms":                    900.0,
 		"num_targets_in_round":       5,
 		"num_rounds":                  4,
-		"pass_pct":                   80,
+		"pass_pct":                   75,
 		"num_decoys":                    15,
 		"no_real_chance":              0.3,
 		"same_color_decoy":            false,
@@ -107,13 +109,13 @@ const LEVELS: Array = [
 	},
 	{
 		"level":                      7,
-		"radius":                     10.0,
+		"radius":                     15.0,
 		"interval_min_ms":            500.0,
 		"interval_max_ms":           1000.0,
-		"show_ms":                    500.0,
+		"show_ms":                    850.0,
 		"num_targets_in_round":       5,
 		"num_rounds":                  4,
-		"pass_pct":                   80,
+		"pass_pct":                   70,
 		"num_decoys":                    20,
 		"no_real_chance":              0.3,
 		"same_color_decoy":            false,

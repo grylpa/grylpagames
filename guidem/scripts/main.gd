@@ -49,6 +49,8 @@ func _ready() -> void:
 	hud.show()
 	game.sig_game_is_done.connect(on_game_is_done)
 	game.sig_no_more_packets.connect(on_game_no_more_packets)
+	# the Restart button under "Game over": it was connected to nothing here, alone of all the games, and did nothing (2026-12-24)
+	hud.start_game.connect(_on_hud_start_game)
 	if not $Level.sig_level_is_done.is_connected(_on_level_sig_level_is_done):
 		$Level.sig_level_is_done.connect(_on_level_sig_level_is_done)
 
@@ -177,6 +179,9 @@ func _on_main_menu_menu_start_game(_start_new: bool) -> void:
 	GuidemG.save_settings()
 	new_game()
 
+func _on_hud_start_game() -> void:
+	new_game(true)
+
 func _on_level_show_main_menu() -> void:
 	game.playing = false
 	show_main_menu()
@@ -224,6 +229,9 @@ func get_game_score(_didwin, _wasaborted):
 	return [_didwin, _wasaborted, $Level.level, $Level.mean_time_to_answer_ms()]
 
 func on_game_is_done(_didwin:bool, _wasaborted:bool):
+	if not _wasaborted:
+		game.note_level_result(_didwin)      # its pass or fail goes on the record, like any other level's
+	_did_per_level_save = true      # going to the menu after this saved the ended level a second time (2026-12-24)
 	game.save_score(get_game_score(_didwin, _wasaborted))
 
 func _save_ongoing_score():

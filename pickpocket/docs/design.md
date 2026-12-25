@@ -22,8 +22,12 @@ pickpocket/
 │   ├── main.gd          # orchestrator (copied from Change): menu, HUD, help, scores
 │   ├── level.gd         # rounds, the crowd, the theft choreography, answers, scoring
 │   ├── street.gd        # the backdrop, drawn once: shops, road, sidewalk, lamps
-│   ├── passerby.gd      # one person, drawn in code, walking or standing
-│   └── shell_table.gd   # the table, lantern, cups, ball and the hustler with his hands
+│   ├── passerby.gd      # one person's pose: where every hand, knee and foot is; their looks, their shadow
+│   ├── passerby_body.gd # their body, real 3-D, laid along that pose (+ passerby_cloth.gdshader)
+│   ├── crowd_view.gd    # one lane's people as one picture
+│   ├── cup_art.gd       # a cup, turned and rendered once (+ cup_copper.gdshader)
+│   ├── hustler_view.gd  # the hustler, real 3-D (+ hustler_cloth.gdshader)
+│   └── shell_table.gd   # the table, lantern, cups, ball; says where the hustler's hands are
 ├── scenes/ main.tscn, level.tscn
 ├── art/game_screen_200.png   # devtools/probe_pickpocket_tile.gd, option B: a wallet pinched out of
 │                             #   a jeans back pocket (the hand is Noto Emoji, Apache 2.0, credited
@@ -31,7 +35,7 @@ pickpocket/
 └── docs/design.md
 ```
 
-Everything is drawn in code; there are no images.
+The street, the table and the lantern are drawn in code; the people, the hustler and the cups are real 3-D.
 
 ## The scene, and why it is laid out this way
 
@@ -68,30 +72,25 @@ shade darkens the screen's edges and the bottom (`_shade`).
 - **The scene runs to the very bottom of the screen**, behind the app's bottom bar
   (`full_screen_size`); it used to stop at the play area's edge, leaving a gray band.
 - **The near sidewalk is flagstones**, staggered, each a tone of its own.
-- **People** (`passerby.gd`): warm light and COOL shadow (`_lit`), a soft form shadow down the far
-  side of the body and the back of the head, a warm rim on the lamp's side (shoulder, side, hem,
-  head, sleeve), lapels, buttons, a pocket flap, cuffs, a trouser crease and a sole; a face with an
-  eye (white, iris, lid), a brow in the hair's color, a nostril, lips, an ear's fold and a sheen on
-  the hair. All sizes are shares of `h`, so the far lane stays a few clean pixels. Each casts a long
-  shadow away from its lamp. The ONLOOKERS are lit by the hustler's lantern, from the table's side
-  (`_light_people`, lane 2) -- under the street lamps alone they were murky at the screen's edges.
+- **People are REAL 3-D** (2026-12-24; drawn as flat shapes they looked it beside the 3-D hustler). `passerby.gd` STAYS THE ONE THAT
+  KNOWS THE POSE: it works out in the street's plane where every hand, knee and foot is (the thefts, the wallet and the taps
+  depend on that), and `passerby_body.gd` lays sculpted parts along those points (`devtools/make_passersby.py`, `art/people/`;
+  the far lane takes the coarser `art/people_far/`), giving each its depth -- so a hand drawn at a pocket is at the same spot of the
+  screen here. Four faces, men and women, beards, hair, hats, coats, scarves, bags. `crowd_view.gd` renders a lane as one
+  picture from a small world of its own with a level, orthographic camera; no shadows are rendered (the ground marks draw
+  theirs). The street lamps light the lanes; the ONLOOKERS are lit by the hustler's lantern, from the table's side. For
+  phones: meshes with LODs (`devtools/add_lods.gd`), 2x smoothing.
+- **The street is ONE PICTURE** (`level._bake_street`, `StillGround`): its fronts, windows, signs and paving are ~680 shapes and none moves.
 
-- **The hustler** (`shell_table.gd` `_draw_hustler` / `_draw_head`): a showman with a face -- a jaw
-  and cheekbones, heavy-lidded eyes on the player with one brow cocked, a nose with a bridge and
-  wings, a mustache waxed to two curls over a one-sided smirk, sideburns under a paneled newsboy cap
-  with its button. A plum waistcoat with lapels, brass buttons and a watch chain, a red neckerchief,
-  sleeves rolled to the elbow under red garters. The lantern lights his near side warm (a rim down
-  it); his far side and the far side of his face go to the evening's blue (`COOL`).
-- **His shoulders and hands**: shoulders about three heads across (`_body_pose`, 0.84 `hs` each
-  side), sloping DOWN from the neck, each under a cap of waistcoat that turns with the arm (below).
-  (A "far side in shadow" overlay across his body was removed: its hard edge showed as a stray
-  line.) A HAND on each
-  cup -- the back of the hand widening to the knuckles, four fingers of their own lengths draped over
-  the cup's near edge, the thumb down the inner side (it was an oval with four sticks). The cap's
-  peak has an arc for its lower edge: three nearly collinear points there sometimes failed to
-  triangulate as he breathed, and the peak flickered.
-- **Everyone's hands** (`passerby._draw_arm`): a palm running on from the forearm, the fingers as one
-  tapering shape, a thumb on the forward side (they were small ovals).
+- **The hustler is REAL 3-D** (2026-12-24, `hustler_view.gd`; drawn as flat shapes he never came right, however often he
+  was redrawn). Sculpted by `devtools/make_hustler.py` as smooth blends of simple solids -- a lean face with one brow
+  cocked, a waxed mustache, a slouched eight-panel cap, a plum waistcoat with lapels, buttons and a watch chain, a red
+  neckerchief, rolled sleeves under garters, whole hands -- and shipped as one mesh per bone in `art/hustler/`. The
+  lantern lights him and throws his forearms' shadows on his chest. See "The hustler" below.
+- **The cups** (`cup_art.gd`, 2026-12-24) are one real turned shape in spun copper (`cup_copper.gdshader`: brushed in fine circles, a
+  light on it drawn out across them), rendered once per size; all of them are that one picture -- identical on purpose. The closed base
+  at the top is a gently domed cap, brightest toward the lantern. Painted as strips and ovals it never looked right: an open
+  mouth, a glowing rim, a paper disc.
 - **The table**: a shadow on the pavement, worn rings in the baize where the cups stand, a wooden
   front rail with brass corners, the stakes (a note and a short stack of coins) at its far end, and
   on the velvet skirt a gold braid of scallops above the fringe with a tassel at each corner.
@@ -171,7 +170,7 @@ freeze. No time is kept for a getaway (until 2026-11-12, 1.2 s was). It happens 
 - **At a corner with ONE onlooker** (`_plan_corner_theft`, the same third of thefts): there is no
   pair, and without this the onlookers -- the nearest, largest figures -- were never robbed there. The theft comes FROM THE SIDE: an ARM in a coat reaches in from beyond the
   screen's edge, behind the onlooker, to the back pocket (which faces that edge), takes the wallet
-  and withdraws (`_hand_theft`, drawn by `_draw_hand_theft` on `_hand_node`, over the crowd and under
+  and withdraws (`_hand_theft`, the same sculpted sleeve and hand, over the crowd and under
   the wallet; `_hand_reach` eases it in, holds, and out over `lift_ms * HAND_MS_K`). Nobody's whole
   figure is seen, so `_thief` is null and the round never asks "who was the pickpocket?". (A walker
   STEPPING DOWN from the near sidewalk to the onlooker was tried first and turned down: anyone coming
@@ -209,34 +208,26 @@ afterwards by scanning for the one without it.
   cups they are about to move while the cups wait, then ride them. The next swap is chosen one swap
   ahead (`_pending` / `set_next`), so the hands set off during the gap. At rest the hands lie on
   two of the cups. Resting them beyond the outer cups laid both arms across the row.
-- **The body follows the hands by LEANING**: the shoulders keep their width and move together, by
-  however much the longer reach is short of an arm's length (`_body_pose`, up to 0.8 `hs`), the
-  reaching side's shoulder dips, the head follows the torso, and he breathes. Each shoulder used to
-  be dragged toward its own hand: with a hand across the body the torso collapsed into a narrow
-  tube and the waistcoat's shapes folded over each other.
-- **Nothing on him is thinner than two units.** He breathes (a fraction of a pixel up and down), and
-  a feature a pixel thin shimmers as it crosses the pixel grid: the watch chain (now one smoothed
-  line 2.2+ wide, no separate glint), the lapels' edges, and a 1-2 px sliver of shirt that showed
-  above the waistcoat's top edge along the shoulders and neckline (the waistcoat now covers it).
-- **The lean is eased** (`_ease_lean`, `LEAN_RATE` 5/s against the hands' 26): the hands snap back
-  to rest in a few frames, and a lean that followed them exactly threw his torso back in a jump.
-- **A reach longer than the arm is drawn longer** (up to 1.45x, `_draw_arm`). The hand's outer side
-  is a quarter turn from the forearm, the same way round always: choosing it by sign flipped the
-  hand over whenever the forearm came level.
-- **THE SHOULDER CAP TURNS WITH THE ARM** (`_draw_arm`): the waistcoat covers the half of the joint
-  that faces AWAY from the arm -- its inner top for an arm out to the side (the strap), its outer
-  top for one reaching across (his shoulder). Everything else was tried and failed: the sleeve's
-  bare round end is a pale ball on the dark waistcoat; a strap fixed over it cuts off a crossing arm
-  and sits on his chest as a wedge; drawing the strap under a crossing arm shows the ball again, and
-  switching between the two orders makes the layers swap mid-move. The cap rotates continuously, so
-  nothing swaps.
-- **Arms are two-bone limbs, foreshortened**, because a forearm reaching forward looks short from the
-  front. Each arm always bends the same way (elbow on its outer side). Choosing per frame flipped
-  the elbow across in one frame.
+- **Two pictures, each with a 3-D world of its own** (`hustler_view.gd`): the body lies behind the table and the cups,
+  the forearms over them. (Two views of ONE world lost their lights and shadows in this renderer.) The sleeves are with
+  the body, set into the armholes; over the cups only the rolled end is drawn again (`only_below` in
+  `hustler_cloth.gdshader`), and more of it the further the arm crosses his chest. Copies of the forearms in the body's
+  world are shadows only. BOTH worlds' lantern casts a shadow: a light without one is mixed in differently and shows a
+  seam on the sleeve.
+- **The camera is orthographic**, looking down a little (`PITCH`), so `_at()` puts a hand exactly on the cup it holds.
+- **He LEANS and TURNS after his hands** (`_ease_lean`, `_turn`; both eased, a chest is heavier than a hand), bends
+  forward from the waist, breathes and blinks; his head stays nearly upright, his face to the player. He never looks at
+  the cup with the ball.
+- **Arms are two bones, the elbow solved** (`_arm`): out and down, and forward when the hand crosses his body (`_across`),
+  always as one continuous formula, so an elbow never flips. A reach longer than the arm stretches it, up to 1.4x.
+- **The grain on cloth and skin is a shader of its own**: the engine's normal map broke into see-through specks here.
+- **Cheap enough for a phone**: about 89,000 triangles at `COARSE`'s settings (what is never seen, his back and the shirt
+  under the waistcoat, is left out), one shadow, 2x edge smoothing on a phone, nothing rendered while the table is
+  hidden. On a laptop's Intel graphics the table takes the same time as when he was drawn flat (6 ms a frame at 1.5x).
+  His shaders are prepared with the poster's (`menu_world.gd` `warm_extra`, called by `shader_warmer.gd`).
 - **He is drawn in his own unit `hs`** (1.25 cup heights): the cups are about two thirds of his
   head (at a cup taller than his head they read as buckets). He STANDS at a waist-high table,
-  shoulders well above the cups (`hustler_top` = 3 `hs` above the table), so his arms reach down;
-  the torso has sloping shoulders with rounded caps, the sleeves start inside them.
+  shoulders well above the cups (`hustler_top` = 3 `hs` above the table), so his arms reach down.
 - **With two cups held up** (a wrong pick and then the right one), each hand holds one.
 - **The cups are round solids**: strips around the front half follow the rim's curve, shaded by the
   way each faces (`_metal`). The rim bows toward the viewer and the base is a full ellipse. The
@@ -247,8 +238,7 @@ afterwards by scanning for the one without it.
 
 ## People (passerby.gd)
 
-- **Proportions and shading.** Adult proportions, tapered limbs bending at knee and elbow,
-  everything shaded by `_lit` (higher is brighter, the lamp's side brighter and warmer).
+- **Proportions.** Adult proportions, tapered limbs bending at knee and elbow.
 - **Nothing on a person changes in one frame** (`tick_motion`, 2026-11-12, called for everyone every
   live frame). A head turning for a glance back narrows about its center to 60% and widens the other
   way (`_glance`, `TURN_S` 0.24 s); a figure turning on the spot (a pickpocket doubling back) does the
@@ -263,10 +253,6 @@ afterwards by scanning for the one without it.
   but the coat was a front view's breadth (0.22 of the height across the shoulders), so everyone
   looked barrel-chested. Every torso measure across the figure, the pockets (`pocket_point`,
   `stash_point`, level.gd's `_steal_point`) and the lighting's side scale by it.
-- **The near arm has an edge** (`_draw_arm`, 2026-11-12): a dark contour round the sleeve and the
-  hand, and the sleeve a shade LIGHTER than the coat. It was the coat's own color lying on the coat,
-  so an arm in front of the body vanished into it and a hand going for a pocket was never seen to
-  move. The hands are a quarter larger than they were. The far arm, behind the body, has no edge.
 - **Elbows are SOLVED, never placed** (`_elbow_for`, 2026-11-12): two-bone IK from the shoulder and
   the hand at the arm's true lengths (`UPPER_ARM` 0.165, `FOREARM` 0.15 of a height), the elbow always
   behind and below the shoulder-hand line for the way the person faces. Each pose used to place its
@@ -304,7 +290,8 @@ road by the shops. They are small and far off, much harder to notice, so levels 
 on the near side of the road or at the table (also the fallback window-shopper, `_start_round`).
 
 `crowd` is the street's walkers. The onlookers are on top of that. `pass_pct` sits on a rung of
-the round count: 66 = 4 of 6, 75 = 6 of 8.
+the round count: 66 = 4 of 6 (levels 1-3), 62 = 5 of 8 (4 and 5, since 2026-12-25: the thief's questions and the higher mark
+used to arrive together), 75 = 6 of 8 (6-8).
 
 ### The top level is endless (2026-12-05)
 

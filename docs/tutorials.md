@@ -86,6 +86,7 @@ Each step is a Dictionary:
 | `setup` | `Callable` run before the step, to stage the situation the step needs to teach. It may cause the very event the step waits for — that is recognized, not lost |
 | `keep_clear` | zones this step's caption must try not to cover — same accepted types as `spot`, in a list. Overrides `runner.keep_clear` for the length of the step; omit to inherit it |
 | `watch_only` | a DOING step where the player should watch, not act. The board keeps running — it has to, for the thing being watched to happen — but the step dims and swallows input like a talking step, and its spotlight drops the pulse for a steady frame, so it *looks* as inert as it behaves |
+| `undimmed` | with `watch_only`: no dark veil. For a step where the whole scene is what has to be watched (Pickpocket: follow the ball) |
 | `demo_path` | `Callable` returning screen points; the overlay traces them with a drawn pointing hand, then walks a dot along the same route, to *show* a gesture instead of describing it |
 | `demo_hand` | a `Callable(elapsed_sec)` returning `{"pos", "lift", "path"}` (`lift` 0..1, so coming off the glass can be animated rather than snapped), plus optional `badge` / `badge_alpha` / `badge_good` for a short-lived announcement box opposite the caption — the step drives the finger itself every frame, including lifting it off the surface. For acting out a *timed* gesture with pauses of a specific length; `demo_path` only animates a fixed route on the runner's clock |
 | `advance_when` | `Callable` returning bool, polled each frame: the step ends itself when it returns true. For a demonstration the player is meant to watch — requiring a tap to get past an animation, or chopping it into tap-gated pieces, destroys the timing it exists to convey. A tap still skips it |
@@ -543,6 +544,11 @@ holds it still while the coach talks about it.
   play" CALLS WITH LIGHT (`GameButton.beckon`: a glow, a sweeping shine, sparkles; never motion) and PLAY asks "First time?" first
   (`main_menu.gd` `_ask_first_time`: "Show me how" / "Just play"). Either answer ends it for good
   (`mark_tutorial_offered`, kept in `tutorials_auto_shown`, the name from the old auto-start).
+- **"Show me how" goes on into the game** (2026-12-24): the player pressed PLAY, so a tutorial finished or skipped starts
+  the game at the menu's level (its last step says "tap to play"), and so does the text closed by its button -- "Play"
+  there, not "Got it" -- or its X. Esc and M go to the menu. `GenericGameUtil.after_learning` holds what starts the game;
+  "How to play" never sets it, so that way in still ends at the menu. No game's own code takes part.
+  `devtools/probe_learn_play.gd` checks every game.
 - **"How to play" on the game's own main menu** (`main_menu.gd::_maybe_add_tutorial_button`).
 - **"Interactive tutorial" on the instructions screen** (`instructions_popup.gd::offer_tutorial`), under the
   game's own text — where a player goes when they have forgotten how something works.
@@ -1056,8 +1062,9 @@ never engages.
 the instructions, delivered one beat at a time — so the wall of text is suppressed on the first run
 (where the menu calls for the tutorial instead) and on every run after (where it would just be a repeat of what
 the tutorial already taught). It stays reachable on demand: pressing I, or the help menu, calls
-`show_instructions(parent, false)` and always gets the text. Games with no tutorial are unchanged —
-the wall shows once, on first run, as it always did.
+`show_instructions(parent, false)` and always gets the text. Games with no tutorial do the
+same since 2026-12-24 (Weris, Friends, Mosaic, Moving Cards, Night Wire, Polka Dots): their text no longer opens over the
+poster; "How to play" calls with light and PLAY's "First time?" offers the text.
 
 **A step must never be a dead end, and a step that depends on a control outside the game's own
 scene is the one most likely to become one.** The app's bottom bar belongs to the root scene, not

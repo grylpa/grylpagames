@@ -686,15 +686,28 @@ func _maybe_add_tutorial_button() -> void:
 	_sync_poster_links()
 
 func _on_tutorial_button_pressed() -> void:
+	_learn(Callable())
+
+# "Show me how" was reached by pressing PLAY, so the game starts when the player has finished learning
+func _start_after_learning() -> void:
+	if is_inside_tree() and visible:
+		sig_start_game.emit(true)
+
+# the tutorial, or the text where there is none; `then` is called when the player is done with it
+func _learn(then: Callable) -> void:
 	var host: Node = get_parent()
 	if host == null:
 		return
+	if game != null:
+		game.after_learning = then
 	if not host.has_method("start_tutorial"):
 		# No coached run for this game — show it the text instead. `false` is the ON-DEMAND form:
 		# the automatic path suppresses itself once the player has seen it, which is right for a
 		# first-run popup and wrong for a button the player just pressed.
 		if game != null:
+			MainGlobals.mark_tutorial_offered(game.file_names_prefix)
 			game.show_instructions(host, false)
+			_beckon()
 		return
 	# Safe to run mid-session: begin_tutorial() snapshots the player's score, level and ongoing
 	# row, every write is suppressed while it runs, and end_tutorial() puts all of it back.
@@ -991,13 +1004,15 @@ func _ask_first_time() -> void:
 	var parts: Dictionary = ResultCard.build_choice(q, ResultCard.BRIEF, "Show me how", "Just play",
 		func() -> void:
 			close.call()
-			_on_tutorial_button_pressed(),
+			_learn(_start_after_learning),
 		func() -> void:
 			close.call()
 			_play_without_tutorial(),
 		close)
 	parts["title"].text = "First time?"
-	ResultCard.set_body(parts, "Watch a short guided round of %s first?" % game.name,
+	var host: Node = get_parent()
+	var guided: bool = host != null and host.has_method("start_tutorial")
+	ResultCard.set_body(parts, ("Watch a short guided round of %s first?" if guided else "Read how to play %s first?") % game.name,
 		ResultCard.BRIEF)
 
 func _play_without_tutorial() -> void:
@@ -1013,9 +1028,6 @@ func _play_without_tutorial() -> void:
 # or chooses to play without it (`mark_tutorial_offered`), or once they have played the game.
 func _tutorial_unseen() -> bool:
 	if game == null or not _howto_added:
-		return false
-	var host: Node = get_parent()
-	if host == null or not host.has_method("start_tutorial"):
 		return false
 	return MainGlobals.tutorial_unseen(game.file_names_prefix, game.shown_instructions)
 

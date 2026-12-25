@@ -14,15 +14,7 @@ var board_pos := Vector2i.ZERO
 func _ready() -> void:
 	$Grass.hide()
 
-func show_hide_walls(board):
-	var p = board_pos
-
-	$Wall0.visible = p.x+1 < StormG.game.board_size.x and board[p.y][p.x+1].ispipe
-	$Wall1.visible = p.y+1 < StormG.game.board_size.y and board[p.y+1][p.x].ispipe
-	$Wall2.visible = p.x > 0 and board[p.y][p.x-1].ispipe
-	$Wall3.visible = p.y > 0 and board[p.y-1][p.x].ispipe
-	
-	$Wall4.visible = p.x+1 < StormG.game.board_size.x and p.y+1 < StormG.game.board_size.y and board[p.y+1][p.x+1].ispipe
-	$Wall5.visible = p.y+1 < StormG.game.board_size.y and p.x > 0 and board[p.y+1][p.x-1].ispipe
-	$Wall6.visible = p.x > 0 and p.y > 0 and board[p.y-1][p.x-1].ispipe
-	$Wall7.visible = p.y > 0 and p.x+1 < StormG.game.board_size.x and board[p.y-1][p.x+1].ispipe
+	# nor any wall sprites: the house's walls are one drawing (level._draw_house_walls), which covered these -- eight on every
+	# cell beside a room, ~1,800 draws a frame that nobody saw
+	for k in 8:
+		(get_node("Wall%d" % k) as Sprite2D).hide()

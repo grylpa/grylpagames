@@ -21,7 +21,7 @@ func _ready() -> void:
 		"rounds_won"]
 
 	randomize()
-	RenderingServer.set_default_clear_color(Color(0.02, 0.03, 0.06))
+	RenderingServer.set_default_clear_color(Color(0.004, 0.006, 0.012))
 	LighthouseG.init_globals()
 	LighthouseG.load_settings()
 	main_menu = game.create_main_menu(self)

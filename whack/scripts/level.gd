@@ -286,6 +286,8 @@ func _schedule_next_target() -> void:
 	_next_target_time_ms = game.game_time + interval
 	_waiting_for_next = true
 
+const SIDE_MARGIN: float = 36.0
+
 # `band` optionally restricts the vertical range to a fraction of the playable area, as
 # [min, max] in 0..1. The tutorial uses it to keep every circle in the lower part of the field so
 # the caption has somewhere to sit: with circles free to land anywhere they can span the whole
@@ -296,8 +298,8 @@ func _try_random_pos(area_size: Vector2, existing: Array, band = null) -> Varian
 	var visual_radius: float = target_radius + 11.0  # circle edge + arc (radius+9 center, 4px wide)
 	var pad: float = visual_radius + 4.0
 	var min_sep: float = visual_radius * 2.0 + 12.0
-	var x_min: float = pad
-	var x_max: float = area_size.x - pad
+	var x_min: float = SIDE_MARGIN + pad      # clear of the padded wall down each side
+	var x_max: float = area_size.x - SIDE_MARGIN - pad
 	var y_min: float = top_margin + pad
 	var y_max: float = area_size.y - bottom_margin - pad
 	if band != null:
@@ -572,7 +574,7 @@ func _on_hit(tap_pos: Vector2, dist: float) -> void:
 	var reaction_ms: int = int(game.game_time - _round_shown_time_ms)
 	_reaction_times.append(reaction_ms)
 	_accuracies.append(int(dist))
-	while _reaction_times.size() > 20:
+	while _reaction_times.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 		_reaction_times.remove_at(0)
 		_accuracies.remove_at(0)
 	var score_bonus: int = max(1, 20 - reaction_ms / 200)

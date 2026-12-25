@@ -58,7 +58,7 @@ var lights_are_off: bool = false
 var play_start_sound: bool = true
 var last_level_was_a_win: bool = true
 var times_to_answer: Array = []
-var _round_start_ms: int = 0
+var _round_start_ms: float = 0.0
 
 var num_bomb_agents_to_add: int = 3
 
@@ -348,6 +348,25 @@ func create_camera(camscale):
 	# agent_cam.set_offset(MainGlobals.screen_size/2)
 	agent_cam.set_offset(game.board_to_px(game.get_board_center()))
 	
+# Where the mine's rock stands, for its shader and the tunnel floor's: a texel a cell -- rock, a dock, or floor.
+func _tell_cells() -> void:
+	var n: Vector2i = game.board_size
+	var img: Image = Image.create(n.x, n.y, false, Image.FORMAT_L8)
+	for y in n.y:
+		for x in n.x:
+			var k: float = 1.0 if board[y][x].ispipe else (0.5 if board[y][x].istarget else 0.0)
+			img.set_pixel(x, y, Color(k, k, k))
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	var grid0: Vector2 = Vector2(game.board_to_px(Vector2i.ZERO)) - Vector2(20.0, 20.0)
+	for pipe in pipes:
+		pipe.set_cells(tex, Vector2(n), grid0)
+	if _rock != null:
+		var m: ShaderMaterial = _rock.material
+		m.set_shader_parameter("cells", tex)
+		m.set_shader_parameter("cells_n", Vector2(n))
+		m.set_shader_parameter("grid0", grid0)
+		m.set_shader_parameter("origin", _rock.position)
+
 func create_board() -> void:
 	LightsG.settle_look()          # the theme, or for Random a pick for this board
 	_fit_ground_to_board()
@@ -399,6 +418,8 @@ func create_board() -> void:
 				
 	for pipe in pipes:
 		pipe.set_rot(board)
+	if LightsG.look == LightsoutLevelConfig.LOOK_MINE:
+		_tell_cells()
 
 	if false:
 		# add doors			
@@ -588,9 +609,11 @@ func find_farthest_target(p:Vector2i):
 	# return target
 
 var next_agent_id: int = 1
-func _record_answer_time():
-	var t = MainGlobals.timems() - _round_start_ms
-	if t > 0 and t < 60000:
+# How long it took, from its setting off (game time: a pause does not count). Every one counts: over 60 s was thrown away
+# until 2026-12-24, so the slower a player was, the more of their times were missing and the FASTER they looked.
+func _record_answer_time() -> void:
+	var t: int = roundi(float(game.game_time) - _round_start_ms)
+	if t > 0:
 		times_to_answer.append(t)
 
 func mean_time_to_answer_ms() -> int:
@@ -600,7 +623,7 @@ func mean_time_to_answer_ms() -> int:
 	return roundi(float(s) / times_to_answer.size())
 
 func add_agent_at(p: Vector2i, direction: int, agent_type: int = 1):
-	_round_start_ms = MainGlobals.timems()
+	_round_start_ms = game.game_time
 	var agent = agent_scene.instantiate()
 	agent.direction = direction
 	agent.board_pos = p
@@ -964,6 +987,7 @@ func _finish_level() -> void:
 	_level_is_over = true
 	# No fanfare over a level that was not passed.
 	MainGlobals.global_level_is_done(passed)
+	game.emit_sig_level_is_done(passed, -1 if passed else _score_at_level_start)      # its record
 	var textadd: String = "\n\nRounds won: %d of %d\nAccuracy: %d%%\n\n%s" % [
 		game.corrects, rounds_per_level, pct, _progress_line(passed, need, is_last)]
 	game.show_level_done_popup(self, "", "", level, textadd, passed)

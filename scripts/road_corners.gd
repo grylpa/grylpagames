@@ -15,6 +15,7 @@ extends RefCounted
 #    bend or the end of a road -- is rounded with the same R (`convex`): the tile's asphalt is cut
 #    there by its shader, and `draw_convex` draws the curb, its shadow and the dark grass rim round
 #    the curve; the straight curbs and the grass cells' rims stop short of it.
+# `ci`: the CanvasItem being drawn, or a heap that gathers it all into one draw (scripts/shape_heap.gd).
 # Each game's board is an Array of rows of cells with `ispipe` and `istarget`.
 
 const R: float = 8.0
@@ -67,7 +68,7 @@ static func convex(board: Array, p: Vector2i) -> Array:
 
 # A rounded outer corner, drawn by its road tile: the curb strip just inside the arc with its lit
 # edge and the shadow falling onto the road, and the dark rim of the grass just outside it.
-static func draw_convex(ci: CanvasItem, i: int, half: float, cw: float, sh: float, stone: Color,
+static func draw_convex(ci: Variant, i: int, half: float, cw: float, sh: float, stone: Color,
 		lit: Color, shade: Color) -> void:
 	var e1: Vector2 = DIRS[i]
 	var e2: Vector2 = DIRS[(i + 1) % 4]
@@ -119,7 +120,7 @@ static func polygon(i: int, half: float) -> PackedVector2Array:
 
 # The curb along a rounded corner's arc, matching the straight curbs: a strip `cw` wide in `stone`
 # with its lit inner edge, and a shadow `sh` wide falling onto the road.
-static func draw_arc_curb(ci: CanvasItem, i: int, half: float, cw: float, sh: float, stone: Color,
+static func draw_arc_curb(ci: Variant, i: int, half: float, cw: float, sh: float, stone: Color,
 		lit: Color, shade: Color) -> void:
 	var e1: Vector2 = DIRS[i]
 	var e2: Vector2 = DIRS[(i + 1) % 4]
@@ -143,7 +144,7 @@ static func draw_arc_curb(ci: CanvasItem, i: int, half: float, cw: float, sh: fl
 
 # The dark rim round empty cell `p` where it meets the road: along each side with road across it,
 # along the arc where a corner is rounded, and a small square where only a diagonal touches.
-static func draw_empty_rim(ci: CanvasItem, board: Array, p: Vector2i, half: float, col: Color,
+static func draw_empty_rim(ci: Variant, board: Array, p: Vector2i, half: float, col: Color,
 		w: float) -> void:
 	var side: Array = []
 	for i in 4:

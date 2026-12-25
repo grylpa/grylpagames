@@ -7,6 +7,7 @@ extends "res://scripts/menu_poster.gd"
 # into the shade, and come again. Made up, never the board: the menu also opens mid-game.
 
 const BEAST: Script = preload("res://wolves/scripts/beast_art.gd")
+const NATURE: GDScript = preload("res://scripts/nature.gd")
 const SHEEP_N: int = 9
 const CYCLE: float = 9.0
 const ZOOM: float = 2.2         # the animals are drawn in board units (a cell is 40); this many px each
@@ -20,7 +21,6 @@ var _dog: Node2D = null
 var _wolves: Array = []
 var _center: Vector2 = Vector2.ZERO
 var _laid_for: Vector2 = Vector2.ZERO
-var _shadows: Control = null
 var _dog_th: float = 1e9        # the dog's angle round the flock
 var _dust: Array = []          # [screen position, when] behind a fleeing wolf
 var _bark: float = 0.0
@@ -31,16 +31,6 @@ func _setup() -> void:
 	# THE WOODS, drawn once: tree crowns seen from above round an irregular glade (the user's rule: a poster
 	# is a picture -- the square clearing in the game's forest shader read like a board)
 	_woods = add_still(func(d: Control) -> void: _draw_woods(d))
-	# the sheep's contact shadows, under them: they stand ON the grass (without, they floated like clouds)
-	_shadows = Control.new()
-	_shadows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shadows.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_shadows.draw.connect(func() -> void:
-		for sh in _sheep:
-			var sp: Vector2 = (sh as Node2D).position * ZOOM
-			_ell_on(_shadows, sp + Vector2(4.0, 6.0), 30.0, 22.0, Color(0.05, 0.12, 0.03, 0.40))
-			_ell_on(_shadows, sp + Vector2(2.0, 3.0), 24.0, 17.0, Color(0.05, 0.12, 0.03, 0.30)))
-	add_child(_shadows)
 	_field = Node2D.new()
 	_field.scale = Vector2(ZOOM, ZOOM)
 	add_child(_field)
@@ -49,13 +39,6 @@ func _setup() -> void:
 	_dog = _animal("dog")
 	for k in 2:
 		_wolves.append(_animal("wolf"))
-
-# the animals' pictures are rendered into atlases a moment in (drawn as shapes until then): the glade shows
-# at once and the animals fade in when their pictures are ready
-var _animals_a: float = 0.0
-
-func _atlases_ready() -> bool:
-	return BEAST._atlases.has("sheep") and BEAST._atlases.has("dog") and BEAST._atlases.has("wolf")
 
 func _animal(kind: String) -> Node2D:
 	var head: Node2D = Node2D.new()
@@ -109,12 +92,12 @@ func _tick(delta: float) -> void:
 	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
 	var bottom: float = scene_bottom if scene_bottom > 0.0 else full.y * 0.62
 	_lay(full, bottom)
-	var spread: float = minf(full.x, bottom) / ZOOM * 0.16
+	var spread: float = minf(full.x, bottom) / ZOOM * 0.175
 	# the flock, grazing: each sheep ambles a little round its place
 	for k in _sheep.size():
-		var a0: float = TAU * float(k) / float(_sheep.size()) + h01(k) * 0.8
-		var rad: float = spread * (0.45 + 0.80 * h01(k + 20))      # apart enough not to overlap
-		var home: Vector2 = _center + Vector2(cos(a0), sin(a0)) * rad
+		var a0: float = TAU * float(k) / float(_sheep.size() - 1) + h01(k) * 0.10
+		var rad: float = spread * (0.95 if k % 2 == 0 else 1.36 - 0.16 * h01(k + 20)) * (0.2 if k == 0 else 1.0)      # apart enough not to overlap
+		var home: Vector2 = _center + Vector2(cos(a0), sin(a0) * 0.92) * rad
 		# GRAZING IN STEPS (the user: drifting smoothly they floated "like clouds"): a sheep stands with its
 		# head down, then takes a few quick steps forward along its heading, which turns a little with every
 		# walk -- so it moves only the way it faces, and slowly traces a small loop round its place
@@ -127,10 +110,6 @@ func _tick(delta: float) -> void:
 		var center0: float = h01(k + 60) * TAU
 		_sheep[k].position = home + Vector2(sin(face) - sin(center0), -cos(face) + cos(center0)) * loop_r * signf(turn_per_walk)
 		_sheep[k].rotation = face
-	_shadows.queue_redraw()
-	_animals_a = fade_in(_atlases_ready(), _animals_a, delta)
-	_field.modulate.a = _animals_a
-	_shadows.modulate.a = _animals_a
 	# the wolves: out of the woods toward the flock, then back when the dog turns on them
 	var u: float = fmod(t, CYCLE) / CYCLE
 	var creep: float = smoothstep(0.0, 0.55, u) * (1.0 - smoothstep(0.62, 0.80, u))
@@ -150,8 +129,8 @@ func _tick(delta: float) -> void:
 	# took turns every frame near the flock's edge, and it stood turning left and right on the spot): the dog
 	# keeps its own angle round the flock -- going on round while circling, turning toward the wolf's while
 	# dashing -- and its distance out goes from the ring to just short of the wolf, never into the flock
-	var ring: float = spread * 2.0
-	var keep: float = spread * 1.75
+	var ring: float = spread * 2.25
+	var keep: float = spread * 2.05
 	var dash: float = smoothstep(0.50, 0.62, u) * (1.0 - smoothstep(0.70, 0.86, u))
 	var wolf_off: Vector2 = _wolves[0].position - _center
 	if _dog_th > 1e8:
@@ -203,43 +182,6 @@ func _draw_lawn(d: Control) -> void:
 		d.draw_circle(p, 2.2, fc)
 		d.draw_circle(p, 0.9, Color(0.95, 0.75, 0.25))
 
-const LIGHT: Vector2 = Vector2(-0.6, -0.8)
-
-func _broadleaf(d: Control, c: Vector2, r: float, seed_i: int) -> void:
-	var base: Color = [Color(0.12, 0.26, 0.10), Color(0.15, 0.30, 0.11), Color(0.10, 0.22, 0.12)][seed_i % 3]
-	d.draw_circle(c, r * 0.86, base.darkened(0.35))
-	for j in 22:
-		var a: float = h01(seed_i * 29 + j) * TAU
-		var rr: float = sqrt(h01(seed_i * 31 + j)) * r * 0.78
-		var off: Vector2 = Vector2.from_angle(a) * rr
-		var lit: float = clampf(0.5 + 0.5 * off.normalized().dot(LIGHT) * (rr / r), 0.0, 1.0)
-		var cr: float = r * (0.24 + 0.12 * h01(seed_i * 37 + j))
-		d.draw_circle(c + off, cr, base.darkened(0.25).lerp(base.lightened(0.28), lit))
-		d.draw_circle(c + off + Vector2(-cr * 0.25, -cr * 0.30), cr * 0.45, base.lightened(0.18 + 0.2 * lit))
-	for j in 6:
-		var a2: float = h01(seed_i * 41 + j) * TAU
-		d.draw_circle(c + Vector2.from_angle(a2) * r * 0.5 * h01(seed_i * 43 + j) + LIGHT * r * 0.25, 2.0, base.lightened(0.45))
-
-func _conifer(d: Control, c: Vector2, r: float, seed_i: int) -> void:
-	var base: Color = Color(0.07, 0.18, 0.12)
-	for tier in 3:
-		var tier_r: float = r * (1.0 - 0.28 * float(tier))
-		var n: int = 11 - tier * 2
-		var rot: float = h01(seed_i * 3 + tier) * TAU
-		var pts: PackedVector2Array = PackedVector2Array()
-		for k in n * 2:
-			var a: float = rot + TAU * float(k) / float(n * 2)
-			var rad: float = tier_r if k % 2 == 0 else tier_r * 0.55
-			pts.append(c + Vector2.from_angle(a) * rad + LIGHT * float(tier) * 2.0)
-		d.draw_colored_polygon(pts, base.lightened(0.10 * float(tier)))
-		# the lit side of each tier
-		var lit_pts: PackedVector2Array = PackedVector2Array([c])
-		for k in range(n * 2 / 2 + 1):
-			var a3: float = LIGHT.angle() - PI * 0.5 + PI * float(k) / float(n)
-			lit_pts.append(c + Vector2.from_angle(a3) * tier_r * (0.9 if k % 2 == 0 else 0.5))
-		d.draw_colored_polygon(lit_pts, Color(0.35, 0.55, 0.30, 0.18))
-	d.draw_circle(c + LIGHT * 2.0, r * 0.08, base.lightened(0.3))
-
 # the glade's edge, a little irregular: how far out from its center the trees begin, by angle
 func _glade_edge(a: float) -> float:
 	return 1.0 + 0.10 * sin(a * 3.0 + 0.7) + 0.06 * sin(a * 7.0 + 2.1) + 0.04 * sin(a * 11.0)
@@ -270,31 +212,24 @@ func _draw_woods(d: Control) -> void:
 			col_i += 1
 		y += step * 0.85
 		row += 1
-	# shadows first, all of them, then the crowns: a crown's shadow never lies over a nearer crown
-	for c in crowns:
-		_ell_on(d, c[0] + Vector2(14.0, 18.0), float(c[1]) * 1.1, float(c[1]) * 0.9, Color(0.02, 0.06, 0.02, 0.35))
-	# THE CROWNS (the user: smooth discs were "green balls" that did not read as trees): a broadleaf crown is
-	# many small LEAF CLUMPS, each lit by where it sits in the crown (brighter toward the sun at the top
-	# left), so the edge is ragged and the crown has depth; every fourth tree is a CONIFER seen from above,
-	# a spiky star in three tiers
-	for c in crowns:
-		var p2: Vector2 = c[0]
-		var r: float = c[1]
-		var seed_i: int = c[2]
-		if seed_i % 4 == 0:
-			_conifer(d, p2, r * 0.9, seed_i)
-		else:
-			_broadleaf(d, p2, r, seed_i)
+	# THE TREES are sculpted leaf by leaf (scripts/nature.gd): every fourth a conifer, the rest broadleaf crowns in three greens.
+	# Shadows first, all of them, then the crowns: a crown's shadow never lies over a nearer crown
+	if d.material == null:
+		NATURE.RELIEF.skin(d)
+	for part in [1, 2]:
+		for c in crowns:
+			var seed_i: int = c[2]
+			var pine: bool = seed_i % 4 == 0
+			var tone: float = 0.86 + 0.28 * h01(seed_i * 7 + 1)
+			NATURE.put(d, NATURE.CONIFER if pine else NATURE.CROWN, seed_i / 4 + seed_i, c[0], float(c[1]) * (1.12 if pine else 1.18), h01(seed_i * 3) * TAU, Color(tone, tone, tone), 0.55, part)
 	# the dry-stone wall along the glade's lower left edge
-	for k in 26:
-		var a: float = lerpf(PI * 0.55, PI * 1.05, float(k) / 25.0)
-		var e: float = _glade_edge(a) - 0.06
-		var p3: Vector2 = _glade_c + Vector2(cos(a) * _glade_r.x, sin(a) * _glade_r.y) * e
-		for j in 2:
-			var sp: Vector2 = p3 + Vector2(cos(a), sin(a)) * float(j) * 9.0
-			_ell_on(d, sp + Vector2(2, 3), 8.0, 6.0, Color(0, 0, 0, 0.30))
-			_ell_on(d, sp, 8.0, 6.0, Color(0.56, 0.55, 0.50).darkened(0.25 * h01(k * 3 + j)))
-			d.draw_circle(sp + Vector2(-2, -2), 3.0, Color(0.72, 0.71, 0.66))
+	for part in [1, 2]:
+		for k in 34:
+			var a: float = lerpf(PI * 0.55, PI * 1.05, float(k) / 33.0)
+			var e: float = _glade_edge(a) - 0.06
+			var p3: Vector2 = _glade_c + Vector2(cos(a) * _glade_r.x, sin(a) * _glade_r.y) * e
+			for j in 2:
+				NATURE.put(d, NATURE.STONE, k * 3 + j * 2, p3 + Vector2(cos(a), sin(a)) * float(j) * 9.0, 8.5 + 2.5 * h01(k * 5 + j), h01(k * 11 + j) * TAU, Color.WHITE, 0.45, part)
 	# the evening light: warm from the top left, cooling to the bottom right
 	d.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(full.x, 0), Vector2(full.x, full.y), Vector2(0, full.y)]),
 		PackedColorArray([Color(1.0, 0.80, 0.45, 0.16), Color(1.0, 0.85, 0.55, 0.06), Color(0.10, 0.12, 0.30, 0.22), Color(1.0, 0.85, 0.55, 0.04)]))

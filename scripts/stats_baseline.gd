@@ -70,7 +70,57 @@ static func for_task(sessions: Array, task_key: String) -> Array:
 		out.append(rec)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.get("ts", 0)) < int(b.get("ts", 0)))
+	return completed(out)
+
+# COUNTS ARE KEPT ONLY WHEN THEY HAPPEN: a play with no collision at all has no "collisions" on its record, so the
+# usual was worked out from the bad plays alone, and "Last play" showed the last play that HAD one (2026-12-24). Once any
+# of these plays has such a count, a play without it had none.
+const COUNTS: Array = ["collisions", "jobs_cancelled", "passengers_lost", "rounds_lost", "creatures_stopped",
+	"creatures_parked", "items_ruined", "overflows", "crumbs_through", "ants_killed", "obstacles_moved", "placements_wasted",
+	"roads_missed", "roads_unseen", "failed_rounds", "deliveries", "cars_parked", "rounds_right"]
+
+# Copies of the records with those zeros put in, and the accuracy worked out where a game keeps only what it is made of.
+static func completed(sessions: Array) -> Array:
+	var present: Array = []
+	for key: String in COUNTS:
+		for rec: Dictionary in sessions:
+			if rec.has(key):
+				present.append(key)
+				break
+	var out: Array = []
+	for rec: Dictionary in sessions:
+		var r: Dictionary = rec.duplicate()
+		for key: String in present:
+			if not r.has(key):
+				r[key] = 0
+		# 9999 (Aliens: 99999) stands for "no answer to time" in a game's columns; it is not a time
+		for key: String in ["rt_mean", "react_mean", "rescue_ms"]:
+			if r.has(key) and int(r[key]) in [9999, 99999]:
+				r.erase(key)
+		# Tip the Scales keeps its typical time in whole seconds, every other game in milliseconds ("0.06 s" for a minute)
+		if r.has("puzzle_mean") and r.has("rt_mean"):
+			r["rt_mean"] = r["puzzle_mean"]
+		if not r.has("pct_correct"):
+			var pct: int = derived_pct(r)
+			if pct >= 0:
+				r["pct_correct"] = pct
+		out.append(r)
 	return out
+
+# Accuracy from the rounds right of the rounds played (Moving Cards), or from the four outcomes; -1 where a game has neither.
+static func derived_pct(rec: Dictionary) -> int:
+	var right: int = -1
+	var asked: int = 0
+	if rec.has("rounds_right") and rec.has("rounds"):
+		right = int(rec["rounds_right"])
+		asked = int(rec["rounds"])
+	elif rec.has("rounds_right") or rec.has("rounds_wrong"):
+		right = int(rec.get("rounds_right", 0))
+		asked = right + int(rec.get("rounds_wrong", 0))
+	elif rec.has("tp") or rec.has("tn"):
+		right = int(rec.get("tp", 0)) + int(rec.get("tn", 0))
+		asked = right + int(rec.get("fp", 0)) + int(rec.get("fn", 0)) + int(rec.get("no_answer", 0))
+	return roundi(100.0 * float(right) / float(asked)) if asked > 0 else -1
 
 # The task signature the player has played most, which is what a screen should open on.
 static func busiest_task(sessions: Array) -> String:
@@ -86,10 +136,12 @@ static func busiest_task(sessions: Array) -> String:
 			best_key = str(k)
 	return best_key
 
-# The most sessions a baseline is built from. Kept bounded so it stays an EARLY reference rather
-# than slowly following the player: a baseline that drifts along with a gradual decline would never
-# notice it, which is the whole failure this is meant to avoid.
-const BASELINE_WINDOW: int = 20
+# The most sessions a baseline is built from: the player's EARLY plays, so it does not follow a slow change and hide it.
+# 10, not 20 (2026-12-24): with 20, a player who got better or worse over a few weeks had that very change inside their
+# "usual", which grew so wide that nothing was ever outside it. Tried on 40 careers a game put together from bot plays
+# (devtools/bots/run_rates.sh): going from weak to sharp over 24 plays was noticed in 0 of 40 at Pinpoint, 3 of 40 at
+# Aliens, 1 of 40 at Change; with 10, in all of them, and a steady player is told "changed" no more often (about 1 in 40).
+const BASELINE_WINDOW: int = 10
 
 # The player's usual range for one metric: {"ok": bool, "mean":, "sd":, "lo":, "hi":, "n":}.
 # `ok` false means there is not yet enough to say anything, which the screens must show as "not yet"
@@ -110,11 +162,18 @@ static func band(sessions: Array, metric: String) -> Dictionary:
 	# Hold back the window being judged, as long as enough is left to say anything at all. Early on
 	# there is no such luxury: the whole history is used, and the recent window still has to
 	# disagree with it before anything is reported.
-	return band_from_values(usable)
+	return band_from_values(usable, least_width(metric))
+
+# A change smaller than this is not worth a word however steady the player is: a bot answering within 2 ms of the same time
+# every play was "faster than usual" by 3 ms. For shares 4 points either way, for anything else 6% of the usual.
+static func least_width(metric: String) -> Array:
+	if metric.ends_with("_pct") or metric in ["pct_correct", "session_ps"]:
+		return ["points", 4.0]
+	return ["share", 0.06]
 
 # The same rules applied to a plain list of values in time order, for callers that already have the
 # series they are plotting and do not need to go back to the records.
-static func band_from_values(usable: Array) -> Dictionary:
+static func band_from_values(usable: Array, least: Array = []) -> Dictionary:
 	# Hold back the window being judged, as long as enough is left to say anything at all. Early on
 	# there is no such luxury: the whole history is used, and the recent window still has to
 	# disagree with it before anything is reported.
@@ -127,9 +186,12 @@ static func band_from_values(usable: Array) -> Dictionary:
 		return {"ok": false, "n": vals.size()}
 	var m: float = SessionStats.mean(vals)
 	var s: float = SessionStats.sd(vals)
+	var half: float = BAND_SD * s
+	if not least.is_empty():
+		half = maxf(half, float(least[1]) if str(least[0]) == "points" else absf(m) * float(least[1]))
 	return {
 		"ok": true, "n": vals.size(), "mean": m, "sd": s,
-		"lo": m - BAND_SD * s, "hi": m + BAND_SD * s,
+		"lo": m - half, "hi": m + half,
 	}
 
 # Whether recent sessions have drifted out of that range, and which way.
@@ -191,13 +253,77 @@ static func state_text(st: Dictionary, game_title: String) -> String:
 
 # --- the per-game verdict -----------------------------------------------------------------------
 
-# The metric a game is judged on, in order of preference: consistency first, because it moves before
-# anything else; then accuracy; then plain speed.
-const VERDICT_METRICS: Array = [
-	["rt_cv", false], ["react_cv", false], ["pct_correct", true],
-	["rt_mean", false], ["react_mean", false], ["session_ps", true],
-	["missed_breaths", false], ["missed_cycles", false], ["wpm", true], ["speed_cpm", true],
+# WHAT A GAME IS JUDGED ON (2026-12-24): its own readings, the most telling first -- chosen by playing every game with a
+# weak, an average and a sharp bot player and seeing which numbers tell them apart (devtools/bots/run_skills.sh).
+# One list for all games came before it: consistency first, whatever the game. Seven games keep none of those numbers and
+# said "play a few more times" for ever; where rounds are different amounts of work (Change, Valet) the spread of the
+# times is about the rounds; and only the first number found was looked at, so a player whose accuracy had jumped read
+# "Steady".
+# In front of the points stands whatever says more; "level_score" is judged (and gets a tile) only in the games listed
+# with it, where nothing else the game keeps tells a good play from a poor one.
+const READINGS: Dictionary = {
+	"aliens": [["pct_correct", true], ["after_change_pct", false], ["rt_mean", false]],
+	"ants": [["crumbs_through", false], ["obstacles_moved", true]],
+	"change": [["level_score", true], ["pct_correct", true]],
+	"couples": [["rt_mean", false], ["pct_correct", true]],
+	"delemfp": [["rt_mean", false], ["order_errors_per_delivery", false]],
+	"deliverem": [["order_errors_per_delivery", false], ["level_score", true]],
+	"didi": [["flash_threshold_ms", false], ["pct_correct", true]],
+	"dinoback": [["pct_correct", true], ["lure_error_pct", false], ["rt_mean", false]],
+	"friends": [["level_score", true], ["pct_correct", true], ["rt_mean", false]],
+	"gorilla": [["rounds_lost", false], ["level_score", true]],
+	"guidem": [["level_score", true], ["rt_mean", false]],
+	"lighthouse": [["collisions", false], ["level_score", true]],
+	"lightsout": [["goal_pct", true], ["rt_mean", false]],
+	"mmm": [["wrong_rooms_per_q", false], ["rt_mean", false]],
+	"mosaic": [["solve_ms", false], ["first_try_pct", true]],
+	"movingcards": [["pct_correct", true], ["level_score", true], ["span", true]],
+	"parkem": [["level_score", true], ["creatures_stopped", true]],
+	"pickpocket": [["pct_correct", true], ["cup_pct", true], ["street_pct", true]],
+	"pneumo": [["level_score", true], ["collisions", false]],
+	"ptbits": [["balls_lost_pct", false], ["rt_mean", false]],
+	"storm": [["level_score", true]],
+	"taxi": [["wait_n", true], ["wait_mean", false]],
+	"tipscales": [["rt_mean", false], ["pct_correct", true]],
+	"typit": [["wpm", true], ["first_time_pct", true]],
+	"whack": [["pct_correct", true], ["react_mean", false]],
+	"wolves": [["pct_correct", true], ["level_score", true]],
+}
+const DEFAULT_READINGS: Array = [
+	["pct_correct", true], ["rt_mean", false], ["react_mean", false], ["session_ps", true],
+	["missed_breaths", false], ["missed_cycles", false], ["wpm", true], ["speed_cpm", true], ["cycles_opened", true],
 ]
+
+# Measures that belong to every record, or to one game: a tile and a line only where the game is judged on them.
+const ONLY_WHERE_JUDGED: Array = ["level_score", "wait_n"]
+
+static func shows_metric(folder: String, metric: String) -> bool:
+	if not ONLY_WHERE_JUDGED.has(metric):
+		return true
+	for spec: Array in readings_for(folder):
+		if str(spec[0]) == metric:
+			return true
+	return false
+
+static func readings_for(folder: String) -> Array:
+	return READINGS.get(folder, DEFAULT_READINGS)
+
+# How the last plays compare with the player's usual, over all the game's readings: the first that has moved says so (they
+# are in order of how much they tell), and only when none has is it steady. Both stats screens ask this one function.
+static func game_state(folder: String, sessions: Array) -> Dictionary:
+	var out: Dictionary = {"state": State.UNKNOWN, "metric": ""}
+	for spec: Array in readings_for(folder):
+		var st: Dictionary = state_for(sessions, str(spec[0]), bool(spec[1]))
+		var s: int = int(st["state"])
+		if s == State.UNKNOWN:
+			continue
+		if s == State.WATCH or s == State.IMPROVING:
+			st["metric"] = str(spec[0])
+			return st
+		if int(out["state"]) == State.UNKNOWN:
+			out = st
+			out["metric"] = str(spec[0])
+	return out
 
 # Two separate questions, which is why this returns two lines.
 #
@@ -206,28 +332,22 @@ const VERDICT_METRICS: Array = [
 #
 # They are not the same, and a player can be steady at a level that stopped stretching them months
 # ago — which is the case a single trend line will never surface.
-static func verdict(sessions: Array, where: String = "") -> Dictionary:
+static func verdict(sessions: Array, where: String = "", folder: String = "") -> Dictionary:
 	var out: Dictionary = {"state": State.UNKNOWN, "trend": "", "challenge": "", "metric": ""}
 	if sessions.is_empty():
-		out["trend"] = "No sessions yet."
+		out["trend"] = "No plays yet."
 		return out
-	for spec: Array in VERDICT_METRICS:
-		var metric: String = str(spec[0])
-		var higher: bool = bool(spec[1])
-		var st: Dictionary = state_for(sessions, metric, higher)
-		if int(st["state"]) == State.UNKNOWN:
-			continue
-		out["state"] = int(st["state"])
-		out["metric"] = metric
-		match int(st["state"]):
-			State.WATCH:
-				out["trend"] = "Your last %d plays were below your usual." % int(st.get("count", 0))
-			State.IMPROVING:
-				out["trend"] = "%d of your last %d plays were better than your usual." % [
-					int(st.get("count", 0)), int(st.get("of", 0))]
-			_:
-				out["trend"] = "Steady: your last few plays were about as good as usual."
-		break
+	var st: Dictionary = game_state(folder, sessions)
+	out["state"] = int(st["state"])
+	out["metric"] = str(st["metric"])
+	match int(st["state"]):
+		State.WATCH:
+			out["trend"] = "Your last %d plays were below your usual." % int(st.get("count", 0))
+		State.IMPROVING:
+			out["trend"] = "%d of your last %d plays were better than your usual." % [
+				int(st.get("count", 0)), int(st.get("of", 0))]
+		State.STEADY:
+			out["trend"] = "Steady: your last few plays were about as good as usual."
 	if str(out["trend"]) == "":
 		out["trend"] = "Play a few more times and you will see how you are doing."
 
@@ -240,19 +360,38 @@ static func verdict(sessions: Array, where: String = "") -> Dictionary:
 # `where` names the level these sessions are of ("Level 4"), so "a harder level" has something to be harder than.
 static func _challenge_text(sessions: Array, where: String = "") -> String:
 	var pcts: Array = []
+	var judged: int = 0
+	var passes: int = 0
 	var start: int = maxi(0, sessions.size() - RECENT_WINDOW)
 	for i in range(start, sessions.size()):
 		if sessions[i].has("pct_correct"):
 			pcts.append(float(sessions[i]["pct_correct"]))
+		if sessions[i].has("passed"):
+			judged += 1
+			passes += 1 if bool(sessions[i]["passed"]) else 0
+	var at: String = (" at " + where) if where != "" else ""
+	# THE PASSES COME FIRST (2026-12-24): "61% right. This level is a good fit for you" was said of a level never once passed
+	# (Whack), and a game that keeps no share of right answers (Valet, Taxi, Storm...) got no word here at all.
+	var never: bool = judged >= 4 and passes == 0
 	if pcts.size() < 3:
-		return ""
+		if judged < 3:
+			return ""
+		var did: String = "You passed %s of your last %d plays%s." % ["none" if passes == 0 else str(passes), judged, at]
+		if passes == judged:
+			return "You passed all of your last %d plays%s. You could try a harder level." % [judged, at]
+		if never:
+			return did + " An easier level may be more fun."
+		return did + (" This level is a good fit for you." if passes * 3 >= judged else "")
 	# said with the NUMBER it is about: "Difficulty looks about right" meant nothing to a player (2026-12-04)
 	var m: float = SessionStats.mean(pcts)
-	var got: String = "Lately you get %d%% of the answers right%s." % [int(round(m)), (" at " + where) if where != "" else ""]
-	if m >= 88.0:
-		return got + " A harder level would be more of a challenge."
-	if m >= 80.0:
-		return got + " You could try a harder level."
-	if m < 55.0:
+	var got: String = "Lately you get %d%% of the answers right%s." % [int(round(m)), at]
+	if never:
+		return got + " You have not passed it lately: an easier level may be more fun."
+	if judged < 3 or passes * 2 > judged:
+		if m >= 88.0:
+			return got + " A harder level would be more of a challenge."
+		if m >= 80.0:
+			return got + " You could try a harder level."
+	if m < 55.0 and (judged < 3 or passes * 2 <= judged):
 		return got + " An easier level may be more fun."
 	return got + " This level is a good fit for you."

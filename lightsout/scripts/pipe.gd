@@ -101,6 +101,7 @@ func set_rot(board):
 # neighbors set_rot finds). It was an asphalt road (asphalt.gdshader, with its markings, crown and tire
 # tracks) and a concrete curb -- the vehicle games' road, in a game that is a walk; before that, flat
 # gray straight onto the lawn.
+const HEAP: GDScript = preload("res://scripts/shape_heap.gd")      # each tile's curb is one draw, not forty (2026-12-24)
 static var _asphalt: ShaderMaterial = null
 var _open: Array = [true, true, true, true]       # r, d, l, u: is there road that way
 var _diag: Array = [true, true, true, true]       # road at the corner between side i and side i+1
@@ -146,21 +147,31 @@ func _dress_road() -> void:
 # tone: at 4-8 px with a bright stone and a lit line they read as thick walls and distracted from
 # play (user, 2026-10-25). Drawn first as plain full-length strips, they
 # overlapped on bends and left a square hole at every inside corner.
+# The mine's floor takes the rock's shadow: where the rock is (level.gd _tell_cells).
+func set_cells(tex: Texture2D, n: Vector2, grid0: Vector2) -> void:
+	if _mat != null:
+		_mat.set_shader_parameter("cells", tex)
+		_mat.set_shader_parameter("cells_n", n)
+		_mat.set_shader_parameter("grid0", grid0)
+		_mat.set_shader_parameter("origin", position)
+
 func _draw_fillets() -> void:
+	var heap: RefCounted = HEAP.new()
 	for i: int in _fillets:
-		_fill.draw_colored_polygon(RoadCorners.polygon(i, 20.0), Color.WHITE)
+		heap.draw_colored_polygon(RoadCorners.polygon(i, 20.0), Color.WHITE)
+	heap.send(_fill)
 
 func _draw_curb() -> void:
 	var t: float = 20.0
 	var cw: float = 1.5
 	var sh: float = 3.0
 	# the path's edging: a darker stone than the flagstones, its top edge catching a little moonlight;
-	# in the mine, the rough lip of the rock wall, catching the lanterns' warm light
-	var mine: bool = LightsG.look == LightsoutLevelConfig.LOOK_MINE
-	var stone: Color = Color(0.17, 0.15, 0.14) if mine else Color(0.36, 0.37, 0.39)
-	var lit: Color = Color(0.85, 0.62, 0.35, 0.30) if mine else Color(0.70, 0.74, 0.80, 0.30)
-	if mine:
-		cw = 2.5
+	# (in the mine the rock's own shader draws its edges, face and shadow)
+	if LightsG.look == LightsoutLevelConfig.LOOK_MINE:
+		return
+	var heap: RefCounted = HEAP.new()
+	var stone: Color = Color(0.36, 0.37, 0.39)
+	var lit: Color = Color(0.70, 0.74, 0.80, 0.30)
 	var shade: Color = Color(0, 0, 0, 0.22)
 	var clear: Color = Color(shade, 0.0)
 	var shade_cols: PackedColorArray = PackedColorArray([shade, shade, clear, clear])
@@ -188,15 +199,15 @@ func _draw_curb() -> void:
 		var bi: Vector2 = b - n * cw + side * cw * kb
 		var ao: Vector2 = a - n * (cw + sh) - side * (cw + sh) * ka
 		var bo: Vector2 = b - n * (cw + sh) + side * (cw + sh) * kb
-		_curb.draw_polygon(PackedVector2Array([ai, bi, bo, ao]), shade_cols)
-		_curb.draw_colored_polygon(PackedVector2Array([a, b, bi, ai]), stone)
-		_curb.draw_line(ai, bi, lit, 1.0)
+		heap.draw_polygon(PackedVector2Array([ai, bi, bo, ao]), shade_cols)
+		heap.draw_colored_polygon(PackedVector2Array([a, b, bi, ai]), stone)
+		heap.draw_line(ai, bi, lit, 1.0)
 	for i in 4:
 		var j: int = (i + 1) % 4
 		if not _open[i] or not _open[j] or _diag[i]:
 			continue
 		if _fillets.has(i):
-			RoadCorners.draw_arc_curb(_curb, i, t, cw, sh, stone, lit, shade)
+			RoadCorners.draw_arc_curb(heap, i, t, cw, sh, stone, lit, shade)
 			continue
 		var e1: Vector2 = dirs[i]
 		var e2: Vector2 = dirs[j]
@@ -205,10 +216,11 @@ func _draw_curb() -> void:
 		var p2: Vector2 = c - e2 * cw
 		var pin: Vector2 = c - (e1 + e2) * cw
 		var pout: Vector2 = pin - (e1 + e2) * sh
-		_curb.draw_polygon(PackedVector2Array([p1, pin, pout, p1 - e1 * sh]), shade_cols)
-		_curb.draw_polygon(PackedVector2Array([p2, pin, pout, p2 - e2 * sh]), shade_cols)
-		_curb.draw_colored_polygon(PackedVector2Array([c, p1, pin, p2]), stone)
-		_curb.draw_line(p1, pin, lit, 1.0)
-		_curb.draw_line(p2, pin, lit, 1.0)
+		heap.draw_polygon(PackedVector2Array([p1, pin, pout, p1 - e1 * sh]), shade_cols)
+		heap.draw_polygon(PackedVector2Array([p2, pin, pout, p2 - e2 * sh]), shade_cols)
+		heap.draw_colored_polygon(PackedVector2Array([c, p1, pin, p2]), stone)
+		heap.draw_line(p1, pin, lit, 1.0)
+		heap.draw_line(p2, pin, lit, 1.0)
 	for i: int in _convex:
-		RoadCorners.draw_convex(_curb, i, t, cw, sh, stone, lit, shade)
+		RoadCorners.draw_convex(heap, i, t, cw, sh, stone, lit, shade)
+	heap.send(_curb)

@@ -23,6 +23,27 @@ var _root_flame: MeshInstance3D = null
 var _flame_pivot: Node3D = null         # at the wick: the flame bends from its root, never leaves it
 var _flame_light: OmniLight3D = null
 
+# the hustler's own shaders are prepared with this poster's, before the game is first opened (shader_warmer.gd)
+func warm_extra() -> Node:
+	var holder: Node2D = Node2D.new()
+	var man: Node2D = (load("res://pickpocket/scripts/hustler_view.gd") as GDScript).new()
+	holder.add_child(man)
+	man.ready.connect(func() -> void:
+		man.call("fit", 60.0)
+		man.call("pose", [Vector2(-1.0, 1.4), Vector2(1.0, 1.4)], 0.0, 1.0, Vector2(-2.3, 0.6), 0.0))
+	# ... and one of the street's people: every one of them is the same material under the same lights
+	var who: Node2D = (load("res://pickpocket/scripts/passerby.gd") as GDScript).new()
+	who.set("lane", 2)
+	who.set("scarf", true)
+	who.set("bag", 1)
+	var crowd: Sprite2D = (load("res://pickpocket/scripts/crowd_view.gd") as GDScript).new()
+	holder.add_child(crowd)
+	crowd.add_child(who)
+	crowd.ready.connect(func() -> void:
+		crowd.call("fit", Rect2(-60, -120, 120, 130), [[Vector3(-30, -60, 60), Color.WHITE, 1.5, 200.0], [Vector3(30, -60, 60), Color.WHITE, 1.5, 200.0]])
+		crowd.call("follow", [who]))
+	return holder
+
 func _baked_path() -> String:
 	return "res://pickpocket/art/menu_haul.webp" if mobile else "res://pickpocket/art/menu_haul_d.webp"
 

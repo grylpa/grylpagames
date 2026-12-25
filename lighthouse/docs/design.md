@@ -7,7 +7,7 @@ only in slices as the light passes over them, so getting across is remembering w
 view is top-down: the lighthouse is seen as its head from above (`_draw_lantern`: a gallery with a railing of posts, the
 lantern's glass dark amber except where the lens points -- a white-hot arc that turns with the beam
 and fades out a quarter turn either side (`_glass_lit`) -- and a red cap whose warm rim is lit on the
-beam's side only). Lit evenly all round, as it first was, the whole tower glowed in every direction
+beam's side only; sculpted since 2026-12-24). Lit evenly all round, as it first was, the whole tower glowed in every direction
 but the beam's.
 
 ## Files
@@ -151,10 +151,9 @@ glitter path is. Broad patches of darker and lighter water drift under it. Its c
 replaced small drawn arcs ("~" marks) that read as clip art. The beam light has a `height` (90) for
 the shading.
 
-**Foam** (`_draw_foam`, on `_waves_node`, every frame): flecks a little way off the edge of every
-rock and wreck and the lighthouse's rock, in patches with gaps between, pushed outward and fading as
-each wave's wash runs back (two waves at a time, on each thing's own `phase`). Dark layer: seen only
-where lit. **Never a whole ring at the edge**: that was the first version, and it read as an outline
+**Foam** (`foam.gdshader`, 2026-12-24; it was hundreds of small discs worked out every frame): a strip laid once round the outline of
+every rock and wreck and the lighthouse's rock; two washes run out one after the other, broken into patches, each fading as it
+goes. Dark layer: seen only where lit. **Never a whole ring at the edge**: that was the first version, and it read as an outline
 round everything.
 
 `_build_sea()` places the obstacles (`_try_layout`): clear of the start, the pier and the lighthouse
@@ -164,15 +163,17 @@ one obstacle fewer). Kinds: a **rock** (an irregular polygon), a **wreck** (a su
 `hull_at`, so it reads as a boat), a **cliff** (a long ragged ridge, 1.35x the size). The lighthouse's
 rock in the middle is an obstacle too -- the straight way up runs into it.
 
-**How they look.** Rocks and cliffs are **low-poly stone** (`_rock_facets`, built once with the
-obstacle): the outline at the waterline, a jittered ring part way up and a peak, joined into
-triangles, each shaded by how squarely it faces the LIGHTHOUSE -- the beam always comes from there,
-so the shading is baked, and a lit rock is bright on the lamp's side and dark away from it. A wet dark
-band just inside the waterline, one of three stone tones, and a SOFT shadow on the water cast away
-from the lighthouse (`_draw_soft_shadow`: four faint copies stepping out; one hard copy read as a
-second outline). A wreck: its planking, the dark inside of the hull with ribs across it, the stern third
-under the sea, and its mast fallen over the side. (They were flat polygons with an offset lighter
-blob for a top, and the wrecks a zigzag of planks that read as wicker.)
+**How they look** (2026-12-24, `rock.gdshader`; rocks were flat triangles): the outline is the one the game made, and the stone rises
+from there to its top as broken, layered slabs, each tilted its own way, LIT BY THE BEAM ITSELF from whichever side it comes; a
+wet dark band at the waterline, three stones, and a SOFT shadow on the water cast away from the lighthouse
+(`_draw_soft_shadow`: faint copies stepping out; one hard copy read as a second outline). All the rocks are one mesh, their make in the
+corner colors. A **wreck** is sculpted (`devtools/make_lighthouse_things.py` -> `art/things.png`): its planking, the dark inside
+of the hull with ribs across it, the stern under the sea, its mast fallen over the side. The wrecks and the boats that cross are
+lit by THIS SEA'S OWN LIGHTS (`lit_relief.gdshader`: the beam, the launch's lamp): they turn a real bright side to the lamp and
+stay in the dark without it.
+
+**The sea holds fewer rocks than the level table asks**: there is no room for them all with a way through (level 1 gets 6-7 of
+9, level 8 14-15 of 18; measured 2026-12-24).
 
 `same_sea` false: a new layout at the start of every round after the first.
 
@@ -190,10 +191,8 @@ sails in and out of sight, and starts again from its beginning. The boat follows
 
 **Painted hulls in cool colors** (`TRAFFIC_HULLS`): teal, blue, violet, magenta, one per boat in turn.
 The beam's light is warm, and in it yellow and orange went brown like the wrecks (tried, rejected); the
-first boats, dark red with a buff deck, did the same. **Drawn in 3-D** like the player's boat: the same
-curved hull (`hull_at`), a shadow on the water, a darker band along the side away from the light, a
-lighter deck with a white stripe, a rim, and a white wheelhouse whose dark side shows beneath its lit
-roof so it stands up off the deck. (Flat, they looked like paper boats.)
+first boats, dark red with a buff deck, did the same. **Sculpted** since 2026-12-24 (a small trawler: a curved hull with a rim, a deck, a wheelhouse, its color
+the hull's), and lit by the beam. (Flat, they looked like paper boats.)
 
 They are in the dark layer like the rocks: seen only where light falls (`_mark_traffic_seen`). Bumping
 into one is a crash (`hit_at` returns `TRAFFIC` + its index; an oriented-box test,
@@ -207,7 +206,7 @@ clear band on most levels.
 
 ## The boat
 
-**How it looks** (`_draw_boat`, `_hull_outline`): a small motorboat seen from above -- a hull whose
+**How it looks** (`_draw_boat`; sculpted since 2026-12-24, `devtools/make_lighthouse_things.py`): a small motorboat seen from above -- a hull whose
 sides curve out from a pointed bow to its widest point and run back to a flat transom, a white rim
 round a wooden deck with planks along it, an open cockpit aft with a windscreen, the outboard motor off
 the transom and the lamp at the bow. **The wake is the boat's real track** (`_track_wake`,

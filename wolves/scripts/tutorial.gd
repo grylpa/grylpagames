@@ -11,7 +11,7 @@ extends RefCounted
 #      startle back where they belong. Nothing on screen says so.
 #   3. They guard the wolves and forget the fence. Most sheep are lost to gaps in the fence,
 #      not to wolves.
-#   4. Every level has TWO dogs (2026-11-13), and the tutorial shows both: a route goes to the dog
+#   4. Every level has TWO dogs or more (2026-11-13; three from level 4), and the tutorial shows both: a route goes to the dog
 #      nearest where it starts. On desktop it also teaches the keys --
 #      the arrows move the dog with the gold outline, Tab passes it to the other dog, Space stops it;
 #      on a phone there are no keys, so none of that is said.

@@ -136,7 +136,7 @@ func show_level() -> void:
 	get_viewport().gui_release_focus()
 	$Level.show()
 	main_menu.hide()
-	MainGlobals.update_bottom_bar(["help", "mute"], Color.YELLOW, true)
+	MainGlobals.update_bottom_bar(["help", "mute"])
 	MainGlobals.add_action_button(null)
 
 func new_game(from_scratch: bool = true) -> void:

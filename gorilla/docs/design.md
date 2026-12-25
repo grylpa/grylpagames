@@ -72,11 +72,12 @@ If all lives are lost: game over.
 - The next baby comes 4-8 s after the last is resolved. The round cannot end on the last apple while
   a baby is out or still to come, so a baby is never lost to the round simply ending under it.
 
-**The figure** (`baby_gorilla.gd`) is DRAWN AS A BABY: a big round head with a pale face, large
-dark eyes with a highlight, small ears, a round belly, short legs, little arms; trembling and
-wide-eyed once hunted. The first version reused the adult figure (silverback and all) at a smaller
+**The figure** (`baby_gorilla.gd`) is A BABY: a big round head with a pale face, large
+dark eyes, small ears, a round belly, short legs, little arms; trembling and
+wide-eyed once hunted. SCULPTED since 2026-12-24 (`things.gd`, eight pictures a stride from the side, the front and the
+back). The first version reused the adult figure (silverback and all) at a smaller
 size and was taken for a grown gorilla. It still extends `peripheral_gorilla.gd` for the views
-(side / front / rear, from the way it walks) and the walk cycle, at `BABY_TILES` (0.80) of a tile,
+(side / front / rear, from the way it walks), at `BABY_TILES` (0.80) of a tile,
 moving cell to cell on the level's say-so (`head_to`). A rescue needs the player to touch it
 (within 0.75 of a tile) or reach its cell.
 
@@ -104,7 +105,7 @@ power timer exists, and killing a monster with it still got the player killed"):
 
 ## Bananas
 
-`banana_art.gd`: three bananas hanging from a stem, drawn in code, fading in, blinking in their last
+`banana_art.gd`: three bananas hanging from a stem, sculpted (`things.gd`, 2026-12-24), fading in, blinking in their last
 second. `_spawn_banana()` puts a bunch at least a third of the farthest walking distance away, on an
 empty cell without an apple. Walking onto it **fills the hunger ring right up**: the allowance is at
 least `BANANA_FULL_MS` (16 s) whatever the nearest apple (`_restart_hunger(true)`), which pays for a
@@ -125,8 +126,7 @@ when `round_in_level` reaches `rounds_per_level`, and `_advance_if_needed()` -- 
 `new_game()` -- acts on its verdict.
 
 **The percentages have to land on a rung.** Levels 1-3 have 3 rounds of 2 babies (6 in all), so
-66 = 4 of 6; levels 4-5 have 4 rounds of 2 (8): 62 = 5 of 8 at level 4, 75 = 6 of 8 at 5; levels 6-8
-have 4 rounds of 3 (12), so 75 = 9 of 12. A round cut short by a lost life
+66 = 4 of 6; levels 4-8 have 4 rounds of 2 (8), so 50 = 4 of 8. A round cut short by a lost life
 has fewer babies, which only moves the rungs between whole babies. Recheck whenever `rounds` or
 `babies` changes.
 
@@ -210,17 +210,16 @@ the app. It is now the ruins of a temple in the jungle:
   `pipe.gd` `set_rot`): worn sandstone flagstones, ONE PER CELL (everything moves cell by cell), each its
   own tone with grain, weathering, a few cracks, worn edges, and MOSS creeping out of the joints, thicker
   in the damp parts. The level's floor color only tints it a little (20%).
-- **Inner walls** (`level._add_temple_walls` / `_draw_temple_walls`, drawn once after the maze is
-  carved, from the cells' `fences`): slim (`TEMPLE_WALL` 6; at 13 they "hide everything") walls of light stone
-  blocks, lit top and left, dark bottom and right, a shadow on the floor, moss on top in patches and now
-  and then a hanging vine; each runs on past both ends by half its thickness, closing corners. The bar
-  sprites are no longer made (`pipe.gd` `show_fence` only records the side; `show_corner_patch` is off).
+- **The walls are BUILT OF STONE** (2026-12-24; they were flat pale strips): `level._draw_temple_walls`, once after the maze
+  is carved, from the cells' `fences`: three sculpted blocks along each edge and a post where edges meet (`things.gd`,
+  `devtools/make_gorilla_things.py`: pale worn blocks, moss on some), standing up off the floor -- each shows its top and, below
+  it, the face toward us (`WALL_DROP`) -- laid from the back of the maze to the front, so a nearer block covers what stands
+  behind it, with a shadow on the floor. Slim on purpose (`TEMPLE_WALL` 6; at 13 they "hide everything"). The bar sprites are
+  not made (`pipe.gd` `show_fence` only records the side).
 - **Contrast** (once the walls were slim, "no contrast between the walls and the floor"): the floor is a
-  darker sandstone (0.48-0.55), the walls PALE bleached stone (0.86) with a fine dark outline all round
-  and a firmer shadow; the outer wall the same.
-- **Outer wall** (`_draw_rim`): the same stone at the SAME thickness (`RIM_W` = `TEMPLE_WALL`), shaded on all
-  four sides like an inner wall, centered on the board's edge so it covers the inner walls' ends. It was a
-  thin white bar; then 8 against the walls' 6 with flat sides, which read as twice as heavy (2026-11-12).
+  darker sandstone (0.48-0.55), the walls PALE bleached stone; the outer wall the same.
+- **Outer wall**: the same blocks and posts, at the SAME thickness, along every edge where the floor ends. It was a
+  thin white bar; then heavier than the walls inside, which read as twice as heavy (2026-11-12).
 
 ## Maze Visuals
 
@@ -334,25 +333,29 @@ restores `orig_head_scale` / `orig_head_color` exactly.
 
 ## Difficulty Scaling
 
-Retuned 2026-11-11 (`level_config.gd`):
+Retuned 2026-11-11, and eased from level 4 up on 2026-12-24 (`level_config.gd`):
 
-| Level | Rounds | Pass | Cols | Apples | Sec | Monsters | Speed | Smart chase | Loose lean | Babies | Baby far | Hunt after | Hunt chance | Sword | Bananas (ms) |
-|-------|--------|------|------|--------|-----|----------|-------|-------------|------------|--------|----------|------------|-------------|-------|--------------|
-| 1 | 3 | 66 | 11 | 34 | 75 | 3 | 0.30-0.70 | 0 | 30% | 2 | 0.45 | 7.0 s | 55% | 9.0 s | 2 (7000) |
-| 2 | 3 | 66 | 11 | 38 | 75 | 3 | 0.40-0.85 | 0 | 35% | 2 | 0.50 | 6.0 s | 65% | 8.5 s | 2 (6500) |
-| 3 | 3 | 66 | 13 | 44 | 80 | 4 | 0.50-0.95 | 10% | 40% | 2 | 0.55 | 5.5 s | 70% | 8.0 s | 3 (6000) |
-| 4 | 4 | 62 | 13 | 48 | 80 | 4 | 0.55-1.05 | 15% | 45% | 2 | 0.60 | 5.0 s | 75% | 7.5 s | 3 (5500) |
-| 5 | 4 | 75 | 13 | 50 | 85 | 5 | 0.60-1.15 | 25% | 50% | 2 | 0.65 | 4.5 s | 80% | 7.0 s | 3 (5000) |
-| 6 | 4 | 75 | 15 | 56 | 95 | 5 | 0.65-1.20 | 30% | 50% | 3 | 0.65 | 4.5 s | 80% | 6.5 s | 4 (4500) |
-| 7 | 4 | 75 | 15 | 60 | 95 | 6 | 0.70-1.25 | 40% | 55% | 3 | 0.70 | 4.0 s | 85% | 6.0 s | 4 (4000) |
-| 8 | 4 | 75 | 15 | 64 | 100 | 7 | 0.70-1.30 | 50% | 55% | 3 | 0.75 | 3.5 s | 90% | 5.5 s | 4 (3500) |
+| Level | Rounds | Pass | Cols | Apples | Sec | Monsters | Speed | Smart chase | Loose lean | Babies | Baby far | Hunt after | Hunt chance | Sword | Bananas (ms) | Extra ways |
+|-------|--------|------|------|--------|-----|----------|-------|-------------|------------|--------|----------|------------|-------------|-------|--------------|------------|
+| 1 | 3 | 66 | 11 | 34 | 75 | 3 | 0.30-0.70 | 0 | 30% | 2 | 0.45 | 7.0 s | 55% | 9.0 s | 2 (7000) | 30 |
+| 2 | 3 | 66 | 11 | 38 | 75 | 3 | 0.40-0.85 | 0 | 35% | 2 | 0.50 | 6.0 s | 65% | 8.5 s | 2 (6500) | 24 |
+| 3 | 3 | 66 | 13 | 44 | 80 | 4 | 0.50-0.95 | 10% | 40% | 2 | 0.55 | 5.5 s | 70% | 8.0 s | 3 (6000) | 26 |
+| 4 | 4 | 50 | 13 | 48 | 80 | 4 | 0.50-0.95 | 10% | 40% | 2 | 0.52 | 6.0 s | 66% | 7.8 s | 3 (5500) | 28 |
+| 5 | 4 | 50 | 13 | 50 | 85 | 4 | 0.52-0.96 | 11% | 41% | 2 | 0.53 | 5.9 s | 67% | 7.5 s | 3 (5000) | 28 |
+| 6 | 4 | 50 | 15 | 56 | 100 | 4 | 0.53-0.97 | 12% | 42% | 2 | 0.54 | 5.8 s | 68% | 7.5 s | 4 (4500) | 34 |
+| 7 | 4 | 50 | 15 | 60 | 100 | 4 | 0.54-0.98 | 13% | 43% | 2 | 0.55 | 5.7 s | 69% | 7.3 s | 4 (4000) | 34 |
+| 8 | 4 | 50 | 15 | 64 | 108 | 4 | 0.56-1.00 | 14% | 44% | 2 | 0.56 | 5.6 s | 70% | 7.2 s | 4 (3500) | 34 |
 
-- **The pass marks step evenly**: the fourth round arrives at level 4 with 62 (5 of 8), not with 75
-  (6 of 8) at once -- that was the curve's one double jump.
-- **Three babies a round from level 6** (75 = 9 of 12): the top levels ask for more NOTICING, not
-  only faster monsters. Level 6 eases the baby's distance and the hunt to pay for the third baby, and
-  the rounds there are longer (95-100 s).
-- **Level 8 is no longer level 7 again**: a seventh monster, the most chasing, the shortest windows.
+- **Why it was eased.** With the gentler hunger clock (2026-12-06) the bot (`devtools/bot_players/gorilla.gd`) passed levels
+  1-3 every time and 4 two times in three, but never 5-8: caught three times within a minute, or beaten to the babies (a
+  hunter set off after 3.5-5 s, for a walk of 6-8 s). Those levels had 5-7 monsters at up to 1.15-1.30, chasing 25-50% of
+  their steps, 18-22 extra ways, three babies from level 6 and a pass mark of 75. Now it passes 4 and 6 two times in three, 5
+  one in three, 7 and 8 two in five.
+- **From level 4 the baby stays about as reachable as at level 3**, and the monsters are what gets harder.
+- **Eased again on 2026-12-25.** Levels 4-8 were still passed about one time in three, by a bot that dozes as by one that never does. Slower
+  monsters, less chasing, babies nearer and safe longer, and more ways round (the table) hardly changed how many it saved -- about
+  half -- so the mark is now 50: 4 of 8, the same four babies as level 3's 4 of 6. In the two batches together the never-dozing bot passes 20 of 35 plays on 4-8, the dozing one 19 of 35. Level 8 had three babies a round; every
+  level has two.
 - The loose lean only applies to the steps the smart chase did not take, so the share of steps that
   move toward the player still rises level by level.
 
@@ -484,9 +487,12 @@ gorilla/
     ├── player.gd               (player movement)
     ├── pipe.gd                 (room tile logic)
     ├── empty_space.gd          (wall visibility logic)
-    ├── peripheral_gorilla.gd   (the drawn gorilla figure; the baby is drawn by it)
+    ├── things.gd               (the sculpted things: blocks, posts, food, the baby, the mother and her sword)
+    ├── apple_art.gd            (an apple)
+    ├── gorilla_body.gd         (the poster's sculpted gorillas: skin and fur, + fur.gdshader, hide.gdshader)
+    ├── peripheral_gorilla.gd   (the figure the baby extends: which way it looks, its stride)
     ├── baby_gorilla.gd         (the lost baby: the figure, small, walking cell to cell)
-    └── banana_art.gd           (a bunch of bananas, drawn)
+    └── banana_art.gd           (a bunch of bananas)
 ```
 
 ## Tutorial
@@ -682,10 +688,9 @@ nearly every play, with a monster between them and the food.)
 
 **The floor holds FOOD, not coins.** Coins are treasure: you pick them up because they are worth
 something, and leaving one behind costs you a prize. The rule is now "keep eating or starve", and
-nobody starves for want of a coin — so the objects match the rule. They are DRAWN
-(`scripts/food_bit.gd`), for the same reason the lawn and the sorting shapes are drawn: there is
-no food art in the project, and a shape made of a few circles is more adjustable than a PNG per
-size. `pipe.gd` hides `PipeCoin1` for food.
+nobody starves for want of a coin — so the objects match the rule. They are SCULPTED
+(`gorilla/scripts/apple_art.gd`, 2026-12-24; they were a few circles, the shared `scripts/food_bit.gd`, now gone).
+`pipe.gd` hides `PipeCoin1` for food.
 
 **What makes it an apple is the SILHOUETTE, not the colour.** The first attempt tried to earn
 contrast by choosing a hue that stood off every floor, which meant giving up the stalk and the
@@ -808,14 +813,12 @@ and fences. It loops over the board array, not `game.board_size`.
   bomb with a colored band, brass collar, curling fuse and spark, upright and centered; the player a
   glossy round creature with eyes that blink -- no feet since 2026-12-11, they flashed); turns and corners eased by
   `scripts/head_anim.gd` + `scripts/path_smoother.gd`.
-- Bricks are drawn by `scripts/block_art.gd`: three types (deep red long bricks; pale pink narrow
-  bricks; red with sandy ones mixed in) in one mortar.
 - The wormhole is a drawn violet vortex with spiral arms and motes (`gorilla/scripts/wormhole_art.gd`).
 
 ## The board's rim (2026-11-11)
 
 The room is closed by `level.gd` `_draw_rim` along every edge where floor meets anything that is not
-floor: since 2026-11-12 the same mossy stone wall as the inner ones, at their thickness, centered on
+floor: the same stone blocks as the inner walls, at their thickness, along
 the edge (see "Inner walls" / "Outer wall" above). The soft inward shadow (`_draw_wall_shade`) stays
 under it.
 
@@ -836,14 +839,17 @@ THE RAINFOREST FLOOR AT DAWN, seen low from the side.
 - **The log** (`_log`): dark wet bark, irregular moss cushions over its top (a row of equal pads read as a caterpillar), a
   cut end with growth rings and a bark rim (`_rings`); a HAND of five banana fingers fanning from their crown (laid side by
   side they merged into "a yellow triangle flag") and two apples.
-- **The silverback, live**: a knuckle-walker's stance -- the shoulders well above the hips, the back sloping from the hump
-  to a small rump, the head small and LOW in front of the hump, a flat black face with a heavy brow; FUR by its own shader
-  (`FUR_SHADER`: strands, a rim of the sun, a fuzzy silhouette where pixels drop out by the strands' noise; `saddle`
-  grays the torso's back -- the SILVER SADDLE in its own fur). Arms and legs are two bones each solved by IK (`_ik`, fixed
-  lengths) to hands and feet PLANTED while they push (a lateral-sequence walk, `GAIT_T`, `DUTY`; the stride from the speed).
+- **The silverback, live**: SCULPTED since 2026-12-24 (`devtools/make_gorillas.py`, smooth blends of simple solids; it was put
+  together from balls and capsules): a knuckle-walker's stance -- the shoulders well above the hips, the back sloping from the
+  hump to a small rump, the head small and LOW in front of the hump, a heavy brow, a bare leathery face, hands and feet
+  (`hide.gdshader`), a SILVER SADDLE. Its FUR is real (`gorilla_body.gd`, `fur.gdshader`): the skin drawn again ten times, each a
+  little further out, thinning to single hairs combed the way they lie -- all the layers of a part are ONE MultiMesh, so one draw.
+  Every point's color in the mesh says how long the hair is there, how silver, how shaded. Arms and legs are two bones each
+  solved by IK (`_ik`, fixed lengths) to hands and feet PLANTED while they push (a lateral-sequence walk, `GAIT_T`, `DUTY`; the
+  stride from the speed).
   It walks from just out of sight at the left to just out of sight at the right and starts again AT ONCE (`_walk_span`:
   no pause with an empty forest). Its soft shadow is a blob (`_blob`).
-- **The baby, live**, on the log on a contact shadow: breathing, legs swinging, an apple in its hand bitten every few
+- **The baby, live** (sculpted and furred the same way), on the log on a contact shadow: breathing, legs swinging, an apple in its hand bitten every few
   seconds, its head following the silverback when near and the butterfly otherwise.
 - **Live too**: two 3-D BUTTERFLIES (a blue morpho, an orange one; wings on pivots flapping about a raised angle so their
   faces show from the side), leaves drifting down, hanging fronds nodding at the top corners; in 2-D the light shafts and
@@ -859,3 +865,7 @@ The forest is a baked picture; only the gorillas, butterflies, falling leaves an
 sun casts NO shadow map (`shadow_enabled = bake_mode`: the forest's shadows are baked, the gorillas have blob shadows) and the
 live ellipsoids and capsules are coarser (24 x 12 and 16 x 6: a few dozen pixels across, as round). Measured on the phone
 (Motorola edge 50 neo): 60 fps before and after, the frame's draws 258 -> 158 and triangles 238k -> 54k.
+
+**One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
+right after the verdict), won or lost. A failed level keeps the points it began with. Leaving to the menu after the end no longer saves
+that level a second time (`_did_per_level_save` is set in `on_game_is_done` too).

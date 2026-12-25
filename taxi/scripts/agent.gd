@@ -193,7 +193,7 @@ func _process(_delta: float) -> void:
 			var consumption
 			if dt_fuel == 0:
 				var time_idle_ms = now - _last_process_game_time
-				consumption = time_idle_ms / 1000.0 / TaxiG.time_to_empty_fuel_tank_on_idle_sec
+				consumption = time_idle_ms / 1000.0 / (TaxiG.time_to_empty_fuel_tank_on_idle_sec * TaxiG.idle_tank)
 			else:
 				consumption = dt_fuel / game.tile_size / TaxiG.num_tiles_for_empty_fuel_tank
 			fuel_level = max(0, fuel_level - consumption)
@@ -211,7 +211,8 @@ func _process(_delta: float) -> void:
 			var vib_pos = Vector2(vib_x,vib_y)
 			$Head.position = vib_pos
 			for pas in passangers:
-				pas.position = vib_pos
+				if is_instance_valid(pas):      # (one removed while it rode: an error every frame, 2026-12-24)
+					pas.position = vib_pos
 			last_vibrate_time = MainGlobals.timems()
 	if !is_taxi and life_time_ms > 0:
 		if !signalled_timeout and now >= time_created_ms + life_time_ms:

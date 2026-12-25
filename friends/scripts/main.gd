@@ -148,11 +148,10 @@ func get_game_score(_didwin, _wasaborted):
 	# Keep the WHOLE distribution, not just its mean: spread and drift are what move first.
 	game.record_times($Level.times_to_answer, "rt")
 	var last_level = $Level.level
-	if $Level.num_corrects_in_level_so_far == 0:
-		last_level = max(1, last_level - 1)
 	return [_didwin, _wasaborted, last_level, $Level.mean_time_to_answer_ms()]
 
 func on_game_is_done(_didwin:bool, _wasaborted:bool):
+	_did_per_level_save = true      # going to the menu after this saved the ended level a second time (2026-12-24)
 	game.save_score(get_game_score(_didwin, _wasaborted))
 
 func add_score_line_vals(score_row):

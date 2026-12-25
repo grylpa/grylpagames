@@ -235,6 +235,8 @@ const SUMMARY_ROWS: Dictionary = {
 	"cup_pct": "Ball found under the right cup",
 	"street_pct": "Street read right (thief or victim)",
 	"extra_coins": "Extra coins per payment (beyond the fewest)",
+	"level_score": "Points for the level",
+	"wait_n": "Passengers picked up",
 	"wait_mean": "How long passengers waited for a taxi",
 	"lure_error_pct": "Fooled by a near match (one card off)",
 	"after_change_pct": "Mistakes just after the gates swap",
@@ -249,33 +251,6 @@ const SUMMARY_SPARK_LEN: int = 12
 
 # How many timed answers a session of this game typically has. Zero when it never recorded one,
 # which reads as "not enough" and is the right answer for a game with no timed answers at all.
-# Fills pct_correct in from tp/tn/fp/fn/no_answer where the game recorded cells rather than a
-# percentage, and reports whether it could. An unanswered round counts as wrong.
-static func _derive_pct_correct(sessions: Array) -> bool:
-	var any: bool = false
-	for rec: Dictionary in sessions:
-		if rec.has("pct_correct"):
-			continue
-		# Moving Cards counts its rounds instead of keeping either a percentage or the four
-		# cells, so it gets the same treatment rather than a row of its own.
-		if rec.has("rounds_right") or rec.has("rounds_wrong"):
-			var rr: int = int(rec.get("rounds_right", 0))
-			var rw: int = int(rec.get("rounds_wrong", 0))
-			if rr + rw > 0:
-				rec["pct_correct"] = int(round(100.0 * float(rr) / float(rr + rw)))
-				any = true
-			continue
-		if not (rec.has("tp") or rec.has("tn")):
-			continue
-		var right: int = int(rec.get("tp", 0)) + int(rec.get("tn", 0))
-		var asked: int = right + int(rec.get("fp", 0)) + int(rec.get("fn", 0)) \
-			+ int(rec.get("no_answer", 0))
-		if asked <= 0:
-			continue
-		rec["pct_correct"] = int(round(100.0 * float(right) / float(asked)))
-		any = true
-	return any
-
 static func _typical_n(sessions: Array, key: String) -> float:
 	var ns: Array = []
 	for rec: Dictionary in sessions:
@@ -309,20 +284,17 @@ static func _metric_rows(folder: String) -> Array:
 		return out
 	var shown_names: Array = []
 	for metric: String in SUMMARY_ROWS.keys():
-		if not StatsOverview.METRICS.has(metric):
+		if not StatsOverview.METRICS.has(metric) or not StatsBaseline.shows_metric(folder, metric):
 			continue
 		# The game has to have RECORDED it. Without this every game grows every row, and a breathing
 		# row on a sorting game says "not yet" forever.
 		var seen: bool = false
 		for rec: Dictionary in sessions:
-			if rec.has(metric):
+			# (Night Wire's aim is 0 on a real keyboard: there was no tap to measure)
+			if rec.has(metric) and not (metric == "dist_pct" and float(rec[metric]) <= 0.0):
 				seen = true
 				break
-		# Accuracy can be DERIVED where a game keeps the four cells instead of a percentage.
-		# Whack does — it is the one game whose rounds are "tap or hold back" — so it showed
-		# Speed and Steadiness and no Accuracy, which is the number it is most about.
-		if not seen and metric == "pct_correct":
-			seen = _derive_pct_correct(sessions)
+		# (StatsBaseline.for_task has already worked out the accuracy where a game keeps only what it is made of)
 		if not seen:
 			continue
 		# A SPREAD needs samples. "Consistency" is rt_cv, the variability of the answer times
@@ -401,7 +373,7 @@ static func summary_for(folder: String) -> Control:
 	# Everything here is about ONE level -- the one played most, so there is a usual to compare with -- and
 	# says which: "a harder level" and "your usual" meant nothing without it (2026-12-04).
 	var where: String = _level_of(folder, all, sessions)
-	var v: Dictionary = StatsBaseline.verdict(sessions, where)
+	var v: Dictionary = StatsBaseline.verdict(sessions, where, folder)
 
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", int(MainGlobals.ui_font_size(8)))
@@ -423,7 +395,7 @@ static func summary_for(folder: String) -> Control:
 		tiles.add_theme_constant_override("v_separation", int(MainGlobals.ui_font_size(8)))
 		tiles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for m: Dictionary in made:
-			tiles.add_child(_metric_tile(m))
+			tiles.add_child(_metric_tile(m, folder))
 		col.add_child(tiles)
 
 	# Where the game's own picture is a CHART it is not repeated here -- it is a metric in the Charts
@@ -449,8 +421,14 @@ static func _level_of(folder: String, all: Array, sessions: Array) -> String:
 		return ""
 	var rec: Dictionary = sessions[sessions.size() - 1]
 	var task: Dictionary = rec.get("task", {})
-	if task.size() != 1 or not task.has("level") or not rec.has("level"):
+	# These plays share one task. Most games' task IS the level; one described by its settings (Dino, Weris, Mosaic...)
+	# is named too when every play of it was at that one level (they went unnamed until 2026-12-24).
+	if not rec.has("level"):
 		return ""
+	if not task.has("level"):
+		for r: Dictionary in sessions:
+			if int(r.get("level", -1)) != int(rec["level"]):
+				return ""
 	var res: Dictionary = LevelProgress.for_game(folder, all)
 	var order: Dictionary = res.get("order", {})
 	var lid: int = int(rec["level"])
@@ -513,7 +491,7 @@ static func _metric_text(metric: String, v: float) -> Array:
 	if metric.ends_with("_cv"):
 		return ["%d" % int(round(v * 100.0)), "%"]
 	# every time in SECONDS (2026-12-05, plain words: "ms" was a unit to decode)
-	if metric in ["rt_mean", "react_mean", "rt_median", "rt_sd"] or metric.ends_with("_ms"):
+	if metric in ["rt_median", "rt_sd"] or metric.ends_with("_mean") or metric.ends_with("_ms"):
 		var sec: float = v / 1000.0
 		return ["%.2f" % sec if sec < 10.0 else "%.1f" % sec, "s"]
 	if metric.ends_with("_pct") or metric in ["pct_correct", "mistake_rate", "session_ps"]:
@@ -522,7 +500,7 @@ static func _metric_text(metric: String, v: float) -> Array:
 		return ["%d" % int(round(v)), "per min"]
 	if metric == "wpm":
 		return ["%d" % int(round(v)), "a minute"]
-	if absf(v - round(v)) < 0.05:
+	if absf(v - round(v)) < 0.05 or absf(v) >= 10.0:      # ("717.2 crumbs": a tenth says nothing there)
 		return ["%d" % int(round(v)), ""]
 	return ["%.1f" % v, ""]
 
@@ -532,11 +510,11 @@ static func _metric_text(metric: String, v: float) -> Array:
 static func _side_words(metric: String) -> Array:
 	if metric in ["rt_mean", "react_mean", "rt_median"]:
 		return ["slower", "faster"]
-	if metric.ends_with("_ms"):
+	if metric.ends_with("_ms") or metric == "wait_mean":
 		return ["longer", "shorter"]
 	return ["higher", "lower"]
 
-static func _metric_tile(m: Dictionary) -> Control:
+static func _metric_tile(m: Dictionary, folder: String = "") -> Control:
 	var card: ScoreBook.Plain = ScoreBook.Plain.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v: VBoxContainer = VBoxContainer.new()
@@ -552,6 +530,9 @@ static func _metric_tile(m: Dictionary) -> Control:
 		note = row_name.substr(open_at + 2, row_name.length() - open_at - 3)
 	# what the measure IS, in a player's words ("typical" under "Answer time" read as the number's label)
 	note = str(TILE_NOTES.get(metric, note))
+	if metric in ["rt_mean", "react_mean"] and TIME_WORDS.has(folder):
+		head = str(TIME_WORDS[folder][0])
+		note = str(TIME_WORDS[folder][1])
 	# The verdict ON THE NUMBER SHOWN, in its own words: "slower than usual" beside a time, never a rating
 	# ("lower than usual" beside a time that had gone UP read backwards). A gauge with a band and a dot was
 	# tried and nobody could read it (2026-12-04).
@@ -598,12 +579,35 @@ static func _metric_tile(m: Dictionary) -> Control:
 	grid.add_child(_row_value(_value_text(metric, last), ScoreBook.TEXT, 18))
 	grid.add_child(_row_caption("Your usual"))
 	if known:
-		grid.add_child(_row_value(_value_text(metric, maxf(0.0, float(b["mean"]))), ScoreBook.TEXT, 18))
+		grid.add_child(_row_value(_value_text(metric, float(b["mean"]) if metric == "faster_pct" else maxf(0.0, float(b["mean"]))), ScoreBook.TEXT, 18))
 	else:
 		grid.add_child(_row_value("a few more plays", ScoreBook.MUTED, 14))
 	v.add_child(grid)
 	card.add_child(_padded(v, int(MainGlobals.ui_font_size(11))))
 	return card
+
+# WHAT A GAME'S TIME IS (2026-12-24): "Answer time: how long you take to answer" over the 50 s a truck needs for its round
+# meant nothing. [name, what it is]; a game not here asks questions, and its time is an answer's.
+const TIME_WORDS: Dictionary = {
+	"aliens": ["Time to pick one up", "from its landing until you take it"],
+	"ants": ["Time to block a road", "from seeing a new road until you act on it"],
+	"change": ["Time to pay", "for one payment"],
+	"couples": ["Time to find the pair", "for one board"],
+	"delemfp": ["Time for a round trip", "until the truck's last delivery"],
+	"deliverem": ["Time for a truck", "from setting off to its last delivery"],
+	"gorilla": ["Time to a rescue", "from a baby's first cry"],
+	"guidem": ["Time for a car", "from arriving until it is parked"],
+	"lightsout": ["Time to the goal", "for one run"],
+	"mmm": ["Time to find the room", "for one question"],
+	"ptbits": ["Time for a ball", "from dropping until it is in"],
+	"tipscales": ["Time for a puzzle", ""],
+	"weris": ["Time to find the face", "for one crowd"],
+	"whack": ["Time to hit", "from its popping up"],
+	"wolves": ["Time to reach a stray", "from a sheep's leaving the flock"],
+}
+
+static func time_name(folder: String) -> String:
+	return str(TIME_WORDS[folder][0]) if TIME_WORDS.has(folder) else "Answer time"
 
 # What each measure is, under its name on a Details tile.
 const TILE_NOTES: Dictionary = {
@@ -620,6 +624,8 @@ const TILE_NOTES: Dictionary = {
 }
 
 static func _value_text(metric: String, x: float) -> String:
+	if metric == "faster_pct" and x < 0.0:
+		return "%d%% slower" % int(round(-x))      # (Mosaic: "How much faster by the last round: -20%")
 	var t: Array = _metric_text(metric, x)
 	var unit: String = str(t[1])
 	if unit == "":
@@ -674,7 +680,9 @@ static func _slope_sentence(folder: String, body: Control) -> String:
 		"dino":
 			return "The longer ago you saw a card, the harder it is to remember: about %d%% fewer right for each card shown since." % int(round(absf(m)))
 		"gorilla":
-			return "Babies further away take longer to rescue: about %.1f s more for each extra step." % absf(m)
+			if m < 0.05:
+				return ""      # ("about 0.0 s more")
+			return "Babies further away take longer to rescue: about %.1f s more for each extra step." % m
 	return ""
 
 static func _verdict_color(state: int) -> Color:
@@ -835,6 +843,7 @@ static func _round_curves(gu: GenericGameUtil, y_name: String) -> Control:
 	c.set_series(series)
 	c.legend_numbers_are_levels = true
 	c.x_as_index = true          # the x is a round number, not a date
+	c.history = false            # rounds, not plays: no "best" (it marked the SLOWEST round) and no "last"
 	c.x_title = "round"
 	c.y_title = y_name + " (sec)"
 	c.y_label_divisor = 1000.0

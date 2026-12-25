@@ -50,6 +50,8 @@ var progress_score_label: String = "Score"
 var progress_pct_label: String = "% Correct"
 var progress_pct_format: String = "%d"
 var progress_pct_integer: bool = false
+# the third chart counts something BAD (wrong keys, how far off, breaths missed): its lowest play is the best one
+var progress_pct_low_is_better: bool = false
 var progress_time_label: String = "Avg Time"
 var progress_time_format: String = "%d"
 var progress_time_is_pct: bool = false
@@ -287,8 +289,16 @@ func level_label_changed(level_text:String):
 		level_text += ", %d step%s harder" % [top_step, "" if top_step == 1 else "s"]
 	sig_level_label_changed.emit(level_text)
 	
-func emit_sig_level_is_done(_didwin: bool) -> void:
+# A level has ended: the game's main saves its record. `kept_score`: what the player keeps after a FAILED level that costs
+# its points -- the record holds that, not points that are about to be taken back.
+# (Eleven games never sent this -- Valet, Lights Out, Taxi, Dispatch, Headlights, Detour, Air Tubes, Mind Palace, Wolves,
+# Gorilla, Storm -- so a level PASSED in them was never saved, only the end of the play. Found by the bots, 2026-12-24.)
+func emit_sig_level_is_done(_didwin: bool, kept_score: int = -1) -> void:
+	var shown: int = score
+	if kept_score >= 0:
+		score = kept_score
 	sig_level_is_done.emit(_didwin)
+	score = shown
 	
 # What a game started with, so one that hands lives back can cap them there. Without a ceiling a
 # generous game turns its own lives into a buffer and whatever they were protecting stops biting.
@@ -417,6 +427,8 @@ func save_ongoing_score(score_array:Array):
 	var file = FileAccess.open(save_path, FileAccess.WRITE)
 	if file:
 		stored_ongoing_score = _build_session_record(score_array)
+		# kept only if the player leaves now: a level LEFT, neither passed nor failed (it counted as a fail until 2026-12-24)
+		stored_ongoing_score["aborted"] = true
 		# Log.dbg(name + ": saving ongoing: ", stored_ongoing_score)
 		file.store_var(stored_ongoing_score)
 		file.close()
@@ -746,7 +758,10 @@ func add_score_and_time(add_score: int, add_time: int, is_actual_score:bool = tr
 		score_was_changed = true
 	time_left_sec = max(0, time_left_sec + add_time)
 	MainGlobals.sig_global_update_hud.emit()
-	if game_over_on_zero_score and score <= 0:
+	# THE PLAY IS OVER ONCE (2026-12-24): it went on behind the "Game over" screen, so every second of the clock, still
+	# finding no points, ended it again -- and Taxi saved one more lost level each time (16 records for one play).
+	if game_over_on_zero_score and score <= 0 and playing:
+		playing = false
 		game_is_done(false, false)
 
 func add_correct_or_mistake(_corrects:int, _mistakes:int):
@@ -896,6 +911,8 @@ func collided():
 	add_score_and_time(score_for_collision[0], score_for_collision[1])
 
 func game_is_done(didwin:bool, _wasaborted:bool):
+	if not didwin and not _wasaborted:
+		note_level_result(false)      # the level it ended in was not passed: that goes on its record
 	sig_game_is_done.emit(didwin,_wasaborted)
 
 func open_file_for_scores():
@@ -1019,6 +1036,10 @@ func record_metric(key: String, value) -> void:
 func record_metrics(d: Dictionary) -> void:
 	for k in d.keys():
 		session_metrics[k] = d[k]
+
+# A time as a player reads it, in SECONDS ("0.73 s", "12.4 s") -- the level cards said "727 ms" until 2026-12-24.
+static func secs(ms: float) -> String:
+	return "%.2f s" % (ms / 1000.0) if ms < 10000.0 else "%.1f s" % (ms / 1000.0)
 
 # Convenience: the whole response-time block from an array of per-trial times the game already has.
 func record_times(times_ms: Array, prefix: String = "rt") -> void:
@@ -1366,6 +1387,7 @@ func open_scores_screen(parent: Node) -> Node:
 	_scores_scene.time_col_name = scores_time_col_name
 	_scores_scene.show_monotonic_toggle = show_monotonic_toggle
 	_scores_scene.progress_is_score = progress_is_score
+	_scores_scene.progress_pct_low_is_better = progress_pct_low_is_better
 	_scores_scene.show_summary_tab = show_summary_tab
 	_scores_scene.game_key = file_names_prefix
 	_scores_scene.game_title = name
@@ -1752,22 +1774,26 @@ func set_instructions(title, text, _font_size := 0):
 	instructions_title = title
 	instructions_font_size = _font_size
 
+# PLAY -> "First time?" -> "Show me how" goes ON INTO THE GAME (2026-12-24, the user: it ended back at the menu, PLAY
+# to be pressed again). The menu sets this to what starts the game, for that one way in; the tutorial calls it when it
+# is finished or skipped, the text when it is closed. Leaving for the menu (M, Esc) drops it. Never set by "How to play".
+var after_learning: Callable = Callable()
+
+# take it, once
+func take_after_learning() -> Callable:
+	var then: Callable = after_learning
+	after_learning = Callable()
+	return then
+
 func show_instructions(parent, automatic: bool = true):
 	# `automatic` = the first-run popup a game fires from its _ready. Pressing I or using the help
 	# menu passes false and always gets the text.
 	#
-	# A game that HAS a tutorial never shows this automatically — not on the first run (its menu
-	# calls for the tutorial instead) and not on any run after (the tutorial already taught it, and a wall
-	# of text afterwards is just a repeat). For those games the text is reachable on demand only.
-	# `file_names_prefix` is the game's folder name for every game — it is what names its save
-	# files — which is what MainCfg.tutorials is keyed by.
-	if tutorial_mode:
+	# NOTHING IS SHOWN AUTOMATICALLY ANY MORE, in any game (2026-12-24, the user: with these posters it is a waste). The
+	# games with a tutorial stopped on 2026-11-22; the ones with only a text still opened it over their poster. The menu
+	# calls for "How to play" instead, and PLAY asks "First time?" (main_menu.gd `_ask_first_time`).
+	if tutorial_mode or automatic:
 		return
-	if automatic:
-		if not MainGlobals.pending_tutorial.is_empty():
-			return
-		if MainCfg.has_tutorial(file_names_prefix):
-			return
 	shown_instructions = true
 	sig_card_shown.emit()
 	var popup = instructions_scene.instantiate()
@@ -1782,7 +1808,7 @@ func show_instructions(parent, automatic: bool = true):
 	# picker is gone, so this and the game's main menu are the two ways back to a tutorial.
 	popup.offer_tutorial(parent, self)
 	# LAST, so "Got it" is the bottom row under the tutorial offer rather than above it.
-	popup.add_close_button()
+	popup.add_close_button(take_after_learning())
 
 func handle_event(event, parent):
 	if MainGlobals.ignore_keyboard_actions:
@@ -2171,7 +2197,9 @@ func restart_tutorial() -> bool:
 	var host: Node = tutorial_runner.host()
 	if host == null or not is_instance_valid(host) or not host.has_method("start_tutorial"):
 		return false
+	var then: Callable = take_after_learning()      # a fresh start of the lesson still leads where the first one did
 	tutorial_runner.abort()
+	after_learning = then
 	# Deferred: abort() runs the game's own tutorial-done callback (menus, score restore) and then
 	# queue_free()s the runner. Starting the next one from inside that would build it on top of a
 	# teardown still in progress.

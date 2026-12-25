@@ -231,3 +231,10 @@ Made up, never the board.
 ## Audio (2026-11-19)
 
 the MENU has its own loop (`art/sounds/couples_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `couples_menu`): the game's music with the poster's world in front -- a clock ticking, cards turned; the GAME loop carries its world too, gentler (`GAME_WORLDS`): a clock ticking softly; new action sounds (`devtools/make_game_sounds.py`): `flip` on a tapped card.
+
+## The wall behind the cards
+
+**Painted on an old wall** (2026-12-24, `scripts/mural.gdshader`, shared by Dino, Dino N-Back and Couples): the same picture, now as
+paint on plaster (`art/plaster.png`, `devtools/make_plaster.py`), worn, cracked and flaked off in places, lit by one warm lamp over the
+cards and dark toward the edges. At full strength the cartoon fought the cards and the white words. The time bar is the shared
+`scripts/lit_bar.gd`: a groove with a rounded, shaded filling.

@@ -19,6 +19,7 @@ extends CanvasLayer
 # looks, at a walking speed inside the ordinary range, and blend back in afterwards.
 
 const PASSERBY: GDScript = preload("res://pickpocket/scripts/passerby.gd")
+const CROWD_VIEW: GDScript = preload("res://pickpocket/scripts/crowd_view.gd")
 const STREET: GDScript = preload("res://pickpocket/scripts/street.gd")
 const TABLE: GDScript = preload("res://pickpocket/scripts/shell_table.gd")
 
@@ -127,6 +128,17 @@ func _ready() -> void:
 	_build()
 	set_process(true)
 
+# THE STREET IS ONE PICTURE (2026-12-24): its fronts, windows, signs and paving are ~680 shapes, and none of them ever moves
+# (scripts/still_ground.gd bakes it again by itself when _layout redraws it).
+var _still: StillGround = null
+
+func _bake_street() -> void:
+	if not is_inside_tree():
+		return
+	if _still == null or not is_instance_valid(_still):
+		_still = StillGround.attach(self)
+	_still.bake([_street])
+
 func _build() -> void:
 	_street = STREET.new()
 	add_child(_street)
@@ -134,15 +146,15 @@ func _build() -> void:
 	# behind the table -- see street.gd)
 	_far = Node2D.new()
 	add_child(_far)
+	_add_view()
 	_near = Node2D.new()
 	add_child(_near)
+	_add_view()
 	_table = TABLE.new()
 	add_child(_table)
 	_crowd_node = Node2D.new()
 	add_child(_crowd_node)
-	_hand_node = Node2D.new()
-	_hand_node.draw.connect(_draw_hand_theft)
-	add_child(_hand_node)
+	_add_view()
 	_glow = Node2D.new()
 	var mat: CanvasItemMaterial = CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -259,7 +271,11 @@ func _layout() -> void:
 	if n_cups >= 5:
 		var oh: float = float(_lane_h[2]) * 1.03
 		row_half = sw * 0.5 - (ONLOOKER_MIN_IN + ONLOOKER_FRONT) * oh - ONLOOKER_GAP
-		cup_k = minf(1.0, row_half / ((float(n_cups - 1) * 0.5 * 1.3 + 0.5) * cup_h * 0.92))
+	else:
+		# a PAIR a side (three and four cups): on a phone the inner two stood in front of the outer cups. The row is held in
+		# to leave them room (the cups stand a little closer together; they keep their size)
+		row_half = sw * (0.5 - PAIR_IN) - ONLOOKER_FRONT * float(_lane_h[2]) * 1.03 - ONLOOKER_GAP
+	cup_k = minf(1.0, row_half / ((float(n_cups - 1) * 0.5 * 1.3 + 0.5) * cup_h * 0.92))
 	_table.max_row_half = row_half
 	_table.layout(sw, table_y, cup_h, 0.075 * a, n_cups, cup_k)
 	# the street runs to the very bottom of the screen, behind the app's bottom bar (it stopped at
@@ -282,6 +298,7 @@ func _layout() -> void:
 	_place_crowd()
 	_glow.queue_redraw()
 	_shade.queue_redraw()
+	_bake_street.call_deferred()
 
 # The prompt hugs a short line; a longer one wraps inside the screen's width. Its size is SET, not
 # left to the label: a wrapping label measured before it had a width came out one word per line and
@@ -581,11 +598,11 @@ func _lane_count(lane: int) -> int:
 # Only where they would hide a cup (five cups on a phone, where the people are far larger beside the
 # cups) is it ONE a side, and that one stands in from the edge (_place_crowd). Needs the table laid out.
 func _crowd_per_side() -> int:
-	if n_cups <= 4 or _table.slot_x.is_empty():
+	if _table.slot_x.is_empty():
 		return 2
 	var oh: float = float(_lane_h[2]) * 1.03
 	var x_in: float = float(_table.slot_x[0]) - _table.cup_w * 0.5 - ONLOOKER_GAP - ONLOOKER_FRONT * oh
-	return 2 if x_in >= _w * 0.152 else 1
+	return 2 if x_in >= _w * PAIR_IN - 1.0 else 1
 
 func _build_crowd() -> void:
 	var rng: RandomNumberGenerator = game.rng
@@ -610,6 +627,7 @@ func _build_crowd() -> void:
 
 const ONLOOKER_FRONT: float = 0.16     # how far an onlooker reaches toward the table, leaning in, in h
 const ONLOOKER_MIN_IN: float = 0.14    # in from the edge at least, in h, so their back pocket shows
+const PAIR_IN: float = 0.125            # the nearest to the edge the inner one of a pair may stand (a share of the width)
 const ONLOOKER_GAP: float = 12.0       # between an onlooker and the outer cup
 
 func _place_crowd() -> void:
@@ -622,6 +640,10 @@ func _place_crowd() -> void:
 		# a pair stands far enough apart that each can be told apart and tapped
 		var from_edge: float = (0.042 if k == 0 else 0.152) if per_side == 2 else 0.06
 		p.position.x = _w * 0.5 + float(side) * _w * (0.5 - from_edge)
+		if per_side == 2 and k == 1 and _table.slot_x.size() > 0:
+			# the inner one: never in front of the outer cup
+			var clear: float = float(_table.slot_x[0]) - _table.cup_w * 0.5 - ONLOOKER_GAP - ONLOOKER_FRONT * float(_lane_h[2]) * 1.03
+			p.position.x = _w * 0.5 + float(side) * (_w * 0.5 - minf(_w * from_edge, maxf(clear, _w * PAIR_IN)))
 		if per_side == 1 and _table.slot_x.size() > 0:
 			# alone at a corner: as far IN as the outer cup allows (see _layout), never further out
 			var outer: float = float(_table.slot_x[0]) if side < 0 else float(_table.slot_x[_table.slot_x.size() - 1])
@@ -705,6 +727,34 @@ func _animate_idle(dt_ms: float) -> void:
 		if not p.walking and p.role == 0:
 			p.tick_idle(dt_ms / 1000.0, rng)
 		p.tick_motion(dt_ms / 1000.0, rng, p.role != 2)
+
+# The three lanes' people in real 3-D (crowd_view.gd), each picture just over its lane's own node.
+var _views: Array = []
+
+func _add_view() -> void:
+	var v: Sprite2D = CROWD_VIEW.new()
+	add_child(v)
+	_views.append(v)
+
+func _show_people() -> void:
+	if _views.is_empty() or _lane_h.size() < 3:
+		return
+	var lamp: Color = Color(1.0, 0.80, 0.52)
+	for lane in 3:
+		var h: float = float(_lane_h[lane])
+		var y: float = float(_lane_y[lane])
+		var lights: Array = []
+		if lane == 2:
+			# the hustler's lantern, from the table; and a little of the street's own light behind them
+			lights.append([Vector3(_w * 0.5, y - h * 0.62, h * 0.42), Color(1.0, 0.74, 0.44), 1.9, _w * 0.9])
+		else:
+			for x: float in _lamp_xs():
+				lights.append([Vector3(x, y - h * 1.25, h * 0.75), lamp, 2.1, _w * 0.42])
+			if lane == 0:
+				lights.append([Vector3(_w * 0.5, y - h * 0.5, h * 1.6), lamp, 0.7, _w * 1.0])
+		(_views[lane] as Sprite2D).call("fit", Rect2(0.0, y - h * 1.22, _w, h * 1.30), lights)
+		var lane_node: Node2D = [_far, _near, _crowd_node][lane]
+		(_views[lane] as Sprite2D).call("follow", lane_node.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion()))
 
 func _light_people() -> void:
 	# EVERY lamp lights a person, each by how strongly it reaches them, and the side the light comes
@@ -858,7 +908,6 @@ func _plan_crowd_theft(t0: float, tf: float) -> bool:
 const THEFT_DONE_MS: float = 250.0   # every theft is over this long before the freeze (no getaway kept)
 const HAND_MS_K: float = 1.5     # the arm's whole visit, in lift_ms
 var _hand_theft: Dictionary = {}
-var _hand_node: Node2D = null
 
 func _plan_corner_theft(t0: float, tf: float) -> bool:
 	var rng: RandomNumberGenerator = game.rng
@@ -950,30 +999,17 @@ func _update_hand_theft(now: float) -> void:
 		v.jolt = 0.0
 	v.queue_redraw()
 	_wallet.queue_redraw()
-	_hand_node.queue_redraw()
+	_show_hand_theft()
 	if u >= 1.0:
 		_hand_theft = {}
 
-func _draw_hand_theft() -> void:
-	if _hand_theft.is_empty() or float(_hand_theft.get("k", 0.0)) <= 0.0:
+func _show_hand_theft() -> void:
+	if _views.size() < 3:
 		return
-	var v = _hand_theft["v"]
-	var pts: Array = _hand_points()
-	var coat: Color = _hand_theft["coat"]
-	var skin: Color = _hand_theft["skin"]
-	var wd: float = 0.055 * v.h
-	var shade: Color = coat.darkened(0.35)
-	_hand_node.draw_line(pts[0], pts[1], shade, wd + 3.0)
-	_hand_node.draw_line(pts[1], pts[2], shade, wd * 0.9 + 3.0)
-	_hand_node.draw_line(pts[0], pts[1], coat, wd)
-	_hand_node.draw_line(pts[1], pts[2], coat, wd * 0.9)
-	_hand_node.draw_circle(pts[1], wd * 0.5, coat)
-	# the cuff, then the hand
-	var dirv: Vector2 = ((pts[2] as Vector2) - (pts[1] as Vector2)).normalized()
-	var cuff: Vector2 = (pts[2] as Vector2) - dirv * wd * 0.55
-	_hand_node.draw_circle(cuff, wd * 0.50, shade)
-	_hand_node.draw_circle(pts[2], wd * 0.40, skin)
-	_hand_node.draw_circle((pts[2] as Vector2) + dirv * wd * 0.28, wd * 0.30, skin)
+	if _hand_theft.is_empty() or float(_hand_theft.get("k", 0.0)) <= 0.0:
+		(_views[2] as Sprite2D).call("lone_arm")
+		return
+	(_views[2] as Sprite2D).call("lone_arm", _hand_points(), _hand_theft["v"].h, _hand_theft["coat"], _hand_theft["skin"])
 
 # Where the thief's hand goes in: the back pocket, or (an inner onlooker robbing the one at the edge)
 # the side pocket at the front of the coat.
@@ -1354,12 +1390,14 @@ func _freeze(now: float) -> void:
 
 func _ask_cup() -> void:
 	phase = Phase.ASK_CUP
-	_say("Where is\nthe ball?", Color(1.0, 0.92, 0.62), true)
+	if not game.tutorial_mode:           # (its caption asks the same, and lay over this)
+		_say("Where is\nthe ball?", Color(1.0, 0.92, 0.62), true)
 
 func _ask_person(now: float) -> void:
 	phase = Phase.ASK_PERSON
 	_ask_t0 = now
-	_say("Who was the\npickpocket?" if _ask_thief else "Who was\nrobbed?", Color(1.0, 0.92, 0.62), true)
+	if not game.tutorial_mode:
+		_say("Who was the\npickpocket?" if _ask_thief else "Who was\nrobbed?", Color(1.0, 0.92, 0.62), true)
 	# "No one" is offered on EVERY level, also where no round is ever empty: a button that appeared
 	# only where it could be the answer would say something, and a round that came out empty by
 	# accident must still be answerable.
@@ -1420,7 +1458,7 @@ func _on_noone_pressed() -> void:
 func _resolve(person_right: bool, picked, now: float) -> void:
 	_noone_btn.hide()
 	times_to_answer.append(maxf(0.0, now - _ask_t0))
-	while times_to_answer.size() > 30:
+	while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 		times_to_answer.remove_at(0)
 	total_rounds += 1
 	if _cup_right:
@@ -1507,7 +1545,7 @@ func _end_round(now: float) -> void:
 	_victim = null
 	_thief = null
 	_hand_theft = {}
-	_hand_node.queue_redraw()
+	_show_hand_theft()
 	_table.lower_all()
 	_prompt.hide()
 	if total_rounds >= rounds_per_level:
@@ -1519,6 +1557,8 @@ func _end_round(now: float) -> void:
 # --- frame -------------------------------------------------------------------
 
 func _process(_delta: float) -> void:
+	if visible:
+		_show_people()
 	if not _can_play():
 		_last_now = -1.0
 		return

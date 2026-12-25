@@ -15,7 +15,7 @@ func _ready() -> void:
 	game.game_over_on_time_out = false
 
 	randomize()
-	RenderingServer.set_default_clear_color(Color.hex(0x2E4A34FF))  # green felt table
+	RenderingServer.set_default_clear_color(Color(0.10, 0.05, 0.03))  # the counter's dark edge
 	ChangeG.load_settings()
 	main_menu = game.create_main_menu(self)
 	# a corner-cafe tune while the board is up (devtools/make_ambient_sounds.py); stopped at the menu

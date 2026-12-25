@@ -800,7 +800,7 @@ func _update_avg_label() -> void:
 	if times_to_answer.is_empty():
 		%AvgTimeLabel.text = "Average time : —"
 	else:
-		%AvgTimeLabel.text = "Average time : %d ms" % mean_response_time_ms()
+		%AvgTimeLabel.text = "Average time: %s" % GenericGameUtil.secs(mean_response_time_ms())
 
 func _show_labels() -> void:
 	if current_pair.size() >= 2:
@@ -863,13 +863,13 @@ func _level_done() -> void:
 	# player passed, the bar they cleared is not something they need told.
 	var extra: String = "\n\nAccuracy: %d%%\nMean time: %s" % [
 		pct,
-		("%d ms" % mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A"
+		GenericGameUtil.secs(mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A"
 	]
 	# Say what happens next, either way. "Accuracy: 40%" alone does not tell the player whether
 	# they are moving on, which is the only thing they want to know at that moment.
 	var cost: int = switch_cost_ms()
 	if cost != NO_SWITCH_COST:
-		extra += "\nSwitch cost: %d ms" % cost
+		extra += "\nExtra time right after the rule changes: %s" % GenericGameUtil.secs(cost)
 	extra += "\n\n" + _progress_line(passed, need)
 	# `passed` and the level id: this game can END a level without PASSING it, so the card must not
 	# say "complete!" over a "you need at least NN%" line.
@@ -1034,7 +1034,7 @@ func _resolve(b: int, entry: Dictionary, tapped: bool) -> void:
 		game.add_correct_or_mistake(1, 0)
 		if tapped:
 			times_to_answer.append(float(ms))
-			while times_to_answer.size() > 20:
+			while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 				times_to_answer.remove_at(0)
 			game.add_score_and_time(10 + maxi(0, 20 - ms / 100), 0)
 			game.play_sound("correct")

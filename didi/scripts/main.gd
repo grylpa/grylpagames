@@ -206,6 +206,7 @@ func get_game_score(_didwin, _wasaborted) -> Array:
 	return [_didwin, _wasaborted, last_level, $Level.mean_time_to_answer_ms(), pct]
 
 func on_game_is_done(_didwin: bool, _wasaborted: bool) -> void:
+	_did_per_level_save = true      # going to the menu after this saved the ended level a second time (2026-12-24)
 	game.save_score(get_game_score(_didwin, _wasaborted))
 
 func add_score_line_vals(score_row: Array) -> Array:

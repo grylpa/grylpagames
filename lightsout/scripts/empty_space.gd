@@ -14,7 +14,7 @@ func _ready() -> void:
 # The dark rim where this cell meets the road is DRAWN (scripts/road_corners.gd): it follows the
 # road's rounded inside corners, which cut into this cell; the square wall sprites could not.
 const RIM: Color = Color8(29, 45, 30)
-const RIM_MINE: Color = Color8(14, 12, 11)     # the mine's rock, darkest where it meets the tunnel
+const HEAP: GDScript = preload("res://scripts/shape_heap.gd")
 var _rim: Node2D = null
 var _board: Array = []
 
@@ -22,9 +22,19 @@ func show_hide_walls(board):
 	for k in 8:
 		get_node("Wall%d" % k).hide()
 	_board = board
+	if LightsG.look == LightsoutLevelConfig.LOOK_MINE:
+		if _rim != null:
+			_rim.hide()
+		return                     # the rock's own shader draws its edges (mine_rock.gdshader); a dark frame made it a pit
+	if _rim != null:
+		_rim.show()
 	if _rim == null:
 		_rim = Node2D.new()
-		var rim: Color = RIM_MINE if LightsG.look == LightsoutLevelConfig.LOOK_MINE else RIM
-		_rim.draw.connect(func() -> void: RoadCorners.draw_empty_rim(_rim, _board, board_pos, 20.0, rim, 4.0))
+		_rim.draw.connect(_draw_rim)
 		add_child(_rim)
 	_rim.queue_redraw()
+
+func _draw_rim() -> void:
+	var heap: RefCounted = HEAP.new()
+	RoadCorners.draw_empty_rim(heap, _board, board_pos, 20.0, RIM, 4.0)
+	heap.send(_rim)

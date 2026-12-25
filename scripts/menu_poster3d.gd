@@ -23,6 +23,7 @@ var root: Node3D = null              # the scene, at 1:100
 var _live_only: bool = false
 var _bg_tex: Texture2D = null
 var _bg_layer: Control = null
+const GATHER: GDScript = preload("res://scripts/mesh_gather.gd")
 var _vpc: SubViewportContainer = null
 var _vp3: SubViewport = null
 var _cy3: float = 0.0
@@ -136,11 +137,22 @@ func _setup() -> void:
 		_build_still()
 	if not bake_mode:
 		_build_live()
+		GATHER.gather(root, [self], _gather_cell())
+
+# the live solids that never move are drawn together (mesh_gather.gd); a poster with more than eight lights in its live view
+# says how far apart things may be and still be drawn as one
+func _gather_cell() -> float:
+	return 0.0
 
 # a live view renders only while the poster is on screen (it rendered on behind the game)
 func _shown_changed(shown: bool) -> void:
 	if _vp3 != null and not bake_mode:
 		_vp3.render_target_update_mode = SubViewport.UPDATE_ALWAYS if shown else SubViewport.UPDATE_DISABLED
+		# hidden, it gives its buffers back too: 30-150 MB kept behind every play (2026-12-24)
+		if _vpc != null:
+			_vpc.stretch = shown
+			if not shown:
+				_vp3.size = Vector2i(2, 2)
 
 # THE LIFT (main_menu.gd `show_all_options(true)`): a game showing extra option rows under its poster tells the scene
 # where the panel's top WOULD be with them folded (`set_scene_bottom`) and how much taller they make it; the whole
@@ -291,8 +303,9 @@ func sphere(r: float, m: Material, center: Vector3, parent: Node3D = null, hemi:
 	sm.radius = r
 	sm.height = r if hemi else r * 2.0
 	sm.is_hemisphere = hemi
-	sm.radial_segments = 32
-	sm.rings = 16
+	# as round as its size shows: a bulb a few units across had the 1,000 triangles of a big ball, and there are hundreds
+	sm.radial_segments = clampi(int(10.0 + r * 1.5), 12, 32)
+	sm.rings = sm.radial_segments / 2
 	return put(sm, m, center, Vector3.ZERO, parent)
 
 # a light at pos (units), its range in units (converted to metres)
@@ -398,7 +411,7 @@ func rbox_mesh(hx: float, hz: float, h: float, r: float, bev: float) -> ArrayMes
 			_sv(st, v2[0], v2[1])
 		for v3 in [[Vector3(0.0, h, 0.0), Vector3.UP], [ib, Vector3.UP], [ia, Vector3.UP]]:
 			_sv(st, v3[0], v3[1])
-	return st.commit()
+	return GATHER.commit(st)
 
 func _sv(st: SurfaceTool, p: Vector3, n: Vector3) -> void:
 	st.set_normal(n)
@@ -427,4 +440,4 @@ func tube_mesh(path: PackedVector3Array, r: float, sides: int) -> ArrayMesh:
 			var k2: int = (k + 1) % sides
 			for v in [rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k], rings[i + 1][k2], rings[i][k2]]:
 				_sv(st, v[0], v[1])
-	return st.commit()
+	return GATHER.commit(st)

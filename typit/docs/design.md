@@ -180,7 +180,7 @@ ticks, rain drips and rail clatter were all "not appropriate and distracting"; t
 
 ## The main menu's poster
 
-`scripts/menu_world.gd`, REAL 3-D on `scripts/menu_poster3d.gd`: A TYPEWRITER ON A DESK AT NIGHT -- a black enamel
+`scripts/menu_world.gd`, REAL 3-D on `scripts/menu_poster3d.gd` (its many small live solids drawn together, `scripts/mesh_gather.gd`, 2026-12-24): A TYPEWRITER ON A DESK AT NIGHT -- a black enamel
 machine with chrome-ringed round keys, a banker's lamp on a stack of books, a mug, a pencil, typed sheets. A TELEGRAM
 is typed three lines long ("ARRIVE TUESDAY STOP / LATE TRAIN STOP MEET / ME AT THE STATION"; a pangram until
 2026-12-05): each key goes down in turn, its letter appears at the typing point, the carriage steps; at a line's end
@@ -208,3 +208,7 @@ dark blot at chooser size.
 - The result card is given its OWN text (`show_level_done_popup(self, "", lines, level, "", passed)`): added to the
   generic text it showed "Total score" and "Time left", which meant nothing here.
 - Score is saved only when a letter was typed right (`score_was_changed`).
+
+**The stats tabs (2026-12-24)** read Speed / Aim / Charts / Details / Keys: with "Words a minute" and "Off center" on them all six
+shrank to an unreadable size. Aim (tab, chart and tile) shows only when the player has tapped the screen's keys; on a real keyboard
+there is nothing to measure.

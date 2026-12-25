@@ -33,68 +33,9 @@ const LOG_LEN: float = 300.0
 const LOG_YAW: float = 22.0            # degrees
 const BABY_S: float = 10.0             # where the baby sits along the log from its middle
 
-const FUR: Color = Color(0.075, 0.072, 0.07)
-const SILVER: Color = Color(0.30, 0.30, 0.30)    # the saddle's gray
-const SKIN: Color = Color(0.07, 0.065, 0.07)
-
-# FUR: strands running down the body (value noise stretched along the part's own y), each a little lighter or darker; a
-# soft rim where the low sun catches it from behind; and a FUZZY SILHOUETTE -- where the surface turns away, pixels
-# drop out by the strands' noise, so the outline is hair and the seams between the body's parts disappear. `saddle`
-# turns the top of a part gray toward its back (the silverback's saddle, worked into the torso's own fur)
-const FUR_SHADER: String = """shader_type spatial;
-render_mode cull_back;
-uniform vec3 base : source_color = vec3(0.11, 0.105, 0.10);
-uniform vec3 silver : source_color = vec3(0.50, 0.50, 0.50);
-uniform float saddle = 0.0;
-uniform float freq = 30.0;
-varying vec3 lp;
-float hash(vec3 p) {
-	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
-	p *= 17.0;
-	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-float vnoise(vec3 x) {
-	vec3 i = floor(x);
-	vec3 f = fract(x);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i + vec3(0, 0, 0)), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-void vertex() {
-	lp = VERTEX;
-}
-void fragment() {
-	vec3 q = lp * vec3(freq, freq * 0.18, freq);
-	float n = vnoise(q) * 0.65 + vnoise(q * 2.3 + 7.0) * 0.35;
-	vec3 col = base;
-	if (saddle > 0.0) {
-		// the top of the torso, from behind the shoulders back to the rump
-		float s = smoothstep(0.05, 0.75, lp.y) * (1.0 - smoothstep(0.05, 0.75, lp.x)) * smoothstep(-1.0, -0.5, lp.x);
-		col = mix(col, silver, s * saddle * (0.55 + 0.45 * vnoise(lp * 9.0)));
-	}
-	ALBEDO = col * (0.55 + 0.45 * n);
-	float fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	if (fres > 0.80 && n < (fres - 0.80) * 2.6) {
-		discard;
-	}
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.15;
-	RIM = 0.45;
-	RIM_TINT = 0.7;
-	BACKLIGHT = col * 0.25;
-}
-"""
-
-func _fur_mat(base: Color, saddle: float = 0.0, freq: float = 30.0) -> ShaderMaterial:
-	var sh: Shader = Shader.new()
-	sh.code = FUR_SHADER
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = sh
-	m.set_shader_parameter("base", base)
-	m.set_shader_parameter("silver", SILVER)
-	m.set_shader_parameter("saddle", saddle)
-	m.set_shader_parameter("freq", freq)
-	return m
+const BODY: GDScript = preload("res://gorilla/scripts/gorilla_body.gd")
+const ADULT: float = 50.0              # the scene's units to one of the sculpted parts', the silverback's and the baby's
+const SMALL: float = 20.0
 
 var _adult: Node3D = null
 var _body: Node3D = null
@@ -128,7 +69,7 @@ func _frame_frac() -> float:
 	return 0.62 if mobile else 0.60
 
 func _environment(env: Environment) -> void:
-	env.background_color = Color(0.32, 0.42, 0.24)
+	env.background_color = Color(0.42, 0.52, 0.26)
 	# A RICHER GRADE for the forest (the user, 2026-11-20: "colors are still very dull and washed out"): the filmic tone
 	# mapping and the haze flattened every green. The bake only: in the live view it turned the gorillas red and orange
 	if bake_mode:
@@ -136,13 +77,17 @@ func _environment(env: Environment) -> void:
 		env.adjustment_saturation = 1.22
 		env.adjustment_contrast = 1.12
 	env.ambient_light_color = Color(0.26, 0.40, 0.20)
-	env.ambient_light_energy = 0.38
+	env.ambient_light_energy = 0.55
 	if bake_mode:
 		# THE HAZE: the far trunks fade into green-gold (the bake only: fog in a live view recompiles its materials)
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.44, 0.56, 0.28)
-		env.fog_light_energy = 0.9
-		env.fog_density = 0.008
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_depth_begin = 6.0
+		env.fog_depth_end = 24.0
+		env.fog_depth_curve = 1.2
+		env.fog_light_color = Color(0.60, 0.70, 0.30)
+		env.fog_light_energy = 0.85
+		env.fog_density = 0.85
 		env.fog_sky_affect = 0.0
 
 func _build_lights() -> void:
@@ -159,9 +104,17 @@ func _build_lights() -> void:
 	# the sky's cool fill from in front, so nothing facing us goes black
 	var fill: DirectionalLight3D = DirectionalLight3D.new()
 	fill.light_color = Color(0.70, 0.80, 0.72)
-	fill.light_energy = 0.30
+	fill.light_energy = 0.75
 	root.add_child(fill)
 	fill.rotation_degrees = Vector3(-25.0, -10.0, 0.0)
+	if not bake_mode:
+		# the animals' own light, from the clearing in front of them: a face, a silver back and the fur's depth are seen
+		fill.light_energy = 0.75
+		var key: DirectionalLight3D = DirectionalLight3D.new()
+		key.light_color = Color(1.0, 0.90, 0.72)
+		key.light_energy = 1.15
+		root.add_child(key)
+		key.rotation_degrees = Vector3(-42.0, 38.0, 0.0)
 
 # --- textures ---------------------------------------------------------------------------------------------------
 
@@ -194,7 +147,7 @@ func _litter(n: int) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 # BARK: deep vertical furrows, ridges catching the light, lichen in gray-green patches
-func _bark(n: int, base: Color, seed_i: int) -> ImageTexture:
+func _bark(n: int, base: Color, seed_i: int, lichen: bool = true) -> ImageTexture:
 	var img: Image = Image.create(n, n, false, Image.FORMAT_RGB8)
 	for x in n:
 		var xx: float = TAU * float(x) / float(n)
@@ -206,7 +159,7 @@ func _bark(n: int, base: Color, seed_i: int) -> ImageTexture:
 			var k: float = 0.55 + 0.45 * pow(ridge, 0.6) + (fine - 0.5) * 0.15
 			var c: Color = Color(base.r * k, base.g * k, base.b * k)
 			var lich: float = 0.5 + 0.5 * sin(xx * 3.0 + float(seed_i)) * sin(yy * 4.0 + float(seed_i) * 2.0)
-			if lich > 0.82:
+			if lichen and lich > 0.82:
 				c = c.lerp(Color(0.52, 0.56, 0.44), 0.55 * (lich - 0.82) / 0.18)
 			img.set_pixel(x, y, c)
 	img.generate_mipmaps()
@@ -406,11 +359,33 @@ func _build_still() -> void:
 	box(Vector3(8000.0, 4.0, 8000.0), litter, Vector3(0.0, -2.0, -1500.0))
 	for k in TREES.size():
 		_tree(TREES[k], k)
+	_glow()
 	_lianas()
 	_understory()
 	_midstory()
 	_canopy()
 	_log()
+
+# THE LIGHT BEHIND THE FOREST (2026-12-24; between the trunks there was one flat green): a wall of haze far off, gold where the
+# low sun stands behind it, going to a cool misty green above and to the sides
+func _glow() -> void:
+	var g: Gradient = Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.16, 0.42, 1.0])
+	g.colors = PackedColorArray([Color(1.0, 0.97, 0.74), Color(0.96, 0.90, 0.50), Color(0.58, 0.68, 0.32), Color(0.22, 0.38, 0.24)])
+	var gt: GradientTexture2D = GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 512
+	gt.height = 512
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.56, 0.68)
+	gt.fill_to = Vector2(1.02, 0.68)
+	var m: StandardMaterial3D = mat(Color.WHITE)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = gt
+	m.disable_fog = true
+	var q: QuadMesh = QuadMesh.new()
+	q.size = Vector2(5200.0, 5200.0)
+	put(q, m, Vector3(0.0, 1200.0, -2100.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _tree(tr_: Array, k: int) -> void:
 	var x: float = tr_[0]
@@ -591,7 +566,7 @@ func _log() -> void:
 	hold.position = LOG_C
 	hold.rotation_degrees = Vector3(0.0, -LOG_YAW, 0.0)
 	# (dark wet bark, deep moss: lit from behind, the paler log read washed out)
-	var bark: StandardMaterial3D = mat(Color.WHITE, 0.9, 0.0, _bark(128, Color(0.22, 0.15, 0.10), 55), Vector3(4, 3, 1))
+	var bark: StandardMaterial3D = mat(Color.WHITE, 0.9, 0.0, _bark(128, Color(0.30, 0.21, 0.14), 55, false), Vector3(4, 3, 1))
 	cyl(LOG_R, LOG_R, LOG_LEN, bark, Vector3.ZERO, Vector3(0.0, 0.0, 90.0), hold, 32)
 	# the cut end: a bark rim standing a little proud, the wood inside it
 	var end_x: float = LOG_LEN * 0.5
@@ -635,11 +610,8 @@ func _log() -> void:
 # --- the gorillas: live ---------------------------------------------------------------------------------------------
 
 func _build_live() -> void:
-	var fur: ShaderMaterial = _fur_mat(FUR)
-	var torso: ShaderMaterial = _fur_mat(FUR, 1.0)
-	var skin: StandardMaterial3D = mat(SKIN, 0.62)
-	_build_adult(fur, torso, skin)
-	_build_baby(_fur_mat(Color(0.15, 0.115, 0.09), 0.0, 40.0), skin)
+	_build_adult()
+	_build_baby()
 	_build_fronds()
 	_build_flies()
 	_build_falling()
@@ -665,67 +637,26 @@ func _blob(parent: Node3D, radii: Vector2) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
-func _build_adult(fur: Material, torso: Material, skin: Material) -> void:
+# THE SILVERBACK, sculpted (devtools/make_gorillas.py): the body and the head on it, and four limbs of three parts each
+func _build_adult() -> void:
 	_adult = Node3D.new()
 	root.add_child(_adult)
 	_adult_shadow = _blob(root, Vector2(110.0, 46.0))
+	var g: RefCounted = BODY.new()
+	g.layers = 8 if mobile else 12
 	_body = Node3D.new()
 	_adult.add_child(_body)
-	# THE BODY IN A KNUCKLE-WALKER'S STANCE: the shoulders well above the hips (the arms are the longer pair), the back
-	# sloping down from the great hump over the shoulders to a small rump, the deep chest under the hump; the SILVER
-	# SADDLE a gray stretch of the back's own fur, behind the hump
-	_ell(Vector3(68.0, 40.0, 38.0), torso, Vector3(-4.0, 96.0, 0.0), _body, Vector3(0.0, 0.0, 22.0))
-	_ell(Vector3(42.0, 44.0, 46.0), fur, Vector3(36.0, 118.0, 0.0), _body, Vector3(0.0, 0.0, 15.0))
-	_ell(Vector3(34.0, 34.0, 36.0), fur, Vector3(26.0, 90.0, 0.0), _body)
-	_ell(Vector3(31.0, 31.0, 31.0), fur, Vector3(-54.0, 78.0, 0.0), _body)
-	_ell(Vector3(26.0, 25.0, 28.0), fur, Vector3(62.0, 110.0, 0.0), _body)
-	# THE HEAD: small for the body, set LOW in front of the hump (its top under the shoulders' line), the crest rising at
-	# its back; a broad, FLAT black face -- the heavy brow, small deep eyes, a wide flat nose, the jaw
+	var trunk: MeshInstance3D = g.part(_body, "body", Vector3(0.0, -0.55, -0.8))
+	trunk.transform = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * ADULT), Vector3.ZERO)
 	_head = Node3D.new()
 	_body.add_child(_head)
-	_head.position = Vector3(86.0, 110.0, 0.0)
-	_ell(Vector3(24.0, 27.0, 24.0), fur, Vector3(0.0, 0.0, 0.0), _head)
-	_ell(Vector3(22.0, 15.0, 10.0), fur, Vector3(-7.0, 21.0, 0.0), _head, Vector3(0.0, 0.0, -14.0))
-	_ell(Vector3(8.0, 17.0, 18.5), skin, Vector3(18.0, -4.0, 0.0), _head)
-	_ell(Vector3(7.0, 6.0, 20.0), skin, Vector3(20.0, 9.0, 0.0), _head)
-	_ell(Vector3(4.5, 6.0, 10.0), skin, Vector3(24.5, -2.0, 0.0), _head)
-	_ell(Vector3(8.5, 7.0, 15.0), skin, Vector3(18.5, -16.0, 0.0), _head)
-	var eye_m: StandardMaterial3D = mat(Color(0.12, 0.07, 0.04), 0.15)
-	for sd in [-1.0, 1.0]:
-		sphere(2.5, eye_m, Vector3(23.5, 3.0, sd * 8.0), _head)
-		sphere(1.6, mat(Color(0.02, 0.02, 0.02), 0.6), Vector3(28.6, -3.5, sd * 3.4), _head)
-		_ell(Vector3(3.6, 5.5, 2.2), skin, Vector3(-4.0, 2.0, sd * 23.0), _head)
-	# THE LIMBS: arms long and thick, legs short; each a bone pair solved to its planted hand or foot
-	var arm_r: Array = [15.0, 13.5]
-	var leg_r: Array = [15.0, 11.0]
+	_head.position = Vector3(86.0, 112.0, 0.0)
+	var hd: MeshInstance3D = g.part(_head, "head", Vector3(0.0, -0.4, -0.9))
+	hd.transform = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * ADULT), Vector3.ZERO)
 	for spec in [[false, 1.0, 0.0], [true, 1.0, 0.25], [false, -1.0, 0.5], [true, -1.0, 0.75]]:
 		var hand: bool = spec[0]
-		var sd2: float = spec[1]
-		var rr: Array = arm_r if hand else leg_r
-		var up: MeshInstance3D = _capsule(float(rr[0]), (ARM_UP if hand else LEG_UP) + float(rr[0]) * 1.2, fur)
-		var low: MeshInstance3D = _capsule(float(rr[1]), (ARM_FORE if hand else LEG_LOW) + float(rr[1]) * 1.2, fur)
-		var end: MeshInstance3D = null
-		if hand:
-			end = _ell(Vector3(10.0, 8.0, 9.0), fur, Vector3.ZERO, _adult)
-		else:
-			end = _ell(Vector3(15.0, 5.5, 8.5), skin, Vector3.ZERO, _adult)
-		_limbs.append({"hand": hand, "side": sd2, "phase": spec[2], "up": up, "low": low, "end": end})
-
-func _capsule(r: float, h: float, m: Material) -> MeshInstance3D:
-	var cm: CapsuleMesh = CapsuleMesh.new()
-	cm.radius = r
-	cm.height = maxf(h, r * 2.0 + 0.1)
-	cm.radial_segments = 16
-	cm.rings = 6
-	return put(cm, m, Vector3.ZERO, Vector3.ZERO, _adult if _baby == null else _baby)
-
-# a bone from a to b: the capsule centered between them, its long axis along the bone
-func _bone(mi: MeshInstance3D, a: Vector3, b: Vector3) -> void:
-	var y: Vector3 = (b - a).normalized()
-	var ref: Vector3 = Vector3.BACK if absf(y.dot(Vector3.BACK)) < 0.9 else Vector3.RIGHT
-	var x: Vector3 = ref.cross(y).normalized()
-	var z: Vector3 = x.cross(y).normalized()
-	mi.transform = Transform3D(Basis(x, y, z), (a + b) * 0.5)
+		_limbs.append({"hand": hand, "side": spec[1], "phase": spec[2], "up": g.part(_adult, "arm" if hand else "thigh"),
+			"low": g.part(_adult, "fore" if hand else "shin", Vector3(0.0, -0.85, -0.5) if hand else Vector3(0, -1, 0)), "end": g.part(_adult, "hand" if hand else "foot")})
 
 # TWO-BONE IK: the joint between root s and end t for bones la, lb, bending toward `hint` (fixed lengths: a target out
 # of reach is pulled in along the line, never stretched)
@@ -737,7 +668,7 @@ func _ik(s: Vector3, t_: Vector3, la: float, lb: float, hint: Vector3) -> Vector
 	var perp: Vector3 = (hint - dir * hint.dot(dir)).normalized()
 	return s + dir * (la * cos_a) + perp * (la * sqrt(1.0 - cos_a * cos_a))
 
-func _build_baby(fur: Material, skin: Material) -> void:
+func _build_baby() -> void:
 	_baby = Node3D.new()
 	root.add_child(_baby)
 	# sitting on the log's top at BABY_S along it, facing us
@@ -745,40 +676,36 @@ func _build_baby(fur: Material, skin: Material) -> void:
 	var dir: Vector3 = Vector3(cos(deg_to_rad(LOG_YAW)), 0.0, sin(deg_to_rad(LOG_YAW)))
 	_baby.position = LOG_C + dir * BABY_S + Vector3(0.0, LOG_R - 2.0, 6.0)
 	_baby.rotation_degrees = Vector3(0.0, -78.0, 0.0)        # its +x (forward) toward us
+	# SCULPTED TOO: a pot belly, a big round head with a soft bare face and large dark eyes, thin fluffy limbs, real hands
+	var g: RefCounted = BODY.new()
+	g.layers = 7 if mobile else 10
+	g.fur = Color(0.27, 0.175, 0.115)
+	g.skin = Color(0.46, 0.33, 0.27)
+	g.eye = Color(0.16, 0.08, 0.04)
+	g.hair = 0.22
+	g.freq = 0.75
 	_baby_body = Node3D.new()
 	_baby.add_child(_baby_body)
-	# A FLUFFY ROUND BODY (a pot belly, a rounded back), a big round head with a pale little face, large dark eyes, small
-	# ears; thick soft limbs with hands and feet
-	_ell(Vector3(16.0, 19.0, 15.5), fur, Vector3(-3.0, 20.0, 0.0), _baby_body)
-	_ell(Vector3(11.0, 13.0, 13.0), fur, Vector3(4.0, 14.0, 0.0), _baby_body)
-	_ell(Vector3(14.0, 10.0, 15.0), fur, Vector3(0.0, 5.0, 0.0), _baby_body)
-	_ell(Vector3(9.0, 8.0, 17.0), fur, Vector3(-1.0, 31.0, 0.0), _baby_body)
+	var facing: Basis = Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * SMALL)
+	(g.part(_baby_body, "b_body", Vector3(0.0, -1.0, 0.0)) as Node3D).basis = facing
 	_baby_head = Node3D.new()
 	_baby_body.add_child(_baby_head)
 	_baby_head.position = Vector3(2.0, 46.0, 0.0)
-	_ell(Vector3(14.0, 14.0, 13.5), fur, Vector3.ZERO, _baby_head)
-	_ell(Vector3(9.0, 6.0, 9.0), fur, Vector3(-4.0, 10.0, 0.0), _baby_head)
-	var face_m: StandardMaterial3D = mat(Color(0.24, 0.19, 0.17), 0.45)
-	_ell(Vector3(6.0, 8.0, 9.5), face_m, Vector3(10.5, -3.0, 0.0), _baby_head)
-	_ell(Vector3(4.0, 2.8, 10.5), face_m, Vector3(10.0, 4.0, 0.0), _baby_head)
-	_ell(Vector3(4.2, 4.0, 5.5), face_m, Vector3(14.5, -5.5, 0.0), _baby_head)
+	(g.part(_baby_head, "b_head", Vector3(0.0, 0.3, -0.9)) as Node3D).basis = facing
 	for sd in [-1.0, 1.0]:
-		sphere(2.5, mat(Color(0.10, 0.06, 0.04), 0.12), Vector3(13.5, 1.5, sd * 4.8), _baby_head)
-		sphere(0.8, glow(Color(0.95, 0.95, 0.9)), Vector3(15.6, 2.5, sd * 4.2), _baby_head)
-		sphere(0.9, mat(Color(0.03, 0.03, 0.03), 0.6), Vector3(18.0, -5.0, sd * 1.8), _baby_head)
-		_ell(Vector3(2.8, 4.0, 2.0), face_m, Vector3(-1.0, 1.5, sd * 13.8), _baby_head)
+		var glint: MeshInstance3D = sphere(0.75, glow(Color(0.95, 0.95, 0.9)), Vector3(12.9, 1.9, sd * 4.3), _baby_head)
+		glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# legs: thighs forward over the log, shins hanging down its front, feet with their soles toward us
 	for sd2 in [-1.0, 1.0]:
-		_baby_legs.append([Vector3(2.0, 7.0, sd2 * 8.0), _capsule(7.5, 24.0, fur), _capsule(5.8, 22.0, fur),
-			_ell(Vector3(7.0, 3.4, 5.0), skin, Vector3.ZERO, _baby)])
+		_baby_legs.append([Vector3(2.0, 7.0, sd2 * 8.0), g.part(_baby, "b_thigh"), g.part(_baby, "b_shin"), g.part(_baby, "b_foot")])
 	# arms: the left resting on its lap, the right reaching for the fruit now and then (_animate)
-	var l_sh: Vector3 = Vector3(0.0, 32.0, 13.0)
-	var l_hand: Vector3 = Vector3(17.0, 11.0, 7.0)
+	var l_sh: Vector3 = Vector3(0.0, 31.0, 11.0)
+	var l_hand: Vector3 = Vector3(16.0, 14.0, 9.0)
 	var l_el: Vector3 = _ik(l_sh, l_hand, 13.0, 13.0, Vector3(-1.0, -0.2, 0.6))
-	_bone(_capsule(6.2, 19.0, fur), l_sh, l_el)
-	_bone(_capsule(5.4, 18.0, fur), l_el, l_hand)
-	_ell(Vector3(5.0, 3.6, 4.6), skin, l_hand, _baby)
-	_baby_arm = [Vector3(0.0, 32.0, -13.0), _capsule(6.2, 19.0, fur), _capsule(5.4, 18.0, fur), _ell(Vector3(5.0, 3.6, 4.6), skin, Vector3.ZERO, _baby)]
+	BODY.along(g.part(_baby, "b_arm"), l_sh, l_el, Vector3.RIGHT, SMALL)
+	BODY.along(g.part(_baby, "b_fore"), l_el, l_hand, Vector3.UP, SMALL)
+	BODY.along(g.part(_baby, "b_hand"), l_hand, l_hand + Vector3(1.0, -0.55, -0.1), Vector3.DOWN, SMALL)
+	_baby_arm = [Vector3(0.0, 31.0, -11.0), g.part(_baby, "b_arm"), g.part(_baby, "b_fore"), g.part(_baby, "b_hand")]
 	# AN APPLE in its right hand, which it bites now and then (_animate)
 	_baby_apple = Node3D.new()
 	_baby.add_child(_baby_apple)
@@ -891,7 +818,7 @@ func _animate(delta: float) -> void:
 	_body.rotation = Vector3.ZERO
 	# the head: looking about, slowly; toward the little one as it passes
 	var to_baby: float = clampf((_baby.position.x - ax) / 260.0, -1.0, 1.0)
-	_head.rotation = Vector3(0.0, 0.35 * sin(t * 0.4) * (1.0 - absf(to_baby)) + 0.5 * to_baby * (1.0 - absf(to_baby)), 0.05 * sin(t * 0.7))
+	_head.rotation = Vector3(0.0, -0.62 + 0.30 * sin(t * 0.4) * (1.0 - absf(to_baby)) + 0.5 * to_baby * (1.0 - absf(to_baby)), 0.05 * sin(t * 0.7) - 0.06)
 	for lb in _limbs:
 		var hand: bool = lb["hand"]
 		var sd: float = lb["side"]
@@ -910,17 +837,18 @@ func _animate(delta: float) -> void:
 			var knuckle: Vector3 = Vector3(56.0 + rel, lift, sd * 36.0)
 			var wrist: Vector3 = knuckle + Vector3(-2.0, 13.0, 0.0)
 			var elbow: Vector3 = _ik(sh, wrist, ARM_UP, ARM_FORE, Vector3(-1.0, 0.0, sd * 0.35))
-			_bone(lb["up"], sh, elbow)
-			_bone(lb["low"], elbow, wrist)
-			(lb["end"] as MeshInstance3D).position = knuckle + Vector3(0.0, 7.0, 0.0)
+			BODY.along(lb["up"], sh, elbow, Vector3.RIGHT, ADULT)
+			BODY.along(lb["low"], elbow, wrist, Vector3.RIGHT, ADULT)
+			# the fist turns with the arm as it lifts, and lies flat on its knuckles while it carries
+			BODY.along(lb["end"], wrist, wrist - Vector3(0.05 * lift, 1.0, 0.0), Vector3.RIGHT, ADULT)
 		else:
 			var hip: Vector3 = Vector3(-52.0, 74.0, sd * 24.0) + bob
 			var contact: Vector3 = Vector3(-40.0 + rel, lift, sd * 25.0)
 			var ankle: Vector3 = contact + Vector3(-7.0, 9.0, 0.0)
 			var knee: Vector3 = _ik(hip, ankle, LEG_UP, LEG_LOW, Vector3(1.0, 0.1, sd * 0.3))
-			_bone(lb["up"], hip, knee)
-			_bone(lb["low"], knee, ankle)
-			(lb["end"] as MeshInstance3D).position = contact + Vector3(4.0, 5.0, 0.0)
+			BODY.along(lb["up"], hip, knee, Vector3.RIGHT, ADULT)
+			BODY.along(lb["low"], knee, ankle, Vector3.RIGHT, ADULT)
+			BODY.along(lb["end"], ankle, ankle - Vector3(0.06 * lift, 1.0, 0.0), Vector3.RIGHT, ADULT)
 	# THE BABY: breathing; its head following the big one as it passes, eased; now and then reaching for the fruit
 	var want: float = 0.0
 	want = clampf((ax - _baby.position.x) / 300.0, -1.0, 1.0) * 0.9
@@ -931,12 +859,12 @@ func _animate(delta: float) -> void:
 	var up: float = smoothstep(0.0, 0.6, bite_u - 2.5) * (1.0 - smoothstep(1.6, 2.2, bite_u - 2.5))
 	var sh2: Vector3 = _baby_arm[0]
 	var rest: Vector3 = Vector3(17.0, 12.0, -8.0)
-	var mouth: Vector3 = Vector3(18.0, 37.0, -3.0)
+	var mouth: Vector3 = Vector3(19.0, 31.0, -4.0)
 	var hand2: Vector3 = rest.lerp(mouth, up)
 	var el2: Vector3 = _ik(sh2, hand2, 13.0, 13.0, Vector3(-1.0, -0.5, -0.6))
-	_bone(_baby_arm[1], sh2, el2)
-	_bone(_baby_arm[2], el2, hand2)
-	(_baby_arm[3] as MeshInstance3D).position = hand2
+	BODY.along(_baby_arm[1], sh2, el2, Vector3.RIGHT, SMALL)
+	BODY.along(_baby_arm[2], el2, hand2, Vector3.UP, SMALL)
+	BODY.along(_baby_arm[3], hand2, hand2 + (Vector3(1.0, 0.1, 0.1)).lerp(Vector3(0.25, 1.0, 0.15), up), Vector3(-0.2, 1.0, 0.0).lerp(Vector3(-1.0, 0.2, 0.0), up), SMALL)
 	_baby_apple.position = hand2 + Vector3(3.0, 3.0, 0.0)
 	# chewing: the head nods a little while the apple is up; legs swinging, one after the other
 	_baby_head.rotation.z += 0.10 * up * (0.5 + 0.5 * sin(t * 9.0)) - 0.06 * up
@@ -946,9 +874,9 @@ func _animate(delta: float) -> void:
 		var swing: float = 0.35 * sin(t * 2.2 + float(k3) * PI)
 		var knee2: Vector3 = Vector3(19.0, 8.0, hipb.z * 1.25)
 		var ankle2: Vector3 = knee2 + Vector3(sin(swing) * 20.0, -cos(swing) * 20.0, 0.0)
-		_bone(lg[1], hipb, knee2)
-		_bone(lg[2], knee2, ankle2)
-		(lg[3] as MeshInstance3D).position = ankle2 + Vector3(3.5, -2.5, 0.0)
+		BODY.along(lg[1], hipb, knee2, Vector3.UP, SMALL)
+		BODY.along(lg[2], knee2, ankle2, Vector3.RIGHT, SMALL)
+		BODY.along(lg[3], ankle2, ankle2 + Vector3(0.25, -1.0, 0.0), Vector3.RIGHT, SMALL)
 	# the butterflies: wandering loops through the clearing in front of the forest, wings beating
 	for fl in _flies:
 		var node: Node3D = fl[0]

@@ -294,6 +294,7 @@ func get_game_score(_didwin, _wasaborted):
 # nothing more is scored.
 func on_game_is_done(_didwin: bool, _wasaborted: bool) -> void:
 	game.playing = false
+	_did_per_level_save = true
 	game.save_score(get_game_score(_didwin, _wasaborted))
 
 # THE LEVEL GATE. Ants had none: `starting_level_id` moved only when the player dragged the menu

@@ -93,7 +93,7 @@ func show_level() -> void:
 	MainGlobals.update_bottom_bar(["help", "mute"])
 	MainGlobals.add_action_button(null)
 
-func new_game(from_scratch: bool = true, keep_stats: bool = false) -> void:
+func new_game(from_scratch: bool = true) -> void:
 	if from_scratch:
 		_did_save = false
 	else:
@@ -103,7 +103,7 @@ func new_game(from_scratch: bool = true, keep_stats: bool = false) -> void:
 	show_level()
 	$HUD.new_game(from_scratch)
 	game.reset(from_scratch)
-	$Level.new_game(from_scratch, keep_stats)
+	$Level.new_game(from_scratch)
 	game.level_label_changed("Level %d" % $Level.get_level())
 
 func refresh_menu() -> void:
@@ -146,11 +146,8 @@ func _on_level_sig_level_is_done(level_id: int, avg_time_ms: int, pct_correct: i
 	else:
 		game.save_score([false, false, level_id, avg_time_ms, pct_correct])
 	MainGlobals.global_level_is_done(passed)
-	if level_id >= PolkadotsLevelConfig.LEVELS.size():
-		# Last level: loop indefinitely, keeping cumulative stats so each save
-		# reflects a running average over all rounds played at this level
-		new_game(false, true)
-		return
+	# (The top level used to skip its card and play on with its counts kept: the count of rounds was already full, so
+	# every single answer after the first time through "ended" the level again, 2026-12-24. It ends like any other now.)
 	game.need_to_increase_level = passed
 	if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 		MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
@@ -159,8 +156,8 @@ func _on_level_sig_level_is_done(level_id: int, avg_time_ms: int, pct_correct: i
 	# Just the number. The threshold is stated in full by the progress line below the table
 	# ("You need at least NN% accuracy..."), so "(need NN%)" here said it twice; and on a level the
 	# player passed, the bar they cleared is not something they need told.
-	var text_add: String = "\n\nAccuracy: %d%%\nAvg response: %d ms\n\n%s" % [
-		pct_correct, avg_time_ms, _progress_line(passed, need, level_id)]
+	var text_add: String = "\n\nAccuracy: %d%%\nAverage time to answer: %s\n\n%s" % [
+		pct_correct, GenericGameUtil.secs(avg_time_ms), _progress_line(passed, need, level_id)]
 	# `passed` and the level id: this game can END a level without PASSING it, so the card must not
 	# say "complete!" over a "you need at least NN%" line.
 	game.show_level_done_popup(self, "", "", level_id, text_add, passed)
@@ -169,6 +166,8 @@ func _on_level_sig_level_is_done(level_id: int, avg_time_ms: int, pct_correct: i
 func _progress_line(passed: bool, need: int, level_id: int) -> String:
 	if not passed:
 		return "You need at least %d%% accuracy to pass to the next level." % need
+	if level_id >= PolkadotsLevelConfig.LEVELS.size():
+		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (level_id + 1)
 
 func _on_level_done_popup_closed() -> void:

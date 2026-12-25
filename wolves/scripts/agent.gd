@@ -28,6 +28,7 @@ var scared:bool = false
 var strayed_ms: int = 0
 var trying_to_enter:bool = false
 var to_sheep:bool = false
+var away_until_ms: float = 0.0          # a wolf chased off the farm keeps away until this game time
 
 var color = Color.WHITE
 var isready = false

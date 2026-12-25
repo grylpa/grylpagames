@@ -213,3 +213,9 @@ func set_rot(board):
 func _on_input_event(_viewport:Node, event:InputEvent, _shape_idx:int) -> void:
 	if event.is_action_pressed("lclick"):
 		pipe_pressed.emit(board_pos)
+
+
+# what of this tile never changes while a board is played -- the road, its curb and its rounded corners -- for the level's
+# baked ground (level.gd _bake_ground, 2026-12-24)
+func still_parts() -> Array:
+	return [$PipeImageLR, $PipeImage4, $PipeImageURD, $PipeImageRD, _fill, _curb]

@@ -304,6 +304,10 @@ func _wheel(parent: Node3D, x: float, z: float) -> void:
 	cyl(10.0, 10.0, 7.0, mat(Color(0.08, 0.08, 0.09), 0.85), Vector3(x, 10.0, z), Vector3(90.0, 0.0, 0.0), parent, 20)
 	cyl(5.0, 5.0, 7.6, mat(Color(0.72, 0.74, 0.78), 0.3, 0.8), Vector3(x, 10.0, z), Vector3(90.0, 0.0, 0.0), parent, 14)
 
+# (twelve lamps down the street, eight an object: what is drawn as one stays within a stretch of it)
+func _gather_cell() -> float:
+	return 420.0
+
 func _build_live() -> void:
 	# THE ENGINE: a small cab-over delivery tractor -- a rounded cab in green enamel, its windscreen and side windows,
 	# a chrome grille and bumper, mudguards curved over the wheels, a roof marker lamp; its two HEADLAMPS chrome bowls

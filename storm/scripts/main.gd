@@ -50,6 +50,7 @@ func _ready() -> void:
 	hud.add_child(_flood_label)
 	game.game_over_on_time_out = false
 	game.sig_game_is_done.connect(on_game_is_done)
+	game.sig_level_is_done.connect(_on_game_sig_level_is_done)
 	game.sig_add_life.connect(on_add_life)
 
 	game.set_instructions("Storm", 
@@ -205,6 +206,11 @@ func _on_level_update_score(_score_add:int):
 
 func _on_hud_start_game() -> void:
 	new_game(true)
+
+# a level has ended while the play goes on: its own record (2026-12-24; only the end of a play used to be saved)
+func _on_game_sig_level_is_done(_didwin: bool) -> void:
+	_did_per_level_save = true
+	game.save_score(get_game_score(_didwin, false))
 
 func get_game_score(_didwin, _wasaborted):
 	return [_didwin, _wasaborted, $Level.level]

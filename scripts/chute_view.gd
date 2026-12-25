@@ -36,6 +36,13 @@ var top_inset: float = 40.0:
 var _mouth: Control = null
 const MOUTH_Z: int = 20
 
+# The table's near end (BucketStage.end_picture): [texture, its rect in this control's space].
+var end_picture: Array = []:
+	set(v):
+		if v != end_picture:
+			end_picture = v
+			queue_redraw()
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mouth = Control.new()
@@ -48,6 +55,10 @@ func _init() -> void:
 func _ready() -> void:
 	resized.connect(queue_redraw)
 	resized.connect(_mouth.queue_redraw)
+
+# How far down the felt's rect the far rail reaches: nothing rolling on the cloth shows above it.
+static func far_rail(h: float) -> float:
+	return maxf(h * 0.04, 10.0)
 
 # Left and right wall x at a given depth 0..1, following the trapezoid.
 func _edges(t: float) -> Vector2:
@@ -112,8 +123,10 @@ func _draw() -> void:
 		var rw: float = lerpf(RAIL_W * 0.7, RAIL_W, tc)
 		var cx: float = (ec.x + rw * 0.5) if cleft else (ec.y - rw * 0.5)
 		_chalk(Vector2(cx, tc * h), float(cspec[2]))
-	# the near edge: the cloth turns down over the end into the pockets' rail (bucket_stage.gd)
-	draw_line(Vector2(t1.x, h - 1.0), Vector2(t1.y, h - 1.0), Color(0, 0, 0, 0.35), 2.0)
+	# the near rail's cushion and the pockets' far rims lie on the cloth: the part of their picture that is over the felt
+	# (bucket_stage.gd shows the rest, under it)
+	if end_picture.size() == 2:
+		draw_texture_rect(end_picture[0], end_picture[1], false)
 
 # A cube of blue chalk on a rail, seen a little from above: its lit top with the worn hollow where the
 # cue tip is twisted into it, and its shaded front.
@@ -163,7 +176,7 @@ func _draw_mouth() -> void:
 	if size.x < 10.0 or h < 10.0:
 		return
 	var t0: Vector2 = _edges(0.0)
-	var rail_h: float = maxf(h * 0.04, 10.0)
+	var rail_h: float = far_rail(h)
 	_mouth.draw_polygon(PackedVector2Array([Vector2(t0.x, rail_h), Vector2(t0.y, rail_h),
 		Vector2(_edges(0.10).y, h * 0.10), Vector2(_edges(0.10).x, h * 0.10)]),
 		PackedColorArray([Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.0)]))

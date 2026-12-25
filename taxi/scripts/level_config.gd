@@ -9,17 +9,23 @@ class_name TaxiLevelConfig
 # max_board    : the largest side the board may grow to
 # dispatch_ms  : time between new passengers
 # num_taxis    : the fleet at this level
+# idle_tank    : how many times longer a STANDING taxi's tank lasts than TaxiG.time_to_empty_fuel_tank_on_idle_sec (a minute)
+#
+# A GENTLER CLIMB (2026-12-25): every taxi stood its tank empty in a minute, so each one the fleet grew by was one more trip to
+# the pump a minute, and a player giving an order every two seconds passed level 1 and nothing after it (0 of 32 plays on 2-9). The
+# pump trips a minute now stay about level (num_taxis / idle_tank: 4 at level 1, about 3 after it; they were 4 to 12), and the passengers come faster
+# at every level (level 2 sent them faster than 3 to 7).
 
 const LEVELS: Array = [
-	{"level": 1, "rounds": 1, "board_size": 21, "max_board": 31, "dispatch_ms": 5000, "num_taxis": 4},
-	{"level": 2, "rounds": 1, "board_size": 23, "max_board": 33, "dispatch_ms": 2500, "num_taxis": 5},
-	{"level": 3, "rounds": 1, "board_size": 25, "max_board": 35, "dispatch_ms": 3500, "num_taxis": 6},
-	{"level": 4, "rounds": 1, "board_size": 27, "max_board": 37, "dispatch_ms": 2500, "num_taxis": 7},
-	{"level": 5, "rounds": 1, "board_size": 29, "max_board": 39, "dispatch_ms": 3000, "num_taxis": 8},
-	{"level": 6, "rounds": 1, "board_size": 31, "max_board": 41, "dispatch_ms": 3000, "num_taxis": 9},
-	{"level": 7, "rounds": 1, "board_size": 31, "max_board": 43, "dispatch_ms": 3000, "num_taxis": 10},
-	{"level": 8, "rounds": 1, "board_size": 31, "max_board": 45, "dispatch_ms": 2000, "num_taxis": 11},
-	{"level": 9, "rounds": 1, "board_size": 31, "max_board": 47, "dispatch_ms": 2000, "num_taxis": 12},
+	{"level": 1, "rounds": 1, "board_size": 21, "max_board": 31, "dispatch_ms": 5000, "num_taxis": 4, "idle_tank": 1.0},
+	{"level": 2, "rounds": 1, "board_size": 23, "max_board": 33, "dispatch_ms": 4200, "num_taxis": 5, "idle_tank": 1.4},
+	{"level": 3, "rounds": 1, "board_size": 25, "max_board": 35, "dispatch_ms": 3800, "num_taxis": 6, "idle_tank": 2.0},
+	{"level": 4, "rounds": 1, "board_size": 27, "max_board": 37, "dispatch_ms": 3500, "num_taxis": 7, "idle_tank": 2.2},
+	{"level": 5, "rounds": 1, "board_size": 29, "max_board": 39, "dispatch_ms": 3200, "num_taxis": 8, "idle_tank": 2.6},
+	{"level": 6, "rounds": 1, "board_size": 31, "max_board": 41, "dispatch_ms": 3000, "num_taxis": 9, "idle_tank": 3.3},
+	{"level": 7, "rounds": 1, "board_size": 31, "max_board": 43, "dispatch_ms": 2800, "num_taxis": 10, "idle_tank": 3.5},
+	{"level": 8, "rounds": 1, "board_size": 31, "max_board": 45, "dispatch_ms": 2400, "num_taxis": 11, "idle_tank": 4.0},
+	{"level": 9, "rounds": 1, "board_size": 31, "max_board": 47, "dispatch_ms": 2000, "num_taxis": 12, "idle_tank": 4.4},
 ]
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step

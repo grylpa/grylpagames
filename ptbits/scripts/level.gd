@@ -532,7 +532,7 @@ func _resolve_ball(ball: RigidBody2D, scored: bool) -> void:
 		total_corrects += 1
 		var elapsed: float = float(game.game_time) - float(ball.get_meta("spawn_ms", game.game_time))
 		times_to_answer.append(maxf(elapsed, 0.0))
-		while times_to_answer.size() > 20:
+		while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 			times_to_answer.remove_at(0)
 		var speed_bonus: int = maxi(0, 10 - int(elapsed / 1000.0))
 		game.add_score_and_time(15 + speed_bonus, 0)
@@ -936,7 +936,7 @@ func _level_done(didwin: bool) -> void:
 		MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 	var extra: String = "\n\nAccuracy: %d%%\nMean time: %s\n\n%s" % [
 		pct,
-		("%d ms" % mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A",
+		GenericGameUtil.secs(mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A",
 		_progress_line(passed, need)
 	]
 	game.show_level_done_popup(self, "", "", current_level_id, extra, passed)

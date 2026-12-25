@@ -61,7 +61,7 @@ The last level is a normal-length level played again after every PASS, a step ha
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
 `display_time_ms` x0.94 a step (to 1800), `speed_scale` x1.05 a step (to 3.6), `num_cards` +1 every 2 steps (to 9). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
-there says "This is the top level: the next one is a step harder." Levels 7 and 8 now have 7 and 8 cards (6 from level 5 on before 2026-12-05: many players reached a ceiling of 6); the random layout and the fixed fallback both hold up to 9.
+there says "This is the top level: the next one is a step harder." Level 8 has 6 cards and the endless steps grow them to 9; the random layout and the fixed fallback both hold up to 9.
 
 ## Globals (`MovingCardsG`)
 
@@ -150,8 +150,13 @@ win".
 branch and the last-correct-card branch. When `rounds_done_this_level` reaches `num_rounds` it
 works out the accuracy and emits `sig_level_is_done(passed, pct, bonus)`.
 
-Each level carries a **`pass_pct`** chosen to be exactly reachable in that many rounds — 3/6, 4/6,
-6/8, 8/10 — so the number on the card is the number required. Recheck them if `num_rounds` changes.
+Each level carries a **`pass_pct`** chosen to be exactly reachable in that many rounds — 4/6 at level 1, then half (3/6, 4/8,
+5/10) — so the number on the card is the number required. Recheck them if `num_rounds` changes.
+
+**A gentler climb (2026-12-25).** Every card must be tapped in its place, so one more card multiplies the chance of a slip, and the
+mark used to rise with it: 2 3 4 5 6 6 7 8 cards at 60 66 66 66 75 75 80 80%. Someone who gets each tap right 82 times in 100 had a
+chance of 26% at level 3, 14% at 4 and 1% at 5. Following about four moving things at once is as much as people can do, so the cards
+now grow every other level (2 3 3 4 4 5 5 6), the pace carrying the climb between: 74, 56, 53, 34, 30 and 16% on levels 3 to 8.
 
 ## The level card
 
@@ -325,3 +330,6 @@ top with a rounded edge and an apron on a turned pedestal with three feet. One p
 ## Audio (2026-11-19)
 
 the MENU has its own loop (`art/sounds/movingcards_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `movingcards_menu`): the game's music with the poster's world in front -- riffle shuffles, cards dealt, chips; new action sounds (`devtools/make_game_sounds.py`): `flip` as cards turn (card.gd `_flip_to_side`).
+
+**Records (2026-12-24)**: the first level's record has its length like the rest, every play has its own `times_run` (they all
+shared one), and leaving after a level no longer adds an empty record.

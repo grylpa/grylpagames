@@ -206,12 +206,7 @@ static func history(folder: String, res: Dictionary, sessions: Array) -> Array:
 static func _accuracy(r: Dictionary) -> float:
 	if r.has("pct_correct"):
 		return float(r["pct_correct"])
-	var tp: int = int(r.get("tp", 0))
-	var tn: int = int(r.get("tn", 0))
-	var n: int = tp + tn + int(r.get("fp", 0)) + int(r.get("fn", 0)) + int(r.get("no_answer", 0))
-	if n > 0:
-		return 100.0 * float(tp + tn) / float(n)
-	return -1.0
+	return float(StatsBaseline.derived_pct(r))
 
 static func _speed(r: Dictionary) -> float:
 	for k: String in ["rt_median", "rt_mean", "react_mean"]:
@@ -236,7 +231,7 @@ static func _sd(a: Array) -> float:
 
 # Accuracy and speed at ONE level, then and now. Picks the level with the most sessions in both
 # windows. {} when no level has enough in each.
-static func compare_at_level(_folder: String, recs: Array) -> Dictionary:
+static func compare_at_level(folder: String, recs: Array) -> Dictionary:
 	var now_t: float = Time.get_unix_time_from_system()
 	var by_level: Dictionary = {}       # level -> {"now": [recs], "then": [recs]}
 	for r: Dictionary in recs:
@@ -259,12 +254,31 @@ static func compare_at_level(_folder: String, recs: Array) -> Dictionary:
 	if best_lid < 0:
 		return {}
 	var out: Dictionary = {"level_id": best_lid, "rows": []}
-	for spec: Array in [["Accuracy", "acc", true], ["Answer time", "speed", false]]:
+	# then the game's own readings, for a game with neither (Taxi, Storm, Mosaic...: this never showed anything for them)
+	var specs: Array = [["Accuracy", "acc", true], [GameInstrument.time_name(folder), "speed", false]]
+	# (not the one the game shows for itself under this: Taxi's wait stood there twice)
+	var own_key: String = str((OWN_READING[folder] as Array)[0]) if OWN_READING.has(folder) else ""
+	for rd: Array in StatsBaseline.readings_for(folder):
+		if not str(rd[0]) in ["pct_correct", "rt_mean", "react_mean", own_key]:
+			specs.append([str(GameInstrument.SUMMARY_ROWS.get(rd[0], rd[0])).get_slice(" (", 0), str(rd[0]), bool(rd[1])])
+	var at_level: Array = StatsBaseline.completed((by_level[best_lid]["then"] as Array) + (by_level[best_lid]["now"] as Array))
+	var n_then: int = (by_level[best_lid]["then"] as Array).size()
+	by_level[best_lid] = {"then": at_level.slice(0, n_then), "now": at_level.slice(n_then)}
+	for spec: Array in specs:
+		if (out["rows"] as Array).size() >= 2:
+			break
 		var then_v: Array = []
 		var now_v: Array = []
 		for side: String in ["then", "now"]:
 			for r: Dictionary in by_level[best_lid][side]:
-				var v: float = _accuracy(r) if spec[1] == "acc" else _speed(r)
+				var v: float = -1.0
+				match str(spec[1]):
+					"acc":
+						v = _accuracy(r)
+					"speed":
+						v = _speed(r)
+					_:
+						v = float(r.get(spec[1], -1.0))
 				if v >= 0.0:
 					(then_v if side == "then" else now_v).append(v)
 		if then_v.size() < MIN_PER_SIDE or now_v.size() < MIN_PER_SIDE:
@@ -280,7 +294,9 @@ static func compare_at_level(_folder: String, recs: Array) -> Dictionary:
 		var gain: float = diff if bool(spec[2]) else -diff
 		var verdict: String = "about the same"
 		if absf(diff) > maxf(2.0 * noise, floor_v):
-			verdict = "better" if gain > 0.0 else "a bit lower"
+			# said about the number shown: "a bit lower" stood beside a time that had gone UP
+			var worse: String = "a bit lower" if bool(spec[2]) else ("a bit slower" if spec[1] == "speed" else "a bit higher")
+			verdict = "better" if gain > 0.0 else worse
 		(out["rows"] as Array).append({"label": spec[0], "kind": spec[1], "then": a, "now": b,
 			"verdict": verdict})
 	if (out["rows"] as Array).is_empty():
@@ -296,7 +312,7 @@ static func own_reading(folder: String, recs: Array) -> Dictionary:
 	var key: String = spec[0]
 	var vals: Array = []     # [ts, value]
 	for r: Dictionary in recs:
-		if r.has(key) and float(r[key]) >= 0.0:
+		if r.has(key) and float(r[key]) >= 0.0 and not int(r[key]) in [9999, 99999]:      # (no answer to time)
 			vals.append([float(r.get("ts", 0)), float(r[key])])
 	if vals.size() < 3:
 		return {}

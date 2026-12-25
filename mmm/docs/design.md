@@ -327,16 +327,21 @@ there says "This is the top level: the next one is a step harder." Rooms (12) an
 ## Passing a level
 
 A level is `rounds_per_level` rounds (`rounds` in `MmmLevelConfig`, read by `_apply_level()`), and
-it is **passed on the share of them that were FULLY CORRECT** — the round survived AND every room
-named right first try:
+it is **passed on the share of them that were WON** — the round survived AND no more wrong answers (a wrong room, or a time
+bar run out) than the level's `wrong_ok`: none on level 1 (three rooms: with one, a
+player who only guessed would pass half the time), 1 on levels 2-6, 2 from level 7 (nine rooms and up):
 
 ```
 passed = 100 * _rounds_fully_correct / _rounds_played >= MmmLevelConfig.pass_pct_for(level)
 ```
 
-One wrong room on the map sets `_round_had_wrong_answer` and spoils the round for the gate. The round
-can still be finished -- the question stays open and the player tries again -- it just no longer counts
-toward the level.
+`_round_wrong_answers` counts them; one too many and the round no longer counts toward the level (it can still be finished: the
+question stays open and the player tries again). The level card says "Wrong answers allowed: 1 a round" and each round's card
+"Wrong answers: 2 (1 allowed)".
+
+**It allowed none until 2026-12-25**, so every room added was one more chance to lose the round: someone right 8 times in 10 had a
+chance of 70% at level 1, 37% at level 3, 11% at level 6 and 2% from 10 up. Now 70, 83, 50, then 76 at level 7 (the second wrong
+answer) and 50 at 12. A bot that answers so (`BOT_ACC=.8`) passes 2 to 3 in 5 or better on every level tried.
 
 **The gate has its own counters on purpose.** Every other gated game reads
 `game.session_pct_correct()`, but here `game.corrects` / `game.mistakes` already count MAP ANSWERS
@@ -362,11 +367,11 @@ The last level is judged the same way but never promotes.
 ## "complete!" only when it was
 
 The level card is shown with the gate result as its `passed` argument, so it reads "Level N
-complete!" with a check badge or **"Level N not passed"** with none. Under it, `Rounds fully right: 2 of 3`,
+complete!" with a check badge or **"Level N not passed"** with none. Under it, `Rounds won: 2 of 3`,
 `Accuracy: 66%`, and what happens next:
 
 - passed -> `Level passed — on to level N.`
-- failed -> `You need at least 60% of the rounds fully right to pass to the next level.`
+- failed -> `You need to win at least 60% of the rounds to pass to the next level.`
 
 Mid-level rounds keep the small "Well done!" / "Oh no!" panel, now numbered from the round that was
 just played rather than from the one about to start.
@@ -604,8 +609,6 @@ size: it still reads as four colored towers.
   bomb with a colored band, brass collar, curling fuse and spark, upright and centered; the player a
   glossy round creature with eyes that blink -- no feet since 2026-12-11, they flashed); turns and corners eased by
   `scripts/head_anim.gd` + `scripts/path_smoother.gd`.
-- Bricks are drawn by `scripts/block_art.gd`: three types (deep red long bricks; pale pink narrow
-  bricks; red with sandy ones mixed in) in one mortar.
 - Doors are the shared drawn gate / nail stubs (`scripts/door_art.gd`).
 
 ## The main menu's poster
@@ -652,3 +655,14 @@ body passes over it, so its toes show ahead of the body, then its heel behind) a
 under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, a sheen; a lifted foot a touch larger,
 its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
 stops.
+
+**One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
+right after the verdict), won or lost. A failed level keeps the points it began with. Leaving to the menu after the end no longer saves
+that level a second time (`_did_per_level_save` is set in `on_game_is_done` too).
+
+## Badges and walls, cheaper (2026-12-24)
+
+- **An object's symbol is typeset at one of four fixed sizes and scaled** (`object_badge.gd` `SIZES`): a font keeps a sheet of letters, ~5
+  MB, for EVERY size it is ever asked for, so a badge that grew -- a safe opening, the recap's pops -- left one behind for every
+  frame of its growth: 110 MB by the third object. A caller drawing under a transform passes it as `xf`.
+- **The walls are one draw** (`scripts/shape_heap.gd`).

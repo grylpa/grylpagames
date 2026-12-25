@@ -35,6 +35,16 @@ extends Node2D
 # A FADED DOCK (some games show one half see-through): every layer would show through the one
 # above, so the glow -- the one layer not covered edge to edge -- is left out.
 
+# SCULPTED AND LIT since 2026-12-24 (devtools/make_docks.py, scripts/relief.gd): an enameled pad in a raised, studded rim, one
+# picture taking each dock's own hue. It was a flat pill of ~23 polygons, redrawn every frame on a live dock; now every dock on
+# a board shares one picture and one material and they are drawn together.
+const RELIEF: GDScript = preload("res://scripts/relief.gd")
+const PIC: Texture2D = preload("res://art/actors/docks.png")
+const PAD: Array = [Vector2(0, 0), 224.0, 1, 30]
+const CHEVRON: Array = [Vector2(224, 0), 80.0, 1, 10]
+const DOOR: Array = [Vector2(304, 0), 144.0, 1, 19]
+const GLOW: Array = [Vector2(448, 0), 224.0, 1, 42]
+
 enum Kind { FLOW, NUMBER, DEPOT }
 
 # texture -> [kind, baked hue (white = take the sprite's tint), animated when shown]
@@ -55,16 +65,11 @@ const REVERSED_NAMES: Array = ["ReceiverImage", "DestinationImage"]
 # no chevrons -- an arrow under a bomb, say, was clutter (Lights Out; user, 2026-10-28).
 const CONTENT_NAMES: Array = ["TargetBomb", "TargetIcon", "GasStation"]
 
-const PAD_HALF_ALONG: float = 17.0      # along the road: room for three chevrons
 # The pad sits this far toward the board from the dock's node: centered on it, its outer half ran
 # off the screen where a game puts its docks at the very edge (taxi).
 const PAD_SHIFT: float = 6.0
-const PAD_HALF_ACROSS: float = 27.0     # across it: wider than any road
-const NECK_HALF: float = 13.0
-const NECK_TO: float = 24.0             # the neck reaches into the road's first cell
 const CHEVRONS: Array = [-8.5, 0.0, 8.5]
 const RUN_HZ: float = 1.6               # running-light sweeps per second
-const LIGHT_DIR: Vector2 = Vector2(-0.45, -0.9)
 const SHADOW_OFS: Vector2 = Vector2(1.8, 2.6)
 const LABEL_SIZE: int = 23
 
@@ -111,6 +116,7 @@ static func _attach(spr: Sprite2D, spec: Array) -> void:
 		var cn: CanvasItem = parent.get_node_or_null(n) as CanvasItem
 		if cn != null:
 			art._contents.append(cn)
+	RELIEF.skin(art)
 	art._follow()
 
 
@@ -186,121 +192,39 @@ func _faded() -> bool:
 	return a < 0.99
 
 
-func _pill(half_along: float, half_across: float, ctr: Vector2 = Vector2.ZERO) -> PackedVector2Array:
-	# A stadium lying across the road: straight along y, round at both ends of y.
-	var pts: PackedVector2Array = PackedVector2Array()
-	var r: float = half_along
-	var straight: float = half_across - r
-	for k in 13:
-		var a: float = PI * float(k) / 12.0
-		pts.append(ctr + Vector2(cos(a) * r, straight + sin(a) * r))
-	for k in 13:
-		var a: float = PI + PI * float(k) / 12.0
-		pts.append(ctr + Vector2(cos(a) * r, -straight + sin(a) * r))
-	return pts
-
-
-func _rrect(r: Rect2, rad: float) -> PackedVector2Array:
-	var pts: PackedVector2Array = PackedVector2Array()
-	var rr: float = minf(rad, minf(r.size.x, r.size.y) * 0.5)
-	var cs: Array = [[Vector2(r.end.x - rr, r.position.y + rr), -PI * 0.5],
-		[Vector2(r.end.x - rr, r.end.y - rr), 0.0], [Vector2(r.position.x + rr, r.end.y - rr), PI * 0.5],
-		[Vector2(r.position.x + rr, r.position.y + rr), PI]]
-	for c: Array in cs:
-		for k in 5:
-			var a: float = float(c[1]) + PI * 0.5 * float(k) / 4.0
-			pts.append(Vector2(c[0]) + Vector2(cos(a), sin(a)) * rr)
-	return pts
-
-
-func _shaded_at(pts: PackedVector2Array, base: Color, light: Vector2, ctr: Vector2, half: Vector2) -> void:
-	var moved: PackedVector2Array = PackedVector2Array()
-	for p: Vector2 in pts:
-		moved.append(p - ctr)
-	var cols: PackedColorArray = PackedColorArray()
-	for p: Vector2 in moved:
-		var t: float = clampf((p / half).dot(light), -1.0, 1.0)
-		cols.append(base.lightened(0.25 * t) if t > 0.0 else base.darkened(-0.30 * t))
-	draw_polygon(pts, cols)
-
-
-func _shaded(pts: PackedVector2Array, base: Color, light: Vector2, half: Vector2, amount: float) -> void:
-	var cols: PackedColorArray = PackedColorArray()
-	for p: Vector2 in pts:
-		var t: float = clampf((p / half).dot(light), -1.0, 1.0) * amount
-		cols.append(base.lightened(0.25 * t) if t > 0.0 else base.darkened(-0.30 * t))
-	draw_polygon(pts, cols)
-
-
-func _outline(pts: PackedVector2Array, col: Color, w: float) -> void:
-	var closed: PackedVector2Array = pts.duplicate()
-	closed.append(pts[0])
-	draw_polyline(closed, col, w, true)
-
-
 func _draw() -> void:
 	var hue: Color = _hue()
 	hue.a = 1.0
-	var inv: Transform2D = get_global_transform().affine_inverse()
-	var light: Vector2 = inv.basis_xform(LIGHT_DIR).normalized()
-	var ofs: Vector2 = inv.basis_xform(SHADOW_OFS)
 	var faded: bool = _faded()
-	var ink: Color = hue.darkened(0.62)
 	var side: float = -1.0 if reversed else 1.0
 	var pc: Vector2 = Vector2(PAD_SHIFT * side, 0.0)
-	var pad: PackedVector2Array = _pill(PAD_HALF_ALONG, PAD_HALF_ACROSS, pc)
-	# a soft glow round a live dock
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(side, 1.0))            # (a receiver's neck is on its other side)
 	if animated and not faded:
-		for k in 3:
-			var g: PackedVector2Array = _pill(PAD_HALF_ALONG + 3.0 + 3.0 * k, PAD_HALF_ACROSS + 3.0 + 3.0 * k, pc)
-			draw_colored_polygon(g, Color(hue, 0.10 - 0.03 * k))
-	# the neck, joining the pad to the road
-	var neck: PackedVector2Array = _rrect(Rect2(Vector2((PAD_SHIFT + 4.0) * side, -NECK_HALF),
-		Vector2((NECK_TO - PAD_SHIFT - 4.0) * side, NECK_HALF * 2.0)).abs(), 3.0)
+		RELIEF.stamp(self, PIC, GLOW, 0, Vector2.ZERO, 1.0, hue)            # a live dock glows
 	if not faded:
-		var sh: PackedVector2Array = PackedVector2Array()
-		for p: Vector2 in pad:
-			sh.append(p + ofs)
-		draw_colored_polygon(sh, Color(0, 0, 0, 0.28))
-	_shaded(neck, hue.darkened(0.35), light, Vector2(NECK_TO, NECK_HALF), 0.6)
-	_outline(neck, ink, 1.5)
-	for y: float in [-NECK_HALF + 3.5, NECK_HALF - 3.5]:
-		draw_line(Vector2((PAD_SHIFT + 8.0) * side, y), Vector2((NECK_TO - 2.0) * side, y), Color(hue.lightened(0.3), 0.6),
-			1.2, true)
-	# the pad: lit across, a crisp rim
-	_shaded_at(pad, hue, light, pc, Vector2(PAD_HALF_ALONG, PAD_HALF_ACROSS))
-	# a rim of light just inside the edge, all the way round: an off-center gloss read as a stray
-	# ellipse on some docks
-	_outline(_pill(PAD_HALF_ALONG - 2.5, PAD_HALF_ACROSS - 2.5, pc), Color(1, 1, 1, 0.22), 1.4)
-	_outline(pad, ink, 2.0)
+		var ofs: Vector2 = get_global_transform().affine_inverse().basis_xform(SHADOW_OFS)
+		RELIEF.cast(self, PIC, PAD, 0, Vector2(ofs.x * side, ofs.y), 1.0, 0.45)
+	RELIEF.stamp(self, PIC, PAD, 0, Vector2.ZERO, 1.0, hue)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	match kind:
 		Kind.NUMBER:
-			if _has_content():
-				pass    # the number itself is the dock's mark
-			else:
-				_draw_chevrons(hue, ink, false, pc.x)
+			if not _has_content():          # else the number itself is the dock's mark
+				_draw_chevrons(hue, false, pc.x)
 		Kind.DEPOT:
-			for k in 3:
-				var y: float = -12.0 + 12.0 * k
-				var slat: PackedVector2Array = _rrect(Rect2(pc + Vector2(-7.0, y - 3.0), Vector2(14.0, 6.0)), 2.0)
-				draw_colored_polygon(slat, hue.lightened(0.35))
-				_outline(slat, ink, 1.0)
+			RELIEF.stamp(self, PIC, DOOR, 0, pc, 1.0, hue)
 		_:
 			if not _has_content():
-				_draw_chevrons(hue, ink, animated and visible, pc.x)
+				_draw_chevrons(hue, animated and visible, pc.x)
 
 
-# Three chevrons along the road, pointing +x (the way things flow; a receiver's node is turned half
+# Three raised chevrons along the road, pointing +x (the way things flow; a receiver's node is turned half
 # round). Running: each lights in turn, so the light sweeps the way things flow.
-func _draw_chevrons(hue: Color, ink: Color, running: bool, cx: float) -> void:
+func _draw_chevrons(hue: Color, running: bool, cx: float) -> void:
 	var phase: float = fposmod(float(Time.get_ticks_msec()) * 0.001 * RUN_HZ, 1.0) * 3.6
+	var ink: Color = hue.darkened(0.62)
 	for k in CHEVRONS.size():
-		var x: float = cx + float(CHEVRONS[k])
 		var lit: float = 0.0
 		if running:
 			lit = clampf(1.0 - absf(phase - float(k) - 0.5) * 1.4, 0.0, 1.0)
 		# the lit one only a step brighter than the others: near-white was too distracting
-		var col: Color = ink.lerp(hue, 0.4 * lit)
-		var pts: PackedVector2Array = PackedVector2Array([
-			Vector2(x - 3.0, -7.0), Vector2(x + 3.0, 0.0), Vector2(x - 3.0, 7.0)])
-		draw_polyline(pts, col, 3.2, true)
+		RELIEF.stamp(self, PIC, CHEVRON, 0, Vector2(cx + float(CHEVRONS[k]), 0.0), 0.95, ink.lerp(hue, 0.45 * lit))

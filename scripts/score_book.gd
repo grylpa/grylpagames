@@ -14,6 +14,7 @@ class_name ScoreBook
 # An entry: {"ts": int, "value": float, "text": String, "levels": [{"label": String, "passed": int}],
 #            "sub": String (a second, quieter number: "85%"), "record": bool (a new best when played)}
 # Options: {"higher_better": bool, "best_label": String, "unit": String, "count_label": String,
+#           "count": int (the plays, when the list does not hold them all),
 #           "extra": [[label, text], ...] (the card's right-hand rows, after "Last")}
 
 const GOLD: Color = ScreenBackdrop.ACCENT
@@ -36,7 +37,8 @@ static func build(entries: Array, opts: Dictionary) -> Control:
 	# entries come newest first
 	var best_i: int = 0
 	for i: int in entries.size():
-		if _better(float(entries[i]["value"]), float(entries[best_i]["value"]), hb):
+		# a tie goes to the EARLIER play, the one that set it (as the chart's gold mark)
+		if not _better(float(entries[best_i]["value"]), float(entries[i]["value"]), hb):
 			best_i = i
 	var best_v: float = float(entries[best_i]["value"])
 	col.add_child(_card(entries, best_i, opts))
@@ -144,7 +146,7 @@ static func _card(entries: Array, best_i: int, opts: Dictionary) -> Control:
 	var rows: Array = [["Last", last_text + ((" " + unit) if unit != "" else "")]]
 	for x: Variant in opts.get("extra", []):
 		rows.append(x)
-	rows.append([str(opts.get("count_label", "Plays")), str(entries.size())])
+	rows.append([str(opts.get("count_label", "Plays")), str(int(opts.get("count", entries.size())))])
 	for r: Array in rows:
 		var k: Label = _label(str(r[0]), MUTED, 14, true)
 		k.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

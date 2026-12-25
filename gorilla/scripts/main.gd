@@ -211,6 +211,7 @@ func get_game_score(_didwin, _wasaborted):
 	return [_didwin, _wasaborted, $Level.level, $Level.mean_rescue_ms(), $Level.rescue_pct()]
 
 func _on_game_is_done(_didwin: bool, _wasaborted: bool):
+	_did_per_level_save = true      # going to the menu after this saved the ended level a second time (2026-12-24)
 	game.save_score(get_game_score(_didwin, _wasaborted))
 
 func _save_ongoing_score():

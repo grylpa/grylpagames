@@ -469,3 +469,8 @@ user), so the same day the BELT FRAMES went to steel -- the panel's edge (`Sleek
 paint (`factory_floor.gd` `PAINT`). Yellow now means "look here": the station's hazard strips and amber light round the
 parcel in question, and the signs' bands. (These shared files are also Apprentice's, hidden.)
 
+**A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
+the menu, and then as a level they had left.
+
+**The poster's draws (2026-12-24)**: its many small live solids are joined into one mesh per kind of material
+(`scripts/mesh_gather.gd`): 364 -> 121 draws a frame; the first opening on an empty shader cache 491 -> 385 ms.

@@ -714,6 +714,7 @@ func level_is_done(didwin: bool):
 	start_dispatch = false
 	if didwin:
 		MainGlobals.global_level_is_done(true)
+		game.emit_sig_level_is_done(true)      # its record
 		game.need_to_increase_level = true
 		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)

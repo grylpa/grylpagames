@@ -21,19 +21,24 @@ extends Node
 # changed without a new version number was never prepared -- its first opening froze.) On the web, where WebGL keeps no
 # compiled shaders between visits, once per visit.
 
+const GATHER: GDScript = preload("res://scripts/mesh_gather.gd")
+
 signal step_done(step: int, steps: int)
 signal finished
 
 const STAMPS: String = "user://shader_warm.cfg"
 const TAIL_FRAMES: int = 2               # frames the poster stays up after its last step, before it is let go
 
+# The warmed poster's materials, without their pictures: a shader is let go with the last material that uses it, so the menu
+# that opens a moment later had to load them all from the cache again, 300-700 ms. Kept until the next game is prepared
+static var _kept: Array = []
 static var _warmed_this_visit: Dictionary = {}
 static var _prints: Dictionary = {}       # game folder -> its fingerprint (worked out once a run)
 
 # the shared files a poster's shaders can come from (each game's own folder is taken whole)
-const SHARED_DEPS: Array = ["res://scripts/menu_poster.gd", "res://scripts/menu_poster3d.gd", "res://scripts/drawn_once.gd",
+const SHARED_DEPS: Array = ["res://scripts/menu_poster.gd", "res://scripts/menu_poster3d.gd", "res://scripts/mesh_gather.gd", "res://scripts/drawn_once.gd",
 	"res://scripts/menu_darkness.gdshader", "res://scripts/menu_light.gdshader", "res://scripts/ball_art.gd",
-	"res://scripts/monster_art.gd", "res://scripts/sleek.gd", "res://shared/scripts/card.gd"]
+	"res://scripts/monster_art.gd", "res://scripts/relief.gd", "res://scripts/relief.gdshader", "res://scripts/nature.gd", "res://scripts/sleek.gd", "res://shared/scripts/card.gd"]
 const PRINT_EXTS: Array = ["gd", "gdc", "gdshader", "gdshaderinc", "tscn", "tres", "remap"]
 
 var folder: String = ""
@@ -128,7 +133,12 @@ func _ready() -> void:
 	if inst is Control:
 		_poster = inst as Control
 		_settle = 0
+		GATHER.set_warming(true)          # (its meshes are hidden as they come: they are gathered all the same)
 		_box.add_child(_poster)
+		GATHER.set_warming(false)
+		# real 3-D the GAME draws while it is played (Pickpocket's hustler), prepared with the poster
+		if _poster.has_method("warm_extra"):
+			_poster.add_child(_poster.call("warm_extra"))
 	else:
 		if inst is Node:
 			(inst as Node).free()
@@ -148,6 +158,7 @@ func _finish() -> void:
 	_mark(folder)
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
+	_keep_shaders()
 	if _poster != null:
 		_poster.queue_free()
 		_poster = null
@@ -155,6 +166,20 @@ func _finish() -> void:
 		_box.queue_free()
 		_box = null
 	finished.emit()
+
+func _keep_shaders() -> void:
+	_kept.clear()
+	var kinds: Dictionary = {}
+	for n: Variant in _arrived:
+		if not is_instance_valid(n) or not (n is MeshInstance3D):
+			continue
+		var m: Material = (n as MeshInstance3D).material_override
+		if m is StandardMaterial3D and not kinds.has(m.get_instance_id()):
+			kinds[m.get_instance_id()] = true
+			var bare: StandardMaterial3D = m.duplicate()
+			for t in [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_NORMAL, BaseMaterial3D.TEXTURE_EMISSION, BaseMaterial3D.TEXTURE_ROUGHNESS, BaseMaterial3D.TEXTURE_METALLIC]:
+				bare.set_texture(t, null)
+			_kept.append(bare)
 
 func _process(_delta: float) -> void:
 	if _waiting or _poster == null:

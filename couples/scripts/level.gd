@@ -44,6 +44,7 @@ var times_to_answer: Array = []
 var _bg: TextureRect = null
 var _instruction: Label = null
 var _feedback: Label = null
+const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
 var _bar_track: ColorRect = null
 var _bar_fill: ColorRect = null
 var _bar_full_w: float = 200.0
@@ -78,16 +79,26 @@ func _build_ui() -> void:
 	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var wall: ShaderMaterial = ShaderMaterial.new()          # painted on an old wall, lit over the cards (2026-12-24)
+	wall.shader = preload("res://scripts/mural.gdshader")
+	wall.set_shader_parameter("plaster", preload("res://art/plaster.png"))
+	_bg.material = wall
+	_bg.resized.connect(func() -> void: wall.set_shader_parameter("wall", _bg.size))
 	add_child(_bg)
 
 	_bar_track = ColorRect.new()
-	_bar_track.color = Color(0, 0, 0, 0.38)
+	_bar_track.color = Color(0, 0, 0, 0)
 	_bar_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_track.draw.connect(func() -> void:
+		LIT_BAR.draw(_bar_track, _bar_track.size, _bar_fill.size.x if _bar_fill.visible else 0.0, _bar_fill.color))
 	add_child(_bar_track)
 	_bar_fill = ColorRect.new()
 	_bar_fill.color = Color(0.3, 0.8, 0.4, 1.0)
 	_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar_fill.visible = false
+	_bar_fill.self_modulate.a = 0.0          # (its size and color only: the track draws both)
+	_bar_fill.resized.connect(_bar_track.queue_redraw)
+	_bar_fill.visibility_changed.connect(_bar_track.queue_redraw)
 	add_child(_bar_fill)
 
 	_instruction = _make_label(30, Color(1, 1, 1, 1))
@@ -450,7 +461,7 @@ func _resolve(is_correct: bool, timed_out: bool) -> void:
 		total_corrects += 1
 		var elapsed: float = game.game_time - _show_start_ms
 		times_to_answer.append(maxf(elapsed, 0.0))
-		while times_to_answer.size() > 20:
+		while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 			times_to_answer.remove_at(0)
 		var bonus: int = maxi(0, 10 - int(elapsed / 700.0))
 		game.add_score_and_time(15 + bonus, 0)
@@ -572,7 +583,7 @@ func _level_done(didwin: bool) -> void:
 		MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 	var extra: String = "\n\nAccuracy: %d%%\nMean time: %s\n\n%s" % [
 		pct,
-		("%d ms" % mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A",
+		GenericGameUtil.secs(mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A",
 		_progress_line(passed, need)
 	]
 	game.show_level_done_popup(self, "", "", current_level_id, extra, passed)

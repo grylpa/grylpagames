@@ -160,6 +160,11 @@ nothing but the menu slider's range.
 | `allowed_arrivals` | creatures that may reach a parking spot before the game is over |
 | `level_time` | seconds the level lasts |
 
+Levels 1-5 allow 6, 5, 4, 5, 5 arrivals. **Levels 4 and 5 were eased on 2026-12-25**: a player tapping three doors a second
+(`devtools/bot_players/parkem.gd`) passed level 4 once in three and 5 never. Their creatures are slower (top speed 3.2 and 3.4, were 3.5
+and 4.0), 5's come every 2.4 s (was 2), one more may arrive, and the levels last 125 and 130 s (were 135 and 150). It now passes 3, 4 and 5
+four times in six each.
+
 The board is a fixed 23x23 (less on mobile), which is not per level.
 
 ### The top level is endless (2026-12-05)
@@ -393,7 +398,7 @@ derived from it by the games-doc build and must not be written by hand.
   courtyard; a forest floor (1) was rejected and removed. A few leaves, weed tufts and edge shrubs/ferns
   (`parkem/scripts/litter.gd`) and the lawn scatter round the board.
 - **Shut door** is the shared drawn gate (`scripts/door_art.gd`, set up in door.gd); open stays the
-  stud. **Bricks** are `BlockArt`, the type picked per cell. **Board** 17x17 on desktop
+  stud. **Bricks** are `BlockArt` (since 2026-12-24 a brick PIER seen from above: a ring of bricks on edge round a raised capstone, its south face below, its shadow on the floor; it was a wall's face lying flat), the type picked per cell. **Board** 17x17 on desktop
   (`buttons_height = 0`, `init_sizes_odd()`). The HUD counter wears `art/monster_head_icon.png`
   (`make_thumbs.py monster_icon`).
 
@@ -428,3 +433,14 @@ Nothing visible changed; the game was played after the change by the level bots 
 ## The still ground is one picture (2026-12-06)
 
 The user: "all games need to be fast on phones, too, and certainly on intels". The lawn (or the dungeon's walls) and every floor tile with its kerb (`_bake_ground`; `pipe.gd` `still_parts()`) never changes while a board is played but was drawn every frame (~2,000 draws a frame of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 7.6% -> 0.2%. The flagstone shader places its pattern by `MODEL_MATRIX`, which this renderer's batching changes: a few edge tiles show different (equally good) cracks in the picture than live -- and the picture keeps them steady.
+
+**One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
+right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other
+(`on_game_is_done` -> `note_level_result`); it used to say neither. Leaving to the menu after the end no longer saves
+that level a second time (`_did_per_level_save` is set in `on_game_is_done` too).
+
+## Sculpted (2026-12-24)
+
+The creatures (head and segments), the player's docks, the doors and the brick piers are lit pictures now, shared by all the route
+games (`devtools/make_actors.py`, `make_docks.py`, `make_doors.py`, `make_bricks.py`, drawn by `scripts/relief.gd`), in the shapes and
+places described above.

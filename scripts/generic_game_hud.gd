@@ -756,7 +756,7 @@ func check_time_run_out():
 			game.playing = false
 			$TimeLeftTimer.stop()
 			game.sig_time_over.emit()
-			game_over(false, false)
+			_end_lost_play()
 		else:
 			game.sig_time_over.emit()
 
@@ -822,7 +822,14 @@ func check_killed_and_lives_run_out():
 		game.playing = false
 		$TimeLeftTimer.stop()
 		game.sig_lives_depleted.emit()
-		game_over(false, false)
+		_end_lost_play()
+
+# A play lost to the clock (or its last life) ENDS LIKE ANY OTHER: through sig_game_is_done, where the game saves its
+# level and this screen shows "Game over". Until 2026-12-24 only the screen was shown: nothing was saved, and going back
+# to the menu kept the lost level as one the player had LEFT (twelve games). A game may have ended the play itself.
+func _end_lost_play() -> void:
+	if not game_already_over:
+		game.game_is_done(false, false)
 
 func show_lives():
 	$LivesContainer.show()

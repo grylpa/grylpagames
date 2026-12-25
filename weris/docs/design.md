@@ -400,6 +400,11 @@ card pinned at the corner (FIND, the photo-style card with their first name); th
 changes (faded out between searches) and the search goes on (`CYCLE` 7 s). The wall is a still layer (baked); the
 lens and card are live, their photos loaded on threads (the lens fades in when they are). Made up, never the board.
 
+**The portraits end above the controls** (2026-12-24, the user: the bar and what is below it were hard to see): whole rows
+share the wall down to a molded rail, and below it is quiet dark walnut paneling (`_draw_paneling`, part of the baked wall)
+that the level bar, PLAY and the buttons stand on. The glass stops only on faces where all of it is on the screen and clear
+of the pinned card.
+
 **Never the same person twice running (2026-11-19):** the study card's person is compared by NAME with the last one
 (`WerisG.last_target`, kept across games) -- a new game reshuffles which person an index is, so the old index check let
 the last face of one game come back as the first of the next. The poster's search does the same (`_target`, worked out
@@ -409,3 +414,6 @@ menu lays out (the lens waited for them forever, unseen on a phone).
 ## Audio (2026-11-19)
 
 new action sounds (`devtools/make_game_sounds.py`): `deal` as the study card appears, `spread` as the crowd's cards are laid out.
+
+**A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
+the menu, and then as a level they had left. A level where nothing was right is kept as THAT level; it was filed under the one below.

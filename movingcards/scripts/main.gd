@@ -58,11 +58,12 @@ func show_level() -> void:
 func new_game(from_scratch: bool = true) -> void:
 	show_level()
 	if from_scratch:
+		_did_per_level_save = false
 		game.score = 0
 		game.score_was_changed = false
 	$HUD.new_game(from_scratch)
 	$HUD.update_all()
-	MovingCardsG.reset()
+	MovingCardsG.reset(from_scratch)
 	$Level.new_game(from_scratch)
 
 # The level is over — the card says whether it was passed, and play resumes when it is closed.
@@ -75,6 +76,7 @@ func _on_level_sig_level_is_done(passed: bool, pct: int, bonus: int) -> void:
 	if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 		MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 	_last_level_passed = passed
+	_did_per_level_save = true
 	var need: int = int($Level.current_level_cfg.get("pass_pct", 66))
 	var body: String = "\n\nAccuracy: %d%%\nCards this level: %d\n\n%s" % [
 		pct, int($Level.num_cards), _progress_line(passed, need)]
@@ -98,6 +100,7 @@ func _progress_line(passed: bool, need: int) -> String:
 	return "Level passed. On to level %d." % ($Level.level_name() + 1)
 
 var _last_level_passed: bool = false
+var _did_per_level_save: bool = false
 
 func _on_level_done_popup_closed() -> void:
 	$Level.continue_after_level(_last_level_passed)
@@ -112,7 +115,11 @@ func get_game_score(_didwin: bool, _wasaborted: bool) -> Array:
 func _on_level_show_main_menu() -> void:
 	MovingCardsG.game.playing = false
 	show_main_menu()
-	game.save_score(get_game_score(false, true))
+	# Leaving just after a level saved an extra, empty one (2026-12-24): only a play with no level finished keeps the one left
+	if _did_per_level_save:
+		game.clear_ongoing_score()
+	else:
+		game.save_score(get_game_score(false, true))
 
 func close_help_window() -> void:
 	MovingCardsG.game.pause(false)

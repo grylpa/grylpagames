@@ -17,31 +17,30 @@ extends "res://scripts/menu_poster.gd"
 # greetings live on top. Made up, never the board.
 
 const WALKER: GDScript = preload("res://friends/scripts/walker.gd")
+const VIEW: GDScript = preload("res://friends/scripts/walkers_view.gd")
 
 const SKY: Array = [[0.00, Color(0.17, 0.15, 0.34)], [0.30, Color(0.36, 0.22, 0.42)], [0.55, Color(0.70, 0.36, 0.44)],
 	[0.74, Color(0.93, 0.52, 0.38)], [0.88, Color(0.99, 0.68, 0.38)], [1.00, Color(1.0, 0.85, 0.56)]]
 const SUN_COL: Color = Color(1.0, 0.93, 0.74)
-const RIM: Color = Color(1.0, 0.80, 0.48)
-const AMB: Color = Color(0.17, 0.08, 0.11)       # the sky's warmth in the people's shade
 
 # the people who come by, one a walk, in this order (walk n brings PEOPLE[n]); FRIEND says whether he knows them -- the
 # FIRST is always a friend, so the poster opens on a greeting (the user)
 const PEOPLE: Array = [
 	{"friend": true, "skin": Color(0.80, 0.58, 0.45), "female": true, "top": "coat", "top_col": Color(0.66, 0.36, 0.22), "bottom_col": Color(0.20, 0.20, 0.25),
-		"hair": "bun", "hair_col": Color(0.30, 0.19, 0.12), "bag": Color(0.46, 0.28, 0.18), "hem": 0.95, "tall": 0.93},
+		"hair": "bun", "hair_col": Color(0.30, 0.19, 0.12), "bag": Color(0.46, 0.28, 0.18), "hem": 0.95, "tall": 0.93, "face": "b"},
 	{"friend": false, "skin": Color(0.62, 0.44, 0.32), "top": "jacket", "top_col": Color(0.26, 0.40, 0.34), "bottom_col": Color(0.36, 0.32, 0.26),
-		"hair": "short", "hair_col": Color(0.10, 0.07, 0.06), "hat": "beanie", "hat_col": Color(0.70, 0.52, 0.22), "tall": 1.08},
-	{"friend": true, "skin": Color(0.55, 0.38, 0.28), "female": true, "top": "jacket", "top_col": Color(0.88, 0.80, 0.64), "bottom": "skirt",
-		"bottom_col": Color(0.24, 0.34, 0.52), "hair": "ponytail", "hair_col": Color(0.10, 0.07, 0.06), "hem": 1.05, "flare": 0.12, "tall": 0.97},
+		"hair": "short", "hair_col": Color(0.10, 0.07, 0.06), "hat": "beanie", "hat_col": Color(0.70, 0.52, 0.22), "tall": 1.08, "face": "a", "beard": true},
+	{"friend": true, "skin": Color(0.55, 0.38, 0.28), "female": true, "top": "jacket", "top_col": Color(0.86, 0.76, 0.58),
+		"bottom_col": Color(0.22, 0.30, 0.46), "hair": "ponytail", "hair_col": Color(0.10, 0.07, 0.06), "tall": 0.97, "face": "d"},
 	{"friend": true, "skin": Color(0.88, 0.72, 0.60), "top": "jacket", "top_col": Color(0.62, 0.22, 0.24), "bottom_col": Color(0.22, 0.24, 0.30),
-		"hair": "curly", "hair_col": Color(0.40, 0.24, 0.12), "tall": 1.0},
+		"hair": "curly", "hair_col": Color(0.40, 0.24, 0.12), "tall": 1.0, "face": "d"},
 	{"friend": false, "skin": Color(0.86, 0.70, 0.58), "female": true, "top": "coat", "top_col": Color(0.28, 0.30, 0.44), "bottom_col": Color(0.18, 0.18, 0.22),
-		"hair": "bob", "hair_col": Color(0.78, 0.66, 0.42), "hem": 1.0, "tall": 0.90},
+		"hair": "bob", "hair_col": Color(0.78, 0.66, 0.42), "hem": 1.0, "tall": 0.90, "face": "b"},
 	{"friend": false, "skin": Color(0.84, 0.68, 0.56), "top": "coat", "top_col": Color(0.34, 0.36, 0.32), "bottom_col": Color(0.30, 0.28, 0.25),
-		"hair": "short", "hair_col": Color(0.72, 0.72, 0.70), "hat": "cap", "hat_col": Color(0.44, 0.38, 0.30), "stride": 4.4, "hem": 1.0, "swing": 0.7, "tall": 1.04},
+		"hair": "short", "hair_col": Color(0.72, 0.72, 0.70), "hat": "cap", "hat_col": Color(0.44, 0.38, 0.30), "stride": 4.4, "hem": 1.0, "swing": 0.7, "tall": 1.04, "face": "c", "beard": true},
 ]
 const HIM: Dictionary = {"skin": Color(0.86, 0.66, 0.52), "top": "jacket", "top_col": Color(0.30, 0.42, 0.56), "bottom_col": Color(0.24, 0.24, 0.30),
-	"hair": "short", "hair_col": Color(0.26, 0.16, 0.10), "scarf": Color(0.80, 0.34, 0.22), "stride": 4.8}
+	"hair": "short", "hair_col": Color(0.26, 0.16, 0.10), "scarf": Color(0.80, 0.34, 0.22), "stride": 4.8, "face": "a"}
 
 # the layout, worked out from the screen and the menu's panel
 var _w: float = 680.0
@@ -59,7 +58,8 @@ var _town: Array = []             # the town's outlines, for its reflection in t
 
 var _him: RefCounted = null
 var _people: Array = []           # a walker per entry of PEOPLE
-var _layer: Node2D = null         # the people and their greetings
+var _view: Sprite2D = null        # the people, real 3-D (walkers_view.gd): PEOPLE in their order, then him
+var _layer: Node2D = null         # their greetings
 var _shadows: CanvasGroup = null
 var _shadow_draw: Node2D = null
 var _birds: Node2D = null
@@ -132,10 +132,18 @@ func _setup() -> void:
 	_shadow_draw.draw.connect(_paint_shadows)
 	_shadows.add_child(_shadow_draw)
 	add_child(_shadows)
+	_view = VIEW.new()
+	add_child(_view)
+	_view.call("build", PEOPLE + [HIM])
 	_layer = Node2D.new()
-	_layer.draw.connect(_paint_people)
+	_layer.draw.connect(_paint_greetings)
 	add_child(_layer)
 	_rebuild_live()
+
+# (told while it is still being set up, too)
+func _shown_changed(shown: bool) -> void:
+	if _view != null:
+		_view.call("show_if", shown)
 
 func set_scene_bottom(y: float) -> void:
 	super.set_scene_bottom(y)
@@ -980,6 +988,7 @@ func _tick(delta: float) -> void:
 		for n in [_reeds, _flies, _trees]:
 			((n as CanvasItem).material as ShaderMaterial).set_shader_parameter("t", t)
 	if _layer != null:
+		_stand_people()
 		_layer.queue_redraw()
 		_shadow_draw.queue_redraw()
 	_wave_state(delta)
@@ -1066,11 +1075,6 @@ func _say_curve(since: float) -> float:
 		return 0.0
 	return minf(1.0, minf(since / 0.15, (SAY_S - since) / 0.25))
 
-func _light_for(x: float, y: float, facing: float) -> Vector2:
-	var l: Vector2 = (_sun - Vector2(x, y)).normalized()
-	l.y = minf(l.y, -0.35)
-	return Vector2(l.x * facing, l.y).normalized()
-
 # everyone on the path now: [walker, x, ground y, head size, facing], the far side first
 func _walkers_now() -> Array:
 	var sc: Array = _scene_at(t)
@@ -1112,16 +1116,19 @@ func _paint_shadows() -> void:
 			var xf_l: Transform2D = Transform2D(Vector2(hk2 * f, 0.0), -per, ground)
 			(wv[0] as RefCounted).call("paint_shadow", _shadow_draw, xf_l, Color(0.14, 0.06, 0.18, st))
 
-func _paint_people() -> void:
+func _stand_people() -> void:
+	_view.call("fit", Rect2(0.0, _yf - 8.9 * _hs, _w, _yn - _yf + 9.5 * _hs), _sun, _hs)
+	_view.call("hide_all")
+	for wv in _walkers_now():
+		var who: RefCounted = wv[0]
+		var i: int = _people.find(who)
+		var him: bool = i < 0
+		var look: Dictionary = who.get("look")
+		_view.call("stand", PEOPLE.size() if him else i, Vector2(wv[1], wv[2]), float(wv[3]), 4.0 if him else 0.0, who.call("pose"), float(wv[4]),
+			float(who.get("wave_w")), float(look.get("swing", 1.0)))
+
+func _paint_greetings() -> void:
 	var walkers: Array = _walkers_now()
-	# the people: the far side first
-	for wv2 in walkers:
-		var x3: float = wv2[1]
-		var gy2: float = wv2[2]
-		var hk3: float = wv2[3]
-		var f2: float = wv2[4]
-		var xf: Transform2D = Transform2D(Vector2(hk3 * f2, 0.0), Vector2(0.0, hk3), Vector2(x3, gy2))
-		(wv2[0] as RefCounted).call("paint", _layer, xf, _light_for(x3, gy2 - hk3 * 4.0, f2), false, AMB, RIM)
 	# the greetings: "Hi!" over each of them while they wave
 	for wv3 in walkers:
 		var say: float = wv3[5]

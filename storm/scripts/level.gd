@@ -223,9 +223,10 @@ func reset():
 	# The last board's walls, their shade and its water go WITH its tiles (2026-11-12). They were only
 	# replaced at the end of the next build, so on every level after the first the old walls stood over
 	# the new rooms going up, then jumped to the new layout ("the walls show in a delay").
-	for n in [_house_walls, _house_shadow, _house_windows, _wall_shade, _flood]:
+	for n in [_house_walls, _house_shadow, _house_windows, _wall_shade, _flood, _floors]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
+	_floors = null
 	_house_walls = null
 	_house_shadow = null
 	_house_windows = null
@@ -1034,13 +1035,11 @@ func create_board() -> void:
 	# 	for col in range(board_margin,game.board_size.x-board_margin):
 	# 		add_pipe(Vector2i(col,row))
 	
-	# Every tile is a pipe or not by now, so each wall tile can take its final look as it goes down.
 	for row in game.board_size.y:
 		await _breathe()
 		for col in game.board_size.x:
 			if !board[row][col].ispipe:
 				add_empty(Vector2i(col,row))
-				empties[-1].show_hide_walls(board)
 
 	for pipe in pipes:
 		await _breathe()
@@ -1312,6 +1311,7 @@ func _frame_build() -> void:
 	zoom_camera(false)
 	for pipe in pipes:
 		pipe.visible = true
+	floors_changed()
 	# the walls appear WITH the rooms, not at the end of the build
 	_add_wall_shade()
 	_add_house_walls()
@@ -1620,6 +1620,7 @@ func level_is_done(didwin: bool):
 		if need_to_increase_level():
 			_file_level_score()
 			MainGlobals.global_level_is_done(true)
+			game.emit_sig_level_is_done(true)      # its record
 			# The level summary shows the same numbers as a round card: it used to show none.
 			var done_card = game.show_level_done_popup(self, "", "", level, stats_str)
 			done_card.closed.connect(_on_round_card_closed)
@@ -1750,8 +1751,8 @@ func _add_flood_layer() -> void:
 # hairline gap. Now the straight bands stop short of a corner and a small patch fills it, its shade
 # from a SMOOTH minimum of the distances to the two walls, so the shade turns the corner without a
 # crease; an inside corner (an L-shaped room) gets a round patch, where it used to have a notch.
-const WALL_SHADE: float = 0.15
-const WALL_SHADE_ALPHA: float = 0.30
+const WALL_SHADE: float = 0.30
+const WALL_SHADE_ALPHA: float = 0.42
 const CORNER_STEPS: int = 5
 var _wall_shade: Node2D = null
 
@@ -1767,6 +1768,38 @@ var _house_shadow: Node2D = null
 var _house_windows: Node2D = null       # the windows: their own node, redrawn every frame (the storm)
 var _window_list: Array = []            # [center, along, out], filled by _draw_house_walls
 
+const HEAP: GDScript = preload("res://scripts/shape_heap.gd")      # the walls, their shade and the windows: a draw each, not thousands
+
+# THE FLOORS OF THE WHOLE HOUSE, one mesh (2026-12-24): a square a tile, its look in the corner colors (pipe.floor_look).
+# Redrawn only as the house is built. At the tiles' own z (-1), added before the shade and the water, so it lies under both.
+var _floors: Node2D = null
+
+func floors_changed() -> void:
+	if _floors == null or not is_instance_valid(_floors):
+		_floors = Node2D.new()
+		_floors.z_index = -1
+		var mat: ShaderMaterial = ShaderMaterial.new()
+		mat.shader = preload("res://storm/scripts/room_floor.gdshader")
+		mat.set_shader_parameter("origin", game.board_to_px(Vector2i.ZERO) - Vector2.ONE * float(game.tile_size) * 0.5)
+		_floors.material = mat
+		_floors.draw.connect(_draw_floors.bind(_floors))
+		add_child(_floors)
+	_floors.queue_redraw()
+
+func _draw_floors(node: Node2D) -> void:
+	if not _build_framed:
+		return
+	var h: float = float(game.tile_size) * 0.5
+	var heap: RefCounted = HEAP.new()
+	var uv: PackedVector2Array = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	for pipe in pipes:
+		if is_instance_valid(pipe):
+			var at: Vector2 = pipe.position
+			var look: Color = pipe.floor_look
+			heap.quad(PackedVector2Array([at + Vector2(-h, -h), at + Vector2(h, -h), at + Vector2(h, h), at + Vector2(-h, h)]),
+				PackedColorArray([look, look, look, look]), uv)
+	heap.send(node)
+
 func _add_house_walls() -> void:
 	for n in [_house_walls, _house_shadow, _house_windows]:
 		if n != null and is_instance_valid(n):
@@ -1779,6 +1812,9 @@ func _add_house_walls() -> void:
 	add_child(_house_shadow)
 	_house_walls = Node2D.new()
 	_house_walls.z_index = 1
+	var plaster: ShaderMaterial = ShaderMaterial.new()
+	plaster.shader = preload("res://storm/scripts/house_wall.gdshader")
+	_house_walls.material = plaster
 	_house_walls.draw.connect(_draw_house_walls.bind(false, _house_walls))
 	add_child(_house_walls)
 	# the windows OVER the walls (made before them, the walls covered them)
@@ -1799,9 +1835,8 @@ func _is_house_floor(q: Vector2i) -> bool:
 func _draw_house_walls(shadow: bool, node: Node2D) -> void:
 	var t: float = float(game.tile_size)
 	var w: float = t * HOUSE_WALL
-	var plaster: Color = Color(0.92, 0.91, 0.88)
-	var lines: Array = []
 	var windows: Array = []
+	var heap: RefCounted = HEAP.new()
 	for y in board.size():
 		for x in board[y].size():
 			var here: Vector2i = Vector2i(x, y)
@@ -1832,11 +1867,15 @@ func _draw_house_walls(shadow: bool, node: Node2D) -> void:
 					var sq: PackedVector2Array = PackedVector2Array()
 					for p in quad:
 						sq.append(p + off)
-					node.draw_colored_polygon(sq, Color(0.0, 0.0, 0.0, 0.45))
+					heap.flat(sq, Color(0.0, 0.0, 0.0, 0.45))
 					continue
-				node.draw_colored_polygon(quad, plaster)
-				lines.append([mid + n * w + side * (t * 0.5 + float(ends[0][1])), mid + n * w - side * (t * 0.5 + float(ends[1][1])), Color(0.18, 0.18, 0.20), 1.4])
-				lines.append([mid + side * t * 0.5, mid - side * t * 0.5, Color(0.30, 0.29, 0.28, 0.9), 1.0])
+				# its ends cut on the slant where the next wall turns away or toward us: mitered corners (house_wall.gdshader)
+				var o0: Vector2 = mid + n * w + side * (t * 0.5 + float(ends[0][0]) + float(ends[0][1]) * (0.0 if float(ends[0][0]) > 0.0 else 1.0))
+				var o1: Vector2 = mid + n * w - side * (t * 0.5 + float(ends[1][0]) + float(ends[1][1]) * (0.0 if float(ends[1][0]) > 0.0 else 1.0))
+				var out_col: Color = Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, 0.0)
+				heap.quad(PackedVector2Array([mid + side * t * 0.5, mid - side * t * 0.5, o1, o0]),
+					PackedColorArray([out_col, out_col, out_col, out_col]),
+					PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]))
 				# a WINDOW in a room's outer wall, every third cell along it (never at a corner)
 				var cell = board[y][x]
 				# (and a plain wall cell on either side too: never right against a doorway)
@@ -1844,10 +1883,9 @@ func _draw_house_walls(shadow: bool, node: Node2D) -> void:
 						and not _is_house_floor(here + side_i + dv) and not _is_house_floor(here - side_i + dv) \
 						and posmod((x if dv.y != 0 else y) * 7 + (y if dv.y != 0 else x) * 3, 3) == 0:
 					windows.append([mid + n * w * 0.5, side, n])
+	heap.send(node)
 	if shadow:
 		return
-	for ln: Array in lines:
-		node.draw_line(ln[0], ln[1], ln[2], float(ln[3]), false)
 	_window_list = windows
 
 # THE WINDOWS, AND THE STORM THROUGH THEM (2026-11-12; "no storm feeling inside"): redrawn every frame.
@@ -1877,6 +1915,7 @@ func _draw_house_windows(node: Node2D) -> void:
 	var t: float = float(game.tile_size)
 	var w: float = t * HOUSE_WALL
 	var flash: float = _lightning_flash()
+	var heap: RefCounted = HEAP.new()
 	for wd: Array in _window_list:
 		var at: Vector2 = wd[0]
 		var side2: Vector2 = wd[1]
@@ -1890,7 +1929,7 @@ func _draw_house_windows(node: Node2D) -> void:
 		var spill: PackedVector2Array = PackedVector2Array([inner + side2 * half_len, inner - side2 * half_len,
 			inner - side2 * half_len * 1.6 - n2 * reach, inner + side2 * half_len * 1.6 - n2 * reach])
 		var lc: Color = Color(0.78, 0.86, 0.98)
-		node.draw_polygon(spill, PackedColorArray([Color(lc, a0), Color(lc, a0), Color(lc, 0.0), Color(lc, 0.0)]))
+		heap.quad(spill, PackedColorArray([Color(lc, a0), Color(lc, a0), Color(lc, 0.0), Color(lc, 0.0)]))
 		# the pane, set WITHIN the wall (a dark frame standing out of it read as "strange"): pale glass the
 		# color of the overcast sky, lit by the lightning, a thin frame, a mullion (a sheen sliding along it was
 		# "some strange animation": the panes are still but for the lightning)
@@ -1898,11 +1937,11 @@ func _draw_house_windows(node: Node2D) -> void:
 		var glass: PackedVector2Array = PackedVector2Array([at + side2 * half_len - n2 * hw2, at - side2 * half_len - n2 * hw2,
 			at - side2 * half_len + n2 * hw2, at + side2 * half_len + n2 * hw2])
 		var sky: Color = Color(0.60, 0.70, 0.80).lerp(Color(0.95, 0.97, 1.0), flash)
-		node.draw_colored_polygon(glass, sky)
-		var closed: PackedVector2Array = glass.duplicate()
-		closed.append(glass[0])
-		node.draw_polyline(closed, Color(0.45, 0.47, 0.50), 1.0, false)
-		node.draw_line(at - n2 * hw2, at + n2 * hw2, Color(0.45, 0.47, 0.50), 1.0)
+		heap.flat(glass, sky)
+		for k in 4:
+			heap.line(glass[k], glass[(k + 1) % 4], Color(0.45, 0.47, 0.50), 1.0)
+		heap.line(at - n2 * hw2, at + n2 * hw2, Color(0.45, 0.47, 0.50), 1.0)
+	heap.send(node)
 
 func _add_wall_shade() -> void:
 	if _wall_shade != null and is_instance_valid(_wall_shade):
@@ -1918,6 +1957,7 @@ func _shade_color(a: float) -> Color:
 func _draw_wall_shade(node: Node2D) -> void:
 	var t: float = float(game.tile_size)
 	var d: float = t * WALL_SHADE
+	var heap: RefCounted = HEAP.new()
 	var cols: PackedColorArray = PackedColorArray([_shade_color(1.0), _shade_color(1.0), _shade_color(0.0),
 		_shade_color(0.0)])
 	# over the board array itself, not game.board_size: during a rebuild the size changes first
@@ -1940,21 +1980,22 @@ func _draw_wall_shade(node: Node2D) -> void:
 					e0 -= side * d
 				if _shade_wall(cell, p - Vector2i(side)):
 					e1 += side * d
-				node.draw_polygon(PackedVector2Array([e0, e1, e1 - n * d, e0 - n * d]), cols)
+				heap.quad(PackedVector2Array([e0, e1, e1 - n * d, e0 - n * d]), cols)
 			for sx: int in [-1, 1]:
 				for sy: int in [-1, 1]:
 					var wx: bool = _shade_wall(cell, p + Vector2i(sx, 0))
 					var wy: bool = _shade_wall(cell, p + Vector2i(0, sy))
 					if wx and wy:
-						_draw_shade_corner(node, c + Vector2(sx, sy) * t * 0.5, Vector2(sx, sy), d, false)
+						_draw_shade_corner(heap, c + Vector2(sx, sy) * t * 0.5, Vector2(sx, sy), d, false)
 					elif not wx and not wy and _shade_wall(cell, p + Vector2i(sx, sy)):
-						_draw_shade_corner(node, c + Vector2(sx, sy) * t * 0.5, Vector2(sx, sy), d, true)
+						_draw_shade_corner(heap, c + Vector2(sx, sy) * t * 0.5, Vector2(sx, sy), d, true)
+	heap.send(node)
 
 # One corner patch, d x d, inward from the cell corner `at` (`dir` points out of the cell toward it), as
 # a small grid with a shade per vertex. u and v are the distances from the two walls' lines. Outside
 # corner: shaded by a smooth minimum of u and v (it rounds the inner edge of the shade, so the two bands
 # blend). Inside corner: by the distance from the wall's corner point, a quarter circle.
-func _draw_shade_corner(node: Node2D, at: Vector2, dir: Vector2, d: float, inside: bool) -> void:
+func _draw_shade_corner(heap: RefCounted, at: Vector2, dir: Vector2, d: float, inside: bool) -> void:
 	var k: float = d * 0.6
 	var pts: Array = []
 	var shades: Array = []
@@ -1974,7 +2015,7 @@ func _draw_shade_corner(node: Node2D, at: Vector2, dir: Vector2, d: float, insid
 	for j in CORNER_STEPS:
 		for i in CORNER_STEPS:
 			var a: int = j * row + i
-			node.draw_polygon(PackedVector2Array([pts[a], pts[a + 1], pts[a + row + 1], pts[a + row]]),
+			heap.quad(PackedVector2Array([pts[a], pts[a + 1], pts[a + row + 1], pts[a + row]]),
 				PackedColorArray([shades[a], shades[a + 1], shades[a + row + 1], shades[a + row]]))
 
 # Whether the floor of `cell` meets a wall toward `q`: anything that is not more of the same room

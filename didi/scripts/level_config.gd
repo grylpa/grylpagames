@@ -61,4 +61,4 @@ static func id_to_index(id: int) -> int:
 
 static func level_header(id: int) -> String:
 	var lvl: Dictionary = get_level(id)
-	return "L%d: flash from %d ms" % [id, lvl["flash_ms"]]
+	return "L%d: flash from %.2f s" % [id, float(lvl["flash_ms"]) / 1000.0]

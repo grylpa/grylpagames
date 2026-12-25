@@ -44,6 +44,7 @@ var roll_angle: float = -1.0
 var _sink: float = -1.0
 var _sink_to: Vector2 = Vector2.ZERO
 var _hole: float = 20.0
+var _rim: float = 0.0
 
 static func make(host: Node, unit_size: Vector2, left: Dictionary, right: Dictionary, seed_i: int, diag: bool = false) -> BallArt:
 	var b: BallArt = BallArt.new()
@@ -60,6 +61,14 @@ static func make(host: Node, unit_size: Vector2, left: Dictionary, right: Dictio
 	b._px = int(ceilf(b._diameter() * scale_px / 16.0) * 16.0)
 	_ensure_sphere(host, b._px)
 	return b
+
+# The plain ball's picture (null while it renders), for a ball seen through the net (BucketStage), and when ball k of a
+# sent pair has gone under the rim, in seconds from sink_into.
+func sphere() -> Texture2D:
+	return _sphere.get(_px, null)
+
+static func gone_in(k: int) -> float:
+	return (0.18 * float(k) + 0.82) * SINK_TIME
 
 func _diameter() -> float:
 	if diagonal:
@@ -81,8 +90,11 @@ func spin() -> void:
 	_spin = 0.0
 
 # Roll into the pocket whose centre is `to` (this control's coordinates) and drop in.
-func sink_into(to: Vector2, hole_r: float) -> void:
+# `rim`: from there down to the hole's near edge on the screen, when that edge is drawn over the balls (BucketStage): the
+# ball then stops with its FOOT over the hole and goes DOWN behind the edge. 0: it shrinks into the dark, as it did.
+func sink_into(to: Vector2, hole_r: float, rim: float = 0.0) -> void:
 	_sink_to = to
+	_rim = rim
 	_hole = hole_r
 	_sink = 0.0
 	spin()
@@ -106,7 +118,18 @@ func _draw() -> void:
 		var e: float = 1.0 - (1.0 - roll) * (1.0 - roll)
 		var rr: float = lerpf(r, minf(r, _hole * 0.92), e)
 		var fall: float = clampf((tk - 0.72) / 0.28, 0.0, 1.0)
-		_draw_ball(c.lerp(_sink_to, e), rr * (1.0 - 0.7 * fall), tex, k, fall)
+		if _rim <= 0.0:
+			_draw_ball(c.lerp(_sink_to, e), rr * (1.0 - 0.7 * fall), tex, k, fall)
+			continue
+		var over: Vector2 = _sink_to - Vector2(0.0, rr * 0.80)                      # its foot on the hole's middle
+		var r_in: float = rr * (1.0 - 0.42 * fall)                                  # further from the eye, and gone small
+		var under: Vector2 = _sink_to + Vector2(0.0, _rim + rr * 0.58)               # wholly behind the near edge
+		_draw_ball(c.lerp(over, e).lerp(under, fall * fall), r_in, tex, k, fall)
+
+# Down in a hole it loses the lamp's light (only where the hole's edge hides it: `_rim`).
+func _dim(fall: float) -> Color:
+	var v: float = 1.0 - 0.72 * fall if _rim > 0.0 else 1.0
+	return Color(v, v, v)
 
 func _draw_ball(c: Vector2, r: float, tex: Texture2D, k: int, fall: float) -> void:
 	# its shadow on the felt, a little toward the viewer (the lamp is overhead and behind) -- gone once
@@ -117,7 +140,7 @@ func _draw_ball(c: Vector2, r: float, tex: Texture2D, k: int, fall: float) -> vo
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if tex != null:
 		var full: float = r * 2.1
-		draw_texture_rect(tex, Rect2(c - Vector2(full, full) * 0.5, Vector2(full, full)), false)
+		draw_texture_rect(tex, Rect2(c - Vector2(full, full) * 0.5, Vector2(full, full)), false, _dim(fall))
 	else:
 		draw_circle(c, r, Color(0.93, 0.90, 0.82))
 	# the label, turned: rocking along the roll (downward) in play, all the way over in the drop
@@ -134,7 +157,7 @@ func _draw_ball(c: Vector2, r: float, tex: Texture2D, k: int, fall: float) -> vo
 		var off: Vector2 = Vector2.from_angle(phi) * r * cos_a * sin(theta)
 		var xf: Transform2D = Transform2D(phi, c + off) * Transform2D(0.0, Vector2(ct, 1.0), 0.0, Vector2.ZERO) * Transform2D(-phi, Vector2.ZERO)
 		draw_set_transform_matrix(xf)
-		var dim: float = 0.25 * (1.0 - ct)          # turned away, it falls into the ball's shading
+		var dim: float = 1.0 - (1.0 - 0.25 * (1.0 - ct)) * _dim(fall).r          # turned away, it falls into the ball's shading
 		draw_circle(Vector2.ZERO, lr, TAG.darkened(dim))
 		draw_arc(Vector2.ZERO, lr, 0.0, TAU, 48, TAG_EDGE.darkened(dim), maxf(1.5, r * 0.05), true)
 		var desc: Dictionary = _descs[k]

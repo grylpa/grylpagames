@@ -2,8 +2,8 @@ shader_type canvas_item;
 render_mode blend_add, unshaded;
 
 // Two things seen WITHOUT the game's lights, drawn above the dark, added to it:
-//   mode 0, the moonlit sheen: a faint shimmer of the sea everywhere, so the dark reads as water at
-//     night rather than a void. It is the same everywhere it is drawn and knows nothing of the rocks,
+//   mode 0, the moonlit sheen: the sea under a small moon (the upper right), over the whole screen, so the
+//     dark reads as water at night rather than a void. It is the same everywhere it is drawn and knows nothing of the rocks,
 //     so it gives none of them away.
 //   mode 1, mist in the beam: the beam's own texture, faint, broken by slowly drifting haze.
 // `t` is the game's clock in seconds (it stops when the game does).
@@ -13,6 +13,9 @@ uniform float k = 1.0;
 uniform int mode = 0;
 uniform float strength = 1.0;
 uniform vec4 clip = vec4(-1e6, -1e6, 1e6, 1e6);   // the sea: x0, y0, x1, y1
+
+uniform sampler2D waves : filter_linear_mipmap, repeat_enable;
+uniform vec2 size = vec2(680.0, 788.0);
 
 varying vec2 world;
 
@@ -37,13 +40,18 @@ void vertex() {
 void fragment() {
 	vec2 q = world / k;
 	if (mode == 0) {
-		// sparse glints of moonlight, stretched along the wave crests (across the screen), drifting
-		// with the wind and blinking as the swell lifts them
-		float n = noise(q * vec2(0.035, 0.22) - vec2(t * 0.8, 0.0));
-		float m = noise(q * vec2(0.020, 0.12) + vec2(t * 0.35, 1.3));
-		float glint = smoothstep(0.70, 0.92, n * 0.65 + m * 0.35);
-		float broad = 0.4 + 0.6 * noise(q * 0.008 + vec2(t * 0.02, 0.0));
-		COLOR = vec4(vec3(0.55, 0.68, 0.85) * (0.012 + 0.11 * glint * broad) * strength, 1.0);
+		// the sea's own waves (sea.gdshader reads them the same way): their backs a shade lighter toward the moon, and where one
+		// happens to tilt just so, a glint -- many along the moon's path, few elsewhere
+		vec4 a = texture(waves, q / 640.0 - vec2(t * 0.050, t * 0.004));
+		vec4 b = texture(waves, mat2(vec2(0.93, 0.37), vec2(-0.37, 0.93)) * q / 300.0 - vec2(t * 0.082, -t * 0.012));
+		vec2 s = (a.xy - 0.5) * 1.5 + (b.xy - 0.5) * 1.35;
+		vec3 n = normalize(vec3(-s * 0.9, 1.0));
+		vec2 uv = world / size;
+		float path = exp(-pow((uv.x - 0.86 + 0.42 * uv.y) * 3.0, 2.0));
+		float up = dot(n.xy, vec2(0.62, -0.78));
+		vec3 c = vec3(0.010, 0.026, 0.050) * (0.75 + 0.5 * uv.y) + vec3(0.050, 0.092, 0.150) * clamp(0.16 + up * 0.80, 0.0, 1.0) * (0.42 + 0.60 * path);
+		c += vec3(0.62, 0.74, 0.90) * smoothstep(0.52, 0.86, up + 0.10 * path) * (0.03 + 0.26 * path);
+		COLOR = vec4(c * strength, 1.0);
 	} else {
 		if (world.x < clip.x || world.y < clip.y || world.x > clip.z || world.y > clip.w) {
 			discard;

@@ -11,23 +11,28 @@ class_name WolvesLevelConfig
 # max_wolves				: leave at 0 to not have a limit
 # level_time				: initial time to end level, in seconds, default is 300
 # dogs						: how many dogs (1 to 3, default 1); a swipe goes to the one nearest where it starts
+# wolf_away_ms				: how long a wolf chased off the farm keeps away before it tries again
 # pass_pct					: percentage of the flock that must still be inside at the end of the level.
 #							  Below it the SAME level is played again.
 
 const LEVELS: Array = [
 	{"level": 1, "w": 7, "color": Color("#77AADD"), "compund_fence_interval": 5000, "farm_fence_interval": 8000, "sheep_speed": 0.2, "pct_sheep": 0.3, 
-	"wolves_interval": 5000, "dist_to_scare": 3, "max_wolves": 3, "level_time": 120, "pass_pct": 50, "dogs": 2},
+	"wolves_interval": 5000, "dist_to_scare": 3, "max_wolves": 3, "level_time": 120, "pass_pct": 50, "dogs": 2, "wolf_away_ms": 8000},
 	# 2-5 RETUNED INTO AN EVEN CLIMB (2026-12-05): every value moves one way, a step at a time, and every level states its
 	# time. Level 2 had wolves half as often as level 1 and ran 300 s; 3-5 fell back to 300 s; level 5 set every
 	# interval to 1 s with 80% of the field in sheep and 9 wolves -- a cliff from 4.
-	{"level": 2, "w": 9, "h": 9, "color": Color("#EE8866"), "compund_fence_interval": 4200, "farm_fence_interval": 7500, "sheep_speed": 0.3, "pct_sheep": 0.35, 
-	"wolves_interval": 4500, "dist_to_scare": 3, "max_wolves": 4, "level_time": 150, "pass_pct": 55, "dogs": 2},
-	{"level": 3, "w": 9, "h": 9, "color": Color("#EEDD88"), "compund_fence_interval": 3500, "farm_fence_interval": 6500, "sheep_speed": 0.35, "pct_sheep": 0.4, 
-	"wolves_interval": 4000, "dist_to_scare": 3, "max_wolves": 5, "level_time": 180, "pass_pct": 60, "dogs": 2},
-	{"level": 4, "w": 9, "h": 9, "color": Color("#332288"), "compund_fence_interval": 2800, "farm_fence_interval": 5500, "sheep_speed": 0.42, "pct_sheep": 0.45, 
-	"wolves_interval": 3500, "dist_to_scare": 2, "max_wolves": 6, "level_time": 180, "pass_pct": 65, "dogs": 2},
-	{"level": 5, "w": 9, "h": 9, "color": Color("#f032e6"), "compund_fence_interval": 2200, "farm_fence_interval": 4500, "sheep_speed": 0.5, "pct_sheep": 0.5, 
-	"wolves_interval": 3000, "dist_to_scare": 2, "max_wolves": 7, "level_time": 180, "pass_pct": 70, "dogs": 2},
+	# EASED, FROM THE PLAYER BOT (2026-12-24, bot_players/wolves.gd): it lost nearly the whole flock on every run of 2-5. A
+	# chased wolf now keeps away (it came straight back), the pen falls apart more slowly, and 4-5 have a third dog.
+	{"level": 2, "w": 9, "h": 9, "color": Color("#EE8866"), "compund_fence_interval": 4900, "farm_fence_interval": 8000, "sheep_speed": 0.22, "pct_sheep": 0.3, 
+	"wolves_interval": 5200, "dist_to_scare": 3, "max_wolves": 3, "level_time": 130, "pass_pct": 50, "dogs": 2, "wolf_away_ms": 12000},
+	# 3 eased (2026-12-25) to halfway between 2 and what it was (4600, 7600, 0.25, 0.32, 4900, 140 s): it was harder than 4, which has
+	# a third dog; an average player never passed it (0 of 16), a sharp one 7 of 16. Now 3 of 5 and 5 of 5.
+	{"level": 3, "w": 9, "h": 9, "color": Color("#EEDD88"), "compund_fence_interval": 4800, "farm_fence_interval": 7900, "sheep_speed": 0.23, "pct_sheep": 0.3, 
+	"wolves_interval": 5100, "dist_to_scare": 3, "max_wolves": 3, "level_time": 130, "pass_pct": 50, "dogs": 2, "wolf_away_ms": 12000},
+	{"level": 4, "w": 9, "h": 9, "color": Color("#332288"), "compund_fence_interval": 4600, "farm_fence_interval": 7600, "sheep_speed": 0.27, "pct_sheep": 0.34, 
+	"wolves_interval": 4700, "dist_to_scare": 3, "max_wolves": 4, "level_time": 130, "pass_pct": 50, "dogs": 3, "wolf_away_ms": 12000},
+	{"level": 5, "w": 9, "h": 9, "color": Color("#f032e6"), "compund_fence_interval": 4500, "farm_fence_interval": 7500, "sheep_speed": 0.28, "pct_sheep": 0.35, 
+	"wolves_interval": 4700, "dist_to_scare": 3, "max_wolves": 4, "level_time": 135, "pass_pct": 45, "dogs": 3, "wolf_away_ms": 12000},
 ]
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step

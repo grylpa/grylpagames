@@ -80,8 +80,8 @@ var _level_is_over: bool = false
 # survived. It cannot ride on game.corrects / game.mistakes the way the other gated games do,
 # because here those two already count ROOM ANSWERS and the HUD shows them.
 var _rounds_played: int = 0
-var _rounds_fully_correct: int = 0
-var _round_had_wrong_answer: bool = false
+var _rounds_fully_correct: int = 0     # rounds WON: with no more wrong answers than wrong_ok (the name is what probe_gate reads)
+var _round_wrong_answers: int = 0      # this round's wrong rooms and run-out bars; wrong_ok of them still win it
 # What the score was when this level began; a level that misses the gate goes back to it.
 var _score_at_level_start: int = 0
 var _rollback_score_on_next_level: bool = false
@@ -237,7 +237,12 @@ var _brief_shown_ms: int = 0
 
 func _brief_text(n_rooms: int) -> String:
 	# The level's facts only: what to do is the instructions screen's (2026-11-12, it repeated it here).
-	return "Rooms: %d\nRounds: %d" % [n_rooms, rounds_per_level]
+	var wrong_ok: int = MmmLevelConfig.wrong_ok_for(level)
+	return "Rooms: %d\nRounds: %d\nWrong answers allowed: %s" % [n_rooms, rounds_per_level,
+		_count_or_none(wrong_ok) + ("" if wrong_ok == 0 else " a round")]
+
+func _count_or_none(n: int) -> String:
+	return "none" if n == 0 else str(n)
 
 func new_game(from_scratch=true):
 	while _building:
@@ -259,7 +264,7 @@ func new_game(from_scratch=true):
 		_rollback_score_on_next_level = false
 		_rounds_played = 0
 		_rounds_fully_correct = 0
-		_round_had_wrong_answer = false
+		_round_wrong_answers = 0
 		_score_at_level_start = game.score
 		game.time_scale = 0.5
 	_advance_if_needed()
@@ -1519,6 +1524,7 @@ func all_agents_done():
 # COLOR is what the player has to remember, and the middle of every room is untouched. On the
 # floors' z (-1, pipe.gd), added after every tile, so it lies over the floor and under the coins.
 const WALL_SHADE: float = 0.30
+const HEAP: GDScript = preload("res://scripts/shape_heap.gd")      # all of it in one draw
 var _wall_shade: Node2D = null
 
 func _add_wall_shade() -> void:
@@ -1531,6 +1537,7 @@ func _add_wall_shade() -> void:
 
 func _draw_wall_shade(node: Node2D) -> void:
 	var t: float = float(game.tile_size)
+	var heap: RefCounted = HEAP.new()
 	var d: float = t * WALL_SHADE
 	var dark: Color = Color(0.0, 0.0, 0.05, 0.26)
 	var clear: Color = Color(0.0, 0.0, 0.05, 0.0)
@@ -1554,7 +1561,8 @@ func _draw_wall_shade(node: Node2D) -> void:
 				var side: Vector2 = Vector2(-n.y, n.x)
 				var e0: Vector2 = c + n * t * 0.5 + side * t * 0.5
 				var e1: Vector2 = c + n * t * 0.5 - side * t * 0.5
-				node.draw_polygon(PackedVector2Array([e0, e1, e1 - n * d, e0 - n * d]), cols)
+				heap.quad(PackedVector2Array([e0, e1, e1 - n * d, e0 - n * d]), cols)
+	heap.send(node)
 
 # THE PALACE'S WALLS (2026-11-12): a rim of dressed stone along every edge where floor (a room or a
 # corridor) meets the sky, lit along its top-left, with a soft shadow falling outward onto the sky. The
@@ -1579,6 +1587,7 @@ func _add_castle_walls() -> void:
 # (handed its own node: see Storm's _draw_house_walls -- an old node drawing after a rebuild hit the new one)
 func _draw_castle_walls(shadow: bool, node: Node2D) -> void:
 	var t: float = float(game.tile_size)
+	var heap: RefCounted = HEAP.new()
 	var w: float = t * CASTLE_WALL
 	var light: Vector2 = Vector2(-0.45, -0.9).normalized()
 	# the stone of EVERY wall first, then every edge line: drawn wall by wall, the next strip's stone
@@ -1625,9 +1634,9 @@ func _draw_castle_walls(shadow: bool, node: Node2D) -> void:
 					var sq: PackedVector2Array = PackedVector2Array()
 					for p in quad:
 						sq.append(p + off)
-					node.draw_colored_polygon(sq, Color(0.0, 0.0, 0.02, 0.55))
+					heap.flat(sq, Color(0.0, 0.0, 0.02, 0.55))
 					continue
-				node.draw_colored_polygon(quad, Color(0.66, 0.61, 0.52))       # warm ivory stone
+				heap.flat(quad, Color(0.66, 0.61, 0.52))       # warm ivory stone
 				# its outer edge: lit if it faces the light, dark if not -- butt-ended, so the lines of two
 				# walls meet at a corner without running past each other
 				var o0: Vector2 = mid + n * w + side * (t * 0.5 + float(ends[0][1]))
@@ -1639,7 +1648,8 @@ func _draw_castle_walls(shadow: bool, node: Node2D) -> void:
 				# where it meets the floor: a dark line, the floor edge's own length
 				lines.append([mid + side * t * 0.5, mid - side * t * 0.5, Color(0.12, 0.11, 0.14, 0.8), 1.0])
 	for ln: Array in lines:
-		node.draw_line(ln[0], ln[1], ln[2], float(ln[3]), false)
+		heap.line(ln[0], ln[1], ln[2], float(ln[3]))
+	heap.send(node)
 
 # THE GREAT HALL'S FURNISHINGS (2026-11-12, hall_decor.gd), LAID OUT, not scattered: scattered at
 # random, small and many, they read as clutter when the whole castle is in view (user). So, few and
@@ -1995,9 +2005,11 @@ func level_is_done(didwin: bool):
 	# moved when need_to_increase_level had been set, which happened on a WIN — so a lost
 	# round did not count at all and a level could be postponed forever but never failed.
 	_rounds_played += 1
-	if didwin and not _round_had_wrong_answer:
+	var wrong_ok: int = MmmLevelConfig.wrong_ok_for(level)
+	var wrong_line: String = "Wrong answers: %d (%s allowed)" % [_round_wrong_answers, _count_or_none(wrong_ok)]
+	if didwin and _round_wrong_answers <= wrong_ok:
 		_rounds_fully_correct += 1
-	_round_had_wrong_answer = false
+	_round_wrong_answers = 0
 	round_in_level += 1
 	if didwin:
 		# The speed bonus is for a round that was won; it used to sit before the win/lose branch
@@ -2016,7 +2028,7 @@ func level_is_done(didwin: bool):
 			await get_tree().process_frame
 		reset()
 		await get_tree().process_frame
-		var won_card = game.show_game_popup(self, "Well done!", "Round %d\nof\nLevel %d\n\ncompleted" % [round_in_level, level])
+		var won_card = game.show_game_popup(self, "Well done!", "Round %d\nof\nLevel %d\n\ncompleted\n\n%s" % [round_in_level, level, wrong_line])
 		won_card.closed.connect(_on_game_popup_closed)
 	else:
 		var lost_card = game.show_game_popup(self, "Oh no!", "Round %d\nof\nLevel %d\n\nnot completed" % [round_in_level, level])
@@ -2033,7 +2045,8 @@ func _finish_level() -> void:
 	_level_is_over = true
 	# No fanfare over a level that was not passed.
 	MainGlobals.global_level_is_done(passed)
-	var textadd: String = "\n\nRounds fully right: %d of %d\nAccuracy: %d%%\n\n%s" % [
+	game.emit_sig_level_is_done(passed, -1 if passed else _score_at_level_start)      # its record
+	var textadd: String = "\n\nRounds won: %d of %d\nAccuracy: %d%%\n\n%s" % [
 		_rounds_fully_correct, _rounds_played, pct, _progress_line(passed, need, is_last)]
 	var done_card = game.show_level_done_popup(self, "", "", level, textadd, passed)
 	done_card.closed.connect(_on_level_done_popup_closed)
@@ -2042,7 +2055,7 @@ func _finish_level() -> void:
 # moving on, which is the only thing they want to know at that moment.
 func _progress_line(passed: bool, need: int, is_last: bool) -> String:
 	if not passed:
-		return "You need at least %d%% of the rounds fully right to pass to the next level." % need
+		return "You need to win at least %d%% of the rounds to pass to the next level." % need
 	if is_last:
 		return "Level passed. This is the top level: the next one is a step harder."
 	return "Level passed. On to level %d." % (level + 1)
@@ -2061,7 +2074,7 @@ func _advance_if_needed() -> void:
 		# HUD shows them.
 		_rounds_played = 0
 		_rounds_fully_correct = 0
-		_round_had_wrong_answer = false
+		_round_wrong_answers = 0
 		# The failed level's points go back HERE, on Continue, so the summary card was still
 		# read against the score the player had while playing it.
 		if _rollback_score_on_next_level:
@@ -2531,7 +2544,7 @@ func _question_ran_out() -> void:
 	game.add_score_and_time(-1, 0)
 	game.add_correct_or_mistake(0, 1)
 	game.play_sound("gaveup")
-	_round_had_wrong_answer = true
+	_round_wrong_answers += 1
 	if rid >= 0:
 		# where it was: the room flashes amber and the object shows, LARGE, for a moment
 		_found_rooms[rid] = true
@@ -2631,7 +2644,7 @@ func _on_floor_tapped(cell_pos: Vector2i) -> void:
 		game.add_score_and_time(-1, 0)
 		game.add_correct_or_mistake(0, 1)
 		game.play_sound("gaveup")
-		_round_had_wrong_answer = true
+		_round_wrong_answers += 1
 		_flash_room(rid, Color(1.0, 0.35, 0.30))
 		var lv_w: int = MmmLevelConfig.LEVELS[0]["level"] if game.tutorial_mode else level
 		if MmmLevelConfig.flag(lv_w, "reveal_wrong"):

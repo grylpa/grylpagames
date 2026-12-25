@@ -29,7 +29,7 @@ extends Node
 #   name               display name (level label / scores)
 #   level_time_sec     how long the level lasts; it completes when this elapses
 #   pass_pct           accuracy (%) needed to move on; below it the SAME level is played again
-#   gate_pass_pct      optional: the accuracy each gate must reach (default pass_pct) -- 70 at levels 9-10,
+#   gate_pass_pct      optional: the accuracy each gate must reach (default pass_pct) -- 70 at levels 8-10 (65 at 7),
 #                      where 85% at EVERY gate failed a player right 90% of the time about half the time
 #   rules              pool of MODALITY names (see above); [] = any modality
 #   num_areas          number of target areas, 2 to 4 -- NEVER 1 (2026-11-15: one gate leaves
@@ -148,17 +148,17 @@ const LEVELS: Array = [
 	# 7 — three gates, all three twists running together.
 	{"id": 7, "name": "7", "level_time_sec": 140,
 	 "rules": ["eyes", "shape", "antennae", "spots", "color"],
-	 "num_areas": 3, "alien_speed": 0.235, "alien_size": "small", "num_free_aliens": 13, "hide_after_sec": 9, "enter_chance": 0.50,
+	 "num_areas": 3, "alien_speed": 0.235, "alien_size": "small", "num_free_aliens": 13, "hide_after_sec": 9, "enter_chance": 0.46,
 	 "colors": [0, 1, 3, 4], "park_patience_sec": 14.0,
 	 "gate_change_sec": 26.0, "deny_chance": 0.5,
-	 "priority_every_sec": 15.0, "priority_window_sec": 6.5, "pass_pct": 80},
+	 "priority_every_sec": 15.0, "priority_window_sec": 6.5, "pass_pct": 75, "gate_pass_pct": 65},
 
 	# 8 — every usable rule, four gates, fast: the ring only empties if the player empties it.
 	{"id": 8, "name": "8", "level_time_sec": 170, "rules": [],
-	 "num_areas": 4, "alien_speed": 0.265, "alien_size": "small", "num_free_aliens": 14, "hide_after_sec": 6, "enter_chance": 0.60,
-	 "colors": [0, 1, 2, 3], "park_patience_sec": 13.0,
+	 "num_areas": 4, "alien_speed": 0.245, "alien_size": "small", "num_free_aliens": 12, "hide_after_sec": 7, "enter_chance": 0.44,
+	 "colors": [0, 1, 2, 3], "park_patience_sec": 14.0,
 	 "gate_change_sec": 22.0, "deny_chance": 0.5,
-	 "priority_every_sec": 13.0, "priority_window_sec": 6.0, "pass_pct": 80},
+	 "priority_every_sec": 14.0, "priority_window_sec": 6.5, "pass_pct": 80, "gate_pass_pct": 70},
 
 	# 9 — COMPOUND passes arrive: two traits in one pass. Back to 2 gates and a slower clock, and
 	#     deny is off — one pass now spans two traits, which is quite enough to be going on with.

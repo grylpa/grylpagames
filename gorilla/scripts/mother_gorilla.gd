@@ -49,31 +49,24 @@ func _process(delta: float) -> void:
 			modulate.a = 0.4 + 0.6 * left
 	queue_redraw()
 
+# She is SCULPTED (2026-12-24, things.gd), one fist closed round the grip; she breathes, and the sword rises with it
+const THINGS: GDScript = preload("res://gorilla/scripts/things.gd")
+const FIST: Vector2 = Vector2(0.455, -0.115)
+
+
 func _draw() -> void:
-	super._draw()
-	if leaving:
-		return
-	# the sword, held up beside her, point up, a glint running along the blade
+	if material == null:
+		THINGS.RELIEF.skin(self)
 	var u: float = body_height
-	var grip: Vector2 = Vector2(u * 0.46, -u * 0.05)
-	var up: Vector2 = Vector2(0.18, -1.0).normalized()
-	var side: Vector2 = Vector2(-up.y, up.x)
-	var pulse: float = 0.5 + 0.5 * sin(_age * 4.0)
-	var tip: Vector2 = grip + up * u * 0.95
-	var guard: Vector2 = grip + up * u * 0.16
-	for k in 5:
-		var f: float = 1.0 - float(k) / 5.0
-		draw_circle(grip + up * u * 0.55, u * (0.30 + 0.08 * pulse) * f, Color(0.75, 0.85, 1.0, 0.05))
-	var blade: PackedVector2Array = PackedVector2Array([guard + side * u * 0.05, guard - side * u * 0.05,
-		tip - up * u * 0.10 - side * u * 0.04, tip, tip - up * u * 0.10 + side * u * 0.04])
-	draw_colored_polygon(blade, Color(0.82, 0.85, 0.90))
-	draw_line(guard, tip - up * u * 0.06, Color(0.55, 0.58, 0.65), maxf(1.0, u * 0.015))
-	draw_line(guard + side * u * 0.025, tip - up * u * 0.12 + side * u * 0.02, Color(1, 1, 1, 0.8), maxf(1.0, u * 0.012))
-	var gl: Vector2 = guard + up * u * (0.1 + 0.6 * fmod(_age * 0.6, 1.0))
-	draw_circle(gl, u * 0.035, Color(1, 1, 1, 0.8))
-	draw_line(guard + side * u * 0.17, guard - side * u * 0.17, Color(0.85, 0.66, 0.22), u * 0.05)
-	draw_line(grip, guard, Color(0.36, 0.22, 0.12), u * 0.06)
-	draw_circle(grip - up * u * 0.02, u * 0.045, Color(0.85, 0.66, 0.22))
+	var breath: Vector2 = Vector2(0.0, sin(_age * 2.0) * u * 0.008)
+	if not leaving:
+		var pulse: float = 0.5 + 0.5 * sin(_age * 4.0)
+		for k in 5:
+			draw_circle(FIST * u + Vector2(0.09, -0.5) * u, u * (0.30 + 0.08 * pulse) * (1.0 - float(k) / 5.0), Color(0.75, 0.85, 1.0, 0.06))
+	THINGS.cast(self, THINGS.MOTHER, 0, Vector2(2.0, 3.0), u / 20.0, 0.5)
+	if not leaving:
+		THINGS.sword(self, FIST * u + breath, Vector2(0.18, -1.0).normalized(), u * 0.95, _age)
+	THINGS.stamp(self, THINGS.MOTHER, 0, breath, u / 20.0)
 
 # What the tutorial frames and keeps its caption off: her figure (head top -0.5, feet +0.5 body heights, arms 0.45 out)
 # AND the sword she holds up (tip about 1.0 above her origin, guard 0.63 to her right) -- an off-center box

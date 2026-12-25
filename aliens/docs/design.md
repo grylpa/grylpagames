@@ -35,7 +35,7 @@ aliens/
 ├── scripts/
 │   ├── globals.gd       # Autoloaded as AliensG; level queue + settings
 │   ├── level_config.gd  # Autoloaded as AliensLevelConfig
-│   ├── alien.gd         # Node2D, drawn with _draw(); traits + sim state
+│   ├── alien.gd         # Node2D, sculpted pictures (art/things.png); traits + sim state
 │   ├── field.gd         # Node2D z_index -10; rings, slot pips, FULL badge
 │   ├── level.gd         # CanvasLayer; UI built in code, sim, drag, scoring
 │   └── main.gd          # Orchestrator
@@ -45,7 +45,7 @@ aliens/
 ```
 
 Independent game: no file references another game. Sounds come from the shared `res://art/sounds/`.
-Aliens are **drawn**, not images — no per-game art beyond the chooser thumbnail.
+Aliens are **sculpted** since 2026-12-24 (`devtools/make_aliens.py` -> `art/things.png`, a relief picture lit by `scripts/relief.gd`).
 
 ## Autoloads
 
@@ -256,24 +256,22 @@ there is no correct answer left to give and every arrival becomes an eviction.
 overhead → deep indigo low down), a faint nebula (one small image of violet and blue noise wisps,
 stretched, low alpha, no edges), ~70 stars in two size classes, and an edge vignette.
 
-**The hall is the spaceport's deck** (`_draw_hall`, over `field_rect`): dark neutral slate plates,
-each a shade off its neighbours, with faint bevelled seams, a rivet at each corner, a broad sheen
-from the top left, a darker inner edge and small guide lights along all four sides. Static -- nothing
-in the hall moves but the aliens. **The gates** are a metal queue ring set into the deck (its edge
-bevelled, lit top left, 16 guide lights round it) around a raised boarding pad that glows softly from
-the middle (one radial texture, `_glow_tex`; drawn as stacked circles it showed stepped rings), the
-glow and the guide lights breathing slowly. The drag highlights are unchanged (gold outer, green
-inner).
+**The hall is the spaceport's deck** (`deck.gdshader`, over `field_rect`, 2026-12-24): big steel plates let into the floor, each a
+shade and a finish of its own -- brushed, or with raised treads -- beveled seams, a screw at every corner, scuffs where feet pass,
+a raised curb round it all; its form is a height lit from the upper left. **The gates** (`gate.gdshader`) are a heavy steel ring
+round a sunk queue floor, with a lamp at each joint and a paler lane where the aliens stand, and in the middle the BOARDING PAD,
+raised, its face a lit lattice under glass. The sky, the deck and the gates are drawn ONCE (`StillGround`); the stars, the pads'
+breathing glow (`_glow_tex`), the drag highlights (gold outer, green inner) and the badges are drawn live over them. (All of it
+was ~400 shapes redrawn every frame.)
 
 **The hall and the gates are NEUTRAL** -- slate, silver, a white glow -- never a hue. Color is a trait
 the player judges, and the old teal-green sky and green rings sat close to the green alien; a
 neutral ground lets all five colors stand out the same. The deck is square plates, never round:
 every circle in this game means a gate.
 
-**The aliens are glossy** (`alien.gd`, step 3): a darker base and rings drifting up and left toward
-the light, each nearer the body's own color, a rim of light bouncing up off the deck along the bottom
-edge, the outline, and a shine high on the left. The middle tones are the body's color, so color
-still reads first. (It replaced a flat fill with a paler belly.)
+**The aliens are sculpted** (`alien.gd`): a soft shiny body in relief -- twelve of them, wide or narrow, plain or spotted, one to three
+eyes, at exactly the places and sizes they always had -- and apart from it the antennae, the pupils (they look where the alien
+goes) and two little feet that step as it walks. The alien's color is the drawing's, so color still reads first.
 
 **No planets, moons or other large discs.** An early version had two dim planets low in the
 corners; every circle in this game *means* something (outer ring, inner ring), so a big circle in
@@ -492,9 +490,14 @@ any length of time, and a gate change firing on the first frame of play would be
 | 5 | 2 | 30 s | — | 19 s / 8 s | — |
 | 6 | 2 | 34 s | 0.5 | 18 s / 7.5 s | — |
 | 7 | 3 | 26 s | 0.5 | 15 s / 6.5 s | — |
-| 8 | 4 | 22 s | 0.5 | 13 s / 6 s | — |
+| 8 | 4 | 22 s | 0.5 | 14 s / 6.5 s | — |
 | 9 | 2 | 32 s | — | 18 s / 7.5 s | 0.55, `and`/`or` |
 | 10 | 3 | 26 s | 0.5 | 14 s / 6.5 s | 0.6, all four |
+
+**Levels 7 and 8 were eased on 2026-12-24**: a player deciding every 1.1 s (`devtools/bot_players/aliens.gd`) lost both every
+time and passed 9 and 10. Level 7: `enter_chance` 0.46 (was 0.50), pass 75% / 65% a gate (was 80% at every gate). Level 8:
+12 aliens (14), speed 0.245 (0.265), waiting 14 s (13), `enter_chance` 0.44 (0.60), 70% a gate (80%), a gentler call. It is
+the WAITING time and the number of aliens that decide there; `enter_chance` alone changed nothing.
 
 One new idea per level: 4 adds gate change alone (everything else held at level 3's settings),
 5 adds the call, 6 adds deny and *eases gate change back* while the new polarity is learned.
@@ -518,7 +521,7 @@ things at once").
 - Outer ring availability is re-checked **every frame** during the walk; the miss is only booked
   when the alien reaches the gate. That turns a flat punishment into a skill window ("free a slot
   before it gets there"). Verified both ways.
-- `enter_chance` is the arrival-rate knob (0.16 on level 1 → 0.60 on level 8).
+- `enter_chance` is the arrival-rate knob (0.16 on level 1 → 0.50 on level 10).
 - **`RE_ENTRY_COOLDOWN_MS`**: an alien pushed out (or one that gave up, or was turned away) is sent
   walking away from that ring via `_send_away_from` and cannot try to enter again for 5 s. Without
   it a released alien turned straight round and marched back in, which made a *correct* release
@@ -859,7 +862,7 @@ Thresholds ramp with difficulty rather than sitting flat.
 **Every gate must reach it, not only the total** (`weakest_gate_pct`, `_gate_tally`, 2026-11-15):
 `record_level_result` is given the lower of the overall accuracy and the weakest gate's, and a gate
 never touched counts as 0%. The card adds a `Weakest gate: NN%` row, and a failed level's line
-reads "...at least NN% accuracy, at every gate..." -- or, where a level asks less of each gate (`gate_pass_pct`, levels 9-10), "...at least 80% accuracy overall, and 70% at every gate...".
+reads "...at least NN% accuracy, at every gate..." -- or, where a level asks less of each gate (`gate_pass_pct`, levels 7-10), "...at least 80% accuracy overall, and 70% at every gate...".
 
 ### The top level is endless (2026-12-05)
 
@@ -885,7 +888,7 @@ three fixes:
 2. **Waiting cost little.** See `park_patience_sec`: every alien that times out is now a miss, and
    the wait is shorter.
 3. **Passing read the total only.** Now every gate must reach `pass_pct` (above) -- or the level's `gate_pass_pct`
-   where it has one: levels 9-10 pass at 80% overall and 70% at every gate (2026-12-05; they were 85% at every gate, and
+   where it has one: levels 8-10 pass at 80% overall and 70% at every gate, level 7 at 75% and 65% (2026-12-05; they were 85% at every gate, and
    measured, a player right 90% of the time passed level 10 only about half the time).
 
 Bot, after: both gates worked -- 100% on every level; one gate worked -- weakest gate 0%, level

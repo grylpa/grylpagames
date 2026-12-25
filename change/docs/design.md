@@ -15,7 +15,7 @@ change/
 ├── scripts/
 │   ├── globals.gd       # ChangeG autoload: game util + settings
 │   ├── level_config.gd  # ChangeLevelConfig autoload: LEVELS array
-│   ├── coin.gd          # a single drawn coin (Node2D, _draw); no real coin images
+│   ├── coin.gd          # a single struck coin (one relief picture for all, art/coins.png)
 │   ├── level.gd         # gameplay: pile build, drag, tray, pay check, phases, scoring
 │   ├── round_card.gd    # the round's verdict card (drawn)
 │   └── main.gd          # orchestrator: menu, HUD, help, scores (mirrors couples/main.gd)
@@ -25,19 +25,15 @@ change/
 └── art/
     └── game_screen_200.png   # chooser tile, drawn by devtools/make_thumbs.py change()
 ```
-Coins are **drawn**, not images (`coin.gd`), as **minted coins lit from the top left**: a soft
-two-layer shadow on the felt, the edge (REEDED on silver and gold, smooth on copper, as real coins
-are), the face shaded in rings toward the light, a raised rim lit on its top-left side and shaded on
-the other, a sheen and a glint, and the value STRUCK INTO the metal (`_draw_embossed`: its top-left
-edge in shade, its bottom-right edge catching the light). It was flat concentric circles with flat
-text. It's positioned at its **center**; the level moves it by setting `position`.
+**The coins are STRUCK** (`coin.gd`, 2026-12-24, `devtools/make_coins.py`; they were shaded circles with embossed text): each has a
+real height -- a raised beaded rim, a branch of leaves, the value cut into the metal -- kept as a relief picture
+(`art/coins.png`) that `scripts/relief.gd` lights from the upper left, even as the poster turns them; copper, silver and gold.
+A coin is positioned at its **center**; the level moves it by setting `position`.
 
-**The table** is felt (`felt.gdshader` on a full-screen `ColorRect` behind everything): the table's
-green with a fine fiber texture, a soft overhead light toward the top center and a darker edge. It
-replaced a flat clear color. **The tray** is a wooden tray lined with velvet (`_draw_tray`): the
-panel's StyleBox is the wood (with a drop shadow), and the draw callback adds the grain, a lit top
-edge, the burgundy lining and the frame's shadow falling on it. Its label is engraved gold. A soft
-sheen rectangle on the velvet was tried and showed as a hard box.
+**The table** is the poster's SHOP COUNTER seen from above (`counter.gdshader`, 2026-12-24; it was a green cloth under a lamp,
+which had a card table's look): four long boards of polished walnut, each its own grain, pores, a knot here and there, old
+scratches under the varnish, the lamp's warm pool. **The tray** (`tray.gdshader`) is a turned wooden frame, mitred at its corners,
+round a sunk bed of dark leather tooled with one thin gold line. Both are drawn once (`StillGround`).
 
 **Sounds** (`devtools/make_change_sounds.py`, synthesized): `pick` (a light metallic tick, -8 dB)
 when a coin is picked up, `felt` (a soft tap, -6 dB) when it is set down outside the tray, `tray` (a
@@ -82,7 +78,14 @@ The last level is a normal-length level played again after every PASS, a step ha
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
 `board_time_sec` x0.95 a step (to 18), `num_coins` +1 every 2 steps (to 18). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
-there says "This is the top level: the next one is a step harder." Level 8 also gets 26 s a board (it was 22): measured (`devtools/measure_change.gd`), a careful player needs about 26 s on its boards of 14 small, heavily overlapping coins, and at 22 s made only ~4% of them in time.
+there says "This is the top level: the next one is a step harder." 
+
+**Levels 7 and 8 get 28 and 32 s a board** (2026-12-24; they had 24 and 26, and 8 had 22 before 2026-12-05): a careful player
+(`devtools/bot_players/change.gd`, timed as `measure_change.gd` does) needs about 25 s and 27-31 s on their boards of 12
+and 14 small, heavily overlapping coins, and failed both levels every time; now it passes both, 3 of 3.
+
+**Levels 5 to 8 get 31, 34, 41 and 43 s a board** (2026-12-25; were 26, 26, 28 and 32): an AVERAGE player (`BOT_SPEED=1.4`) needs a median of
+23-28, up to 34, 34-38 and 36-42 s on them and never passed any of the four; a slow one (2.2) still does not.
 
 ## Gameplay flow
 - **Pre-level popup** (`game.show_game_popup`, the shared briefing card — see "The level intro" below): coins, board time, total time -- facts only; "drag coins into the tray, then press Pay" is the instructions screen's (it opened every card until 2026-11-12).
@@ -230,7 +233,7 @@ Response times are handed to the shared session record as a whole distribution, 
 
 ## To the screen's foot (2026-11-11)
 
-The felt is sized to `full_screen_size`, not `screen_size`: it runs on down behind the app's button
+The counter is sized to `full_screen_size`, not `screen_size`: it runs on down behind the app's button
 bar (it stopped 40 units short, at the footer, and the clear color showed there).
 
 ## The main menu's poster

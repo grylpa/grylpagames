@@ -26,6 +26,8 @@ var cover_view: bool = false
 # the Scales' weights grow and shrink, by a Node2D around them) renders at this scale instead of at whatever size it
 # had when it was drawn
 var render_scale: float = 0.0
+# 16 bits a channel (above). A game's solid layer -- a rack, papers, a wall -- has no such glows: false halves its memory
+var fine: bool = true
 
 var _vp: SubViewport = null
 var _inner: Control = null
@@ -42,6 +44,13 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_process(cover_view)        # only a layer that follows the camera looks at it each frame
+	visibility_changed.connect(_let_go)
+
+# HIDDEN, IT GIVES ITS CANVAS BACK (2026-12-24): a full screen is 20 MB of a phone's memory, a poster has several, and they
+# were kept all through the play behind the menu. Shown again it is drawn anew in any case (a CanvasItem always is).
+func _let_go() -> void:
+	if _vp != null and not is_visible_in_tree():
+		_vp.size = Vector2i(2, 2)
 
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
@@ -75,7 +84,7 @@ func _render(r: Rect2) -> Texture2D:
 		_vp = SubViewport.new()
 		_vp.transparent_bg = true
 		_vp.disable_3d = true
-		_vp.use_hdr_2d = true
+		_vp.use_hdr_2d = fine
 		_inner = Control.new()
 		_inner.material = inner_material
 		_inner.draw.connect(func() -> void: fn.call(_inner))

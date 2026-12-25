@@ -8,6 +8,38 @@ shader_type canvas_item;
 // stones run on across tiles instead of repeating in each. The tiles' own art is used only for its
 // alpha (the road markings it carries are dropped).
 
+// THE ROCK STANDS UP (2026-12-24): the pillars between the tunnels were dark squares with a shade all round, which read
+// as pits. Now the light comes from the top left: a pillar has a lit top with a bright rim toward the light, its SOUTH
+// FACE shows below its top, and it throws its shadow down and to the right on the tunnel floor. Both the rock
+// (mine_rock) and the floor (garden_path) read where the rock is from the board's own cells: `cells`, one texel a cell
+// -- 0 rock, 0.5 a dock, 1 floor -- with its corners rounded as RoadCorners rounds them.
+uniform sampler2D cells : filter_nearest, repeat_disable;
+uniform vec2 cells_n = vec2(1.0);
+uniform vec2 grid0 = vec2(0.0);          // the top left corner of cell (0, 0)
+const float CELL = 40.0;
+const float ROUND = 8.0;                 // RoadCorners.R
+
+float cell_kind(vec2 c) {
+	if (c.x < 0.0 || c.y < 0.0 || c.x >= cells_n.x || c.y >= cells_n.y) { return 0.0; }
+	return textureLod(cells, (c + 0.5) / cells_n, 0.0).r;
+}
+
+// What is at a point: 0 rock, 0.5 a dock, 1 floor.
+float ground_at(vec2 p) {
+	vec2 g = (p - grid0) / CELL;
+	vec2 c = floor(g);
+	float k = cell_kind(c);
+	vec2 f = (g - c - 0.5) * CELL;
+	vec2 q = abs(f) - (CELL * 0.5 - ROUND);
+	if (q.x > 0.0 && q.y > 0.0 && length(q) > ROUND && (k < 0.25 || k > 0.75)) {
+		vec2 s = sign(f);
+		float a = cell_kind(c + vec2(s.x, 0.0));
+		if (abs(a - k) > 0.75 && a == cell_kind(c + vec2(0.0, s.y)) && a == cell_kind(c + s)) { return a; }
+	}
+	return k;
+}
+
+uniform vec2 origin = vec2(0.0);         // this tile's center on the board
 varying vec2 world;
 varying vec2 tile_local;
 varying vec4 tint;      // the node's own tint (modulate), taken in vertex(): see fragment()
@@ -107,8 +139,17 @@ vec3 mine_floor() {
 	float pebble = (1.0 - smoothstep(r - 0.6, r + 0.4, d)) * step(0.78, hash(gi + 9.0));      // sparse
 	vec3 pc = hash(gi + 2.0) > 0.85 ? vec3(0.10, 0.10, 0.11) : vec3(0.40, 0.36, 0.31);
 	earth = mix(earth, pc, pebble * 0.6);
-	// the walls: darker toward the nearest wall
-	return earth * (0.55 + 0.45 * smoothstep(0.0, 9.0, wall_dist()));
+	// a little darker right at any wall's foot, and the rock's SHADOW, thrown down and to the right (see `cells`)
+	// (this floor is drawn every frame: only near a wall, and in five steps)
+	vec2 p = origin + tile_local;
+	float wd = wall_dist();
+	float sh = 0.0;
+	if (wd < 14.0) {
+		for (int k = 1; k <= 5; k++) {
+			sh += step(ground_at(p - vec2(0.72, 1.0) * (float(k) * 2.0 - 0.5)), 0.25) * 0.2;
+		}
+	}
+	return earth * (0.82 + 0.18 * smoothstep(0.0, 4.0, wd)) * (1.0 - 0.66 * smoothstep(0.0, 0.85, sh));
 }
 
 void fragment() {

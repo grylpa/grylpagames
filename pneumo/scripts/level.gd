@@ -587,6 +587,7 @@ func level_is_done(didwin: bool):
 		_rollback_score_on_next_level = not passed
 		# No fanfare over a level that was not passed.
 		MainGlobals.global_level_is_done(passed)
+		game.emit_sig_level_is_done(passed, -1 if passed else _score_at_level_start)      # its record
 		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 		# The two numbers the level was played against. The crash row is the count ALONE — the

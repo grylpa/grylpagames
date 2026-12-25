@@ -24,6 +24,9 @@ extends RefCounted
 # No blue anywhere on the tools themselves: blue is the water, and a blue cup would read as a full
 # one.
 
+const RELIEF: GDScript = preload("res://scripts/relief.gd")
+const THINGS: Texture2D = preload("res://storm/art/things.png")
+
 const WATER: Color = Color(0.231, 0.541, 0.949)
 const WATER_TOP: Color = Color(0.557, 0.788, 1.0)
 const INK: Color = Color(0.13, 0.11, 0.10)
@@ -81,35 +84,10 @@ static func draw_tool(ci: CanvasItem, tool_name: String, mid: Vector2, s: float,
 # a round grate drawn on the floor, so the floor showed round it, and the water -- which stops at the
 # edge of a tile it cannot enter -- stopped short of it with a strip of floor between. Now the tile
 # itself reads as "not floor", and the water meets it edge to edge. `s` is the tile's full size.
-const PLATE: Color = Color(0.345, 0.365, 0.384)
-const PLATE_LIT: Color = Color(0.478, 0.502, 0.525)
-const PLATE_DARK: Color = Color(0.200, 0.212, 0.224)
-const GRATE_HOLE: Color = Color(0.070, 0.078, 0.086)
 
 static func draw_drain(ci: CanvasItem, mid: Vector2, s: float) -> void:
-	var h: float = s * 0.5 + 0.3
-	var r: Rect2 = Rect2(mid - Vector2(h, h), Vector2(h, h) * 2.0)
-	ci.draw_rect(r, PLATE, true)
-	# A bevel: lit along the top and left, dark along the bottom and right.
-	var bw: float = maxf(1.5, s * 0.06)
-	ci.draw_rect(Rect2(r.position, Vector2(r.size.x, bw)), PLATE_LIT, true)
-	ci.draw_rect(Rect2(r.position, Vector2(bw, r.size.y)), PLATE_LIT, true)
-	ci.draw_rect(Rect2(Vector2(r.position.x, r.end.y - bw), Vector2(r.size.x, bw)), PLATE_DARK, true)
-	ci.draw_rect(Rect2(Vector2(r.end.x - bw, r.position.y), Vector2(bw, r.size.y)), PLATE_DARK, true)
-	# Four screws.
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			var at: Vector2 = mid + Vector2(sx, sy) * s * 0.34
-			ci.draw_circle(at, maxf(1.2, s * 0.045), PLATE_DARK)
-			ci.draw_line(at - Vector2(s * 0.03, 0.0), at + Vector2(s * 0.03, 0.0), PLATE_LIT, 1.0, true)
-	# The grate: a dark round opening with bars across it and a rim.
-	var gr: float = s * 0.28
-	ci.draw_circle(mid, gr, GRATE_HOLE)
-	for k in range(-2, 3):
-		var y: float = mid.y + float(k) * gr * 0.36
-		var half: float = sqrt(maxf(gr * gr - (y - mid.y) * (y - mid.y), 0.0))
-		ci.draw_line(Vector2(mid.x - half, y), Vector2(mid.x + half, y), PLATE_LIT, maxf(1.2, s * 0.05), true)
-	ci.draw_arc(mid, gr, 0.0, TAU, 28, PLATE_DARK, maxf(1.5, s * 0.06), true)
+	RELIEF.skin(ci)
+	RELIEF.stamp(ci, THINGS, [Vector2(672, 0), 224.0, 1, 21], 0, mid, s / 40.0)
 
 static func _line_w(s: float) -> float:
 	return maxf(1.0, s * 0.04)

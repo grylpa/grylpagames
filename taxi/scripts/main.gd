@@ -41,6 +41,7 @@ func _ready() -> void:
 	hud.update_all()
 	game.game_over_on_zero_score = true
 	game.sig_game_is_done.connect(on_game_is_done)
+	game.sig_level_is_done.connect(_on_game_sig_level_is_done)
 	game.sig_no_more_packets.connect(on_game_no_more_packets)	
 	game.sig_save_game.connect(_on_save_game)
 	$Level.sig_level_is_done.connect(_on_level_sig_level_is_done)
@@ -262,6 +263,11 @@ func _on_hud_start_game() -> void:
 	clear_saved()
 	new_game(true)
 
+# a level has ended while the play goes on: its own record (2026-12-24; only the end of a play used to be saved)
+func _on_game_sig_level_is_done(_didwin: bool) -> void:
+	_did_per_level_save = true
+	game.save_score(get_game_score(_didwin, false))
+
 func get_game_score(_didwin, _wasaborted):
 	# The passengers' waits as a distribution: `wait_mean` is the time from a passenger appearing to
 	# being picked up -- the planning reading (did the right taxi go early?).
@@ -271,6 +277,8 @@ func get_game_score(_didwin, _wasaborted):
 	return [_didwin, _wasaborted, $Level.level]
 
 func on_game_is_done(_didwin:bool, _wasaborted:bool):
+	if not _wasaborted:
+		game.note_level_result(_didwin)      # its pass or fail goes on the record, like any other level's
 	_did_per_level_save = true
 	$Level.can_use_state = false
 	clear_saved()

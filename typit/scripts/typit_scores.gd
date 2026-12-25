@@ -12,6 +12,7 @@ var _key_sessions: Array = []
 var _keys_area: Control = null   # whole keys page (info + fixed header + scrolling data)
 var _keys_margin: MarginContainer = null   # the framed panel around it, shown/hidden as a tab
 var _keys_btn: Button = null
+var _has_aim: bool = true        # any play here was typed by tapping the screen's keys
 var _view_level: int = 1         # which level's key data is shown
 
 # Relabel only the GRID column header (not the tab buttons, which are set elsewhere):
@@ -75,13 +76,27 @@ func set_progress_data(raw_scores: Array, level_pos: int, time_pos: int, pct_pos
 		pct_label, pct_format, time_label, time_format, time_is_pct, tab_name,
 		score_label, pct_integer)
 
+	# SHORT NAMES ON THE TABS (2026-12-24): with "Words a minute" and "Off center" among them, all six shrank to a size no
+	# one could read. And no aim tab for a player who has only typed on a real keyboard: there are no taps to measure.
+	%ScoresTabButton.text = "Speed"
+	%SpeedTabButton.text = "Aim"
+	_has_aim = false
+	for r2: Variant in clamped:
+		if r2 is Array and time_pos >= 0 and (r2 as Array).size() > time_pos and int(r2[time_pos]) > 0:
+			_has_aim = true
+	%SpeedTabButton.visible = _has_aim
+
 	_typit_font = MainGlobals.get_system_sans_font()
 	_key_sessions = _load_key_sessions()
 	_add_keys_tab()
 
 # Override: pin the distance chart's y axis at DIST_Y_MAX.
 func create_chart() -> void:
+	if not _has_aim and _chart_metric == 1:
+		_chart_metric = 0
 	super.create_chart()
+	if not _has_aim and _metric_buttons.size() > 1:
+		(_metric_buttons[1] as Button).visible = false
 	if _chart_metric == 1 and is_instance_valid(_chart_control):
 		_chart_control.y_max_override = DIST_Y_MAX
 		_chart_control.queue_redraw()

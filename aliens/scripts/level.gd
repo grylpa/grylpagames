@@ -1996,7 +1996,7 @@ func _score_correct(al, now: float) -> void:
 	var elapsed: float = al.grab_delay_ms if al.grab_delay_ms >= 0.0 else maxf(0.0, now - al.park_ms)
 	al.grab_delay_ms = -1.0
 	times_to_answer.append(elapsed)
-	while times_to_answer.size() > 20:
+	while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 		times_to_answer.remove_at(0)
 	var speed_bonus: int = maxi(0, 10 - int(elapsed / 400.0))
 	game.add_score_and_time(12 + speed_bonus, 0)
@@ -2678,7 +2678,7 @@ func _level_done() -> void:
 	# player passed, the bar they cleared is not something they need told.
 	var extra: String = "\n\nAccuracy: %d%%\nMean time: %s" % [
 		pct,
-		("%d ms" % mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A"
+		GenericGameUtil.secs(mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A"
 	]
 	if worst >= 0:
 		extra += "\nWeakest gate: %d%%" % worst

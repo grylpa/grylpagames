@@ -778,7 +778,7 @@ func _level_done(didwin: bool) -> void:
 		game.need_to_increase_level = passed and level < DidiLevelConfig.MAX_LEVEL
 		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
-		var textadd: String = "\n\nAverage time: %d ms\nAccuracy: %d%%\n\n%s" % [mean_time_to_answer_ms(), pct, _progress_line(passed, need)]
+		var textadd: String = "\n\nAverage time: %s\nAccuracy: %d%%\n\n%s" % [GenericGameUtil.secs(mean_time_to_answer_ms()), pct, _progress_line(passed, need)]
 		game.show_level_done_popup(self, "", "", level, textadd, passed)
 	else:
 		sig_level_is_done.emit(didwin)
@@ -818,7 +818,7 @@ func _add_time_to_answer_ms(t_ms: int) -> void:
 	if t_ms <= 0:
 		return
 	_times_to_answer.append(t_ms)
-	while _times_to_answer.size() > 10:
+	while _times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 		_times_to_answer.remove_at(0)
 
 func _create_camera() -> void:

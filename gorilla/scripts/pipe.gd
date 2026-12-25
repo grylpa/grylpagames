@@ -108,13 +108,14 @@ func can_fill():
 var _pulse_tween = null
 var _deactivated_sprite = null
 
-# The apples are DRAWN (see scripts/food_bit.gd); the super-foods and the wormhole keep
+# The apples are DRAWN (apple_art.gd); the super-foods and the wormhole keep
 # their textures, because one is a sparkling special and the other is not food at all.
-var _food: FoodBit = null
+const APPLE_ART: GDScript = preload("res://gorilla/scripts/apple_art.gd")
+var _food: Node2D = null
 
-func _food_bit() -> FoodBit:
+func _food_bit() -> Node2D:
 	if _food == null or not is_instance_valid(_food):
-		_food = FoodBit.new()
+		_food = APPLE_ART.new()
 		_food.z_index = coin.z_index
 		_food.position = coin.position
 		add_child(_food)
@@ -173,7 +174,7 @@ func set_coin():
 		else:
 			# An ordinary piece of food: drawn, and the sprite stays hidden.
 			coin.hide()
-			var fbr: FoodBit = _food_bit()
+			var fbr: Node2D = _food_bit()
 			fbr.scale = Vector2.ONE
 			fbr.modulate = Color(1, 1, 1, 1)
 			fbr.show()

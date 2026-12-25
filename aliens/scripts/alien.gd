@@ -76,8 +76,6 @@ const ALIEN_COLORS: Array = [
 	Color(0.70, 0.46, 0.90),  # 4 purple
 ]
 
-const BODY_STEPS: int = 30
-
 # Unit eye layouts in a [-1,1] box; index = eye count - 1. Three distinct SHAPES, not three
 # counts: recognizing a shape is instant, counting pips at phone size is not. The triangle also
 # fits a narrow body, where a row of three would have to shrink to nothing.
@@ -90,9 +88,16 @@ const EYE_SPREAD: float = 1.18   # center spacing in eye radii
 const EYE_MAX: float = 0.34      # eye radius never exceeds this fraction of `radius`
 const EYE_MIN: float = 0.15      # legibility floor; eyes may overhang a slim body outline
 
-const SPOT_UNITS: Array = [
-	Vector2(-0.46, 0.34), Vector2(0.42, 0.24), Vector2(-0.12, 0.62), Vector2(0.28, 0.64),
-]
+# SCULPTED (2026-12-24, devtools/make_aliens.py; they were discs and ovals): a soft shiny body in relief -- twelve of them,
+# wide or narrow, plain or spotted, one to three eyes, at exactly the places and sizes this script always gave them -- and
+# apart from it the antennae, the pupils (they look where the alien goes) and two little feet that step as it walks.
+# One relief picture for all (scripts/relief.gd); the alien's color is the drawing's.
+const RELIEF: GDScript = preload("res://scripts/relief.gd")
+const PIC: Texture2D = preload("res://aliens/art/things.png")
+const BODY: Array = [Vector2(0, 0), 144.0, 6, 11.6]        # (a radius is 10 of the sculpture's units)
+const ANTENNA: Array = [Vector2(0, 288), 112.0, 2, 9.0]
+const PUPIL: Array = [Vector2(224, 288), 80.0, 1, 6.0]
+const FOOT: Array = [Vector2(304, 288), 64.0, 1, 3.4]
 
 func setup(r: float, n_eyes: int, cid: int, fat: bool, ant: int, spots: bool) -> void:
 	radius = r
@@ -164,41 +169,6 @@ func body_extents() -> Vector2:
 		return Vector2(radius * 1.00, radius * 0.58)
 	return Vector2(radius * 0.58, radius * 1.00)
 
-# A curved, tapering stalk with a bulb on the end. `lean` is how far the tip splays sideways,
-# in units of the antenna's length (negative = left).
-const ANT_LEN: float = 0.62        # length in alien radii — long enough to clear the body
-const ANT_SEGMENTS: int = 12
-
-func _draw_antenna(base: Vector2, lean: float, col: Color) -> void:
-	var tip: Vector2 = base + Vector2(lean * radius * ANT_LEN * 0.62, -radius * ANT_LEN)
-	# control point near the base keeps the stalk upright at the root and curls it near the tip
-	var ctrl: Vector2 = base + Vector2(lean * radius * ANT_LEN * 0.04, -radius * ANT_LEN * 0.68)
-	var stalk: Color = col.darkened(0.42)
-	var prev: Vector2 = base
-	for i in range(1, ANT_SEGMENTS + 1):
-		var t: float = float(i) / float(ANT_SEGMENTS)
-		var omt: float = 1.0 - t
-		var pt: Vector2 = base * (omt * omt) + ctrl * (2.0 * omt * t) + tip * (t * t)
-		draw_line(prev, pt, stalk, lerpf(radius * 0.09, radius * 0.035, t), true)
-		prev = pt
-	draw_circle(tip, radius * 0.15, col.lightened(0.32))
-	draw_arc(tip, radius * 0.15, 0.0, TAU, 16, stalk, radius * 0.028, true)
-	draw_circle(tip + Vector2(-radius * 0.045, -radius * 0.045), radius * 0.055, Color(1, 1, 1, 0.75))
-
-func _ellipse_at(rx: float, ry: float, at: Vector2) -> PackedVector2Array:
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i in BODY_STEPS:
-		var t: float = TAU * float(i) / float(BODY_STEPS)
-		pts.append(at + Vector2(cos(t) * rx, sin(t) * ry))
-	return pts
-
-func _ellipse(rx: float, ry: float, center_y: float) -> PackedVector2Array:
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i in BODY_STEPS:
-		var t: float = TAU * float(i) / float(BODY_STEPS)
-		pts.append(Vector2(cos(t) * rx, center_y + sin(t) * ry))
-	return pts
-
 # Eye centers + eye radius, solved so the layout fits the face without shrinking below EYE_MIN.
 func _eye_geometry(rx: float, ry: float) -> Array:
 	var units: Array = EYE_UNITS[clampi(eyes, 1, 3) - 1]
@@ -217,68 +187,53 @@ func _eye_geometry(rx: float, ry: float) -> Array:
 		centers.append(Vector2(u.x * er * EYE_SPREAD, face_y + u.y * er * EYE_SPREAD))
 	return [centers, er]
 
+func _ready() -> void:
+	RELIEF.skin(self)
+
+
+# an antenna's root on the head's outline; `lean` 0 nearly upright, 1 splayed; `side` -1 mirrors it
+func _put_antenna(root: Vector2, lean: int, side: float, col: Color) -> void:
+	draw_set_transform(root + Vector2(0.0, radius * 0.05 - _bob), side * _bob / radius * 1.6, Vector2(side, 1.0))
+	RELIEF.stamp(self, PIC, ANTENNA, lean, Vector2.ZERO, radius / 10.0, col)
+
+
 func _draw() -> void:
 	var ext: Vector2 = body_extents()
 	var rx: float = ext.x
 	var ry: float = ext.y
-	var col: Color = body_color()
+	var k: float = radius / 10.0
+	# its color, a little deeper than the trait's: the light on it brings it back up
+	var col: Color = body_color().darkened(0.06)
+	var which: int = (6 if is_fat else 0) + (3 if has_spots else 0) + clampi(eyes, 1, 3) - 1
 
-	# 1) ground shadow — drawn UNBOBBED so the alien visibly rises off it while walking
-	draw_colored_polygon(_ellipse(rx * 0.82, radius * 0.11, ry * 0.98), Color(0, 0, 0, 0.22))
+	# 1) the shadow on the deck, soft, at its feet -- drawn UNBOBBED so the alien visibly rises off it while walking
+	draw_set_transform(Vector2(radius * 0.08, ry * 1.02), 0.0, Vector2(0.96, 0.24 if not is_fat else 0.42))
+	RELIEF.cast(self, PIC, BODY, 6 if is_fat else 0, Vector2.ZERO, k, 0.55)
 
-	# a pure TRANSLATION is safe here; scaling the transform would squash the eyes into ovals
-	draw_set_transform(Vector2(0.0, -_bob), 0.0, Vector2.ONE)
+	# 2) the feet: each comes up in turn as the body swings over the other
+	for side: float in [-1.0, 1.0]:
+		var lift: float = maxf(0.0, side * _bob) * 1.8
+		draw_set_transform(Vector2(side * rx * 0.36, ry * 0.95 - lift), 0.0, Vector2(side, 1.0))
+		RELIEF.stamp(self, PIC, FOOT, 0, Vector2.ZERO, k, col)
 
-	# 2) antennae, drawn BEFORE the body so their roots tuck under its outline.
-	# They deliberately reach well outside the body ellipse — that is what makes them read as
-	# antennae rather than nubs — and are ignored by collision, which uses `radius` only.
+	# 3) antennae, BEFORE the body so their roots tuck under its outline. They deliberately reach well outside the body
+	# -- that is what makes them read as antennae rather than nubs -- and are ignored by collision, which uses `radius` only.
 	if antennae == 1:
-		_draw_antenna(Vector2(0.0, -ry), 0.30, col)
+		_put_antenna(Vector2(0.0, -ry), 0, 1.0, col)
 	elif antennae == 2:
-		var k: float = 0.45                       # where on the top of the head they sprout
-		var by: float = -ry * sqrt(1.0 - k * k)   # sit them ON the ellipse surface
-		_draw_antenna(Vector2(-rx * k, by), -1.0, col)
-		_draw_antenna(Vector2(rx * k, by), 1.0, col)
+		var kx: float = 0.45                       # where on the top of the head they sprout
+		var by: float = -ry * sqrt(1.0 - kx * kx)   # sit them ON the ellipse surface
+		_put_antenna(Vector2(-rx * kx, by), 1, -1.0, col)
+		_put_antenna(Vector2(rx * kx, by), 1, 1.0, col)
 
-	# 3) body: GLOSSY, like a soft jelly sweet. A darker base, rings drifting up and left toward the
-	# light, each nearer the body's own color, so it rounds out; light bouncing up off the deck along
-	# the bottom edge; an outline; a shine high on the left. The body's middle tones ARE its color, so
-	# color still reads first -- it is a trait.
-	var body_pts: PackedVector2Array = _ellipse(rx, ry, 0.0)
-	draw_colored_polygon(body_pts, col.darkened(0.30))
-	for k in 6:
-		var t: float = float(k + 1) / 6.0
-		var shrink: float = 1.0 - 0.38 * t
-		draw_colored_polygon(_ellipse_at(rx * shrink, ry * shrink, Vector2(-rx, -ry) * 0.10 * t),
-			col.darkened(0.30).lerp(col, minf(1.0, t * 1.6)).lerp(col.lightened(0.18), maxf(0.0, t * 1.4 - 0.7)))
-	var rim: PackedVector2Array = PackedVector2Array()
-	for i in 13:
-		var a: float = PI * (0.18 + 0.64 * float(i) / 12.0)
-		rim.append(Vector2(cos(a) * rx * 0.90, sin(a) * ry * 0.90))
-	draw_polyline(rim, Color(col.lightened(0.45), 0.45), radius * 0.06, true)
-	var outline: PackedVector2Array = body_pts.duplicate()
-	outline.append(body_pts[0])
-	draw_polyline(outline, col.darkened(0.42), radius * 0.055, true)
-	draw_colored_polygon(_ellipse_at(rx * 0.22, ry * 0.13, Vector2(-rx * 0.42, -ry * 0.55)), Color(1, 1, 1, 0.55))
-
-	# 5) spots — lower body only, so they never read as extra eyes
-	if has_spots:
-		for u in SPOT_UNITS:
-			draw_circle(Vector2(u.x * rx, u.y * ry), radius * 0.105, col.darkened(0.32))
-
-	# 6) eyes
+	# 4) the body with its eyes, spots and mouth (the same smile on every alien: cuteness, zero information), then the pupils.
+	# A pure TRANSLATION is safe here; scaling the transform would squash the eyes into ovals
+	draw_set_transform(Vector2(0.0, -absf(_bob)), 0.0, Vector2.ONE)
+	RELIEF.stamp(self, PIC, BODY, which, Vector2.ZERO, k, col)
 	var geo: Array = _eye_geometry(rx, ry)
-	var centers: Array = geo[0]
 	var er: float = float(geo[1])
-	for c in centers:
-		draw_circle(c, er, Color(0.98, 0.98, 1.0))
-		draw_arc(c, er, 0.0, TAU, 20, col.darkened(0.40), maxf(1.0, er * 0.13), true)
-		draw_circle(c + _look * er * 0.32, er * 0.46, Color(0.09, 0.08, 0.12))
-		draw_circle(c + Vector2(-er * 0.26, -er * 0.28), er * 0.17, Color(1, 1, 1, 0.85))
-
-	# 7) mouth — the same smile on every alien: cuteness, zero information
-	draw_arc(Vector2(0.0, ry * 0.36), radius * 0.16, 0.22 * PI, 0.78 * PI, 12,
-		col.darkened(0.45), radius * 0.05, true)
+	for c: Vector2 in geo[0]:
+		RELIEF.stamp(self, PIC, PUPIL, 0, c + _look * er * 0.34, er * 0.52 / 4.6)
 
 	# 8) boarding call: a full faint ring with a bright arc counting down over it, drawn OUTSIDE
 	# the hint ring so the two never overlap and a called alien can still show correct/wrong.

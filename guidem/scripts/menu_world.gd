@@ -11,6 +11,7 @@ extends "res://scripts/menu_poster.gd"
 # come in off the street, stop by the canopy, glide into a bay; the one there before reverses out, its reversing
 # lights on, and drives away. Everything follows one clock (`t`); nothing pops. Made up, never the board.
 
+const GATHER: GDScript = preload("res://scripts/mesh_gather.gd")
 const PERIOD: float = 4.0            # a new guest every PERIOD seconds
 const BAYS: int = 5
 const BAY_X0: float = 150.0
@@ -106,6 +107,7 @@ func _setup() -> void:
 		_canopy_bulbs()
 		for k in POOL:
 			_cars.append(_make_car())
+		GATHER.gather(_root, [self])       # the parts of a car that never move against it are drawn together
 
 # the live view renders only while the poster is on screen (it rendered on behind the game, slowing everything)
 func _shown_changed(shown: bool) -> void:

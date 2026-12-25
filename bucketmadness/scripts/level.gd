@@ -288,10 +288,12 @@ func _drive_tween(tw: Tween, want_paused: bool) -> void:
 func _forget_when_done(tw: Tween, which: String) -> void:
 	if tw == null:
 		return
-	tw.finished.connect(func():
-		if which == "fall" and fall_tween == tw:
+	# by its id: a handler that held the tween itself kept it alive for ever, and every round left a few behind
+	var id: int = tw.get_instance_id()
+	tw.finished.connect(func() -> void:
+		if which == "fall" and fall_tween != null and fall_tween.get_instance_id() == id:
 			fall_tween = null
-		elif which == "slide" and _slide_tween == tw:
+		elif which == "slide" and _slide_tween != null and _slide_tween.get_instance_id() == id:
 			_slide_tween = null)
 
 # The bucket the item went into reacts to catching it. Nothing on this screen moved on a drop
@@ -315,9 +317,15 @@ func _position_stage() -> void:
 	# target marker learns where its pocket is, and the stage lights the one a ball is heading for.
 	var fa: Control = %FallArea
 	_stage.table = Rect2(fa.global_position - _stage.global_position, fa.size)
+	if _chute != null and is_instance_valid(_chute):
+		_stage.table_inset = _chute.top_inset
+		var pic: Array = _stage.end_picture()
+		if not pic.is_empty():
+			var at: Rect2 = pic[1]
+			_chute.end_picture = [pic[0], Rect2(at.position + _stage.global_position - _chute.global_position, at.size)]
 	if _backdrop != null and is_instance_valid(_backdrop):
-		# the near rail ends RAIL_H below the felt; the carpet runs back under the table to there
-		_backdrop.table_bottom = fa.global_position.y - _backdrop.global_position.y + fa.size.y + BucketStage.RAIL_H
+		# the table's end reaches end_height() below the felt; the carpet runs back under the table to there
+		_backdrop.table_bottom = fa.global_position.y - _backdrop.global_position.y + fa.size.y + _stage.end_height()
 		_backdrop.table_rect = Rect2(fa.global_position - _backdrop.global_position, fa.size)
 		if _chute != null and is_instance_valid(_chute):
 			_backdrop.table_inset = _chute.top_inset
@@ -791,7 +799,7 @@ func _evaluate_answer(bucket: int) -> void:
 	if is_right:
 		total_corrects += 1
 		times_to_answer.append(float(elapsed))
-		while times_to_answer.size() > 20:
+		while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 			times_to_answer.remove_at(0)
 		var speed_bonus: int = max(0, 20 - elapsed / 100)
 		game.add_score_and_time(10 + speed_bonus, 0)
@@ -828,22 +836,28 @@ func _evaluate_answer(bucket: int) -> void:
 		var target: Control = _bucket_images[bucket] if bucket < _bucket_images.size() else null
 		var landing: Vector2 = Vector2.ZERO
 		if target is BucketView:
-			landing = (target as BucketView).mouth_global() - _stage.global_position
+			landing = (target as BucketView).mouth_global()
 		elif target != null:
-			landing = target.global_position + target.size * 0.5 - _stage.global_position
+			landing = target.global_position + target.size * 0.5
 		var keep: Vector2 = item.global_position
-		item.reparent(_stage, true)
-		item.position = keep - _stage.global_position
+		# (into the stage's lane, which begins at the table's far rail: answered very early, the balls are still up behind it,
+		# and on the bare stage they stood in the air over the table's top -- the user, 2026-12-24)
+		var lane: Control = _stage.ball_lane()
+		item.reparent(lane, true)
+		item.position = keep - lane.global_position
+		landing -= lane.global_position
 		# ABOVE the containers (z 8), not behind them. At z 4 the container's body covered the item
 		# the moment they overlapped, so it read as sliding out of sight BEHIND the bucket rather
 		# than dropping into it. Going in is sold by the item shrinking and fading away into the
 		# dark mouth instead — which is what something falling into a container actually does.
-		item.z_index = 12
+		# (the lane is at z 12)
 		if item is BallArt:
 			# Each ball rolls to the pocket and drops in, one just behind the other (BallArt.sink_into);
 			# the stage sparkles as they go in.
 			var balls: BallArt = item as BallArt
-			balls.sink_into(landing - item.position, _stage.pocket_radius())
+			balls.sink_into(landing - item.position, _stage.pocket_radius(), _stage.pocket_depth())
+			if bucket == 1:
+				_stage.net_catch(balls)
 			_slide_tween = create_tween()
 			_forget_when_done(_slide_tween, "slide")
 			_slide_tween.tween_interval(BallArt.SINK_TIME)
@@ -892,7 +906,7 @@ func _update_avg_label() -> void:
 	if times_to_answer.is_empty():
 		%AvgTimeLabel.text = "Average time : —"
 	else:
-		%AvgTimeLabel.text = "Average time : %d ms" % mean_response_time_ms()
+		%AvgTimeLabel.text = "Average time: %s" % GenericGameUtil.secs(mean_response_time_ms())
 
 func _show_labels() -> void:
 	if current_pair.size() >= 2:
@@ -961,7 +975,7 @@ func _level_done() -> void:
 	# player passed, the bar they cleared is not something they need told.
 	var extra: String = "\n\nAccuracy: %d%%\nMean time: %s" % [
 		pct,
-		("%d ms" % mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A"
+		GenericGameUtil.secs(mean_response_time_ms()) if not times_to_answer.is_empty() else "N/A"
 	]
 	# Say what happens next, either way. "Accuracy: 40%" alone does not tell the player whether
 	# they are moving on, which is the only thing they want to know at that moment.

@@ -275,6 +275,8 @@ func _draw() -> void:
 	var step: float = nice_step((y_max - y_min) / div, 5)
 	if y_integer_only:
 		step = maxf(1.0, round(step))
+	# never finer than the labels can say: plays all of about 11 s had an axis reading 11 11 11 11 (2026-12-24)
+	step = maxf(step, 1.0 if y_label_format == "%.0f" else (0.01 if y_label_format == "%.2f" else 0.1))
 	var lo_t: float = floor(y_min / div / step + 1e-6) * step
 	var hi_t: float = ceil(y_max / div / step - 1e-6) * step
 	if y_max_override >= 0.0 and y_min_padding <= 0.0:

@@ -13,7 +13,6 @@ class OneCell:
 	var istarget: bool = false
 	
 var times_to_answer: Array = []
-var _round_start_ms: int = 0
 
 var start_dispatch: bool = false
 var time_between_dispatches_ms = 5000
@@ -340,7 +339,13 @@ func _bake_ground() -> void:
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
 	var nodes: Array = []
-	for n: Node in [get_node_or_null("GrassField")]:
+	var parts: Array = [get_node_or_null("GrassField")]
+	for e in empties:
+		parts.append(e)
+	for pipe in pipes:
+		if is_instance_valid(pipe):
+			parts.append_array(pipe.still_parts())     # the roads tile by tile were thousands of draws a frame (2026-12-24)
+	for n: Variant in parts:
 		if n != null and is_instance_valid(n):
 			nodes.append(n)
 	_still.bake(nodes)
@@ -358,9 +363,11 @@ func _note_stop_visit(agent, stop_id: int) -> void:
 
 var _order_errors_seen: Dictionary = {}
 
-func _record_answer_time():
-	var t = MainGlobals.timems() - _round_start_ms
-	if t > 0 and t < 60000:
+# How long it took, from its setting off (game time: a pause does not count). Every one counts: over 60 s was thrown away
+# until 2026-12-24, so the slower a player was, the more of their times were missing and the FASTER they looked.
+func _record_answer_time(agent: Object) -> void:
+	var t: int = roundi(float(game.game_time) - float(agent.get_meta("out_ms", game.game_time)))
+	if t > 0:
 		times_to_answer.append(t)
 
 func mean_time_to_answer_ms() -> int:
@@ -370,8 +377,8 @@ func mean_time_to_answer_ms() -> int:
 	return roundi(float(s) / times_to_answer.size())
 
 func add_agent_at(p: Vector2i, direction: int):
-	_round_start_ms = MainGlobals.timems()
 	var agent = agent_scene.instantiate()
+	agent.set_meta("out_ms", game.game_time)
 	agent.direction = direction
 	agent.board_pos = p
 	var possibles = range(1, ntargets+1)
@@ -491,7 +498,7 @@ func tick():
 				game.tutorial_notify("packet_delivered")
 				game.record_count("deliveries")
 				if agent.body_ids.is_empty():
-					_record_answer_time()
+					_record_answer_time(agent)
 		if game.in_board(p):
 			var dir = agent.direction
 			var origdir = dir
@@ -575,6 +582,10 @@ func _on_level_done_popup_closed():
 func level_is_done(didwin: bool):
 	game.level_is_done = true
 	game.stop_sound("motor")
+	if game.tutorial_mode:
+		# the lesson's yard is done: the coach has the last word. (The level card came up over the closing caption.)
+		start_dispatch = false
+		return
 	BE.send_event("level_done", "Deliverem", {
 		"level": level,
 		"didwin": int(didwin),
@@ -587,11 +598,10 @@ func level_is_done(didwin: bool):
 		# advance the level on its own, which made the `rounds` column in the config dead text and
 		# meant the board changed under the player every single time they finished one.
 		round_in_level += 1
-		# The coach's session is one lesson, not round 1 of 5: a "Round 1 of Level 1" panel would
-		# land on its closing caption, and the tutorial has always ended on the level card.
-		if game.tutorial_mode or round_in_level >= rounds_per_level:
+		if round_in_level >= rounds_per_level:
 			round_in_level = 0
 			MainGlobals.global_level_is_done(true)
+			game.emit_sig_level_is_done(true)      # its record
 			if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 				MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
 			game.show_level_done_popup(self, "","", level)

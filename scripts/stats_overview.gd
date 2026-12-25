@@ -63,6 +63,8 @@ const METRICS: Dictionary = {
 	"cup_pct": true,                    # Pickpocket: the ball
 	"street_pct": true,                 # Pickpocket: the theft
 	"extra_coins": false,               # Change: coins beyond the fewest, per exact payment
+	"level_score": true,                # where nothing else tells a good play (StatsBaseline.shows_metric)
+	"wait_n": true,                     # Taxi: passengers picked up
 	"wait_mean": false,                 # Taxi: a passenger's wait to be picked up
 	"lure_error_pct": false,            # Dino N-Back: "match" said to the card one place off
 	"after_change_pct": false,          # Aliens: errors in the 10 s after the gates swap
@@ -117,6 +119,8 @@ static func z_series(folder: String) -> Array:
 
 	var bands: Dictionary = {}
 	for metric: String in METRICS.keys():
+		if not StatsBaseline.shows_metric(folder, metric):
+			continue
 		var b: Dictionary = StatsBaseline.band(sessions, metric)
 		if bool(b.get("ok", false)) and float(b.get("sd", 0.0)) > 0.0:
 			bands[metric] = b
@@ -161,17 +165,18 @@ static func category_row(category: String) -> Dictionary:
 		var gu: GenericGameUtil = GenericGameUtil.new(folder, folder, 0, 5, 0)
 		var all: Array = gu.read_sessions()
 		var sessions: Array = StatsBaseline.for_task(all, StatsBaseline.busiest_task(all))
-		for metric: String in METRICS.keys():
-			var st: Dictionary = StatsBaseline.state_for(sessions, metric, bool(METRICS[metric]))
-			if int(st.get("state", 0)) == StatsBaseline.State.WATCH:
-				worst_state = StatsBaseline.State.WATCH
-				if worst_game == "":
-					worst_game = folder
-					worst_count = int(st.get("count", 0))
-			elif int(st.get("state", 0)) == StatsBaseline.State.IMPROVING:
-				any_up = true
-				if up_game == "":
-					up_game = folder
+		# the SAME question the game's own Details tab asks: this went through all forty measures, and could say "lower
+		# than usual" of a game whose own screen said "steady" (2026-12-24)
+		var st: Dictionary = StatsBaseline.game_state(folder, sessions)
+		if int(st["state"]) == StatsBaseline.State.WATCH:
+			worst_state = StatsBaseline.State.WATCH
+			if worst_game == "":
+				worst_game = folder
+				worst_count = int(st.get("count", 0))
+		elif int(st["state"]) == StatsBaseline.State.IMPROVING:
+			any_up = true
+			if up_game == "":
+				up_game = folder
 	if per_game.is_empty():
 		return {"category": category, "values": [], "state": StatsBaseline.State.UNKNOWN,
 				"games": 0, "worst_game": ""}

@@ -14,9 +14,8 @@ extends RefCounted
 # - the shapes are a clothed body's: a torso with a back, a chest and hips, limbs that taper (calves, forearms), shoes
 #   with a heel and a sole, a head in true profile (brow, nose, lips, chin, jaw) with an ear and an eye, hair over it;
 #   a coat or a skirt swings with the knees under it;
-# - the LIGHT is the low sun BEHIND them: every part is in its own shade, warmed by the evening sky, and outlined on the
-#   sun's side with a rim of gold, the rim drawn round each part's whole group (a leg, the body) so no seam shows at a
-#   knee or an elbow.
+# THE BODY ITSELF IS REAL 3-D since 2026-12-24 (walker_body.gd, laid along this skeleton): the shapes here are its SHADOW on the
+# ground, and nothing else.
 # Facing +x; a figure walking the other way is drawn mirrored by its transform. Feet on y = 0, up is -y.
 
 const THIGH: float = 1.98
@@ -149,8 +148,9 @@ func pose() -> Dictionary:
 		if side2 == "n" and wave_w > 0.001:
 			var w: float = _sm(wave_w)
 			var rock: float = 0.26 * sin(TAU * 2.1 * t)
-			a = lerpf(a, 1.72, w)
-			b = lerpf(b, PI - 1.72 + 0.12 + rock, w)
+			# the hand up IN FRONT of the face, never over it
+			a = lerpf(a, 1.30, w)
+			b = lerpf(b, PI - 1.30 - 0.32 + rock, w)
 			wrist_bend = lerpf(wrist_bend, -0.10, w)
 		var dir_u: Vector2 = Vector2(sin(a), cos(a))
 		var elbow: Vector2 = shoulder + dir_u * UPPER
@@ -161,7 +161,7 @@ func pose() -> Dictionary:
 		p[side2 + "hand_a"] = a + b + wrist_bend
 	return p
 
-# --- drawing --------------------------------------------------------------------------------------------------------
+# --- the shapes of its shadow --------------------------------------------------------------------------------------------------------
 
 # a limb along a -> b: `prof` is [[t, front, back], ...] (front: the side toward +x when the limb hangs down), with
 # round ends of the end widths
@@ -391,29 +391,8 @@ func _head(p: Dictionary, skin: Color, hair: Color) -> void:
 				Vector2(-0.45, -0.08), Vector2(-0.46, -0.28)], 3), hc, tilt))
 		_groups.insert(_groups.size() - 1, [hair, below])
 
-# the face's few marks, drawn over the head after the rim: an ear, an eye, a brow
-func _face_marks(ci: CanvasItem, p: Dictionary, skin: Color) -> void:
-	var hc: Vector2 = p["head"]
-	var tilt: float = float(p["head_tilt"])
-	var dark: Color = skin.darkened(0.45)
-	var ear: PackedVector2Array = _xf(smooth([Vector2(-0.06, -0.10), Vector2(-0.01, -0.12), Vector2(0.01, 0.0), Vector2(-0.02, 0.12),
-		Vector2(-0.08, 0.13), Vector2(-0.12, 0.04), Vector2(-0.11, -0.06)], 3), hc, tilt)
-	if str(look.get("hair", "")) != "long" and str(look.get("hair", "")) != "bob":
-		ci.draw_colored_polygon(ear, skin.darkened(0.12))
-		ci.draw_polyline(_xf(PackedVector2Array([Vector2(-0.04, -0.06), Vector2(-0.07, 0.0), Vector2(-0.05, 0.07)]), hc, tilt), dark, 0.025, true)
-	# the eye: a small dark almond under the brow, a lid line over it
-	var eye: PackedVector2Array = _xf(smooth([Vector2(0.235, -0.07), Vector2(0.29, -0.108), Vector2(0.345, -0.078), Vector2(0.30, -0.045)], 3), hc, tilt)
-	ci.draw_colored_polygon(eye, Color(0.94, 0.88, 0.82).lerp(skin, 0.45))
-	ci.draw_colored_polygon(_xf(smooth([Vector2(0.285, -0.10), Vector2(0.335, -0.083), Vector2(0.325, -0.052), Vector2(0.29, -0.05)], 3), hc, tilt), Color(0.12, 0.08, 0.07))
-	ci.draw_polyline(_xf(PackedVector2Array([Vector2(0.23, -0.072), Vector2(0.29, -0.11), Vector2(0.35, -0.08)]), hc, tilt), Color(0.10, 0.06, 0.05), 0.022, true)
-	ci.draw_polyline(_xf(PackedVector2Array([Vector2(0.23, -0.15), Vector2(0.30, -0.175), Vector2(0.37, -0.16)]), hc, tilt), Color(look.get("hair_col", dark), 0.9), 0.035, true)
-	# a smile line when greeting
-	if wave_w > 0.3:
-		ci.draw_polyline(_xf(PackedVector2Array([Vector2(0.36, 0.25), Vector2(0.395, 0.26), Vector2(0.415, 0.24)]), hc, tilt), dark, 0.022, true)
-
 # build every group, in drawing order (once a frame: the shadow and the body share it)
 var _built_key: Vector3 = Vector3(-1.0, -1.0, -1.0)
-var _last_pose: Dictionary = {}
 
 func _build(p: Dictionary) -> void:
 	var key: Vector3 = Vector3(dist, wave_w, t)
@@ -466,69 +445,6 @@ func _build(p: Dictionary) -> void:
 			bag_at + Vector2(-0.44, 0.22)], 3)])
 	_arm(p, "n", top_c, skin)
 
-# THE LIGHT: every part's color in the shade of a low sun behind it, warmed by the sky; a gold rim on the sun's side
-func paint(ci: CanvasItem, xf: Transform2D, light: Vector2, shadow_only: bool, amb: Color, rim: Color) -> void:
-	var p: Dictionary = pose()
-	_build(p)
-	_last_pose = p
-	ci.draw_set_transform_matrix(xf)
-	if shadow_only:
-		for g in _groups:
-			for poly in g[1]:
-				if (poly as PackedVector2Array).size() >= 3:
-					ci.draw_colored_polygon(poly, Color.BLACK)
-		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-		return
-	var l: Vector2 = light.normalized()
-	# the rim ROUND THE WHOLE FIGURE: every part's rim first, then every part over it, so the gold shows only past the
-	# figure's outline (drawn per part it ran down the body as seams wherever an arm or a thigh lay over it)
-	for g in _groups:
-		var base0: Color = g[0]
-		var rim_c: Color = rim.lerp(base0.lightened(0.5), 0.25)
-		for poly in g[1]:
-			var pp: PackedVector2Array = poly
-			if pp.size() < 3:
-				continue
-			ci.draw_colored_polygon(_shift(pp, l * 0.085), Color(rim_c, 0.40))
-			ci.draw_colored_polygon(_shift(pp, l * 0.045), rim_c)
-	for g in _groups:
-		var base: Color = g[0]
-		var shade: Color = Color(base.r * 0.50 + amb.r, base.g * 0.50 + amb.g, base.b * 0.50 + amb.b)
-		for poly in g[1]:
-			var pp2: PackedVector2Array = poly
-			if pp2.size() < 3:
-				continue
-			var c0: Vector2 = Vector2.ZERO
-			for q in pp2:
-				c0 += q
-			c0 /= float(pp2.size())
-			var cols: PackedColorArray = PackedColorArray()
-			cols.resize(pp2.size())
-			for i in pp2.size():
-				var nrm: Vector2 = (pp2[i] - c0).normalized()
-				var k: float = 0.92 + 0.16 * nrm.dot(l) - 0.06 * nrm.y
-				cols[i] = Color(shade.r * k, shade.g * k, shade.b * k)
-			ci.draw_polygon(pp2, cols)
-		# a part lying over the body is set off from it by a faint dark line on its shaded side (an arm over the coat)
-		if g.size() > 2 and bool(g[2]):
-			var joints: Array = g[3]
-			for poly2 in g[1]:
-				var pp3: PackedVector2Array = poly2
-				var m: int = pp3.size()
-				for i2 in m:
-					var q0: Vector2 = pp3[i2]
-					var q1: Vector2 = pp3[(i2 + 1) % m]
-					var near_joint: bool = false
-					for jp in joints:
-						if q0.distance_to(jp) < 0.34 or q1.distance_to(jp) < 0.34:
-							near_joint = true
-							break
-					if not near_joint:
-						ci.draw_line(q0, q1, Color(0.0, 0.0, 0.0, 0.18), 0.03, true)
-	_face_marks(ci, _last_pose, Color(look.get("skin", Color(0.85, 0.65, 0.5)).r * 0.5 + amb.r, look.get("skin", Color(0.85, 0.65, 0.5)).g * 0.5 + amb.g,
-		look.get("skin", Color(0.85, 0.65, 0.5)).b * 0.5 + amb.b))
-	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-
 # the shadow on the ground: every part in one flat color under the given (ground-projecting) transform; drawn into a
 # CanvasGroup by the poster, so parts lying over each other do not darken
 func paint_shadow(ci: CanvasItem, xf: Transform2D, col: Color) -> void:
@@ -539,10 +455,3 @@ func paint_shadow(ci: CanvasItem, xf: Transform2D, col: Color) -> void:
 			if (poly as PackedVector2Array).size() >= 3:
 				ci.draw_colored_polygon(poly, col)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-
-static func _shift(pts: PackedVector2Array, by: Vector2) -> PackedVector2Array:
-	var out: PackedVector2Array = PackedVector2Array()
-	out.resize(pts.size())
-	for i in pts.size():
-		out[i] = pts[i] + by
-	return out

@@ -381,3 +381,10 @@ Made up, never the board.
 new action sounds (`devtools/make_game_sounds.py`): `swipe` as a card is thrown off, `deal` as the next lands.
 
 The rule line and the swipe hint are each ONE line, never wrapped (`_fit_line`): the label's own size, shrunk only as far as its text needs to fit the width. Wrapped, "Same PICTURE as 1 back?" put "back?" on a second line over the hint (its box is one line tall) -- seen in the store screenshot, 2026-11-20.
+
+## The wall behind the cards
+
+**Painted on an old wall** (2026-12-24, `scripts/mural.gdshader`, shared by Dino, Dino N-Back and Couples): the same picture, now as
+paint on plaster (`art/plaster.png`, `devtools/make_plaster.py`), worn, cracked and flaked off in places, lit by one warm lamp over the
+cards and dark toward the edges. At full strength the cartoon fought the cards and the white words. The time bar is the shared
+`scripts/lit_bar.gd`: a groove with a rounded, shaded filling.

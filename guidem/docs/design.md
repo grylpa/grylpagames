@@ -206,10 +206,11 @@ shadow on the road. **Kept thin** (a 1.5 px strip in a stone close to the surfac
 
 ## Look (2026-10)
 
-- **The vehicle is drawn** (`scripts/cargo_train_art.gd`): an engine at the head (body in the
-  vehicle's color, a lighter cab, windshield, lamps), a flatbed cart per packet with a parcel,
-  crate, drums or sack on it, and a van at the tail. NO white or cream anywhere -- light parts use
-  `accent()` (the color moved well away from itself) so a small train still reads as its color. The
+- **The vehicle is sculpted** (`scripts/cargo_train_art.gd`, 2026-12-24, `devtools/make_trucks.py` -> `art/actors/trucks.png`; it was
+  shapes): an engine at the head (body in the vehicle's color, a cab, windshield, lamps), a flatbed cart per packet with a parcel,
+  crate, drums or sack on it, and a van at the tail, one lit picture a part. NO white or cream anywhere, so a small train still
+  reads as its color. A deep, dark color is lifted a little (`paint`: only where its strongest channel is under 0.5, in effect the deep
+  green, which all but sank into the dark road; a red or a purple is dark in number only). The
   drawbar is the train's color (`link_color`) over a dark backing. The head and tail sprites still
   exist (they move and turn) and are hidden by the art that follows them.
 - **Smooth turns** (agent.gd `_pose_art`): every part is posed on a short average of the trail and
@@ -221,7 +222,7 @@ shadow on the road. **Kept thin** (a 1.5 px strip in a stone close to the surfac
 - **Roads**: rounded inside and outside corners (`scripts/road_corners.gd`), curbs above the road
   surface (`_curb.z_index = 1`), straights and bends with a slight crown and two tire tracks, no
   center dashes inside a junction (asphalt.gdshader `open_sides`).
-- **Lawn**: short dense blades plus a few small things lying about (`scripts/lawn_scatter.gd`).
+- **Lawn**: short dense blades plus a few small things lying about (`scripts/lawn_scatter.gd`; its trees, bushes and stones sculpted leaf by leaf, `scripts/nature.gd`).
 - **Board size**: `init_sizes_odd()` and `buttons_height = 0` (see CLAUDE.md, the drawn art layer).
 
 ## The main menu's poster
@@ -246,3 +247,27 @@ Nothing visible changed; the game was played after the change by the level bots 
 ## The still ground is one picture (2026-12-06)
 
 The user: "all games need to be fast on phones, too, and certainly on intels". The lawn and what lies on it (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (most of ~14 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 11% -> 0.1%.
+
+**One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
+right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other
+(`on_game_is_done` -> `note_level_result`); it used to say neither. Leaving to the menu after the end no longer saves
+that level a second time (`_did_per_level_save` is set in `on_game_is_done` too).
+
+**The time of a car (2026-12-24)** runs from its setting off, in game time (a pause does not count), and every one is kept. Times
+over 60 s used to be thrown away, so the slower a player was the more of their times were missing, and the FASTER they looked
+(Dispatch: a weak bot player 39 s, a sharp one 52 s). Only the level's LAST car was timed, and counted in `cars_parked`; now every car is, so
+`doors_per_car` is really per car.
+
+**A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
+the menu, and then as a level they had left.
+
+## The roads are drawn once (2026-12-24)
+
+Tile by tile, with their curbs and rounded corners, the roads were thousands of draws a frame. What never changes on a tile (`pipe.gd`
+`still_parts`) is part of the board's one still picture now (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks, lamps and
+everything that moves stay live over it.
+
+**The poster's** live solids are joined into one mesh per kind of material (`scripts/mesh_gather.gd`): 476 -> 359 draws a frame.
+
+**"Game over" -> Restart (2026-12-24)** was connected to nothing here, alone of all the games, and did nothing; it starts a new game now
+(`main.gd`).

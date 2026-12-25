@@ -25,7 +25,7 @@ A herding game. The player is a sheepdog patrolling a fenced farm. Sheep start i
   last swiped, or picked with TAB, which cycles through the dogs. SPACE stops the active dog, on every
   level (Space switching dogs was tried briefly and lost the stop).
   The active dog wears a gold CONTOUR hugging its body and wagging tail, with a soft glow outside it,
-  breathing (`beast_art.gd` `_active_contour`, asking `player.gd` `mark_strength()`), fading in and out
+  breathing (`beast_art.gd` `_draw_contour`, asking `player.gd` `mark_strength()`), fading in and out
   over a quarter second as the choice moves; with one dog there is none. (A ring on the ground was tried
   first.)
 - F / L: faster / slower
@@ -82,53 +82,32 @@ That reproduces exactly what the original four frames `[sheep1, sheep2, sheep3, 
 `speed = 5` over 4), but the largest step is 2.7 deg per frame instead of 10, so the sway reads as
 motion rather than three discrete poses.
 
-## All the animals are drawn, in one style
+## All the animals are sculpted, in one style
 
 `scripts/beast_art.gd`, a `Node2D` added as a child of the animal's `Head` (the dog in `player.gd`
-`_ready`; a sheep or a wolf in `agent.gd` `_dress_as`). The head's own sprite -- the sheep sprite, or
-the app's generic blob tinted blue for the dog and yellow for the wolves -- is made invisible with
+`_ready`; a sheep or a wolf in `agent.gd` `_dress_as`). The head's own sprite is made invisible with
 `self_modulate` rather than removed, so the head's rotation still steers the animal and the bark /
 eat / scare scale tweens still play on it.
 
-ONE style for all three, seen from above, facing +x, in level pixels (the head's scale is undone):
-a soft shadow on the grass, one dark outline of the same weight (`OUT_W`) round every shape, flat
-fills lit from the top left of the SCREEN. The dog and the wolf are each ONE SILHOUETTE from tail root
-to nose (`_silhouette`: body, neck and head in a single outline), so each reads as one animal and not
-as a body with a head stuck on, and they are drawn at `BEAST_SIZE` (0.86) of a sheep's scale, so nose to
-tail fits ONE CELL (at 1.22, with long tails, they were 1.6 cells long), and `BEAST_GIRTH` (1.7) wider
-across than along, so on a phone they are not thin strokes; their tails are short for the same reason. Tails are curves, not sticks (`_wavy_tail`: each segment turns a little further than the
-last, and the wag is a WAVE travelling from root to tip, so the tail bends as it swings), with filled
-fur tufts along their edges (`_tail_tufts`).
+SCULPTED since 2026-12-24 (`devtools/make_wolves_things.py`): all three seen from above, facing +x, in ONE RELIEF PICTURE
+(`wolves/art/things.png`: each frame's form and its colors) that `scripts/relief.gd` / `relief.gdshader` light, so the light stays
+at the SCREEN's upper left however an animal turns.
+- **sheep**: a curly cream fleece (three of them), a dark face with a topknot, two ears sticking out sideways.
+- **dog**: a border collie: black with a white ruff round the neck and a blaze down the face, folded ears, a plumed tail that
+  WAGS. Its gold CONTOUR while active is its own outline widened (`contour.gdshader`).
+- **wolf**: gray with a dark saddle, a shaggy ruff, a long pale snout, tall ears, amber eyes, a bushy tail that sways.
 
-- **sheep**: a THICK cream fleece, two rings of round tufts and more inside, each lit on its top left
-  with a little curl in it, a scalloped outline; a dark face with two little ears sticking out
-  sideways.
-- **dog**: a border collie -- a long, even body with a slight waist, a domed skull and a tapering
-  muzzle; black with a sheen on the lit side, a white collar and a white blaze to the muzzle, amber
-  eyes, soft ears folded forward over the skull, a long feathered tail curving to one side with a
-  white tip, wagging fast.
-- **wolf**: lean flanks and heavy shoulders, a broad skull and a long NARROW muzzle with a dark nose;
-  gray with a lighter lit side, a dark saddle running up the neck into a mask between amber slanted
-  eyes, pale cheeks and muzzle front, tall pointed ears standing clear of the head, shaggy ruff tufts
-  round the shoulders, a long bushy tail held low with a dark tip, swaying slowly.
+**They WALK**: twelve steps of the legs, chosen by the ground covered (`STRIDE`), so a foot stands where it was put; standing
+still they come back under the body (`REST`). An animal is three or four pictures from the sheet (shadow, legs, tail, body),
+redrawn only when a leg or the tail moves or it turns: a flock of 65 costs next to nothing.
 
-History: the sheep were a sprite (an egg with fleece dashes); the dog and wolves were a detailed
-shaded version with striding paws (no feet now: from above they only cluttered), then flat eggs in
-the sheep's style ("the wolves look like mice"), then a body-plus-head version stretched sideways,
-whose tail -- a straight stroke with a white bulb, swinging round its root -- read as "a reverse
-pendulum", and whose wolf "doesn't look like a wolf". Check new art large (a scratch scene with the
-three animals at 5x) before judging it at game size: at game size details disappear.
+The dog and the wolf are drawn so nose to tail fits ONE CELL (`BEAST_SIZE`; at 1.6 cells long they read as lying across two), and
+`BEAST_GIRTH` (1.6) wider across than along, or on a phone's zoomed-out board they were thin gray strokes.
 
-**The animals are PICTURES** (2026-11-13). Drawn as shapes every frame, a flock of 65 sheep (~120
-antialiased circles each) took ~42 ms of render time a frame on a laptop GPU -- 5 fps; on a phone the dog
-(timed by the clock) jumped, and it was smooth only once few sheep were left. So each kind is RENDERED
-ONCE into an atlas (`_bake_atlas`: a SubViewport, `SHEEP_ANGLES` 16 headings x 6 fleeces for the sheep, 1
-for the dog and the wolf, at `SHEEP_RES` 2x, the dog's and wolf's already stretched by their girth), and
-each animal draws the picture at the heading nearest its own (`_draw_picture`, which undoes the picture's
-heading and girth), so the light still falls from the top left as it turns. The dog's and wolf's
-pictures are their BODIES; the shadow (one cached polygon) and the wagging tail are drawn live. A sheep
-redraws only when it has turned. Until an atlas is ready (a frame or two) the animals draw as shapes.
-Render time with a full flock: ~3 ms; 60 fps.
+History: a sprite (an egg with fleece dashes); shaded shapes, then flat eggs in the sheep's style ("the wolves look like mice"), a
+body plus a head stuck on whose tail read as "a reverse pendulum"; shapes drawn live (a flock was ~8,000 circles a frame, 5 fps);
+those shapes rendered into three shipped atlases (`beast_*.webp` and their maker, gone). Check new art large (5x) before judging
+it at game size: at game size details disappear.
 
 **Turns are quick and come as a step starts.** `set_rots` does not set the head's rotation: `agent.gd`
 `_ease_turn` and `player.gd` `_process` swing it round to `angles[0]` (`TURN_RATE` 45/s: a quarter turn
@@ -183,22 +162,31 @@ Everything moves CELL TO CELL at a constant speed, and a run of cells is one eve
 
 Defined in `level_config.gd` as `class_name WolvesLevelConfig`.
 
-| Level | Room | Compound fence (ms) | Farm fence (ms) | Sheep speed | Pct sheep | Wolves interval | Dist to scare |
-|-------|------|---------------------|-----------------|-------------|-----------|-----------------|---------------|
-| 1 | 7×7 | 5000 | 8000 | 0.2× | 30% | 5000 | 3 |
-| 2 | 9×9 | 4200 | 7500 | 0.3× | 35% | 4500 | 3 |
-| 3 | 9×9 | 3500 | 6500 | 0.35× | 40% | 4000 | 3 |
-| 4 | 9×9 | 2800 | 5500 | 0.42× | 45% | 3500 | 2 |
-| 5 | 9×9 | 2200 | 4500 | 0.5× | 50% | 3000 | 2 |
+| Level | Room | Compound fence (ms) | Farm fence (ms) | Sheep speed | Pct sheep | Wolves interval | Max wolves | Dogs | Time | Pass |
+|-------|------|------|------|-------|-----|------|---|---|-------|-----|
+| 1 | 7×7 | 5000 | 8000 | 0.2×  | 30% | 5000 | 3 | 2 | 120 s | 50% |
+| 2 | 9×9 | 4900 | 8000 | 0.22× | 30% | 5200 | 3 | 2 | 130 s | 50% |
+| 3 | 9×9 | 4800 | 7900 | 0.23× | 30% | 5100 | 3 | 2 | 130 s | 50% |
+| 4 | 9×9 | 4600 | 7600 | 0.27× | 34% | 4700 | 4 | 3 | 130 s | 50% |
+| 5 | 9×9 | 4500 | 7500 | 0.28× | 35% | 4700 | 4 | 3 | 135 s | 45% |
 
-Max wolves 3, 4, 5, 6, 7; time 120, 150, 180, 180, 180 s; pass 50, 55, 60, 65, 70%. **Levels 2-5 were retuned into an
-even climb on 2026-12-05**: level 2 had wolves half as often as level 1 and ran 300 s, levels 3-5 stated no time (and
-fell back to 300 s), and level 5 set every interval to 1 s with 80% of the field in sheep and 9 wolves -- a cliff.
+`dist_to_scare` is 3 everywhere. **`wolf_away_ms`** (8 s on level 1, 12 s above): a wolf chased off the farm walks 4-9 cells
+away outside the fence and keeps away that long before it tries again (`_send_wolf_away`).
 
-`dogs` (1-3, default 1) sets how many dogs a level has; every level has two.
+**Levels 2-5 were eased on 2026-12-24.** A bot steering two dogs (`devtools/bot_players/wolves.gd`) passed level 1 and lost
+nearly the whole flock on every run of 2-5. Two causes: a chased wolf turned round at the fence and made straight for the
+next opening, so chasing it bought nothing; and the pen fell apart faster than two dogs could send the sheep home. The
+staying away alone did not do it (level 2 still lost 17-20 of 28). With the table above the bot passes level 2 three times
+in three, 3 and 4 two in three, 5 two in four. Before that, levels 2-5 were retuned into an even climb on 2026-12-05.
+
+**Level 3 was eased again on 2026-12-25**: with two dogs it was harder than level 4 with three. A dog-handler who looks over the farm every
+2 s never passed it (0 of 16), one who looks all the time 7 of 16; now 3 of 5 and 5 of 5. A third dog on level 3 did much the same (2 of 5 and
+5 of 5), but then nothing new would come at level 4.
+
+`dogs` (1-3, default 1) sets how many dogs a level has: two on 1-3, three on 4-5.
 
 `pct_sheep` x room area = number of sheep placed. Color per level is set in `_cfg["color"]`.
-`pass_pct` is the share of the flock that must survive: 50, 60, 65, 70, 75 for levels 1-5.
+`pass_pct` is the share of the flock that must survive.
 
 ### The top level is endless (2026-12-05)
 
@@ -330,7 +318,7 @@ wolves/
     ├── level.gd               (core gameplay: board, fences, sheep AI)
     ├── agent.gd               (agent/sheep movement and animation)
     ├── player.gd              (player movement, body animation)
-    ├── beast_art.gd           (the sheep, the dog and the wolves, drawn from above in one style)
+    ├── beast_art.gd           (the sheep, the dog and the wolves, sculpted, seen from above; + contour.gdshader)
     ├── farm_prop.gd           (WolvesFarmProp: hay bale, boulder, water trough -- a "brick")
     ├── pen_floor.gdshader     (the pen: trampled earth and straw)
     ├── forest.gdshader        (the woods round the farm, rendered once)
@@ -405,10 +393,8 @@ wraps seamlessly and turning a cell breaks the wrap.
 any board is built, covers the board and the canvas, retires the tiled ground only once it has
 something in it, and that no cell shows its own grass again.
 
-Inside the fence the ground is a flat translucent green wash (`pipe.gd`'s `FIELD_WASH`, drawn by the
-pipe itself so it sits under the bricks, coins and fences). Field cells used to show `%PipeGrass` —
-a randomly rotated, green-tinted copy of the same `grass.png` — which was a mosaic twice over. All
-that tint ever said was "this side of the fence is the farm", so that is all that is left.
+Inside the fence the ground is a mown pasture (see "Look"). Field cells used to show `%PipeGrass` —
+a randomly rotated, green-tinted copy of the same `grass.png` — which was a mosaic twice over.
 
 ## No snake body
 
@@ -478,11 +464,11 @@ already drawn and approved, and they make the threat visible. The side-on `wolf(
 
 Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; names in code kept): `start` a shepherd's two-note whistle (was a click), `feet` the sheepdog trotting (`wolves_steps.ogg`, a 1.2 s loop: soft paw pats landing in pairs, as a trot does, a brush of grass, and a collar tag jingling on every other beat, which makes it read as a dog at once; it replaced a Kenney grass footstep on 2026-11-01 -- a person's steps on grass were tried first and turned down). The sheep, dog and wolf recordings stay. The `ambient` is MUSIC since 2026-11-09 (`art/sounds/wolves_ambient.ogg`, `make_ambient_sounds.py` `wolves`: a hillside jig in 6/8 -- plucked guitar, bass, a tin-whistle tune, the flock's bells clonking here and there; -6 dB); it was a recording of sheep bells, heard as noise; a `swoosh` that was registered and never played is gone (2026-11-01). The bells (`ambient`) and the steps stop at the main menu too (`main.gd` `show_main_menu`): leaving a level part way used to leave the bells ringing over the menu.
 
-**The field is a mown pasture** (`pasture.gdshader` on each field tile's sprite, set in `pipe.gd`'s `_ready`): a lighter, yellower green than the lawn outside the fence, soft broad patches, blade grain and darker tufts (it had mowing stripes, which read as horizontal bands), in world coordinates. It replaced a gray stone tile that read as asphalt. Mid-light on purpose: the white sheep and the dark wolves must both stand out. The compound keeps its per-level color, and `FIELD_WASH` still applies over it.
+**The field is a mown pasture** (`pasture.gdshader` on each field tile's sprite, set in `pipe.gd`'s `_ready`): a lighter, yellower green than the lawn outside the fence, soft broad patches, blade grain and darker tufts (it had mowing stripes, which read as horizontal bands), in world coordinates. It replaced a gray stone tile that read as asphalt. Mid-light on purpose: the white sheep and the dark wolves must both stand out.
 
 ## Look
 
-The animals are `beast_art.gd`'s (see "All the animals are drawn, in one style"); `MonsterArt` leaves a
+The animals are `beast_art.gd`'s (see "All the animals are sculpted, in one style"); `MonsterArt` leaves a
 head another drawing already hid. The farm round them (2026-11-12; it was a flat purple pen, thin dotted
 yellow fences, brick blocks and a plain dark lawn):
 - **Fences** (`level._draw_fences`, redrawn from `show_hide_walls()`): wooden POST-AND-RAIL, drawn from the
@@ -503,7 +489,7 @@ yellow fences, brick blocks and a plain dark lawn):
   cell, and with no grid to be seen their square turns looked arbitrary. Tried first: a mown checkerboard
   (and long before, mowing stripes, which read as bands across the board).
 - **Farm props** (`farm_prop.gd`, `WolvesFarmProp`): a "brick" is a HAY BALE, a BOULDER or a WATER TROUGH,
-  seen from above on a soft shadow. Still a brick to the game.
+  seen from above on a soft shadow, sculpted like the animals (2026-12-24, the same picture). Still a brick to the game.
 - **The woods** (`forest.gdshader`, `level._plant_forest` from `_fit_ground_to_board`): the lawn runs on
   past the fence and DARKENS into the trees' shade, the canopy closing in further out as soft irregular
   masses -- no single trees. RENDERED ONCE per board into a texture at a third of the resolution (it is
@@ -521,8 +507,7 @@ shows more than one screen of world and the lawn stopped short of the foot (2026
 `scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, extending the shared `scripts/menu_poster.gd`; the
 shared `main_menu.gd` keeps only a slim panel at the foot): a GLADE seen from above in evening light --
 a lawn drawn once (lit from the top left, soft patches, ~4200 blades in three greens, clover, small
-flowers) and THE WOODS drawn once round an irregular glade (`_draw_woods`: broadleaf crowns built of many small LEAF CLUMPS lit by their place in the crown, and every
-fourth tree a CONIFER from above, a spiky star in three tiers -- smooth discs were "green balls"; shadows cast to the bottom right; an old dry-stone wall along
+flowers) and THE WOODS drawn once round an irregular glade (`_draw_woods`: trees sculpted LEAF BY LEAF, broadleaf crowns and conifers, `scripts/nature.gd`, 2026-12-24 -- smooth discs were "green balls"; shadows cast to the bottom right; an old dry-stone wall along
 part of the edge; a warm-to-cool light over all) -- with the game's own animals (beast_art.gd, under a
 Node2D scaled 2.2): a flock GRAZING IN STEPS (a sheep stands, then takes a few quick steps forward along its heading, which
 turns a little with every walk, so it moves only the way it faces and traces a small loop; each with a firm
@@ -538,9 +523,9 @@ never inside the flock's edge. It used to have a "keep out of the flock" goal an
 turns every frame near the flock's edge: it stood on the spot turning left and right (the jitter seen on a
 phone), measured as a heading flipping by 3.2 rad/s every frame for seconds at a time.
 The first version stood in the game's forest shader, whose square clearing read like a board. The glade shows
-at once; the animals fade in when their atlases exist (the menu never holds up). Made up, never the board: the menu also opens mid-game.
+at once. Made up, never the board: the menu also opens mid-game.
 
-FAST ON A PHONE (2026-11-17): the lawn and the woods are still layers, baked (`menu_still_<0|1>_<m|d>.webp`, `devtools/make_menu_stills.gd`), and the animals' atlases are SHIPPED (`wolves/art/beast_sheep|dog|wolf.webp`, lossless, `devtools/make_wolves_atlases.gd`; `beast_art.gd` `_bake_atlas` loads them, rendering them at every start took a third of a second, seconds on a phone): first frame 326 -> 49 ms. THE DOG HAS ONE CONTINUOUS GOAL -- its own angle round the flock, going on round while circling and turning toward the first wolf's side while dashing, never inside the flock's edge; a "keep out" goal and a "circle" goal took turns every frame near the edge and it stood turning left and right on the spot (the jitter seen on a phone).
+FAST ON A PHONE (2026-11-17): the lawn and the woods are still layers, baked (`menu_still_<0|1>_<m|d>.webp`, `devtools/make_menu_stills.gd`), and the animals come from one shipped picture: first frame 326 -> 49 ms. THE DOG HAS ONE CONTINUOUS GOAL -- its own angle round the flock, going on round while circling and turning toward the first wolf's side while dashing, never inside the flock's edge; a "keep out" goal and a "circle" goal took turns every frame near the edge and it stood turning left and right on the spot (the jitter seen on a phone).
 
 ## Audio (2026-11-19)
 
@@ -548,7 +533,7 @@ the MENU has its own loop (`art/sounds/wolves_menu_ambient.ogg`, `devtools/make_
 
 ## The still ground is one picture (2026-12-06)
 
-The user: "all games need to be fast on phones, too, and certainly on intels". The lawn and the woods round the farm (`_bake_ground`, after the camera is set) never changes while a board is played but was drawn every frame (8.4 of ~19 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 32.5% -> 0.3%.
+The user: "all games need to be fast on phones, too, and certainly on intels". The lawn, the woods round the farm and (2026-12-24: tile by tile they were 640 draws a frame) the field and the pen (`_bake_ground`, after the camera is set, with each `pipe.gd` `still_parts`) never change while a board is played but were drawn every frame (8.4 of ~19 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 32.5% -> 0.3%.
 
 ## The player's feet walk (2026-12-06; removed 2026-12-11)
 
@@ -566,3 +551,7 @@ stops.
 like strange blue flashes" -- the quick forward swing of each foot read as a flicker. `MonsterArt._draw_player` no
 longer draws them (`_draw_foot` removed); the feet are still worked out for the waddle (the body leans toward the foot
 that would be ahead), and the eyes and the blink stay.
+
+**One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
+right after the verdict), won or lost. A failed level keeps the points it began with. Leaving to the menu after the end no longer saves
+that level a second time (`_did_per_level_save` is set in `on_game_is_done` too).

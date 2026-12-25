@@ -12,9 +12,9 @@ extends RefCounted
 #
 # [name, kind, checker, tint]. The order is shuffled per board (level.gd `_room_looks`).
 const LOOKS: Array = [
-	["kitchen", 1, 0.0, Color(0.86, 0.81, 0.68)],
+	["kitchen", 1, 1.0, Color(0.86, 0.81, 0.68)],
 	["living room", 2, 0.0, Color(0.64, 0.43, 0.34)],
-	["hall", 0, 1.0, Color(0.76, 0.72, 0.64)],
+	["hall", 0, 1.0, Color(0.84, 0.72, 0.55)],
 	["bathroom", 1, 0.0, Color(0.70, 0.78, 0.66)],
 	["study", 0, 0.0, Color(0.55, 0.45, 0.37)],
 	["dining room", 0, 0.0, Color(0.64, 0.40, 0.36)],

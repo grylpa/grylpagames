@@ -312,7 +312,7 @@ func _process(_delta: float) -> void:
 				game.play_sound("wolf")
 			time_to_play_wolf = now + 10000 + rng.randi_range(-3000,3000)
 	
-func add_pipe(p, room_id := -1, is_grass := false):
+func add_pipe(p, room_id := -1):
 	var cell = board[p.y][p.x]	
 	if cell.ispipe:
 		if room_id >= 0:
@@ -324,7 +324,6 @@ func add_pipe(p, room_id := -1, is_grass := false):
 	pipe.board_pos = p
 	pipe.position = game.board_to_px(p)
 	cell.room_id = room_id
-	pipe.is_grass = is_grass
 	if room_id >= 0:
 		board[p.y][p.x].color_idx = _cfg.get("color_idx",-1)
 		board[p.y][p.x].color = _cfg.get("color",null)
@@ -391,8 +390,11 @@ func _redraw_fences() -> void:
 		add_child(_fence_node)
 	_fence_node.queue_redraw()
 
+const HEAP: GDScript = preload("res://scripts/shape_heap.gd")      # (460 draws a frame, now one)
+
 func _draw_fences(node: Node2D) -> void:
 	var t: float = float(game.tile_size)
+	var heap: RefCounted = HEAP.new()
 	var seen: Dictionary = {}
 	var edges: Array = []
 	for y in board.size():
@@ -419,7 +421,7 @@ func _draw_fences(node: Node2D) -> void:
 	for e: Array in edges:
 		var a: Vector2 = Vector2(e[0]) + Vector2(e[1]) * t * 0.5
 		var b: Vector2 = Vector2(e[0]) - Vector2(e[1]) * t * 0.5
-		node.draw_line(a + so, b + so, sh, 5.0)
+		heap.draw_line(a + so, b + so, sh, 5.0)
 	# the PEN's fence is painted WHITE (natural wood on its brown earth all but vanished); the farm's is wood
 	for e2: Array in edges:
 		var along: Vector2 = e2[1]
@@ -428,16 +430,16 @@ func _draw_fences(node: Node2D) -> void:
 		var b2: Vector2 = Vector2(e2[0]) - along * t * 0.5
 		var pen: bool = e2[2]
 		for off in [-1.9, 1.9]:
-			node.draw_line(a2 + acr * off, b2 + acr * off, Color(0.55, 0.53, 0.50) if pen else wood_d, 3.2)
-			node.draw_line(a2 + acr * off - Vector2(0.4, 0.5), b2 + acr * off - Vector2(0.4, 0.5), Color(0.96, 0.95, 0.92) if pen else wood_l, 1.6 if pen else 1.2)
+			heap.draw_line(a2 + acr * off, b2 + acr * off, Color(0.55, 0.53, 0.50) if pen else wood_d, 3.2)
+			heap.draw_line(a2 + acr * off - Vector2(0.4, 0.5), b2 + acr * off - Vector2(0.4, 0.5), Color(0.96, 0.95, 0.92) if pen else wood_l, 1.6 if pen else 1.2)
 	for e3: Array in edges:
 		var pen2: bool = e3[2]
 		for sgn in [1.0, -1.0]:
 			var pc: Vector2 = Vector2(e3[0]) + Vector2(e3[1]) * t * 0.5 * sgn
-			node.draw_rect(Rect2(pc - Vector2(3.5, 3.5) + so, Vector2(7, 7)), sh)
-			node.draw_rect(Rect2(pc - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.90, 0.89, 0.86) if pen2 else wood)
-			node.draw_rect(Rect2(pc - Vector2(3.5, 3.5), Vector2(7, 2)), Color(1.0, 1.0, 0.98) if pen2 else wood_l)
-			node.draw_rect(Rect2(pc - Vector2(3.5, 3.5), Vector2(7, 7)), wood_d, false, 1.0)
+			heap.draw_rect(Rect2(pc - Vector2(3.5, 3.5) + so, Vector2(7, 7)), sh)
+			heap.draw_rect(Rect2(pc - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.90, 0.89, 0.86) if pen2 else wood)
+			heap.draw_rect(Rect2(pc - Vector2(3.5, 3.5), Vector2(7, 2)), Color(1.0, 1.0, 0.98) if pen2 else wood_l)
+			heap.draw_rect(Rect2(pc - Vector2(3.5, 3.5), Vector2(7, 7)), wood_d, false, 1.0)
 	# every OPENING is a piece of FENCE THAT HAS FALLEN DOWN: nothing stands between its posts -- not even a
 	# stub on a post -- and two broken pieces lie loose in the grass, off the line and CLEAR OF BOTH POSTS.
 	# Any wood that met a post read as a small gate standing open; rails laid tidy along the line read worse. The pen's are white.
@@ -450,9 +452,9 @@ func _draw_fences(node: Node2D) -> void:
 		var body: Color = Color(0.50, 0.49, 0.46) if pen3 else wood_d
 		for sgn2 in [1.0, -1.0]:
 			var pc2: Vector2 = m + al * t * 0.5 * sgn2
-			node.draw_rect(Rect2(pc2 - Vector2(3.5, 3.5) + so, Vector2(7, 7)), sh)
-			node.draw_rect(Rect2(pc2 - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.90, 0.89, 0.86) if pen3 else wood)
-			node.draw_rect(Rect2(pc2 - Vector2(3.5, 3.5), Vector2(7, 7)), wood_d, false, 1.0)
+			heap.draw_rect(Rect2(pc2 - Vector2(3.5, 3.5) + so, Vector2(7, 7)), sh)
+			heap.draw_rect(Rect2(pc2 - Vector2(3.5, 3.5), Vector2(7, 7)), Color(0.90, 0.89, 0.86) if pen3 else wood)
+			heap.draw_rect(Rect2(pc2 - Vector2(3.5, 3.5), Vector2(7, 7)), wood_d, false, 1.0)
 		var h: float = fposmod(sin(m.x * 0.13 + m.y * 0.71) * 43758.5453, 1.0)
 		var flip: float = 1.0 if h > 0.5 else -1.0
 		# [center along the gap, off the line, angle, half length] -- ends stay 9+ units from the posts
@@ -462,12 +464,13 @@ func _draw_fences(node: Node2D) -> void:
 			var dirv: Vector2 = al.rotated(float(pd[2]) + (h - 0.5) * 0.3)
 			var e0: Vector2 = c0 - dirv * t * float(pd[3])
 			var e1: Vector2 = c0 + dirv * t * float(pd[3])
-			node.draw_line(e0 + Vector2(1.0, 1.5), e1 + Vector2(1.0, 1.5), Color(0, 0, 0, 0.28), 3.4)
-			node.draw_line(e0, e1, body, 3.0)
-			node.draw_line(e0 - Vector2(0.3, 0.4), e1 - Vector2(0.3, 0.4), top, 1.0)
+			heap.draw_line(e0 + Vector2(1.0, 1.5), e1 + Vector2(1.0, 1.5), Color(0, 0, 0, 0.28), 3.4)
+			heap.draw_line(e0, e1, body, 3.0)
+			heap.draw_line(e0 - Vector2(0.3, 0.4), e1 - Vector2(0.3, 0.4), top, 1.0)
 			var sv: Vector2 = Vector2(-dirv.y, dirv.x)
-			node.draw_line(e1, e1 + dirv * 3.0 + sv * 1.3, body, 1.2)
-			node.draw_line(e1, e1 + dirv * 2.2 - sv * 1.2, body, 1.0)
+			heap.draw_line(e1, e1 + dirv * 3.0 + sv * 1.3, body, 1.2)
+			heap.draw_line(e1, e1 + dirv * 2.2 - sv * 1.2, body, 1.0)
+	heap.send(node)
 
 var board_margin = 3
 
@@ -650,7 +653,7 @@ func create_board() -> void:
 			var c = bcell(p)
 			if !c.ispipe:
 				c.is_field = true
-				add_pipe(Vector2i(x,y), -1, true)
+				add_pipe(Vector2i(x,y), -1)
 				if x == board_margin:
 					c.pipe.fences[2] = true
 					farm_borders[2].append(p)
@@ -675,32 +678,32 @@ func create_board() -> void:
 	for p in outsides:
 		bcell(p).is_outside = true
 		if !bcell(p).pipe:
-			add_pipe(p, -1, false)
+			add_pipe(p, -1)
 			bcell(p).pipe.modulate = Color(1,0,0,0)
 
 	for p in outsides + room_outsizes:
 		if !bcell(p).ispipe:
-			add_pipe(p, -1, false)
+			add_pipe(p, -1)
 			bcell(p).pipe.modulate = Color(1,0,0,0)
 		add_empty(p)
 
 	# for y in board_margin-1:
 	# 	for x in game.board_size.x:
 	# 		if !board[y][x].ispipe:
-	# 			add_pipe(Vector2i(x,y), -1, false)
+	# 			add_pipe(Vector2i(x,y), -1)
 	# 		if !board[game.board_size.y-y-1][x].ispipe:
-	# 			add_pipe(Vector2i(x,game.board_size.y-y-1), -1, false)
+	# 			add_pipe(Vector2i(x,game.board_size.y-y-1), -1)
 	# for y in game.board_size.y:
 	# 	for x in board_margin-1:
 	# 		if !board[y][x].ispipe:
-	# 			add_pipe(Vector2i(x,y), -1, false)
+	# 			add_pipe(Vector2i(x,y), -1)
 	# 		if !board[y][game.board_size.x-x-1].ispipe:
-	# 			add_pipe(Vector2i(game.board_size.x-x-1,y), -1, false)
+	# 			add_pipe(Vector2i(game.board_size.x-x-1,y), -1)
 
 
 	# 		if !board[y][x].ispipe || board[y][x].is_field || board[y][x].is_outside:
 	# 			if !board[y][x].ispipe:
-	# 				add_pipe(Vector2i(x,y), -1, false)
+	# 				add_pipe(Vector2i(x,y), -1)
 	# 				# board[y][x].pipe.modulate = Color(1,0,0,0.4)
 	# 			add_empty(Vector2i(x,y))
 				
@@ -942,6 +945,9 @@ func _bake_ground() -> void:
 	for n: Node in [get_node_or_null("GrassField"), _forest]:
 		if n != null and is_instance_valid(n):
 			nodes.append(n)
+	for pipe: Variant in pipes:
+		if is_instance_valid(pipe):
+			nodes.append_array(pipe.still_parts())       # the field and the pen, tile by tile: 640 draws a frame (2026-12-24)
 	_still.bake(nodes)
 
 func create_game_camera(game_camscale, game_center):
@@ -1040,6 +1046,26 @@ func dispatch_new_wolf():
 		if c.is_fillable():
 			var agent = add_agent_at(p, rng.randi_range(0,3), 1)
 			agent.trying_to_enter = true
+			return
+
+# A wolf chased off the farm walks some way off and keeps away for the level's `wolf_away_ms` before it tries again.
+# (2026-12-24: it turned round at the fence and made straight for the next opening, so chasing it bought nothing.)
+func _send_wolf_away(agent) -> void:
+	agent.trying_to_enter = false
+	agent.to_sheep = false
+	agent.path.clear()
+	agent.away_until_ms = game.game_time + float(_cfg.get("wolf_away_ms", 6000))
+	var p: Vector2i = agent.board_pos
+	for _i in 12:
+		var q: Vector2i = outsides[game.rng.randi_range(0, outsides.size() - 1)]
+		var far: int = absi(q.x - p.x) + absi(q.y - p.y)
+		if far < 4 or far > 9 or not bcell(q).is_fillable():
+			continue
+		var path: Array = game.astar(p, q, Callable(self, "calc_cost_to_move_wolf_to"), agent.agent_id, p)
+		while path.size() > 0 and path[0] == p:
+			path.pop_front()
+		if path.size() > 0:
+			agent.path.assign(path)
 			return
 
 func find_path_to_free_sheep(agent):
@@ -1430,8 +1456,7 @@ func _step_agent(agent) -> void:
 		agent.mark_scared(false)
 		game.add_score_and_time(10,0)
 		if agent.agent_type == 1:
-			agent.trying_to_enter = true
-			find_path_to_closest_opening(agent, true, true)
+			_send_wolf_away(agent)
 	if agent.agent_type == 1 and agent.trying_to_enter and !acell.is_outside:
 		agent.trying_to_enter = false
 		agent.to_sheep = true
@@ -1460,6 +1485,8 @@ func _step_agent(agent) -> void:
 				vdir = q - p
 				dir = game.dt_to_dir(vdir)
 			else:
+				if !agent.scared and game.game_time < agent.away_until_ms:
+					return
 				if !agent.scared and !agent.trying_to_enter and !agent.to_sheep:
 					var cell = bcell(p)
 					if cell.is_outside:
@@ -1646,6 +1673,7 @@ func level_is_done(didwin: bool):
 		_rollback_score_on_next_level = not passed
 		# No fanfare over a level that was not passed.
 		MainGlobals.global_level_is_done(passed)
+		game.emit_sig_level_is_done(passed, -1 if passed else _score_at_level_start)      # its record
 		var text: String = "Sheep saved: %d of %d\nFlock kept: %d%%\nTotal score: %d\n\n%s" % [
 			saved, _sheep_at_level_start, pct, game.score, _progress_line(passed, need, is_last)]
 		game.show_level_done_popup(self, "", text, level, "", passed)
@@ -1657,6 +1685,7 @@ func level_is_done(didwin: bool):
 		# the verdict goes on the level's record like any other (2026-12-06: this path never reported one, so a
 		# level lost with its whole flock was saved with no pass or fail -- found by the Wolves bot player)
 		MainGlobals.global_level_is_done(false)
+		game.emit_sig_level_is_done(false, _score_at_level_start)
 		game.show_game_popup(self, "Oh no!", "Level %d\n\nnot completed" % [level])
 		return
 
