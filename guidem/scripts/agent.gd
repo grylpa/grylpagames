@@ -300,6 +300,12 @@ func seed_in_dock(dock_px: Vector2, out_dir: Vector2) -> void:
 	var back: float = float(tail_dist_back) * 1.5 + float(GuidemG.game.tile_size)
 	time_back_positions = [position - out_dir * back, position]
 	back_total_len = back
+	# posed in there at once: for its first frame the whole train lay in a heap in the dock, facing the wrong way (2026-12-26)
+	_posed = false
+	_pose_art()
+	modulate.a = 0.0                   # and it comes in a moment, not in one frame
+	MainGlobals.make_tween().bind_node(self).tween_property(self, "modulate:a", 1.0, 0.18)
+	_tail_art.visible = %Tail.visible
 
 func _behind_dock(local_p: Vector2) -> bool:
 	return (position + local_p - _dock_center).dot(_out_dir) < 0.0

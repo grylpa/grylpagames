@@ -88,6 +88,8 @@ var _color_values: Dictionary = Sleek.PALETTE
 var item_font_size: int = 52
 var pair_font_size: int = 36
 var item_w: float = 176.0          # two balls side by side (was 140 x 88, a tile pair)
+const NET_ROOM: float = 98.0
+const EYE_FAR: float = 890.0 / 656.0      # devtools/make_room.py F over its felt's width
 var item_h: float = 86.0
 
 # Right / wrong made for this game (devtools/make_answer_sounds.py); they replaced an arcade coin and a swoosh.
@@ -133,7 +135,7 @@ var _still: StillGround = null
 func _hold_table() -> void:
 	var rule: Label = %LeftRuleLabel
 	var was: String = rule.text
-	rule.text = "A\nB\nC"
+	rule.text = "A\nB\nC" if MainGlobals.is_mobile() else "A\nB"          # (the longest rule there)
 	$MainLayout/VBox/ContentVBox/BucketsRow.custom_minimum_size.y = ceilf(rule.get_combined_minimum_size().y) + _row_gap()
 	rule.text = was
 
@@ -214,7 +216,7 @@ func _ready() -> void:
 	game.add_sound(self, "roll", preload("res://art/sounds/pockets_roll.ogg"))     # (an action sound, 2026-11-19: devtools/make_game_sounds.py)
 	game.add_sound(self, "drop", preload("res://art/sounds/pockets_drop.ogg"))
 	var layout: MarginContainer = $MainLayout
-	layout.offset_top = 100.0 if MainGlobals.is_mobile() else 150.0
+	layout.offset_top = 154.0 if MainGlobals.is_mobile() else 158.0
 	layout.offset_bottom = -(MainGlobals.footer_height + 15.0)
 	if MainGlobals.is_mobile():
 		item_font_size = 68
@@ -394,16 +396,15 @@ func _setup_bucket_images() -> void:
 		$MainLayout/VBox/ContentVBox/BucketsRow/CenterBucketSide,
 		$MainLayout/VBox/ContentVBox/BucketsRow/RightBucketSide
 	]
-	# Just the depth of what hangs there -- a corner pocket, or the net in the middle -- so each rule
-	# plaque sits right under its pocket (they stood under 125-160 tall buckets).
-	var min_heights: Array = [44, 98, 44]
+	# Just the depth of the net that hangs from each pocket, so each rule plaque sits right under it
+	# (they stood under 125-160 tall buckets; the corners had no nets until 2026-12-26).
 	for i in 3:
 		var v: BucketView = BucketView.new()
 		v.is_dumpster = (i == 1)
 		# Above the flying item (z 4), so an item entering the mouth is occluded by the front wall.
 		v.z_index = 8
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.custom_minimum_size = Vector2(0, min_heights[i])
+		v.custom_minimum_size = Vector2(0, NET_ROOM if MainGlobals.is_mobile() else NET_ROOM - 8.0)
 		sides[i].add_child(v)
 		sides[i].move_child(v, 0)
 		_bucket_images.append(v)
@@ -765,7 +766,14 @@ func _roll_to(y: float, item: Control) -> void:
 	if item is BallArt and _chute != null and is_instance_valid(_chute):
 		var felt: Vector2 = %FallArea.size
 		var far: float = (felt.x - 2.0 * _chute.top_inset) / maxf(felt.x, 1.0)
-		(item as BallArt).near = lerpf(far, 1.0, clampf((y + item.size.y * 0.97) / maxf(felt.y, 1.0), 0.0, 1.0))
+		var balls: BallArt = item as BallArt
+		balls.near = _share(y, item.size.y, felt.y, far)
+		# (for its way into a pocket, where it really rolls -- BallArt.ROLLS: the eye is EYE_FAR of the felt's width from its near end)
+		balls.lens = EYE_FAR * felt.x * (1.0 - far) / maxf(felt.y, 1.0)
+
+# How big a pair at y is, as a share of its size at the table's near end.
+func _share(y: float, tall: float, felt_h: float, far: float) -> float:
+	return lerpf(far, 1.0, clampf((y + tall * 0.97) / maxf(felt_h, 1.0), 0.0, 1.0))
 
 func _on_fall_reached_bottom() -> void:
 	fall_tween = null  # prevent _process from restarting it
@@ -879,8 +887,7 @@ func _evaluate_answer(bucket: int) -> void:
 			# the stage sparkles as they go in.
 			var balls: BallArt = item as BallArt
 			balls.sink_into(landing - item.position, _stage.pocket_radius(), _stage.pocket_depth())
-			if bucket == 1:
-				_stage.net_catch(balls)
+			_stage.net_catch(balls, bucket)
 			_slide_tween = create_tween()
 			_forget_when_done(_slide_tween, "slide")
 			_slide_tween.tween_interval(BallArt.SINK_TIME)
@@ -935,12 +942,33 @@ func _show_labels() -> void:
 	if current_pair.size() >= 2:
 		%LeftRuleLabel.text = _rule_text(0)
 		%RightRuleLabel.text = _rule_text(1)
-	%LeftRuleLabel.modulate.a = 1.0
-	%RightRuleLabel.modulate.a = 1.0
+	_letter(1.0, 0.0)
+	_even_plaques()
+
+# All three plaques are as tall as the tallest (the user, 2026-12-26); blank, a taller one also told which side had the longer rule.
+func _even_plaques() -> void:
+	var all: Array[Label] = [%LeftRuleLabel, %RightRuleLabel, %DumpsterLabel]
+	for lbl: Label in all:
+		lbl.custom_minimum_size.y = 44.0
+	await get_tree().process_frame               # (their lines are wrapped to the width the row gives them)
+	if not is_inside_tree():
+		return
+	var tall: float = 0.0
+	for lbl1: Label in all:
+		tall = maxf(tall, lbl1.get_combined_minimum_size().y)
+	for lbl2: Label in all:
+		lbl2.custom_minimum_size.y = tall
 
 func _hide_labels() -> void:
-	%LeftRuleLabel.modulate.a = 0.0
-	%RightRuleLabel.modulate.a = 0.0
+	_letter(0.0, 0.5)
+
+# The LETTERING of all three plaques ("Neither" too) comes and goes; the brass stays (a ball that leaves a corner's net goes down behind its plaque).
+func _letter(shown: float, secs: float) -> void:
+	for lbl: Label in [%LeftRuleLabel, %RightRuleLabel, %DumpsterLabel]:
+		if secs <= 0.0:
+			lbl.self_modulate.a = shown
+		else:
+			create_tween().tween_property(lbl, "self_modulate:a", shown, secs)
 
 func _input(event: InputEvent) -> void:
 	# A frozen board must not answer. The item hangs mid-fall behind a help screen, a "return to
@@ -1049,7 +1077,7 @@ func tick() -> void:
 var tutorial_hold_fall: bool = false
 var _tut_notified_ready: bool = false
 
-const TUT_HOLD_FRAC: float = 0.45   # share of the fall at which a held item stops
+const TUT_HOLD_FRAC: float = 0.52   # share of the fall at which a held item stops
 
 func _tutorial_hold_y() -> float:
 	var h: float = max(%FallArea.size.y, 280.0)

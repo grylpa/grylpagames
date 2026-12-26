@@ -59,7 +59,7 @@ func _ready() -> void:
 	%Selected.modulate = Color(1,1,1,0.7)
 	%Assigned.hide()
 	%PassengerAssigned.hide()
-	$Head.self_modulate = color
+	$Head.self_modulate = Color(color, 0.0)       # its color is read by board_art.gd; its own old picture is never seen
 	$Head.rotation = PI/2
 	if is_taxi:
 		$Head.play("HeadTaxi")
@@ -85,7 +85,7 @@ func set_id(_id):
 
 func set_color(_color):
 	color = _color
-	$Head.self_modulate = color
+	$Head.self_modulate = Color(color, 0.0)       # its color is read by board_art.gd; its own old picture is never seen
 
 func set_type(_agent_type):
 	agent_type = _agent_type
@@ -260,7 +260,8 @@ func mark_hit():
 
 func mark_timeout():
 	var tween_color = MainGlobals.make_tween().bind_node(self)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.7), 2.0)
+	tween_color.tween_property(self, "modulate", Color(0.7, 0.7, 0.7, 0.7), 0.95)
+	tween_color.tween_property(self, "modulate:a", 0.0, 0.5)           # (gone before it is taken away: it used to vanish at 0.7)
 	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = scale
 	tween_scale.tween_property(self, "scale", oldscale * 0.4, 1.5)

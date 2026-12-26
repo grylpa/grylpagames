@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://jbvhn7ngvcad"
-path="res://.godot/imported/menu_still_0_d.webp-f4f3693098015451e213513e7bb855a7.ctex"
+uid="uid://c1eom57hwkgc"
+path="res://.godot/imported/beetle.webp-1651cfa10bfa4d1ec133aff647dcd6b5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://parkem/art/menu_still_0_d.webp"
-dest_files=["res://.godot/imported/menu_still_0_d.webp-f4f3693098015451e213513e7bb855a7.ctex"]
+source_file="res://art/visitors/beetle.webp"
+dest_files=["res://.godot/imported/beetle.webp-1651cfa10bfa4d1ec133aff647dcd6b5.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.85
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

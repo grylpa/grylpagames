@@ -44,7 +44,11 @@ var _puffs: Array = []          # {"at": Vector2, "age": float}
 var _t: float = 0.0
 
 var _art: RefCounted = TableEndArt.new()
-var _net: RefCounted = POCKET_NET.new()     # the string net under the middle pocket
+# A STRING NET UNDER EVERY POCKET (2026-12-26, the user: "why dont the other two pockets have baskets?" -- the corners' plaques hung where
+# their nets would). Each is drawn on a layer of its own behind this control's drawing; a corner's stands still, and costs nothing, until a
+# ball comes.
+var _nets: Array[RefCounted] = [POCKET_NET.new(), POCKET_NET.new(), POCKET_NET.new()]
+var _net_on: Array[Control] = []
 var _tex: Texture2D = null
 var _lane: Control = null       # where the balls sent to a pocket roll: nothing shows above the table's far rail
 var _over: Control = null       # the light on a rim and the sparkle, over the felt
@@ -52,6 +56,10 @@ var _front: Control = null      # the holes' near side, over a ball going in
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for idx in 3:
+		var c: Control = _layer(0, _draw_net.bind(idx))
+		c.show_behind_parent = true
+		_net_on.append(c)
 	_over = _layer(11, _draw_over)
 	_front = _layer(13, _draw_front)
 	_lane = Control.new()
@@ -73,21 +81,27 @@ func _refit() -> void:
 	_art.fit(table.size.x, table.size.x - table_inset * 2.0, table.size.y, pocket_radius())
 	queue_redraw()
 	_front.queue_redraw()
+	for c: Control in _net_on:
+		c.queue_redraw()
 	_lane.position = Vector2(0.0, table.position.y + ChuteView.far_rail(table.size.y))
 	_lane.size = Vector2(maxf(size.x, table.end.x), table.size.y * 2.0)
 
-# The middle of the plaque under the net, this control's space: a ball that has left the net is gone once it is behind it. (It came out under
+# The middle of the plaques under the nets, this control's space: a ball that has left its net is gone once it is behind it. (It came out under
 # the plaque and vanished in the air, 2026-12-26.)
 func net_ends_behind(y: float) -> void:
 	var r: float = pocket_radius()
-	_net.gone = maxf(0.4, (y - (table.end.y + end_height() - r * 0.7)) / (r * 0.92) - _net.long_r)
+	for net: RefCounted in _nets:
+		net.gone = maxf(0.4, (y - (table.end.y + end_height() - r * 0.7)) / (r * 0.92) - net.long_r)
 
 func ball_lane() -> Control:
 	return _lane
 
 func _process(delta: float) -> void:
 	_t += delta
-	_net.tick(minf(delta, 0.05))
+	for idx in 3:
+		if idx == 1 or _nets[idx].busy():
+			_nets[idx].tick(minf(delta, 0.05))
+			_net_on[idx].queue_redraw()
 	for i in range(_puffs.size() - 1, -1, -1):
 		_puffs[i]["age"] = float(_puffs[i]["age"]) + delta
 		if float(_puffs[i]["age"]) > 0.55:
@@ -98,7 +112,7 @@ func _process(delta: float) -> void:
 		if got != null and got != _tex:
 			_tex = got
 			_front.queue_redraw()
-	queue_redraw()                  # the net sways
+			queue_redraw()
 	_over.queue_redraw()
 
 # The picture of the table's end and its rect in this control's space; [] until it is rendered.
@@ -162,7 +176,7 @@ func pocket_spot(idx: int) -> Control:
 		_spots.append(c)
 	var r: float = pocket_radius()
 	var at: Vector2 = pocket_center(idx)
-	var ext: Vector2 = Vector2(r * 1.6, r * (3.4 if idx == 1 else 1.4))
+	var ext: Vector2 = Vector2(r * 1.6, r * 2.3)
 	var sp: Control = _spots[idx]
 	sp.position = at - Vector2(ext.x, r * 1.0)
 	sp.size = Vector2(ext.x * 2.0, ext.y + r)
@@ -178,10 +192,7 @@ func thump(idx: int) -> void:
 func _draw() -> void:
 	if table.size.x < 20.0:
 		return
-	var r: float = pocket_radius()
 	var foot: float = table.end.y + end_height()
-	# the net under the middle pocket: it hangs behind the front board, and shows below it
-	_net.draw(self, Vector2(_origin().x, foot - r * 0.7), r * 0.92)
 	# the board's shade on what is under the table
 	for g in 4:
 		draw_rect(Rect2(table.position.x, foot - 2.0, table.size.x, 4.0 + 4.0 * float(g)), Color(0, 0, 0, 0.13))
@@ -190,6 +201,13 @@ func _draw() -> void:
 		draw_texture_rect(_tex, er, false)
 	else:
 		draw_rect(Rect2(er.position.x, table.end.y, er.size.x, end_height()), WOOD_DARK.lerp(WOOD, 0.5))
+
+# The net under pocket idx: it hangs behind the front board, and shows below it.
+func _draw_net(idx: int) -> void:
+	if table.size.x < 20.0:
+		return
+	var r: float = pocket_radius()
+	_nets[idx].draw(_net_on[idx], Vector2(pocket_center(idx).x, table.end.y + end_height() - r * 0.7), r * 0.92)
 
 func _draw_over() -> void:
 	if table.size.x < 20.0:
@@ -232,9 +250,9 @@ func _glow(on: Control, idx: int, near: bool) -> void:
 	for g in 3:
 		on.draw_polyline(_half(idx, 1.10 + 0.07 * float(g), near), Color(GLOW.r, GLOW.g, GLOW.b, 0.5 * amount / float(g + 1)), 3.0, true)
 
-# The balls sent to the middle pocket show in its net once they have gone under the rim.
-func net_catch(balls: BallArt) -> void:
-	_net.catch_pair(balls)
+# The balls sent to a pocket show in its net once they have gone under the rim.
+func net_catch(balls: BallArt, idx: int) -> void:
+	_nets[idx].catch_pair(balls)
 
 func _ell_pts(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 	var pts: PackedVector2Array = PackedVector2Array()

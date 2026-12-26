@@ -516,6 +516,11 @@ storm/
     ├── level_config.gd    (StormLevelConfig — 12 levels)
     ├── pipe.gd            (one tile's leak: pours into its tool or onto the floor)
     ├── room_looks.gd      (the house's rooms: each one's floor material, checker and tint)
+    ├── room_art.gd        (the belongings and the drain, and their ruined looks)
+    ├── home_prop.gd       (StormHomeProp: bookcase, armchair, cabinet -- the "bricks")
+    ├── house_wall.gdshader, room_floor.gdshader   (the plaster walls; the rooms' floors)
+    ├── leak_arrows.gd     (arrows toward new leaks out of view)
+    ├── menu_world.gd      (the main menu's poster)
     ├── tool_art.gd        (StormToolArt — the five tools, drawn)
     ├── flood_layer.gd     (StormFloodLayer — the water on the floor: one circle per leak)
     ├── action_panel.gd    (one inventory box)
@@ -585,7 +590,7 @@ build is watched" below.) It is laid out at its final size from the start: the r
 the planned room count) is already in it, hidden, and the text it is released with has the same lines.
 The briefing says three things (`_brief_text()`): how many rooms there are to protect, and, as a
 table, "Storm lasts" and "A room is lost at: N% under water" -- the level's `room_ruin`, which differs
-per level. When the board is ready AND the card has been up at least `BRIEF_HOLD_MS` (1 s, so the hold never
+per level. When the board is ready AND the card has been up at least `BRIEF_HOLD_MS` (0.45 s, so the hold never
 flickers past as a glitch), `_release_brief()` fills in the real text -- with the rooms the board
 actually got, since `create_rooms()` can place fewer than planned -- and shows Start. The round starts
 when the card closes (its own `closed` signal).
@@ -636,7 +641,7 @@ camera 5.8 s after Start, no leak during it, the storm clock full.
 finding corridors, laying walls and tiles). Built in one go, it froze the game, and the card could not
 take the Start press until the build was over: about 0.13 s on level 1 and 2.2 s on level 12 on a
 desktop, mostly placing rooms and searching for their corridors, and longer on a slower machine.
-`_breathe()` hands the frame back once `BUILD_SLICE_US` (14 ms, within a 60 fps frame; it was 8, and
+`_breathe()` hands the frame back once `BUILD_SLICE_US` (28 ms; it was 8, then 14, and
 the build then spent half its time waiting for frames) of work has gone by, so the held card and the
 build behind it stay drawn and animated.
 
@@ -792,8 +797,8 @@ camera. This game's camera is parented to a moving node and PANS, so a screen-an
 that layer covers the screen once, at the start, and is then walked off the edge of — bare screen
 at the sides.
 
-The ground therefore sits in a nested `BgLayer` (`CanvasLayer`, `layer = -1`, NOT following the
-viewport), which is the arrangement gorilla already used. Games whose camera is pinned to the board
+The ground therefore sits in a nested `BgLayer` (`CanvasLayer`, `layer = -1`, `follow_viewport_enabled`), sized to all the camera
+can ever show, which is the arrangement gorilla already used. Games whose camera is pinned to the board
 center (lightsout, taxi, wolves) do not need it and do not have it.
 
 `probe_look.gd` fails if this game's ground goes back into the following layer.

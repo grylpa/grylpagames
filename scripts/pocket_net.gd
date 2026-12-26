@@ -40,6 +40,10 @@ func catch_pair(balls: BallArt) -> void:
 		_net_n += 1
 		_net_balls.append({"wait": BallArt.gone_in(k) - 0.05, "in": false, "y": TOP, "v": 5.0, "side": -1.0 if (_net_n + k) % 4 < 2 else 1.0, "hit": false})
 
+# Still moving: a ball in it, or on its way, or swinging itself still.
+func busy() -> bool:
+	return not _net_balls.is_empty() or absf(_swing) + absf(_pull) > 0.004 or absf(_swing_v) + absf(_pull_v) > 0.02
+
 func tick(dt: float) -> void:
 	_t += dt
 	var load_on: float = 0.0

@@ -11,7 +11,8 @@ const LOOK: Shader = preload("res://scripts/scene_body.gdshader")
 const SHADE: Shader = preload("res://scripts/scene_shade.gdshader")
 const FUR: Shader = preload("res://scripts/scene_fur.gdshader")
 const FORMS: Dictionary = {"car": Vector4(0.47, 0.185, 0.06, 0.32), "cab": Vector4(0.47, 0.19, 0.06, 0.34), "truck": Vector4(0.45, 0.19, 0.07, 0.56), "cart": Vector4(0.38, 0.20, 0.10, 0.52),
-	"boat": Vector4(0.40, 0.10, 0.0, 0.12), "collie": Vector4(0.30, 0.085, 0.30, 0.52), "wolf": Vector4(0.34, 0.095, 0.32, 0.56), "sheep": Vector4(0.33, 0.165, 0.25, 0.60)}
+	"boat": Vector4(0.40, 0.10, 0.0, 0.12), "collie": Vector4(0.30, 0.085, 0.30, 0.52), "wolf": Vector4(0.34, 0.095, 0.32, 0.56), "sheep": Vector4(0.33, 0.165, 0.25, 0.60),
+	"monster": Vector4(0.36, 0.42, 0.03, 0.95), "beam": Vector4(0.90, 0.13, 0.50, 0.76)}
 const WHEEL: Dictionary = {"car": 0.082, "cab": 0.084, "truck": 0.100, "cart": 0.088}
 
 var world: Control = null
@@ -79,9 +80,10 @@ func material_of(shader: Shader) -> ShaderMaterial:
 func body(kind: String, tint: Color = Color.WHITE) -> Body:
 	var b: Body = Body.new()
 	b.kind = kind
+	var hue: Vector3 = Vector3(tint.r * tint.r, tint.g * tint.g, tint.b * tint.b)
 	b.owner = self
 	b.mat = material_of(LOOK)
-	b.mat.set_shader_parameter("tint", Vector3(tint.r * tint.r, tint.g * tint.g, tint.b * tint.b))
+	b.mat.set_shader_parameter("tint", hue)
 	b.node = MeshInstance3D.new()
 	b.node.mesh = load("res://art/bodies/%s.res" % kind)
 	b.node.material_override = b.mat
@@ -97,8 +99,8 @@ func body(kind: String, tint: Color = Color.WHITE) -> Body:
 	b.shade.material_override = b.shade_mat
 	b.shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_view.add_child(b.shade)
-	if kind in ["collie", "wolf", "sheep"]:
-		b.rig = Rig.new()
+	if kind in ["collie", "wolf", "sheep", "monster"]:
+		b.rig = Biped.new() if kind == "monster" else Rig.new()
 		b.rig.setup(kind)
 		b.mat.set_shader_parameter("alive", true)
 		if kind != "sheep":
@@ -111,6 +113,8 @@ func body(kind: String, tint: Color = Color.WHITE) -> Body:
 			b.fur = MultiMeshInstance3D.new()
 			b.fur.multimesh = mm
 			b.fur_mat = material_of(FUR)
+			b.fur_mat.set_shader_parameter("tint", hue)
+			b.fur_mat.set_shader_parameter("hair", 0.055 if kind == "monster" else 0.030)
 			b.fur.material_override = b.fur_mat
 			b.fur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			b.fur.extra_cull_margin = 1.0
@@ -196,6 +200,11 @@ class Body extends RefCounted:
 		shade_mat.set_shader_parameter("seen", there * (1.0 - hz))
 		if fur != null:
 			fur.transform = node.transform
+
+	# another color (for one that is out of sight)
+	func dye(tint: Color) -> void:
+		for m: ShaderMaterial in ([mat, fur_mat] if fur != null else [mat]):
+			m.set_shader_parameter("tint", Vector3(tint.r * tint.r, tint.g * tint.g, tint.b * tint.b))
 
 	# A vehicle `s` units along a way (scene_poster.gd `way`): its front and its rear axle both on it, so it turns as a car does; wheels rolling and
 	# steered, and nosing down as it brakes (`push`: how hard it speeds up, below 0 brakes).
@@ -357,3 +366,92 @@ class Rig extends RefCounted:
 	static func _spot(pose: Callable, s: float, foot: Vector3, size_: float) -> Vector3:
 		var at_: Array = pose.call(s)
 		return (at_[0] as Vector3) + Basis(Vector3.UP, float(at_[1])) * (Vector3(foot.x, 0.0, foot.z) * size_)
+
+
+# DETOUR'S MONSTER: a round shaggy body on two short legs (make_bodies.py `make_monster`, the same bones: 0 the body, 1 / 2 the feet, 3 / 4 the arms,
+# 5 the eyelids, 6 / 7 the eyes). It waddles: each foot stands still in the world until it is lifted, the body leaning over the one that stands.
+# `how`: going (0 standing .. 1 walking), halt (where along its way it will stand: both feet are on the ground there), look (turning its body, + to its left),
+# gaze (Vector2: its eyes, + to its left / up), lids (0 sulky, + open wide, -1 shut), arms (0 hanging .. 1 thrown up), squash (- stretched, + sunk down)
+class Biped extends Rig:
+	const EYE: Vector3 = Vector3(0.262, 0.715, 0.148)
+	const FOOT: Vector3 = Vector3(0.05, 0.0, 0.175)
+	const SHOULDER: Vector3 = Vector3(0.02, 0.570, 0.340)
+	const STRIDE: float = 0.66                 # what one round of its two legs covers
+	const DUTY: float = 0.60
+
+	func setup(_kind: String) -> void:
+		bones.resize(18)
+		_m.resize(18)
+		for i in 18:
+			bones[i] = Projection.IDENTITY
+			_m[i] = Transform3D.IDENTITY
+
+	func lay(pose: Callable, s: float, size_: float, how: Dictionary) -> void:
+		var going: float = float(how.get("going", 1.0))
+		var round_: float = STRIDE * size_
+		var from: float = float(how.get("halt", 0.0)) - 0.05 * round_          # (there one foot has just come down and the other is still on the ground)
+		var u0: float = (s - from) / round_
+		var now: Array = pose.call(s)
+		var inv: Transform3D = Transform3D(Basis(Vector3.UP, float(now[1])).scaled(Vector3.ONE * size_), now[0]).affine_inverse()
+		for i in 2:
+			var side: Vector3 = Vector3(1.0, 1.0, 1.0 if i == 0 else -1.0)
+			var phase: float = 0.5 * float(i)
+			var u: float = u0 + phase
+			var n: float = floorf(u)
+			var f: float = u - n
+			var foot: Vector3 = FOOT * side
+			var s0: float = from + (n + DUTY * 0.5 - phase) * round_
+			var stand: Vector3 = _spot(pose, s0, foot, size_)
+			var turned: float = float(pose.call(s0)[1])
+			var up: float = 0.0
+			var tip: float = 0.0
+			if f > DUTY:
+				var e: float = (f - DUTY) / (1.0 - DUTY)
+				var k: float = e * e * (3.0 - 2.0 * e)
+				stand = stand.lerp(_spot(pose, s0 + round_, foot, size_), k)
+				turned = lerp_angle(turned, float(pose.call(s0 + round_)[1]), k)
+				up = 0.115 * sin(PI * e)
+				tip = 0.45 * sin(TAU * e) * (1.0 - e * 0.4)
+			var g: Vector3 = inv * stand
+			feet[i] = Vector3(g.x, 0.0, g.z)
+			feet[i + 2] = feet[i]
+			var b: Basis = Basis(Vector3.UP, wrapf(turned - float(now[1]), -PI, PI)) * Basis(Vector3.BACK, -tip)
+			_m[1 + i] = Transform3D(b, Vector3(g.x, clampf(g.y, -0.10, 0.06) + up, g.z) - b * foot)       # (going down steps, a foot stays by its body)
+		# the body over whichever foot stands (the right one, +z, in the middle of its stand at 0.3)
+		var over: float = cos((u0 - DUTY * 0.5) * TAU) * going
+		var sunk: float = float(how.get("squash", 0.0))
+		var hop: float = float(how.get("hop", 0.0))
+		var turn: float = float(how.get("look", 0.0)) + 0.10 * sin((u0 - DUTY * 0.5) * TAU) * going
+		var lean: Basis = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, 0.085 * over) * Basis(Vector3.BACK, -0.05 * going)
+		var base: Transform3D = Transform3D(lean.scaled_local(Vector3(1.0 + 0.45 * sunk, 1.0 - sunk, 1.0 + 0.45 * sunk)), Vector3(0.0, 0.022 * absf(over) * going, 0.030 * over))
+		base = Transform3D(Basis.IDENTITY, Vector3(0.0, hop, 0.0)) * about(Vector3(0.0, 0.30, 0.0), Basis(Vector3.RIGHT, float(how.get("tilt", 0.0)))) * base
+		for i in 2:
+			_m[1 + i].origin.y += hop * (0.8 if i == 0 else 0.9)
+		_m[0] = base
+		var thrown: float = float(how.get("arms", 0.0))
+		var scratch: Vector2 = how.get("scratch", Vector2.ZERO)        # how far its right hand is up at its head; the rubbing
+		for i in 2:
+			var z: float = 1.0 if i == 0 else -1.0
+			var at_: Vector3 = SHOULDER * Vector3(1.0, 1.0, z)
+			var up_: float = 2.0 * thrown
+			var swing: float = (0.50 + 0.35 * float(how.get("glad", 0.0))) * over * z * going * (1.0 - thrown) + 0.5 * thrown
+			if i == 0:
+				up_ = lerpf(up_, 2.92 + 0.13 * scratch.y, scratch.x)
+				swing = lerpf(swing, 0.16 - 0.14 * scratch.y, scratch.x)
+			_m[3 + i] = base * about(at_, Basis(Vector3.RIGHT, -z * up_) * Basis(Vector3.BACK, swing))
+		var lids: float = float(how.get("lids", 0.0))
+		# each lid is a cap on its eye, its edge sculpted slanting down to the middle (a scowl); `brows` rolls each one: 0 the scowl, 0.42 level, more: asking
+		var brows: Vector2 = how.get("brows", Vector2.ZERO)
+		var uneven: float = float(how.get("quizzical", 0.0))                # one brow up, the other down
+		for i in 2:
+			var z: float = 1.0 if i == 0 else -1.0
+			var open_: float = lids + uneven * z * (0.45 if lids > -0.5 else 0.0)
+			_m[5 + 3 * i] = base * about(EYE * Vector3(1.0, 1.0, z), Basis(Vector3.BACK, open_ * (0.75 if open_ > 0.0 else 1.05)) * Basis(Vector3.RIGHT, z * (brows.x if i == 0 else brows.y)))
+		var gaze: Vector2 = how.get("gaze", Vector2.ZERO)
+		for i in 2:
+			_m[6 + i] = base * about(EYE * Vector3(1.0, 1.0, 1.0 if i == 0 else -1.0), Basis(Vector3.UP, gaze.x) * Basis(Vector3.BACK, gaze.y))
+		var smile: float = float(how.get("smile", 0.0))        # 0 its sulky arch .. 1 a grin
+		_m[9] = base * Transform3D(Basis.IDENTITY, Vector3(-0.015, 0.155, 0.0) * smile)
+		_m[10] = base * Transform3D(Basis.IDENTITY, Vector3(0.012, -0.060, 0.0) * smile)
+		for i in 11:
+			bones[i] = Projection(_m[i])

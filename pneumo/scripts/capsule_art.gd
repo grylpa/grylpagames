@@ -38,6 +38,8 @@ var sprite: CanvasItem = null       # the carrier's own picture, hidden
 var lead: bool = false
 var _roll: float = 0.0
 var _last_pos: Vector2 = Vector2.INF
+var _born: float = 0.0              # it lights up in its dispatcher in a moment, not in one frame
+const BORN_S: float = 0.18
 
 
 static func attach(_carrier: Node2D, _sprite: CanvasItem, _lead: bool) -> PneumoCapsuleArt:
@@ -54,6 +56,7 @@ static func attach(_carrier: Node2D, _sprite: CanvasItem, _lead: bool) -> Pneumo
 	host.add_child(art)
 	host.move_child(art, _carrier.get_index() + 1)
 	art._follow()
+	art._follow.call_deferred()        # and once more when it has been put in its place: it lay the wrong way for its first frame
 	return art
 
 
@@ -63,7 +66,7 @@ func _follow() -> void:
 	rotation = carrier.rotation
 	scale = carrier.scale
 	# and its fade (a capsule going into its receiver fades part by part; _hue() keeps the color opaque)
-	modulate.a = carrier.modulate.a
+	modulate.a = carrier.modulate.a * _born
 	z_index = carrier.z_index
 	z_as_relative = carrier.z_as_relative
 
@@ -72,6 +75,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(carrier):
 		queue_free()
 		return
+	_born = minf(1.0, _born + delta / BORN_S)
 	_follow()
 	if not is_visible_in_tree():
 		return

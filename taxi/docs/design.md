@@ -324,3 +324,8 @@ Tile by tile, with their curbs and rounded corners, the roads were thousands of 
 `still_parts`) is part of the board's one still picture now (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks, lamps and
 everything that moves stay live over it.
 
+## Found frame by frame (2026-12-26)
+
+`devtools/probe_watch.gd`: every customer FLASHED a colored block for one frame as they came -- `set_color` gave the hidden old sprite (`$Head`) its opaque pixels back
+until `board_art.gd` next hid them; its alpha is now always 0 there, only its color is read. Customers and their pins come in 0.2 s, and one who gives up fades out before
+being taken away. `create_board()` sets the camera before it fits the ground (a play's first board left bare strips at a phone's top and foot).

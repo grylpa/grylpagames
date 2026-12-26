@@ -220,6 +220,9 @@ func show_hide_walls():
 		e.show_hide_walls(board)
 			
 func create_board(force_new_taxis_and_stations:bool) -> void:
+	# the camera first: the ground reaches as far as it shows. Set after it, a play's first board stood on ground that stopped
+	# short of a phone's top and foot (2026-12-26)
+	create_camera(min(2.0, 1.0 / game.get_board_part_of_width()))
 	_fit_ground_to_board()
 	start_dispatch = false
 	board.clear()
@@ -397,7 +400,6 @@ func create_board(force_new_taxis_and_stations:bool) -> void:
 
 	start_dispatch = true
 	time_last_dispatch = game.game_time
-	create_camera(min(2.0, 1.0 / game.get_board_part_of_width()))
 	_bake_ground.call_deferred()
 	game.level_is_ready = true
 	can_use_state = true

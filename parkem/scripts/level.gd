@@ -459,6 +459,8 @@ func add_agent_at(p: Vector2i, direction: int):
 	agent.remove_agent.connect(on_agent_remove_agent)
 	agents.append(agent)
 	agent.set_pos(game.board_to_px(p), direction)
+	agent.modulate.a = 0.0             # it comes in a moment, not in one frame
+	MainGlobals.make_tween().bind_node(agent).tween_property(agent, "modulate:a", 1.0, 0.18)
 	var sender = find_closest_target(p)
 	var transaction_id = rng.randi_range(0,num_parking_types-1)
 	var color = game.color_by_index(transaction_id)

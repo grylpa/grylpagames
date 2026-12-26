@@ -412,7 +412,8 @@ func mark_hit(kind: int = BLAST.PUFF) -> void:
 
 func mark_timeout():
 	var tween_color = MainGlobals.make_tween().bind_node(self)
-	tween_color.tween_property(self, "modulate", Color(0.7,0.7,0.7,0.7), 2.0)
+	tween_color.tween_property(self, "modulate", Color(0.7, 0.7, 0.7, 0.7), 0.95)
+	tween_color.tween_property(self, "modulate:a", 0.0, 0.5)           # (gone before it is taken away: it used to vanish at 0.7)
 	var tween_scale = MainGlobals.make_tween().bind_node(self)
 	var oldscale = scale
 	tween_scale.tween_property(self, "scale", oldscale * 0.4, 1.5)

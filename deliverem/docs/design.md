@@ -381,3 +381,10 @@ the menu, and then as a level they had left.
 
 The painted ground goes into the board's one still picture (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks and everything that moves
 stay live over it.
+
+## A truck whose round is done (2026-12-26)
+
+It stands where it gave its last cart and, once that cart is in its dock, fades off the road (`agent.leave()`) while the other trucks go on; `tick()` no longer moves it.
+Until then the board went on walking it, and the empty truck -- told to stand (`can_move`) -- hopped after it a cell at a time to the end of the round, on
+levels 6-9 (the only ones with more than one truck). Found with `devtools/probe_watch.gd`.
+A new truck is posed inside its depot at once (`seed_in_dock`) and comes in 0.18 s; for its first frame the whole of it lay in a heap there, facing the wrong way.

@@ -923,7 +923,11 @@ func _tick(delta: float) -> void:
 	var sc: float = here_px / maxf(1.0, ref_px)
 	var ctr: Vector2 = screen_of(world)
 	_balls.modulate.a = clampf(u / 0.25, 0.0, 1.0)            # it is there by degrees, never in one frame
+	# turned by just the distance it has rolled (BallArt.ROLLS); without that, its one label goes round as it did
 	_balls.roll_angle = dist * 26.0
+	var down: Vector3 = _cam3.global_position * 100.0 - world          # (the world stands at 1:100)
+	_balls.lens = Vector2(down.x, down.z).length() / maxf(down.y, 1.0)
+	_balls.roll_to((z - FAR_Z) / BALL_R, (POCKET.z - 260.0 - FAR_Z) / BALL_R)
 	_balls.scale = Vector2(sc, sc)
 	_balls.position = ctr - _bsize * 0.5 * sc
 	if u >= ROLL and not _balls.has_meta("sinking"):

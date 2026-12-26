@@ -45,7 +45,7 @@ static func steps(level: Node, _game) -> Array:
 	return [
 		{
 			"title": "Pockets",
-			"text": "Things fall from the top. There are two corner pockets with a net between them, and you have about two seconds to choose.",
+			"text": "Two balls roll down the table. Send each pair into one of the three pockets.",
 			"keep_clear": all_clear,
 		},
 		{
@@ -74,7 +74,7 @@ static func steps(level: Node, _game) -> Array:
 			"keep_clear": all_clear,
 		},
 		{
-			"text": "Anything that matches neither rule goes in the net, in the middle.",
+			"text": "Anything that matches neither rule goes in the middle pocket.",
 			"spot": func(): return level.tutorial_dumpster(),
 			"keep_clear": all_clear,
 		},
@@ -82,7 +82,7 @@ static func steps(level: Node, _game) -> Array:
 			# Descriptive, not imperative: the board is frozen while a caption is up, so an
 			# instruction here cannot be obeyed and the attempt just dismisses the step. The ask
 			# comes next.
-			"text": "Each pocket has a direction. A left swipe or ← sends the balls to the left pocket, a right swipe or → to the right one, and a downward swipe or ↓ to the net.",
+			"text": "Each pocket has a direction. A left swipe or ← sends the balls to the left pocket, a right swipe or → to the right one, and a downward swipe or ↓ to the middle one.",
 			"keep_clear": all_clear,
 		},
 		{
@@ -95,7 +95,7 @@ static func steps(level: Node, _game) -> Array:
 				var rule: String = level.tutorial_matching_rule()
 				var where: String = level.tutorial_bucket_name(level.tutorial_correct_bucket())
 				if rule.is_empty():
-					return "This one matches neither rule.\n\nSend it to the net."
+					return "This one matches neither rule.\n\nSend it to the middle pocket."
 				return "One of these two matches:\n\n%s\n\nSend it to the %s." % [rule, where],
 			"spot": item_spot,
 			"spot_pad": 8.0,
@@ -127,20 +127,20 @@ static func steps(level: Node, _game) -> Array:
 			"keep_clear": board_clear,
 		},
 		{
-			"text": "The quicker you answer, the more it scores. Your average time is shown up here.",
+			"text": "Quick answers score more. Your average time is up here.",
 			"spot": func(): return level.tutorial_avg_label(),
 			"keep_clear": all_clear,
 		},
 		{
 			# The twist. Named before it happens, because meeting it cold reads as a bug.
-			"text": "After a few rounds, these two labels fade away.\n\nThe rules still apply, so keep them in your head.",
+			"text": "After a few rounds, the words on these plaques fade away.\n\nThe rules still apply, so keep them in your head.",
 			"spot": func(): return level.tutorial_rules_row(),
 			"spot_pad": 6.0,
 			"keep_clear": board_clear,
 		},
 		{
 			"title": "Ready",
-			"text": "So far nothing has fallen on its own. From now on it will, and balls that reach the end without an answer go in the net.",
+			"text": "So far nothing has fallen on its own. From now on it will, and balls that reach the end without an answer go in the middle pocket.",
 			"keep_clear": all_clear,
 		},
 	]

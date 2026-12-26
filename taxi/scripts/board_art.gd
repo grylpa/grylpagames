@@ -24,6 +24,7 @@ var head: AnimatedSprite2D = null
 var _mat: ShaderMaterial = null
 var _who: int = 0
 var _phase: float = 0.0
+var _born: float = 0.0                 # a customer comes in a moment, not in one frame
 var _riding: float = 0.0               # 0 standing .. 1 a badge on a cab
 var _marks: Array = []                 # [the old mark's sprite, its color]
 var _gas: Sprite2D = null
@@ -50,12 +51,17 @@ func setup(a: Node2D) -> void:
 	_mat.shader = SKIN
 	material = _mat
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if agent.is_taxi:
+		_born = 1.0
+	modulate.a = _born
 
 
 func _process(delta: float) -> void:
 	if agent == null or not is_visible_in_tree():
 		return
 	head.self_modulate.a = 0.0
+	_born = minf(1.0, _born + delta / GROW_S)
+	modulate.a = _born
 	var on: Array = []
 	for m: Array in _marks:
 		if (m[0] as CanvasItem).visible:

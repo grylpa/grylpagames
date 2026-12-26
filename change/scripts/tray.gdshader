@@ -33,13 +33,21 @@ float cells(vec2 q) {                 // leather's grain: how near the crease be
 	return sqrt(b) - sqrt(a);
 }
 
+// THE SEAM: a waxed thread, a stitch every 9 units round the bed, each a little rounded bar lying in the groove (2026-12-26; it was a thin gold line)
+float stitch(vec2 q, float d) {
+	vec2 far = size * 0.5 - abs(q);
+	float along = (far.x < far.y ? q.y : q.x) + 500.0;
+	float u = abs(fract(along / 9.0) - 0.5) * 9.0;
+	return (1.0 - smoothstep(0.55, 1.35, abs(d - frame - 9.0))) * (1.0 - smoothstep(2.6, 3.5, u));
+}
+
 float height(vec2 q) {
 	float d = -box(q, size * 0.5, 17.0);                                                          // how far in from the outer edge
 	float u = clamp(d / frame, 0.0, 1.0);
 	float h = 7.0 * pow(max(0.0, sin(3.14159 * clamp(u * 0.92 + 0.06, 0.0, 1.0))), 0.55) * step(d, frame);
-	h -= 1.3 * smoothstep(1.5, 0.3, abs(d - frame * 0.70)) * step(d, frame);                       // a bead cut along it
+	h -= 1.3 * (1.0 - smoothstep(0.3, 1.5, abs(d - frame * 0.70))) * step(d, frame);                       // a bead cut along it
 	if (d >= frame) {
-		h = 0.9 * smoothstep(0.0, 0.30, cells(q / 3.3)) + 1.6 * (fbm(q / 42.0) - 0.5) - 1.3 * smoothstep(1.7, 0.4, abs(d - frame - 9.0));
+		h = 0.9 * smoothstep(0.0, 0.30, cells(q / 3.3)) + 1.6 * (fbm(q / 42.0) - 0.5) - 1.5 * (1.0 - smoothstep(0.4, 2.6, abs(d - frame - 9.0))) + 1.5 * stitch(q, d);
 	}
 	return h;
 }
@@ -66,11 +74,15 @@ void fragment() {
 		c *= mix(0.45, 1.0, smoothstep(0.0, 1.3, abs(far.x - far.y)) + step(17.0, max(far.x, far.y) + 3.0) * 0.0);      // the mitre's joint
 		gloss = pow(max(dot(n, H), 0.0), 34.0) * 0.42;
 	} else {
-		float wear = smoothstep(0.46, 0.74, fbm(p / 66.0 + 11.0));
-		c = mix(vec3(0.235, 0.050, 0.055), vec3(0.385, 0.110, 0.085), 0.65 * wear + 0.35 * fbm(p / 9.0));
-		float line = smoothstep(1.4, 0.6, abs(d - frame - 9.0));
-		c = mix(c, vec3(0.80, 0.60, 0.26) * (0.70 + 0.5 * fbm(p / 6.0)), line * (0.55 + 0.35 * vn(p / 11.0)));
-		gloss = pow(max(dot(n, H), 0.0), 18.0) * (0.055 + 0.05 * wear) + line * pow(max(dot(n, H), 0.0), 40.0) * 0.25;
+		// one even hide, burnished: paler where hands and coins have rubbed its middle, deeper toward the frame (big blotches of wear
+		// made it a stained cloth)
+		float rub = (1.0 - smoothstep(0.10, 1.10, length(p / (size * 0.5 - frame))));
+		float tone = 0.20 + 0.52 * rub + 0.30 * (fbm(p / 7.0) - 0.45) + 0.16 * (fbm(p / 90.0 + 11.0) - 0.45);
+		c = mix(vec3(0.175, 0.032, 0.040), vec3(0.420, 0.105, 0.085), clamp(tone, 0.0, 1.0));
+		float line = stitch(p, d);
+		c *= 1.0 - 0.45 * (1.0 - smoothstep(1.2, 3.4, abs(d - frame - 9.0))) * (1.0 - line);
+		c = mix(c, vec3(0.86, 0.69, 0.40), line * 0.92);
+		gloss = pow(max(dot(n, H), 0.0), 18.0) * (0.045 + 0.075 * rub);
 		// the frame's shade across the bed, from the upper left, softening as it goes
 		float in_sh = -box(p - vec2(3.5, 5.5), size * 0.5 - frame, 8.0);
 		c *= mix(0.30, 1.0, smoothstep(-3.0, 15.0, in_sh));
@@ -78,7 +90,7 @@ void fragment() {
 	}
 	c = c * (0.34 + 0.92 * max(dot(n, L), 0.0)) + vec3(1.0, 0.93, 0.82) * gloss;
 	float a = smoothstep(0.0, 1.1, d);
-	float sh = 0.60 * smoothstep(9.0, -7.0, box(p - vec2(3.5, 6.0), size * 0.5, 17.0));
+	float sh = 0.60 * (1.0 - smoothstep(-7.0, 9.0, box(p - vec2(3.5, 6.0), size * 0.5, 17.0)));
 	float al = a + sh * (1.0 - a);
 	COLOR = vec4(c * a / max(al, 0.001), al);
 }

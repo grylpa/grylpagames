@@ -22,31 +22,10 @@ because every scores/settings file on disk is named after that prefix.
 
 ## Bomb art
 
-Bombs use the `Bomb` animation in the shared `scenes/head_anim.tscn`, which mmm, lightsout, storm,
-wolves and gorilla all draw from — a change here shows up in all of them.
-
-The art is `art/bomb_crackle.png`, 12 frames of 128x128 generated from `bomb1-vig-4x.png`. It is
-deliberately **grayscale**, because each game tints it (`modulate = Color(0.5, 0, 0)` for target
-bombs), so the fuse can only be told apart from the ball by brightness and shape, never by hue.
-
-The original art read as "a worm coming out of a ball": the cord was a fat, evenly wide tube that
-was actually *brighter* (peak 247) than the flame blob on its end (143), and the only part the
-three frames animated was a large, dim, round puff detached to the upper right. The replacement
-drops the puff, redraws the cord as a tapered fuse that is dimmer than the flame, and puts a
-necked, flickering teardrop flame with crackle sparks at the cord's real tip.
-
-Everything is contoured. The ball carries a near-black outline all the way round (10..40
-luminance on its edge) so it reads on light and dark backgrounds alike, and the fuse, the flame
-and the sparks are outlined to match — about 2 px, against the ball's 4-6 px, since they are much
-thinner shapes. The fuse stops at the dome rather than being drawn into it, so its two side
-outlines meet the ball's own contour instead of cutting a channel through the bright dome. Sparks
-sitting right at the top edge of the frame are the one place the ring cannot close (about three
-pixels per frame).
-
-The frame is fixed at 128x128 and every game positions the sprite by that footprint, so the only
-way to make the fuse and flame read at play size was to give them more of the frame: the ball is
-scaled to 84% and sat on the bottom, which takes the headroom above it from 38% of the ball's
-height to 66%. The sprite's footprint is unchanged, so nothing moves in any game.
+The bombs are the shared sculpted bomb (`scripts/monster_art.gd`, `art/actors/actors.png` by `devtools/make_actors.py`): a glossy black ball
+with a colored band, a brass collar, a curling fuse and a live spark at its tip. The same art serves every game that plays the
+`Bomb` animation of `scenes/head_anim.tscn` (Lights Out, Storm, Wolves, Gorilla): a change there shows in all of them. The animation's own
+pictures are placeholders now; the game code still drives the sprite (where it is, its color), and the art is laid over it.
 
 ## Files
 
@@ -391,11 +370,11 @@ The same mechanism as Storm's, copied into `level.gd` (games do not share script
 - **The card goes up at once, held.** `new_game()` shows the level's briefing and holds it
   (`game_popup.hold()`): it reads only "Building world", with no Start button, and nothing closes it.
   It is laid out at its final size, the real text already in it and hidden. When the board is ready
-  and the card has been up at least `BRIEF_HOLD_MS` (1 s), `_release_brief()` puts in the real text
+  and the card has been up at least `BRIEF_HOLD_MS` (0.45 s), `_release_brief()` puts in the real text
   (`_brief_text()`: "Rooms" -- the count the board actually got -- and "Rounds"; what to do is the
   instructions screen's, and was repeated here until 2026-11-12) and shows Start. The round -- its clock, `level_is_ready`, the start sound -- begins when
   the card closes (`_begin_round()`). The tutorial has no card and starts as soon as its board is built.
-- **The background stays opaque while held**, unlike Storm's, where the build is watched (kept from
+- **The background stays opaque while held** (the user, 2026-12-25: here the castle is not to be seen beforehand), unlike Storm's, where the build is watched (kept from
   the color quiz, when the whole castle behind a dim card showed every answer; harmless now).
 - It replaced a yellow "Building board" label (`BuildingLabel`, now removed with its style) after
   which the round started at once.

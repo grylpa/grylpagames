@@ -383,24 +383,22 @@ derived from it by the games-doc build and must not be written by hand.
 
 ## The main menu's poster
 
-**Options on show (2026-11-19):** the menu shows this game's extra options beside the level row, with no settings cog (`main_menu.show_all_options(false)` in `main.gd`); the scene STAYS where it was -- only the tunnel's floor lies under the rows.
+**Options on show (2026-11-19):** the menu shows this game's extra options beside the level row, with no settings cog (`main_menu.show_all_options(false)` in `main.gd`); the scene STAYS where it was -- only the front lane and its steps lie under the rows.
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, extending the shared `scripts/menu_poster.gd`;
-the shared `main_menu.gd` keeps only a slim panel at the foot): A DUNGEON CORRIDOR in 3-D at a walker's eye height (`_proj`): flagstones and block walls on MORTAR BEDS with grit (open gaps once showed what lay behind them), a barrel vault of stones, torches in 3-D holders (a riveted plate, an arm, an iron cup, the wooden torch; flames of wavering tongues), all lit per corner by the torches and the gold. Near us on the right a shallow ALCOVE with an open chest and a heap of gold, seen only THROUGH ITS DOORWAY (clipped to it: a deep room behind a wall could not be seen into from the corridor); its door hangs at the doorway's far side on iron hinges and lies back along the wall beyond while a creature is far off. Each creature (MonsterArt's armored bug, a 3-D model with stepping legs) comes down the corridor toward the gold; the door swings FORWARD through the corridor and shuts the alcove before the creature is within its sweep; the creature stops, turns (by angle) to face it, turns away and crosses into the arched SIDE PASSAGE on the left -- whose inside (floor, wall courses, a torch) is seen through the arch and into which it fades before the wall beyond would hide it -- and only then does the door fold back. Creatures and torches beyond the door's plane are drawn under it (`_door_plane`). Only the FAR jambs are drawn: the near ones face away. (A diorama from above was tried and was "a poor man's replacement".)
-Made up, never the board: the menu also opens mid-game.
-
-The corridor is a still layer, baked (`menu_still_0_<m|d>.webp`, 2026-11-17): first frame 74 -> 13 ms.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, extending the shared `scripts/scene_poster.gd`; see `main/docs/pictures.md`), rebuilt 2026-12-26: AN OLD
+COURTYARD AT SUNSET, the board's own world seen from a walker's height -- a ruined block wall with ivy and two torches round a dark arch, slab lanes with curb
+stones, brick piers, broken columns, and on the right one of the board's stone BEASTS' HEADS, its horns, eyes and throat aglow, three glass arrows running
+into its mouth. The world is a ray-marched picture (`devtools/scenes/parkem.glsl`; lamps: 0 the torches, 1 the beast, 2-4 the arrows).
+The MONSTERS are real 3-D (`scene_body.gd` `Biped`, `devtools/make_bodies.py` `monster`: fur in layers, planted feet, eyelids, arms): one comes every 5.6 s, from the arch and
+from the left in turn, heads for the beast, and just before it gets there the oak BEAM swings across. Its eyes follow the beam, it is PUZZLED -- head to one side, then the other,
+one brow up, a hand up to scratch -- then it has it: a small hop, a grin, and it trots off the other way (`_mood`; it threw up its arms, scowled and shook its head at first:
+the user, "not amazing"). Its eyelids are sculpted slanting (a scowl), so each has its own bone to roll (`brows`), and two more turn the sulky mouth into a grin (`smile`). It goes to the left, or down the steps in the front lane, under the menu's rows (walking on toward us it filled the screen).
+The game in one picture: never stop them, turn them aside. It was a dungeon corridor drawn by hand, which the game no longer looked like.
+Made up, never the board: the menu also opens mid-game. `devtools/probe_motion.gd` must pass for it. 60 frames a second on the Motorola, up in ~0.75 s.
 
 ## Audio (2026-11-19)
 
 its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now names in `menu_ambient_names`; the MENU has its own loop (`art/sounds/parkem_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `parkem_menu`): the game's music with the poster's world in front -- growls far off, drips, a chain; the GAME loop carries its world too, gentler (`GAME_WORLDS`): drips, a chain far off.
-
-## Menu poster frame rate (2026-11-19)
-
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): `_proj` reads the camera from plain fields (`_set_cam`); the gold glow out of the doorway is one ColorRect under the live layer whose shader (`GOLD_GLOW`) computes the 16 discs' stack, 1 - (1 - a)^n, with `a` following the door.
-The chest and the heap of gold are drawn once (`_gold_heap`, over the doorway's glow, under the live layer): the torchlight is steady, so they never change.
-Each torch's glow is ONE ready picture (`_flame_glow()`: a 128 px ImageTexture of the old 14-disc stack, made once) drawn at the flame's flicker alpha; it was 14 translucent discs per torch per frame. The faint outer rings come out a little smoother, nothing else changes.
-The live layer's remaining work was mostly LIGHT (2026-11-20): `_light` runs for every corner of every live shape, so the torches' places are worked out once (`_tps`) and each falloff is taken from the squared distance (the same sums). The live layer `_life` is now a STACK OF SMALL LAYERS put in depth order each frame by `_arrange_life` (`move_child`), by the same rules the one layer drew by: the creatures beyond the door's plane, the torches beyond it, the door, then creatures and torches far to near, and last `_rest_node` (the far torch in the side passage, the dust, the dark edges). Each torch HOLDER is its own layer drawn once per camera (`_fix_nodes`, its shapes from `_build_fixture`) -- the engine keeps its shapes, so no script runs for it per frame -- under its live FLAME (`_flame_nodes`); each creature has a layer (`_cr_nodes`, four, its state in the `st` meta); the DOOR's layer is redrawn only when its swing or the camera changes (`_door_node`, still most of the time). The creatures' body parts use the analytic outline (as Ants'). Frozen frames match; the script's drawing per frame went from 1.94 to 0.78 ms on a desktop.
 
 ## Animations bound to their node (2026-12-06)
 
@@ -422,3 +420,8 @@ that level a second time (`_did_per_level_save` is set in `on_game_is_done` too)
 
 The creatures (head and segments) and the brick piers are lit pictures, shared by all the route games (`devtools/make_actors.py`,
 `make_bricks.py`, drawn by `scripts/relief.gd`), in the shapes and places described above.
+
+## Nothing comes or goes in one frame (2026-12-26)
+
+Checked with `devtools/probe_watch.gd`: a creature that gave up shrank and vanished at 70% -- it now fades out first (`mark_timeout`); one that comes, comes in 0.18 s
+(`add_agent_at`); a dock turning from idle to live, or into another color, eases (`dock_art.gd` `CHANGE_S`).

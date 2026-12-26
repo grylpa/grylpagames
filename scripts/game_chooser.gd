@@ -47,6 +47,9 @@ var _hot_resets: Array[Callable] = []
 var _headers_added: int = 0
 # The tiles' slow turn and untidiness (scripts/tile_life.gd), drawn over the steady controls.
 var _tile_life: TileLife = null
+# The characters that cross the screen now and then (scripts/chooser_guests.gd); they never take a tap.
+const _GUESTS: GDScript = preload("res://scripts/chooser_guests.gd")
+var _guests: Control = null
 
 func _ready() -> void:
 	%TitleLabel.text = _titled(%TitleLabel.text)
@@ -62,6 +65,31 @@ func _ready() -> void:
 	$FullScreenMessage.hide()
 	_create_account_button()
 	_create_about_button()
+	if not MainCfg.single_game:
+		_guests = _GUESTS.new()
+		$TextureRect.add_child(_guests)
+		_place_guests()
+
+# Over the grid's pictures; behind the list's words. (And under the round buttons, whichever view.)
+func _place_guests() -> void:
+	if _guests == null:
+		return
+	var in_list: bool = MainGlobals.game_chooser_view_mode == MainGlobals.ViewMode.CATEGORIZED
+	_guests.call("leave")
+	_guests.set("over_pictures", not in_list)
+	_guests.modulate.a = 0.9 if in_list else 1.0
+	$TextureRect.move_child(_guests, 0 if in_list else $TextureRect/VBoxContainer.get_index() + (0 if _guests.get_index() < $TextureRect/VBoxContainer.get_index() else 1))
+
+# THE LIST'S WORDS HAVE A DARK EDGE: not seen against the night sky, it keeps them readable while a visitor passes behind.
+const _WORD_EDGE: Color = Color(0.035, 0.045, 0.10, 0.92)
+func _edge_words(under: Node) -> void:
+	for l: Label in under.find_children("*", "Label", true, false):
+		if l.label_settings != null:
+			l.label_settings.outline_size = 12
+			l.label_settings.outline_color = _WORD_EDGE
+		else:
+			l.add_theme_constant_override("outline_size", 12)
+			l.add_theme_color_override("font_outline_color", _WORD_EDGE)
 
 # 1. A QUIET BACKGROUND: a dark navy gradient. It was `art/pipe_4_exits.png`, a road junction from the
 #    maze games tiled across the whole screen, which drew as yellow dashed lines behind everything.
@@ -508,6 +536,7 @@ func add_game(game_path, game_name, game_desc, needs_login, list_mode):
 	if list_mode:
 		desc.set_vals(game_name, game_desc)
 		desc.set_font_sizes(_list_title_size, _list_desc_size)
+		_edge_words(desc)
 	btn.texture.texture_normal = load(texture_path)
 	btn.texture.texture_hover = load(texture_path)
 	btn.texture.stretch_mode = TextureButton.STRETCH_SCALE
@@ -730,6 +759,7 @@ func _on_view_mode_button_pressed() -> void:
 	MainGlobals.game_chooser_view_mode = _other_view_mode()
 	MainGlobals.save_settings()
 	_update_view_mode_button()
+	_place_guests()
 	btn_h = 0
 	create_grid()
 
@@ -812,6 +842,7 @@ func _add_category_header(cat_name: String) -> void:
 	lbl.add_theme_constant_override("shadow_offset_y", 1)
 	lbl.text = cat_name.to_upper()
 	row.add_child(lbl)
+	_edge_words(row)
 	# A gold rule after the name that fades out to the right: each category opens like a chapter.
 	var rule: TextureRect = TextureRect.new()
 	var grad: Gradient = Gradient.new()

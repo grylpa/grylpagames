@@ -298,6 +298,12 @@ func seed_in_dock(dock_px: Vector2, out_dir: Vector2) -> void:
 	var back: float = float(tail_dist_back) * 1.5 + float(DeliveremG.game.tile_size)
 	time_back_positions = [position - out_dir * back, position]
 	back_total_len = back
+	# posed in there at once: for its first frame the whole train lay in a heap in the dock, facing the wrong way (2026-12-26)
+	_posed = false
+	_pose_art()
+	modulate.a = 0.0                   # and it comes in a moment, not in one frame
+	MainGlobals.make_tween().bind_node(self).tween_property(self, "modulate:a", 1.0, 0.18)
+	_tail_art.visible = $Tail.visible
 
 func _behind_dock(local_p: Vector2) -> bool:
 	return (position + local_p - _dock_center).dot(_out_dir) < 0.0
@@ -450,6 +456,18 @@ class _DeliveryRing extends Node2D:
 				continue
 			var e: float = 1.0 - pow(1.0 - u, 3.0)
 			draw_arc(Vector2.ZERO, 6.0 + 26.0 * e, 0.0, TAU, 32, Color(col.lerp(Color.WHITE, 0.5), (1.0 - u) * 0.95), 4.0 * (1.0 - u) + 1.0, true)
+
+# A truck with nothing left to bring fades off the road once its last cart is in its dock: the others drive through that cell.
+var _leaving: bool = false
+
+func leave() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	var off: Tween = MainGlobals.make_tween().bind_node(self)
+	off.tween_interval(CART_FLY_S + 0.25)
+	off.tween_property(self, "modulate:a", 0.0, 0.6)
+	off.tween_callback(hide)
 
 func final_remove_body(id):
 	return _detach_body(id, true)

@@ -8,6 +8,7 @@ extends RefCounted
 # split("res://export/web") reads <dir>/nomizo.pck (as the "Web" export wrote it) and writes:
 #   <dir>/nomizo.pck         the BASE: the engine's own files, everything shared, every game's AUTOLOADS and every
 #                            script they reach (the app registers them at start), and each game's chooser tile
+#   <dir>/packs/visitors.pck the characters that cross the chooser (art/visitors, scripts/chooser_guests.gd), fetched when the first is due
 #   <dir>/packs/<game>.pck   the rest of the game's folder, the sounds named after it (art/sounds/<game>_*), any
 #                            shared art/ file only that game uses, and the imported / converted files those point to
 # and puts the base pack's new size into <dir>/nomizo.html (the loader's progress bar reads it).
@@ -202,6 +203,8 @@ static func _strip_ext(path: String) -> String:
 func _owner_of_source(path: String) -> String:
 	var src: String = _strip_ext(path)
 	var top: String = src.get_slice("/", 0)
+	if src.begins_with("art/visitors/"):
+		return "visitors"
 	if _games.has(top):
 		if _autoloads.has(src) or src.ends_with("/art/game_screen_200.png"):
 			return "base"

@@ -36,6 +36,7 @@ var _row: int = 1
 var _frame: int = -1
 var _was: int = -1
 var _t: float = 1.0
+var _shown_ms: int = -1000            # when it was last on the screen
 
 static func dress(spr: Sprite2D) -> void:
 	if spr.texture == null or spr.has_node("DoorArt"):
@@ -75,15 +76,30 @@ func _ready() -> void:
 		m.set_shader_parameter("warm", 0.0)
 		_mats[dim] = m
 	material = _mats[dim]
-	visibility_changed.connect(func() -> void: _t = 0.0; _was = -1)
+	visibility_changed.connect(_came)
+
+
+# A door is two sprites, the shut one and the open one, and the game shows one of them: the one that comes takes over from what the
+# other showed until now, so a door opened by a tap fades to its posts (its bar used to vanish in one frame, 2026-12-26)
+func _came() -> void:
+	_t = 0.0
+	_was = -1
+	if not is_visible_in_tree() or get_parent() == null or get_parent().get_parent() == null:
+		return
+	for spr: Node in get_parent().get_parent().get_children():
+		var other: DoorArt = spr.get_node_or_null("DoorArt") as DoorArt
+		if other != null and other != self and Time.get_ticks_msec() - other._shown_ms < 120:
+			_was = other._frame
 
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	_shown_ms = Time.get_ticks_msec()
 	var f: int = 2 if kind != "gate" else posmod(roundi(global_rotation / (PI * 0.5)), 2)
 	if f != _frame:
-		_was = _frame if _t >= 1.0 else -1
+		if _t >= 1.0:
+			_was = _frame
 		_frame = f
 		_t = 0.0
 		queue_redraw()

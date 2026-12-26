@@ -256,3 +256,8 @@ stay live over it.
 
 **"Game over" -> Restart (2026-12-24)** was connected to nothing here, alone of all the games, and did nothing; it starts a new game now
 (`main.gd`).
+
+## Nothing comes in one frame (2026-12-26)
+
+Checked with `devtools/probe_watch.gd`. A new train is posed inside its dock at once (`seed_in_dock`) and comes in 0.18 s: for its first frame every cart lay in a heap there, facing the wrong way. A rope taken away by a tap fades to its
+posts (`door_art.gd` `_came`), and a dock changes its color in 0.2 s (`dock_art.gd` `CHANGE_S`).

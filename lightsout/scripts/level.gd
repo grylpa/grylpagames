@@ -369,6 +369,9 @@ func _tell_cells() -> void:
 
 func create_board() -> void:
 	LightsG.settle_look()          # the theme, or for Random a pick for this board
+	# the camera first: the ground reaches as far as it shows. Set after it, a play's first board stood on ground that stopped
+	# short of a phone's top and foot (2026-12-26)
+	create_camera(min(2.0, 1.0 / game.get_board_part_of_width(), 1.0 / game.get_board_part_of_height()))
 	_fit_ground_to_board()
 	start_dispatch = false
 	board.clear()
@@ -475,7 +478,6 @@ func create_board() -> void:
 		time_to_hide = MainGlobals.timems() + 5000
 		MainGlobals.global_start_countdown(5)
 
-	create_camera(min(2.0, 1.0 / game.get_board_part_of_width(), 1.0 / game.get_board_part_of_height()))
 	_bake_ground.call_deferred()
 	game.level_is_ready = true
 		
@@ -971,8 +973,8 @@ func level_is_done(didwin: bool):
 		_finish_level()
 		return
 	if didwin:
-		reset()
-		await get_tree().process_frame
+		# (the board stays behind the card, as it does after a lost round; new_game() clears it. Cleared here, all of it vanished in
+		# one frame and the card came up over bare ground -- 2026-12-26)
 		game.show_game_popup(self, "Well done!", "Round %d\nof\nLevel %d\n\ncompleted" % [round_in_level, level])
 	else:
 		game.show_game_popup(self, "Oh no!", "Round %d\nof\nLevel %d\n\nnot completed" % [round_in_level, level])
@@ -1226,12 +1228,17 @@ func _set_path_tone(k: float) -> void:
 	if _rock != null:
 		_rock.modulate = Color.WHITE.lerp(ROCK_DARK_MINE, k)
 
+# WHAT STANDS ON THE BOARD GOES WITH THE LIGHT (2026-12-26): it sinks into the dark in a moment; all of it used to vanish in one frame
+const THINGS_GO_S: float = 0.18
+
+func _set_things_seen(k: float) -> void:
+	for thing: Variant in targets + doors + agents:
+		if is_instance_valid(thing):
+			(thing as CanvasItem).modulate.a = k if k > 0.0 else 1.0
+			(thing as CanvasItem).visible = k > 0.0
+
 func turn_lights_off():
 	time_to_hide = 0
-	for target in targets:
-		target.hide()
-	for door in doors:
-		door.hide()
 	# THE STONES LOSE THEIR LIGHT (2026-11-12): they fade over half a second to a dim, cold moonlight
 	# tone and stay solid. They used to turn 70% see-through at once, which only let the dark lawn
 	# show through the flagstones.
@@ -1239,10 +1246,9 @@ func turn_lights_off():
 		_dim_tw.kill()
 	_dim_tw = create_tween()
 	_dim_tw.tween_method(_set_path_tone, 0.0, 1.0, 0.5)
+	_dim_tw.parallel().tween_method(_set_things_seen, 1.0, 0.0, THINGS_GO_S)
 	for empty in empties:
 		empty.set_modulate(Color(1,1,1,0.3))
-	for agent in agents:
-		agent.hide()
 	_lamps_on(false)
 	lights_are_off = true
 
@@ -1255,17 +1261,12 @@ func show_clue():
 func turn_lights_on():
 	lights_are_off = false
 	time_to_hide = 0
-	for target in targets:
-		target.show()
-	for door in doors:
-		door.show()
 	if _dim_tw != null and _dim_tw.is_valid():
 		_dim_tw.kill()
+	_set_things_seen(1.0)
 	_set_path_tone(0.0)                  # at once: a clue's flash is a tenth of a second
 	for empty in empties:
 		empty.set_modulate(Color(1,1,1,1))
-	for agent in agents:
-		agent.show()
 	_lamps_on(true)
 
 func on_time_over():

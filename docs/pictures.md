@@ -9,7 +9,7 @@ ROOTS, so the dark parts keep their steps.
 
 ## Posters: `scripts/scene_poster.gd`
 
-Taxi, Valet, Dispatch, Headlights, Wolves, Storm, Lighthouse and Air Tubes. A game's `scripts/menu_world.gd` extends it and says in `_scene()`
+Taxi, Valet, Dispatch, Headlights, Wolves, Storm, Lighthouse, Air Tubes and Detour. A game's `scripts/menu_world.gd` extends it and says in `_scene()`
 where the picture's camera stands.
 
 - **The picture** is `art/scene_base.webp` (the scene by its sun or moon), `scene_light_<k>.webp` (every LAMP ALONE, so lamps truly come on and
@@ -18,7 +18,7 @@ where the picture's camera stands.
   the picture's own. They go behind the houses and trees that stand nearer, are lit by the light that reaches where they stand, and
   throw their shade on the ground. A vehicle's headlamps light the picture live, trees throwing their shadows. Before, they were pictures
   taken from 36 directions: they turned in jerks and their light jumped.
-- **Animals walk**: each foot stands still in the world until it is lifted.
+- **Animals walk**: each foot stands still in the world until it is lifted. Detour's monsters walk on two (`Biped`), with arms, a gaze, a lid and brow to each eye, and a mouth that can sulk or grin (`how`: `brows`, `quizzical`, `smile`, `tilt`, `scratch`, `hop`).
 - **`devtools/probe_motion.gd` must pass for every one of them.** It drives a poster for minutes and fails a turn that is too sharp, a body
   inside another or inside a tree, a stretch with nothing going on, and action hidden behind the menu's buttons.
 

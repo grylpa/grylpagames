@@ -495,3 +495,7 @@ the menu, and then as a level they had left.
 
 The painted ground goes into the board's one still picture (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks and everything that moves
 stay live over it.
+
+## Nothing comes in one frame (2026-12-26)
+
+Checked with `devtools/probe_watch.gd`. A new truck is posed inside its depot at once (`seed_in_dock`) and comes in 0.18 s: for its first frame the van lay on the engine.

@@ -42,9 +42,9 @@ func _ready() -> void:
 	game.set_instructions("Pockets",
 		"Two balls roll down the table.\n" +
 		"Two rules: left pocket and right pocket.\n" +
-		"The net in the middle = neither rule.\n" +
+		"The middle pocket = neither rule.\n" +
 		"Left/A = left pocket. Right/D = right pocket.\n" +
-		"Down/S/Space = the net. Swipe works too.\n" +
+		"Down/S/Space = the middle pocket. Swipe works too.\n" +
 		"Rules disappear after a few rounds.", 26)
 	if not game.shown_instructions:
 		game.show_instructions(self)

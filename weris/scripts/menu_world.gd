@@ -160,7 +160,7 @@ func _draw_wall(d: Control, lens_c: Vector2, zoom: float, view: Rect2, in_lens: 
 	var reach: Rect2 = Rect2(lens_c - view.size * 0.5 / zoom, view.size / zoom).grow(10.0)
 	for k in _cells_n():
 		var fr: Rect2 = _frame_rect(k, full, bottom)
-		if in_lens and not reach.intersects(fr):
+		if fr.size.x <= 0.0 or fr.size.y <= 0.0 or (in_lens and not reach.intersects(fr)):      # (a window too small for a wall)
 			continue
 		var person: String = _who(k)
 		var tex: Texture2D = null

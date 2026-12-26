@@ -75,6 +75,10 @@ var _seat_at: Vector2 = Vector2(4.0, -1.9)
 var _over: bool = false
 var _way: Node2D = null                # the arrows on the ground before it
 var _dim: bool = false                 # a night board
+# A DOCK COMES AND GOES IN A FIFTH OF A SECOND (2026-12-26): the game switches an idle dock for a live one, or gives it another color, in one frame
+const CHANGE_S: float = 0.2
+var _seen: float = -1.0                # 0 gone .. 1 there; below 0: not placed yet (a new board's docks simply stand there)
+var _tint: Color = Color.WHITE         # its color as it stands now
 
 
 static func dress(spr: Sprite2D) -> void:
@@ -216,15 +220,26 @@ func _parent_turn() -> float:
 	return (get_parent() as Node2D).global_rotation if get_parent() is Node2D else 0.0
 
 
-func _follow() -> void:
-	visible = sprite.visible
+func _follow(delta: float = 0.0) -> void:
+	var there: float = 1.0 if sprite.visible else 0.0
+	if _seen < 0.0:
+		_seen = there
+	if sprite.visible:
+		if _seen <= 0.0 or delta <= 0.0:
+			_tint = _hue()
+		else:
+			_tint = _tint.lerp(_hue(), minf(1.0, delta * 14.0))
+			if absf(_tint.r - _hue().r) + absf(_tint.g - _hue().g) + absf(_tint.b - _hue().b) < 0.01:
+				_tint = _hue()
+	_seen = move_toward(_seen, there, delta / CHANGE_S)
+	visible = _seen > 0.0
 	position = sprite.position
 	rotation = -_parent_turn()              # the frames are drawn turned: the building itself always stands upright on the screen
 	z_index = OVER if _over else sprite.z_index
 	z_as_relative = false if _over else sprite.z_as_relative
-	modulate = Color(1, 1, 1, sprite.modulate.a)
+	modulate = Color(1, 1, 1, sprite.modulate.a * smoothstep(0.0, 1.0, _seen))
 	# what the game shows inside the dock goes on top of the building
-	if visible:
+	if sprite.visible:
 		var seat: Vector2 = position + _seat()
 		for cn: CanvasItem in _contents:
 			if is_instance_valid(cn) and cn is Node2D:
@@ -243,14 +258,14 @@ func _follow() -> void:
 				_label.z_index = OVER + 1
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_instance_valid(sprite):
 		queue_free()
 		return
-	_follow()
+	_follow(delta)
 	if not is_visible_in_tree():
 		return
-	var key: String = "%s|%.2f|%s" % [str(_hue()), sprite.global_rotation, str(_has_content()) + (_label.text if _label != null else "")]
+	var key: String = "%s|%.2f|%s" % [str(_tint), sprite.global_rotation, str(_has_content()) + (_label.text if _label != null else "")]
 	if key != _last_key:
 		_last_key = key
 		queue_redraw()
@@ -275,7 +290,7 @@ func _picture() -> Texture2D:
 
 
 func _draw() -> void:
-	var hue: Color = _hue()
+	var hue: Color = _tint
 	hue.a = 1.0
 	material = _skin(animated and not _has_content())
 	# the frame: the way the road leaves it, and which shop it is
@@ -291,7 +306,7 @@ func _draw() -> void:
 func _draw_way() -> void:
 	if _has_content():
 		return
-	var hue: Color = _hue()
+	var hue: Color = _tint
 	hue.a = 1.0
 	_way.material = _way_skin(animated)
 	if _white == null:

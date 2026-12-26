@@ -77,7 +77,8 @@ After the player answers, each ball rolls to the chosen pocket and drops in, the
 
 ### Label hiding
 
-After `rounds_before_hide` rounds, both rule labels fade to alpha=0.
+After `rounds_before_hide` rounds, the LETTERING of all three plaques, "Neither" included, fades out (`_letter`, half a second); the brass plaques stay, since a ball that leaves a
+corner's net goes down behind its plaque. All three are always the same size (`_even_plaques`), or a blank one would tell which rule was longer.
 
 ## Levels
 
@@ -124,8 +125,8 @@ Same 9 modalities as rlmadness/sorting robots: `digit`, `square`, `even_odd`, `v
 ## The targets
 
 The three targets (`scripts/bucket_view.gd`, `BucketView`) are INVISIBLE markers in the layout now,
-keeping their place (the rule plaques stand under them; `min_heights` 44/98/44 so each plaque sits
-right under its pocket) and the game's API (`open_amount`, `is_dumpster`, `mouth_global()`). The
+keeping their place (the rule plaques stand under them, `NET_ROOM` down, so each plaque sits right under
+its pocket's net) and the game's API (`open_amount`, `is_dumpster`, `mouth_global()`). The
 pockets themselves are drawn by the stage at the table's real corners (see Visual style), and the
 level feeds each marker its pocket's center (`mouth_at`) every frame in `_position_stage`.
 
@@ -201,7 +202,7 @@ Specific to this game:
 - **The fall is a Tween, and landing is an ANSWER.** `_on_fall_reached_bottom` evaluates "dumpster"
   on the player's behalf and scores it, so a caption that outlasts the fall costs them the round it
   is talking about. `tutorial_hold_fall` holds each item in mid-air for the whole tutorial — but
-  only once it has dropped `TUT_HOLD_FRAC` (45%) of the way. Pausing it where it spawns would
+  only once it has dropped `TUT_HOLD_FRAC` (52%) of the way. Pausing it where it spawns would
   freeze it *above* the trapezoid, where `FallArea.clip_contents` hides it entirely, and the
   caption would be framing nothing. The last caption says plainly that items fall from here on.
 - **Every clock in this level had to be made pause-aware, not just the fall.** Three were not:
@@ -232,8 +233,8 @@ Specific to this game:
   round starts, with the item still a full item-height ABOVE the fall area where `clip_contents`
   hides it; a step opening on it framed empty space above the trapezoid. `item_ready` fires from
   `_process` when the item reaches the hold line, once per round.
-- **It is two corner pockets and a net, not three pockets** — the captions say "left pocket",
-  "right pocket", "the net"; the spotlights go on the stage's marker over each pocket
+- **Three pockets, each with its net** — the captions say "left pocket",
+  "right pocket", "the middle pocket"; the spotlights go on the stage's marker over each pocket
   (`BucketStage.pocket_spot`), since the target controls are invisible.
 - **Captions read the live rule text** (`tutorial_rule_text`, `tutorial_matching_rule`,
   `tutorial_bucket_name`) rather than naming "digits" and "squares", since a pool is a pool.
@@ -266,7 +267,7 @@ fit at all. Everything is now a pool table in a billiard room:
   In play the balls only ROCK (always readable); they turn over as they drop into the pocket.
 - **The room and the table are ONE PICTURE** (`scripts/factory_backdrop.gd` shows it; `devtools/make_room.py` makes it from
   `devtools/scenes/pockets_room.glsl`, ray-marched, 2026-12-25): a snug at night with a wainscot and damask walls, a window on the
-  town, a cue rack, an easel with the app's icon, stools, a patterned carpet with a fringe (the border across its ends is woven shorter, `END_BAND`: seen from this height round
+  town, a cue rack, an easel with the app's icon, stools, a patterned carpet with a fringe, running under the whole table since 2026-12-26 (`RUG_Z`, `RUG_H` from make_room.py: it ended a third of the way along) (the border across its ends is woven shorter, `END_BAND`: seen from this height round
   flowers came out round on the screen and the strip stood up like a wall, 2026-12-26), three green-shaded lamps -- and the table under them: cloth,
   cushions, rails with pearl dots, turned legs. All of it was drawn shape by shape before, and the table and the room never quite
   shared one light. `RAIL`, cloth and floor take the lamps' light in their OWN colors (`make_room.py` patches the shared tail for that: the
@@ -290,9 +291,12 @@ fit at all. Everything is now a pool table in a billiard room:
   picture is made per size and screen sharpness; headless it is never made (a plain board stands in). The pocket a ball is
   heading for lights up. A separate row of containers under the table read as
   buckets; a net hanging free read as a basketball hoop.
+- **Every pocket has its net** (2026-12-26, the user: "why dont the other two pockets have baskets?"): the corners' plaques hung where their nets
+  would; all three plaques now hang in a row under the nets. Each net is a layer of its own (`_draw_net`); a corner's is redrawn only while it
+  moves (`busy()`). Words for the player say "the middle pocket", never "the net".
 - **The net lives** (`scripts/pocket_net.gd`, shared with the poster since 2026-12-26; `bucket_stage.gd` `net_catch`; 2026-12-24; the user: "too static when the
-  balls are thrown there"): each ball sent to the middle shows in the net once it is under the rim (`BallArt.gone_in`), the
-  cords bulge round it, its weight pulls the net down and swings it, it squeezes out behind the "Neither" plaque and the net
+  balls are thrown there"): each ball shows in its pocket's net once it is under the rim (`BallArt.gone_in`), the
+  cords bulge round it, its weight pulls the net down and swings it, it squeezes out behind the plaque and the net
   swings itself still. Springs throughout; one ball rests on the other, never in it. A ball comes into the net only when the one before it has
   made room (let in early it was pushed up over the table for a frame, 2026-12-26), and is gone once it is BEHIND THE PLAQUE
   (`net_ends_behind`, fed the plaque's middle: it used to come out below it and vanish in the air).
@@ -543,3 +547,14 @@ balls' letters are still capitals).
 
 **A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
 the menu, and then as a level they had left.
+
+## Balls that rock, then really roll (2026-12-26)
+
+While a pair comes down the table its labels only ROCK, facing the player (`BallArt._rock`); once it is sent, each ball really rolls into its
+pocket, turned by the cloth it covers and about the line across its way (`_roll_on`). Each label is printed on two opposite sides of its ball
+(`scripts/ball_roll.gdshader`; the two labels are drawn once a round into one small picture). `level.gd` `_roll_to` gives `lens`, the table's depth
+for a step down the screen, from the room camera (`EYE_FAR`). The poster's balls, which nobody has to read, roll all the way (`roll_to`).
+
+Tried and turned down: rolling truly all the way down (4.6 turns on a phone, 8 on a desktop; "it looks really nice but its impossible to really
+see what's on the ball"). Turning at a quarter of that hid the labels for longer at a time and looked like sliding. The ball nearer the
+pocket goes first (sent to the right pocket, the left ball used to run through the right one).

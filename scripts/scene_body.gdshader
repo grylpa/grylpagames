@@ -107,6 +107,15 @@ void fragment() {
 		alb *= 0.50 + 1.0 * h;
 		n = normalize(n + (s2 - 0.5) * 0.55 * vec3(0.2, 1.0, 0.5) + (s - 0.5) * 0.35 * vec3(0.5, 0.3, 1.0));
 		soft = 0.55;
+	} else if (kind == 14.0) {
+		// a monster's shaggy coat, hanging down all round it (UV.x: how long; no shine)
+		float a = atan(own.z, own.x) / 6.2831853;
+		float s = texture(grain, vec2(own.y * 0.9, a * 9.0)).r;
+		float s2 = texture(grain, vec2(own.y * 2.1 + 0.3, a * 21.0)).r;
+		alb *= 0.45 + 1.05 * (s * 0.55 + s2 * 0.45);
+		n = normalize(n + vec3(-sin(a * 6.2831853), 0.35, cos(a * 6.2831853)) * ((s2 - 0.5) * 0.55 + (s - 0.5) * 0.35));
+		gloss = 0.0;
+		soft = 0.55;
 	} else if (kind == 10.0) {
 		alb *= 0.80 + 0.34 * texture(grain, own.xy * 6.0 + own.z * 4.0).r;
 		soft = 0.7;

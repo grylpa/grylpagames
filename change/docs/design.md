@@ -31,9 +31,10 @@ real height -- a raised beaded rim, a branch of leaves, the value cut into the m
 A coin is positioned at its **center**; the level moves it by setting `position`.
 
 **The table** is the poster's SHOP COUNTER seen from above (`counter.gdshader`, 2026-12-24; it was a green cloth under a lamp,
-which had a card table's look): four long boards of polished walnut, each its own grain, pores, a knot here and there, old
-scratches under the varnish, the lamp's warm pool. **The tray** (`tray.gdshader`) is a turned wooden frame, mitred at its corners,
-round a sunk bed of dark leather tooled with one thin gold line. Both are drawn once (`StillGround`).
+which had a card table's look): long boards of polished walnut, each its own cathedral grain and tone, pores, a knot here and there, old
+scratches under the varnish, the lamp's warm pool and, since 2026-12-26, the shop window's light lying across them, soft and pale so the coins stay the
+brightest things. **The tray** (`tray.gdshader`) is a turned wooden frame, mitred at its corners, round a sunk bed of one even hide of dark
+leather, rubbed paler in the middle, with a waxed seam round it (big blotches of wear and a thin gold line before). Both are drawn once (`StillGround`).
 
 **Sounds** (`devtools/make_change_sounds.py`, synthesized): `pick` (a light metallic tick, -8 dB)
 when a coin is picked up, `felt` (a soft tap, -6 dB) when it is set down outside the tray, `tray` (a

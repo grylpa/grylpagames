@@ -44,7 +44,8 @@ and the board size (9 up to 23).
 
 The heart of the game. `create_board()` sets `time_to_hide` five seconds out and starts a visible
 countdown. When it elapses — or **as soon as the player makes their first move**, whichever comes
-first — `_start_playing()` calls `turn_lights_off()`: every target and door is hidden and the paths
+first — `_start_playing()` calls `turn_lights_off()`: every target, door and bomb sinks into the dark
+(`_set_things_seen`, 0.18 s; until 2026-12-26 they vanished in one frame) and the paths
 dim to a cold moonlight tone (see "A garden at night"). From then on the player is navigating from memory.
 
 That coupling is worth knowing: the first input both starts the walk *and* spends the look. The
@@ -419,3 +420,9 @@ the menu, and then as a level they had left.
 ## Fewer draws (2026-12-24)
 
 Each tile's curb is one draw, not forty (`scripts/shape_heap.gd`, `pipe.gd` `HEAP`), on top of the board's still ground.
+
+## The board between rounds, and the ground's edges (2026-12-26)
+
+A won round leaves its board standing behind the "Well done!" card, as a lost one always did; `new_game()` clears it. (It was cleared first, so everything vanished in one
+frame and the card came up over bare lawn.) `create_board()` sets the CAMERA FIRST, then fits the ground: the ground reaches as far as the camera shows, and set in
+the other order a play's first board stood on ground that stopped 70-210 units short of a phone's top and foot.

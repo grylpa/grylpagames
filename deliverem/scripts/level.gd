@@ -506,6 +506,12 @@ func tick():
 				game.record_count("deliveries")
 				if agent.body_ids.is_empty():
 					_record_answer_time(agent)
+		# ITS ROUND IS DONE: it stands where it gave its last cart, and leaves the road while the others go on. The board used to walk
+		# it on, and the empty truck, told to stand, hopped after it a cell at a time (levels 6-9; found 2026-12-26)
+		if agent.body_ids.is_empty():
+			if not all_agents_done():
+				agent.leave()
+			continue
 		if game.in_board(p):
 			var dir = agent.direction
 			var origdir = dir

@@ -612,3 +612,8 @@ door every 1.5 s for the harness's play mode.
 right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other
 (`on_game_is_done` -> `note_level_result`); it used to say neither. Leaving to the menu after the end no longer saves
 that level a second time (`_did_per_level_save` is set in `on_game_is_done` too).
+
+## Nothing comes in one frame (2026-12-26)
+
+Checked with `devtools/probe_watch.gd`. A new capsule lay the wrong way for its first frame (its drawing copied the carrier before `start_at` had placed it): `capsule_art.gd` follows once more when all is set, and
+lights up in 0.18 s; its globe turns from amber to its color in 0.2 s (`dock_art.gd` `CHANGE_S`).

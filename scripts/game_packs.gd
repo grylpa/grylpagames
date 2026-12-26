@@ -16,6 +16,10 @@ static func needed(folder: String) -> bool:
 		return false
 	return not ResourceLoader.exists("res://%s/scenes/main.tscn" % folder)
 
+# the same for a pack that is no game's (the chooser's visitors), known by one file of it
+static func missing(pack: String, file: String) -> bool:
+	return (OS.has_feature("web") or OS.has_environment("NOMIZO_PACKS_URL")) and not _loaded.has(pack) and not ResourceLoader.exists(file)
+
 # fetch the game's pack (unless this version's is already stored) and load it; `progress` gets 0..1 as it comes.
 # true when the game's files are there
 static func fetch(host: Node, folder: String, progress: Callable) -> bool:
