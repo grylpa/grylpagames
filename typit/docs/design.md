@@ -94,7 +94,9 @@ size the first time (≤2 Large, 3 Medium, else Small) and the level starts at 1
 ## Keyboard layout
 
 Alpha layer: QWERTYUIOP / ASDFGHJKL / (⬆ when the level has capitals) ZXCVBNM ⌫ / 123 · space · **Send**.
-Number layer: 1-0 / - / : ; ( ) $ & @ " / . , ? ! ' + = % * ⌫ / ABC · space · Send.
+Number layer: 1-0 / - / : ; ( ) $ & @ " / . , ? ! ' + = % * ⌫ / ABC · space · Send. Its third row holds nine signs and the back key,
+wider than the ten keys over it: it starts where the others do and its keys are a little narrower (2026-12-25; centered, its first and
+last keys ran off both sides of a phone).
 Each key is a Dictionary: `label, action, key_type ("char" | "space" | "backspace" | "done" | "num_toggle" |
 "alpha_toggle" | "shift"), cx, cy, w, h, hit_w, hit_h, font_size`. The hit areas (`w + gap`, `h + row gap`) tile, so
 every tap on the keyboard hits one key; a tap OFF the keyboard is left alone (the bottom bar must work). Taps are
@@ -143,7 +145,7 @@ Drawn in layers under `TypeCanvas` (CLAUDE.md "Menu frame rate"):
   the walnut desk (a lit lip, grain lines, knots, the banker's-lamp pool from the upper left, dark corners); the
   keyboard's black enamel deck with a brass edge and gold pinstripe.
 - `_form` (moved by its position only): its paper is a DrawnOnce (cream stock, fibers, a red double-ruled border,
-  "TELEGRAM / NIGHT SERVICE · RECEIVED BY WIRE", a dotted field line, a faded "NIGHT" stamp); its text a Control
+  "TELEGRAM / NIGHT SERVICE · RECEIVED BY WIRE", a dotted field line under both, a faded "NIGHT" stamp); its text a Control
   redrawn on each key, in TWO BLOCKS (2026-12-05, the user: not a typing line under each strip -- "give the whole text
   and below it the empty input lines"): the whole telegram first on ONE STRIP OF TAPE as tall as its lines and as wide as
   the longest (torn ends, a shadow, the text in JetBrains Mono; a strip per line left a torn end mid-sentence), then a gap (`SECTION_GAP`), then the RULED LINES, wrapped the same way,

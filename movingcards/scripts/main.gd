@@ -3,9 +3,31 @@ extends Node
 var game: GenericGameUtil
 var main_menu
 
+# The instruction line: words in the text face on a dark plate, on the table's stone edge under the counters.
+const LINE_Y: float = 64.0
+
+func _dress_line() -> void:
+	var line: Label = $HUD/Dispatch
+	line.add_theme_font_override("font", MainGlobals.get_text_font())
+	line.add_theme_font_size_override("font_size", 30)
+	var plate: StyleBoxFlat = StyleBoxFlat.new()
+	plate.bg_color = Color(0.09, 0.055, 0.035, 0.82)
+	plate.set_corner_radius_all(20)
+	plate.border_color = Color(0.86, 0.63, 0.27, 0.45)
+	plate.set_border_width_all(1)
+	plate.shadow_color = Color(0, 0, 0, 0.35)
+	plate.shadow_size = 7
+	plate.shadow_offset = Vector2(2, 4)
+	plate.content_margin_left = 22
+	plate.content_margin_right = 22
+	plate.content_margin_top = 1
+	plate.content_margin_bottom = 3
+	line.add_theme_stylebox_override("normal", plate)
+
 func _ready() -> void:
 	game = MovingCardsG.game
 	$HUD.set_game(game)
+	_dress_line()
 	$HUD.set_message_transparent_bg(true)
 	# The counters the level is graded on, so the player can see where they stand against the
 	# pass threshold instead of finding out on the summary card.
@@ -142,13 +164,13 @@ func _on_level_sig_can_start_clicking() -> void:
 	MovingCardsG.game.playing = true
 
 
-# The level's instruction line ("ORDER: 3,1,2", "Wrong!"), shown the way deliverem and delemfp
+# The level's instruction line ("Tap in this order: 3, 1, 2"), shown the way deliverem and delemfp
 # show theirs — hud.dispatch, the shared top strip. An empty text means "clear it".
 func _on_level_sig_message(text: String, autohide: bool) -> void:
 	if text == "":
 		$HUD.hide_dispatch()
 	else:
-		$HUD.dispatch(text, autohide)
+		$HUD.dispatch(text, autohide, Color(1.0, 0.93, 0.78), LINE_Y)
 
 func _on_level_update_score(_score: int) -> void:
 	game.add_score_and_time(_score, 0)

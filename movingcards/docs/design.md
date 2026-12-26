@@ -7,8 +7,8 @@
 **Singleton:** `MovingCardsG`
 **Save key (short name):** `movingcards`
 **Initial time:** 5 minutes
-**Background:** a teal baize table inside a wooden rail (`scripts/felt.gdshader` on the Level's full-screen
-`TextureRect`, set up by `level.gd` `_dress_table()`); it was the flat orange image `art/bk3.jpg`
+**Background:** a garden table laid with blue glass tiles (`scripts/mosaic_table.gdshader` on the Level's full-screen
+`TextureRect`, set up by `level.gd` `_dress_ground()`)
 
 Moving Cards is a card memory game. The player sees cards face-up for a configurable display time, then they flip face-down and move around the screen. The player must click them in the memorized order. All parameters (number of cards, rounds per level, movement style, speed, display time) are set per level in `level_config.gd`.
 
@@ -28,7 +28,8 @@ movingcards/
 │   ├── hud.gd
 │   ├── card.gd               (the tile: drawn in 3-D, its turn, and its travel as a hand moves it)
 │   ├── card_art.gd           (the face and back pictures, baked once)
-│   └── felt.gdshader     the table (slate-teal baize)
+│   └── mosaic_table.gdshader  the ground (a garden table of blue glass tiles)
+│   ├── sunlight.gdshader  the sun and leaf shade drifting over it
 └── scenes/
     ├── main.tscn
     ├── level.tscn
@@ -178,7 +179,7 @@ it. This game still has no losing state; nothing ends it.
 The user: "improve the cards' movement; make the cards look like the poster's cards". A card (`card.gd`) is now the
 poster's GLAZED TILE, drawn as a real 3-D tile seen a little from the front: its two pictures (`card_art.gd`, baked
 once into textures with mipmaps when the level starts, `CardArt.prepare`) on the two sides of a body `CARD_T` thick,
-whose edge shows below the top, each part lit by the way it faces; a soft shadow on the baize. The FACE is warm white
+whose edge shows below the top, each part lit by the way it faces; a soft shadow on the wood. The FACE is warm white
 glaze with the number in white in an INK-BLUE disc ringed with dots; the BACK one of nine pastels (`HUES`) with white
 arcs from a corner and a flower of four to six petals -- each back its own color, corner and petal count, so they are
 told apart without color too. **Every face wears the same ink blue**: on the poster a face's disc matches its back, but
@@ -192,7 +193,7 @@ narrows, the edge swings round, the other side comes up) -- it was a squash to a
 **It is MOVED BY A HAND** (2026-12-11; the user: "something that felt like a person is moving the cards" -- a first
 version lifted the tile and eased a steady run at both ends, which still read as a machine): before each card a short
 REACH (`_reach`, 0.07-0.17 s at level 1's pace, shorter as the pace rises), then the card is pressed by a fingertip at a
-random point OFF ITS CENTER (`_grab`) and SLID along the table (`MOVE_LIFT` 2.5: barely off it) with the bell-shaped
+random point OFF ITS CENTER (`_grab`) and SLID along (`MOVE_LIFT` 2.5: barely off it) with the bell-shaped
 speed of a human reach (`_min_jerk`, no steady stretch), a hair PAST its place and drawn back onto it (`_overshoot`, at
 most 3 units, over the last `1 - SETTLE` of the trip). Dragged off center it TWISTS as it goes, its center trailing the
 finger (`_twist`, at most `TWIST_MAX`), and is SQUARED UP over the last 40% (the shown turn is the twist times a factor
@@ -215,7 +216,7 @@ so a bowed path cannot collide with another card.
 
 This game had its OWN HUD (`movingcards/scenes/hud.tscn`, now deleted), which is why it had no
 correct/wrong counters and never showed the shared game-over screen. The apparent reason for the
-fork was that its instruction line ("ORDER: 3,1,2") has to sit at the TOP while the board is
+fork was that its instruction line ("Tap in this order: 3, 1, 2") has to sit at the TOP while the board is
 visible, and the shared HUD's `Message` is center-screen — it is the game-over banner slot.
 
 That was not a reason: deliverem and delemfp put their persistent top line in `hud.dispatch()`, and
@@ -256,12 +257,8 @@ answer cells elsewhere.
 
 ## The chooser tile
 
-`art/game_screen_200.png` (200 x 200) is **drawn** (`devtools/make_thumbs.py`, `movingcards()`), not grabbed. The old tile was nine patterned card backs in a grid, standing still.
-
-It is now **memory-game cards on the move**: rounded pastel tiles (not playing cards -- those, with
-swap arrows, read as a gambling game, and the game's square card sprites alone read as dice) on a
-warm light background, three face down with a plain white ring and one still face up showing a star,
-with dotted paths behind them for where they have glided.
+`art/game_screen_200.png` (200 x 200) is a ray-marched picture (`devtools/scenes/tiles/movingcards_c.glsl`, `devtools/make_tiles.py`; the user chose it 2026-12-26): three cards RUNNING on legs of their
+own, in red sneakers, the front one showing a gold star. Turned down: the drawn cards with dotted trails, cards sliding, a mobile, a whirl of cards.
 
 ## Sounds
 
@@ -270,14 +267,22 @@ Made for this game by `devtools/make_answer_sounds.py` (see Witness's doc): `tap
 loop (`movingcards_ambient.ogg`, `devtools/make_ambient_sounds.py`, -6 dB: bossa nova at the card table -- nylon guitar, bass, shaker, vibes; it was a slow pad). They replaced a generic tap, an arcade coin, a swoosh and three stock
 ocean-wave loops.
 
-**The table** (`felt.gdshader`): a slate-teal baize with a fine fiber texture, a soft overhead light
-and a darker edge. Low contrast and directionless on purpose -- the card backs are patterns (stripes,
-houndstooth) and part of the stimulus, so the table must not echo them. It replaced a flat orange image
-that the user found boring. Round it, a TABLE (the felt alone was "still boring"): a polished wooden
-rail with its grain along each side, lit on its inner edge and casting a shadow onto the felt, and a
-thin gold inlay line a little way in -- all at the edges, nothing patterned. The rail goes round what
-is SEEN: the rect runs past the screen, so `_dress_table` passes the visible part below the HUD strip
-(`HUD_STRIP`) as the shader's `table` rect.
+**The table** (`mosaic_table.gdshader`, 2026-12-26): a garden table seen from straight above, its top laid with small blue glass tiles --
+each cut by hand, its size, tone and tilt its own -- inside a border of dark and pale ones and an edge of pale stone. Quiet and without a
+direction on purpose: the card backs are patterns and part of the stimulus. Whole tiles are counted across the visible part, which
+`_dress_ground` passes (`table`: the rect runs past the screen). It never changes, so it is drawn once (`StillGround`).
+**The sun** (`sunlight.gdshader`, the `Sun` rect over it and under the cards): leaf shade drifting slowly, one small repeating picture
+(`art/sunlight.png`, `devtools/make_dapple.py`) read twice and MULTIPLIED in -- it only takes light away (light added on the pale stone burned
+out in blotches). Cheap on a phone, and never on a card, so the cards look alike wherever they lie.
+Turned down before it: a slate-teal baize in a wooden rail (a card table), walnut boards with a brass line (dark and empty), a knitted rug, a
+terrace, and a POOL -- the user liked its blue tiles and moving light "but the idea of a pool doesn't make sense": cards lie on a table.
+
+**The instruction line** (`main.gd` `_dress_line`, `LINE_Y` 64) lies on the table's stone edge under the counters, on a small dark plate, in the
+reading face: "Remember where they are", then "Tap in this order: 5, 6, 9, 3". The cards keep clear of it (`level.gd` `TOP_MARGIN` 154).
+
+**How large the cards are** (`_load_level_cfg`, `_card_k`): as large as the random layout still finds room for, by the number of cards --
+on a phone 1.9 times the 80 units for two or three, 1.7 for four, down to 1.05 for nine; on a desktop 1.4 down to 0.76. Larger, `create_board`
+fails to place them and falls back to the fixed positions.
 
 **The cards stay face up to be looked at.** After each correct tap that is not the last, the cards turn
 back 0.7 s later -- unless anything was tapped since or the round finished (`_tap_seq`). Checked only by
@@ -290,9 +295,8 @@ longer used), flipped by squashing it to a line (`scale.x`), and slid at one spe
 playing card with corner indices ("not the goal"), a plain cream tile ("a bit bland"). **A tap is still marked
 unmistakably** (`clicked`): a 6-unit ring in green or red and a wash of the same color over the face.
 
-**Cards stay on the table** (`level.gd` `TABLE_SIDE` 40): every placement and every arc's bow keep the
-cards inside the felt's gold inlay line; they were placed to within 6 px of the screen edge, over the
-wooden rail.
+**Cards stay on the table** (`level.gd` `TABLE_SIDE` 62): every placement and every arc's bow keep the
+cards inside the tiles' border; they were placed to within 6 px of the screen edge.
 
 **Cards cast a soft shadow**: ONE pre-blurred 64x64 texture (`_make_shadow`) drawn filtered under the tile, further
 off and softer as it is lifted. A first version stacked hard-edged translucent rects; their edges snapped from pixel to

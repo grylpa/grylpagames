@@ -20,9 +20,9 @@ class_name ParkemLevelConfig
 # garden bushes, leaves and weeds about), LOOK_DUNGEON a dungeon (dark slabs with torchlight between
 # dressed-stone walls). Random picks one for every board. ParkemG.look is the CURRENT board's (settled in
 # create_board); pipe.gd and level.gd read it. A new theme is one more entry here (before Random), its
-# floor in flagstone.gdshader and its surroundings in level.gd _fit_ground_to_board.
-const LOOK_COURTYARD: int = 0       # (= flagstone.gdshader floor_style 0)
-const LOOK_DUNGEON: int = 2         # (= floor_style 2)
+# world in scripts/road_ground.gd (COURT, DUNGEON), laid by level.gd _fit_ground_to_board.
+const LOOK_COURTYARD: int = 0
+const LOOK_DUNGEON: int = 2
 const LOOK_RANDOM: int = -1
 const DEFAULT_THEME: int = LOOK_RANDOM
 const REAL_LOOKS: Array = [LOOK_DUNGEON, LOOK_COURTYARD]

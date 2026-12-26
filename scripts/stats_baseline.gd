@@ -122,8 +122,21 @@ static func derived_pct(rec: Dictionary) -> int:
 		asked = right + int(rec.get("fp", 0)) + int(rec.get("fn", 0)) + int(rec.get("no_answer", 0))
 	return roundi(100.0 * float(right) / float(asked)) if asked > 0 else -1
 
+# PLAYS FROM BEFORE A GAME'S RULES CHANGED (2026-12-26): Weris looks for each person several times now, so its times and shares are not
+# those of the plays before. Once there is a play under the new rules (its task names the setting), "your usual" and "then against
+# now" are worked out from such plays alone. The old ones keep their place in the scores and on the ladder of levels.
+const NEW_RULE_SETTINGS: Array = ["rounds_per_person"]
+
+static func same_rules(sessions: Array) -> Array:
+	for setting: String in NEW_RULE_SETTINGS:
+		var now: Array = sessions.filter(func(rec: Dictionary) -> bool: return (rec.get("task", {}) as Dictionary).has(setting))
+		if not now.is_empty():
+			return now
+	return sessions
+
 # The task signature the player has played most, which is what a screen should open on.
-static func busiest_task(sessions: Array) -> String:
+static func busiest_task(all_sessions: Array) -> String:
+	var sessions: Array = same_rules(all_sessions)
 	var counts: Dictionary = {}
 	for rec: Dictionary in sessions:
 		var k: String = str(rec.get("task_key", ""))

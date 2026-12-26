@@ -800,7 +800,7 @@ func _fit_ground_to_board() -> void:
 
 # --- THE THEME: night and rain (2026-11-12) ----------------------------------------------------------
 # DelemfpLevelConfig.THEMES. The lawn is tinted for the hour and the weather (_fit_ground_to_board), the asphalt has
-# its own (pipe.gd, asphalt.gdshader `weather`), and here: STREETLIGHTS at night, RAIN in the rain.
+# its own (scripts/road_ground.gd), and here: STREETLIGHTS at night, RAIN in the rain.
 # MOBILE CONTRAST (2026-11-12, measured at phone size, path cells against the cells round them): the
 # lawn darker and the roads dimmed less than first set -- night measured 1.4-2.0 and rain 1.4-2.1.
 const LAMP_EVERY: int = 26          # about one streetlight per this many lawn cells

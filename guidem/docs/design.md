@@ -125,22 +125,15 @@ going into a dock on that same edge was counted as back inside, its link stretch
 the default, which picks one for every board. `GuidemLevelConfig.THEMES` is the list; `GuidemG.theme` the choice
 (saved as the third settings value -- an older save has none and gets Random), `GuidemG.look` the
 current board's, settled at the start of `create_board()` (`GuidemG.settle_look`).
-- **Night**: the lawn tinted `NIGHT_LAWN`, the asphalt darker and cooler with dimmer markings
-  (asphalt.gdshader `weather` 1), the curbs dim (pipe.gd), and STREETLIGHTS (`StreetLamp`) on lawn cells
-  beside the roads, 4.5 cells apart, each a smooth additive pool of warm light (one radial gradient --
-  stacked circles show as rings -- and no shadow: it is the light).
-- **Rain**: the lawn overcast (`RAIN_LAWN`), the asphalt wet (`weather` 2: darker, a sheen in long soft
-  streaks, puddles catching the sky at their rims), and `RainFX`: slanted streaks falling over whatever
-  part of the board is on screen, and ripple rings spreading now and then on a road.
+- **Night** and **Rain** are looks of the painted ground (`scripts/road_ground.gd`, `docs/pictures.md`): a dark, cool ground with STREETLIGHTS on
+  cells beside the roads (`_place_streetlights` picks the places, at least 4.5 cells apart; the ground's shader lights the road round each),
+  or an overcast one with a wet road and puddles. `RainFX` (level.gd) is the live part of the rain: slanted streaks over whatever part of the
+  board is on screen, and ripple rings on the roads.
 The same code is in Valet, Dispatch and Headlights, each its own copy.
 
-**Phone contrast** (2026-11-12, measured at phone size: the median brightness of road cells against
-the cells round them, as a WCAG ratio): Day 1.2-1.3 (the look as it was), Night 1.6, Rain 1.6-1.7. Night
-and rain first measured 1.4-1.5 -- dark roads: a phone's glare eats the darkest steps -- so the night is
-put in the LAWN (`NIGHT_LAWN` 0.22/0.28/0.38) while the roads stay nearly as bright as by day, cool
-(`weather` 1: x 0.84/0.88/1.02), and wet roads are barely darker (x 0.96). Reaching 2 would take lighter
-asphalt in every theme, Day included (not done: asked). The light curb lines, which this measure does not
-see, carry the road edges.
+**Phone contrast**: the roads must stay easy to tell from the ground round them in a phone's glare. The night is therefore put in the GROUND, while the
+roads stay nearly as bright as by day. Measured on 2026-11-12, on the look before this one, as 1.2-1.3 by day and 1.6-1.7 at night and in the
+rain (a WCAG ratio); the painted ground has not been measured.
 
 ## Levels -- `level_config.gd`
 
@@ -197,13 +190,6 @@ The ambient, still `motor` in code, is cool JAZZ in a concrete garage -- a walki
 
 Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; names in code kept): `dispatch` a new car (a soft two-tone bell), `delivery` one parked (a thud and a ding), `door` a junction turned (a short clack), `explosion` two cars crashing (a soft bonk; it was a car crash). The engine recording stays.
 
-## The road (the 2026-10-25 look pass)
-
-The road is asphalt (`asphalt.gdshader`, one material on every road sprite, set in `pipe.gd`'s
-`_dress_road`): aggregate grain, faint wear, a rare stain, in world coordinates, with the tile art's
-yellow markings kept. Each side with no road beyond it gets a thin curb with a faint lit edge and a
-shadow on the road. **Kept thin** (a 1.5 px strip in a stone close to the surface's own tone, a 3 px shadow, the lit edge faint): at 4 px with a bright stone and a lit line the walls were thick and distracting (user, 2026-10-25). **Corners join** (`_draw_curb` / `_draw_kerb` / `_draw_walls` in `pipe.gd`): on a bend the two strips are mitered on the 45-degree diagonal, and at an inside corner (two open sides, but no road across the corner) the tile draws the small corner piece joining its neighbors' strips, lit edge and shadow carried round; `set_rot` records the diagonal neighbors (`_diag`). Plain full-length strips, the first version, overlapped on bends and left a square hole at every inside corner. It was flat gray straight onto the lawn.
-
 ## Look (2026-10)
 
 - **The vehicle is sculpted** (`scripts/cargo_train_art.gd`, 2026-12-24, `devtools/make_trucks.py` -> `art/actors/trucks.png`; it was
@@ -216,22 +202,24 @@ shadow on the road. **Kept thin** (a 1.5 px strip in a stone close to the surfac
 - **Smooth turns** (agent.gd `_pose_art`): every part is posed on a short average of the trail and
   points along its chord, so a corner is taken on an arc; a reversal swings at most `ART_TURN_RATE`.
   Drawing only -- `position`, the Tail node and `body_ids` are untouched.
-- **Docks** are beacon pads (`scripts/dock_art.gd`); the numbered dock shows its number dark on the
-  pad. The **depot's cell** carries meta `under_dock`: its road is hidden (`pipe.hide_surface()`) and
-  `RoadCorners` treats it as a dock, so the road runs square up under the depot like any dock.
-- **Roads**: rounded inside and outside corners (`scripts/road_corners.gd`), curbs above the road
-  surface (`_curb.z_index = 1`), straights and bends with a slight crown and two tire tracks, no
-  center dashes inside a junction (asphalt.gdshader `open_sides`).
-- **Lawn**: short dense blades plus a few small things lying about (`scripts/lawn_scatter.gd`; its trees, bushes and stones sculpted leaf by leaf, `scripts/nature.gd`).
+- **The ground is one picture** (2026-12-25, `scripts/road_ground.gd`, `docs/pictures.md`): a hotel's drive (HOTEL): brick pavers between stone bands, clipped hedges, mown lawns with flowers. A road cell draws nothing of its
+  own now (`pipe.gd`).
+- **Docks** (`scripts/dock_art.gd`): striped hotel tents between clipped trees, orange where cars come from and teal where they park. Three arrows of lit glass before a live one run the way things flow; an idle one's stand
+  still and dim.
+- **Doors** (`scripts/door_art.gd`): a red velvet rope between brass posts; open, only what it hangs on is left.
 - **Board size**: `init_sizes_odd()` and `buttons_height = 0` (see CLAUDE.md, the drawn art layer).
 
 ## The main menu's poster
 
 **Options on show (2026-11-19):** the menu shows this game's extra options beside the level row, with no settings cog (`main_menu.show_all_options(true)` in `main.gd`); the scene MOVES up to clear them -- its parked cars and the street lamp were under the level row on a desktop.
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, extending the shared `scripts/menu_poster.gd`;
-the shared `main_menu.gd` keeps only a slim panel at the foot): THE FORECOURT OF A GRAND HOTEL AT NIGHT in REAL 3-D (hand-built from flat polygons it was "so bad"): a stone face with windows lit room by room, IN RELIEF (2026-11-18, `_relief`; the painted face read flat): each window in a raised architrave under a lintel cornice, a keystone on alternate floors, iron balconies on balusters on two floors, the pilasters given bases and capitals, dentils under the cornice; the entrance -- a real opening into a lit lobby (marble floor, rug, panelled walls, a reception desk, palms, a chandelier) behind a glazed brass front and a revolving door; a marble platform with steps, the velvet carpet with brass rods, brass posts and ropes, topiary; a copper canopy on brass columns with its fascia, bulbs and VALET; lamp posts with lantern heads -- the globes FROSTED GLASS lit warm from within, amber deepening to the rim (2026-11-18; white, they were "disturbing to the eye"), a halo breathing round each and MOTHS circling them, now in front of the glass, now behind it (`_lamp_life`); a fountain; parking bays; and the forecourt worn and wet -- asphalt with two sizes of aggregate, tar seams and newer patches, faint irregular puddle films (translucent: this renderer reflects nothing, and opaque ones were black holes) catching the lamps, oil stains in the bays, a manhole cover, a drain grate, painted arrows to the bays. The scene stands at 1:100 (the engine's lights fall off by metres). The STILL PARTS ARE A PICTURE, `guidem/art/menu_hotel.webp` (baked by `devtools/make_menu_bake.gd` through `bake_mode`, at twice the size); at run time a see-through 3-D view over it holds only what moves and what can stand in front of a car: the cars (bodies swept from a side profile, paint, glass, wheels, lamps, each with a soft shadow, a cone of light from each headlight and a rear glow drawn on the ground -- the asphalt is in the picture, so no live light reaches it), the chasing bulbs, the revolving door's wings, the lamp posts, the basin and the fountain's spray. Guests come in off the street, stop by the canopy, glide into a bay; the earlier car reverses out (its reversing lights on) and drives away. Re-bake when the still parts change.
-Made up, never the board: the menu also opens mid-game.
+`scripts/menu_world.gd`, on the shared `scripts/scene_poster.gd` (`docs/pictures.md`: how such a poster works).
+
+A GRAND HOTEL AT NIGHT (2026-12-25; a house wall and a parking lot of plain solids before): floodlit, its windows lit, a red canopy over
+the door, and before it a drive running round a lit fountain. Guests' cars, each in its color, turn in from the road, go round, stop at
+the door for the valet, and leave; three stand in their bays. The fountain plays. THE WORLD IS A RAY-MARCHED PICTURE with its lamps apart
+(devtools/scenes/guidem.glsl; scripts/scene_poster.gd), the cars real 3-D bodies (scripts/scene_body.gd) that turn on their own axles, lit
+by the lamps they pass. Made up, never the board.
 
 ## Audio (2026-11-19)
 
@@ -261,13 +249,10 @@ over 60 s used to be thrown away, so the slower a player was the more of their t
 **A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
 the menu, and then as a level they had left.
 
-## The roads are drawn once (2026-12-24)
+## The still ground (2026-12-06)
 
-Tile by tile, with their curbs and rounded corners, the roads were thousands of draws a frame. What never changes on a tile (`pipe.gd`
-`still_parts`) is part of the board's one still picture now (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks, lamps and
-everything that moves stay live over it.
-
-**The poster's** live solids are joined into one mesh per kind of material (`scripts/mesh_gather.gd`): 476 -> 359 draws a frame.
+The painted ground goes into the board's one still picture (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks and everything that moves
+stay live over it.
 
 **"Game over" -> Restart (2026-12-24)** was connected to nothing here, alone of all the games, and did nothing; it starts a new game now
 (`main.gd`).

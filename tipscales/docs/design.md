@@ -121,9 +121,10 @@ you stayed too close to the original grab"; the second builds a place:
   crate's own once settled), a weight crossed out chalked through.
 - THE COUNTER below (the same shader): dark oak boards with a rounded lip, and on it THE CLUE PAPERS
   (`paper.gdshader`): old ledger slips, laid paper with fibers, foxing, browned and DECKLED (torn) edges and
-  a soft fold, each lying a little askew (up to 1.4 degrees). The clue is an INK ENGRAVING: a balance with
-  a hatched column and stepped base, a tapered beam with a pointer, pans on three chains; the crates in the
-  pans are colored ink STAMPS with the letter left in the paper's color. A paper in focus glows; one whose
+  a soft fold, each lying a little askew (up to 1.4 degrees). On each stands a small BRASS BALANCE (2026-12-25, `art/balance.png`, made by
+  `devtools/make_balance.py`: turned brass in parts -- base, shaft, head, beam, pan -- which `scales_art.gd` `_part` puts together at the clue's tilt),
+  with little painted WOODEN CRATES in its pans, the same crates as on the rack (`minis`, baked with the other materials). Everything stays on
+  the paper and clear of its button. It was an ink engraving with colored ink stamps, hard to tell apart and running off the slip. A paper in focus glows; one whose
   crates are all known gets a red rubber stamp, DONE (it said WEIGHED until 2026-12-11; the user: "a crate can be
   weighed, but not a rule"). **OFF BALANCE** (2026-12-11, the user: with every crate
   plated but wrong, every paper wore the stamp and nothing said what was wrong -- the red message also ran down under the
@@ -133,8 +134,8 @@ you stayed too close to the original grab"; the second builds a place:
   the crates), FIRST in the list (`ticket_order`), and the header says "N OFF BALANCE"; the first is put in focus, so its
   crates light on the rack. It lasts until the puzzle ends (`_show_broken`); tapping a weight back unsettles the scale.
   The message keeps to its own band (one line on a desktop, two on a phone), set smaller rather than overflowing.
-  BETWEEN is three stamps on a hatched shelf, the
-  middle one raised and boxed, with a SWAP sign under the shelf and "either order" under the caption (a row
+  BETWEEN is three crates on a walnut shelf, the
+  middle one raised, with a SWAP sign under the shelf and "either order" under the caption (a row
   of three alone read as a ruler, lightest on the left).
 - The materials are shaders rendered ONCE into textures (`_bake_materials`, at twice the size, drawn
   through mipmaps), again only when the layout's sizes change: every frame only draws textures. Two
@@ -152,8 +153,8 @@ you stayed too close to the original grab"; the second builds a place:
   Freed on reset and when the level stops. The tutorial keeps the old short line and `NEXT_PUZZLE_S`: its coach says
   "Balanced!" itself.
 - THE RULE IS THE PICTURE. Written-out rules are a menu SWITCH, "Show rules" (`TipscalesG.show_rules`,
-  saved as the second settings value), OFF by default: the engraving says exactly the same, and without the
-  text it has the whole paper, so its stamps and brass weights are larger. On, the rule is written under it
+  saved as the second settings value), OFF by default: the balance says exactly the same, and without the
+  text it has the whole paper, so its crates and brass weights are larger. On, the rule is written under it
   as a ROW of the same colored crate stamps with the math between them in large type (`draw_rule`,
   `rule_tokens`: "Red C" in words took the room the signs needed); BETWEEN reads "[A] between [B] & [C]".
   The papers are a little taller when the rules are on (`_card_h`). Hints still write names in words.
@@ -167,7 +168,7 @@ you stayed too close to the original grab"; the second builds a place:
   "correct", and nothing is checked there) nor an arrow onto a line (the download sign) -- the user. Its touch area is 58 on a phone, 44 on desktop.
 - The papers' header ("SCALES 11 · 1 SET ASIDE") is one size, one case (capitals) and one color (the word's gold) for the words and the numbers, 27 on a phone.
 - READABLE ON A PHONE (the user: everything under the crates was unreadable): the papers stay TWO TO A ROW
-  but are TALLER on a phone (`_card_h`): larger crate stamps and brass weights, and the rule (when written
+  but are TALLER on a phone (`_card_h`): larger crates and brass weights, and the rule (when written
   out) in large signs. One to a row, the rule beside the
   engraving, was tried first; the user preferred the grid. The Hint button's word (29), the workbench's
   two lines and the message are larger there too. The crate letters and the
@@ -288,7 +289,7 @@ tipscales/
     ├── level.gd            (the screen, the rules of play, hints, the puzzle flow)
     ├── puzzle.gd           (generator, solver, depth, hint steps; pure logic, thread-safe)
     ├── puzzle_bank.gd      (draws a puzzle from the shipped bank, by depth; see "THE PUZZLE BANK")
-    ├── scales_art.gd       (crates and slates, iron weights, the clue engravings)
+    ├── scales_art.gd       (crates and slates, iron weights, the brass balances on the papers)
     ├── tutorial.gd         (the coached tutorial)
     ├── crate.gdshader      (a crate's painted front, baked per color)
     ├── paper.gdshader      (the clue paper, baked)

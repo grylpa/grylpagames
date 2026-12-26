@@ -242,14 +242,21 @@ The task signature stores `source`, so faces and dinosaurs are never pooled: the
 
 The Recall tab is always present. It needs 3 sessions and at least two lag groups with 4+ repeats each before it draws; until then it says how many sessions are left.
 
-## The answer buttons
+## The parts round the card (2026-12-25)
 
-`level.gd` `_make_button` draws them RAISED: a darker lip along the bottom (7 px), a soft drop shadow,
-a pale gloss across the top half (a child `Panel` that ignores the mouse) and a dark outline on the
-label; pressed, the button sinks into its lip (2 px). The gloss stays put: a child that follows
-`button_down` falls out of step when the pointer is dragged off a held button (see `GameButton`).
-Disabled, they fade
-to 40%. They were flat rounded rectangles.
+From the shared `scripts/card_parts.gd` (`PARTS`, loaded by path; Dino and Dino N-Back use all of them, Couples and Weris some):
+- **The sign** (`Sign`, wood by `scripts/plank.gdshader`): a walnut board screwed to the wall with the question on it and, under it, how to
+  swipe, in the reading face. They were thin outlined words in the display face, straight on the picture.
+- **The rail** (`Rail`, `_lay_rail`): every card STANDS on one ledge, whatever its own shape, its foot behind the ledge's lip. The ledge is
+  laid once a level, where the level's tallest card ends: in the middle of its room on a phone, at the foot of it on a desktop. A card is
+  set down on it from 16 units above as it fades in.
+- **The buttons** (`AnswerButton`): lit pills in red and green, each with an arrow the way its swipe goes. The words and the face are
+  drawn together from the button's draw mode, so they cannot part when the pointer is dragged off a held button.
+- **The verdict** (`Verdict`): a round seal, a check or a cross, that pops in over the card's middle with the word under it. It was the word
+  "Correct" 130 units tall across the board.
+
+**A desktop leaves room for the tutorial's caption**: it is short, so 8% of the card's height is kept free over the card (`_layout`);
+without it a caption covered the card it pointed at.
 
 ## Sounds
 

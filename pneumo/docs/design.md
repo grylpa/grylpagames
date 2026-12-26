@@ -537,8 +537,9 @@ soft warm light from the top left that falls off to a cool shade.
   (`empty_space.gd _draw_rim`) and follows the fillets.
 - **Lobbies were drawn twice** (added by `add_target` and again by the grid loop): `add_pipe` now
   skips a cell that already has a duct.
-- **Open door**: the original bracket sprites (the user's pick after arcs, a hub and corner leaves).
-- **Docks** are beacon pads (`scripts/dock_art.gd`); live senders/receivers never get orange or
+- **Doors** (`scripts/door_art.gd`, 2026-12-25): a steel flap on a brass hub; open, the hub is left. **Docks** (`scripts/dock_art.gd`): globes of
+  whirling light in brass cages, on a cast base with a gauge. Tanks, drums, crates and valves stand on the floor round the
+  board (`scripts/road_ground.gd` PLANT). Live senders/receivers never get orange or
   brown (`skip_color_idxs` + `DOCK_LOOKALIKE_COLOR_IDXS`), which looked like the idle docks.
 - **Board size**: `init_sizes_odd()` and `buttons_height = 0`.
 
@@ -578,23 +579,18 @@ junctions, the junctions open, so a capsule is seen in full color crossing a jun
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, extending the shared `scripts/menu_poster.gd`;
-the shared `main_menu.gd` keeps only a slim panel at the foot): THE PNEUMATIC POST ROOM: glass tubes with brass collars across a teal tiled wall, a feed in from the edge to a brass JUNCTION whose dial turns (eased) to the next capsule's receiver before it arrives; the capsule (steel caps, a rolling label band) takes that branch and drops into its receiver, whose lamp flashes. Everything round is shaded SMOOTHLY (strips at even angles, colors blended at their edges -- stepped strips were "noticeable stripes"): the tubes, the collars, the capsules, the receivers' bodies, bells and feet, the torus of the valve wheel, the domed knobs. The receivers are split round the tubes -- the far half of the bell's lip and its dark mouth UNDER the tubes and capsules, the body with the near lip OVER them -- so a tube goes into the mouth and a capsule drops in. Every level ring opens by one rule (`_ring_k`: more the lower below the junction's eye level). The layout follows the height there is (`_lay`): every branch drops into its receiver (on the short desktop menu a branch once came up into a receiver and its capsule went on up out of it). The tube's side offsets keep one side through a bend (`_side`; flipping it twisted the tube); highlights follow the light round (`_lit_side`). The silver air pipe runs in from the right past its red valve wheel -- live, a hand working it: a turn one way, a pause, back the other (2026-11-18, the user) -- into the junction's housing; the gauge sits over the feed only where there is room under the title.
-Made up, never the board: the menu also opens mid-game.
+`scripts/menu_world.gd`, on the shared `scripts/scene_poster.gd` (`docs/pictures.md`: how such a poster works).
 
-WHAT NEVER MOVES IS BAKED (2026-11-17): the wall, the tubes' backs and the front (glass, junction housing, receivers, gauge, valve) are still layers (`menu_still_<0..2>_<m|d>.webp`); live are only the capsules and, over everything, the dial's pointer, the gauge's needle, a receiver's lamp when it flashes, and the steam (`_draw_over`). Redrawn every frame it cost 29 ms a frame; now 16.
+THE SORTING ROOM OF A PNEUMATIC POST OFFICE (2026-12-25; drawn flat before): a tiled wall under two hanging lamps, glass tubes in brass
+collars, a brass EXCHANGE with an enamel dial, three receivers on an oak counter. Canisters shoot in one after another; before each one
+arrives the dial's hand TURNS to its color's side, the canister takes that tube, drops into its receiver and the lamp there comes on,
+truly lighting the counter and the wall round it: the game's doors, as a picture. THE WORLD IS A RAY-MARCHED PICTURE with its lamps apart
+(devtools/scenes/pneumo.glsl; scripts/scene_poster.gd); the glass's front is its sixth lamp, shown over the canisters. One clock (`t`):
+nothing pops and the loop never jumps. Made up, never the board.
 
 ## Audio (2026-11-19)
 
 its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now names in `menu_ambient_names`; the MENU has its own loop (`art/sounds/pneumo_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `pneumo_menu`): the game's music with the poster's world in front -- capsules whooshing and landing (often), a stamp, the desk bell.
-
-## Menu poster frame rate (2026-11-19)
-
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the over layer is three: `_over` (the dial's pointer, the wheel's spokes, the gauge's needle -- live), `_over_still` (the brass knobs, the dial's and gauge's glass, the wheel's rim -- drawn once), `_over2` (the rim's mark, the lamps' flashes, the steam -- live); `_draw_over(d, part)`.
-
-Each capsule is ONE mesh per hue (`_capsule_mesh(hue)`: the shaded body, caps and label band as an ArrayMesh built once), drawn with the capsule's transform (`draw_set_transform_matrix(Transform2D(dir, n, p))`), not its few dozen shapes every frame.
-
-The junction dial's marks and pointer use a FIXED FAN (`_branch_angle`: the leftmost receiver's branch at seven o'clock, the middle at six, the rightmost at five, by the receivers' x). It took each branch's heading 60 units out of the junction; on the phone's taller layout all three still run straight down there, so the marks overlapped and the pointer barely moved (2026-11-19). The marks are in the still layer: re-bake the stills (`make_menu_stills.gd`) after changing them.
 
 ## Animations bound to their node (2026-12-06)
 

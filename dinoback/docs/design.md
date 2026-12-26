@@ -125,8 +125,9 @@ did not mean what it documented. With the explicit split it measures 0.41–0.44
   shows uncropped (as in Dino).
 - **Drawn faces** use `FILL` fit with a **square** card, and `symbol_art.gd` is added as a **child
   of the card** — `card.gd` is a `Node2D`, so the deal/swipe-out tweens carry the art without
-  knowing it exists. It draws a dark plate plus one big symbol: shapes at 80% of the box, glyphs
-  at 76% of its height.
+  knowing it exists. It draws a dark slate plate plus one big symbol: shapes at 80% of the box, glyphs
+  at 76% of its height. Each symbol is a raised, GLAZED piece (`piece.gdshader`, 2026-12-25: bevelled edges lit from the
+  upper left, a sheen, its shadow on the slate), its color kept plainly the level's color, since some levels ask about it.
 - **Glyphs are sized and placed by their actual INK BOX**, queried from the text server, not from
   font metrics. `ascent - descent` only approximates cap height and is wrong by different amounts
   per face — here it measured 0.69 em against a real cap ink of 0.74 em, so glyphs came out **7%
@@ -328,14 +329,21 @@ The task signature stores `source` and `n_back`. "2-back with faces" and "2-back
 
 **Lure errors (2026-12-03).** A non-match that matches the card one place nearer or further back (N-1 or N+1) is the classic n-back lure. `_show_next_card` marks it (`_cur_is_lure`) whether the lure was planted or arose by chance; `lures` counts those shown and `lure_errors` the "match" answers to them, and the record derives `lure_error_pct`. A lure error is interference, not lost capacity -- the four answer counts fold it into false alarms. The Progress tab shows it as the game's own reading.
 
-## The answer buttons
+## The parts round the card (2026-12-25)
 
-`level.gd` `_make_button` draws them RAISED: a darker lip along the bottom (7 px), a soft drop shadow,
-a pale gloss across the top half (a child `Panel` that ignores the mouse) and a dark outline on the
-label; pressed, the button sinks into its lip (2 px). The gloss stays put: a child that follows
-`button_down` falls out of step when the pointer is dragged off a held button (see `GameButton`).
-Disabled, they fade
-to 40%. They were flat rounded rectangles.
+From the shared `scripts/card_parts.gd` (`PARTS`, loaded by path; Dino and Dino N-Back use all of them, Couples and Weris some):
+- **The sign** (`Sign`, wood by `scripts/plank.gdshader`): a walnut board screwed to the wall with the question on it and, under it, how to
+  swipe, in the reading face. They were thin outlined words in the display face, straight on the picture.
+- **The rail** (`Rail`, `_lay_rail`): every card STANDS on one ledge, whatever its own shape, its foot behind the ledge's lip. The ledge is
+  laid once a level, where the level's tallest card ends: in the middle of its room on a phone, at the foot of it on a desktop. A card is
+  set down on it from 16 units above as it fades in.
+- **The buttons** (`AnswerButton`): lit pills in red and green, each with an arrow the way its swipe goes. The words and the face are
+  drawn together from the button's draw mode, so they cannot part when the pointer is dragged off a held button.
+- **The verdict** (`Verdict`): a round seal, a check or a cross, that pops in over the card's middle with the word under it. It was the word
+  "Correct" 130 units tall across the board.
+
+**A desktop leaves room for the tutorial's caption**: it is short, so 8% of the card's height is kept free over the card (`_layout`);
+without it a caption covered the card it pointed at.
 
 ## Sounds
 
@@ -388,3 +396,6 @@ The rule line and the swipe hint are each ONE line, never wrapped (`_fit_line`):
 paint on plaster (`art/plaster.png`, `devtools/make_plaster.py`), worn, cracked and flaked off in places, lit by one warm lamp over the
 cards and dark toward the edges. At full strength the cartoon fought the cards and the white words. The time bar is the shared
 `scripts/lit_bar.gd`: a groove with a rounded, shaded filling.
+
+**The tutorial's spotlight** (`tutorial_card_rect`) frames the card where it WILL stand: a card is set down from a little above, and the
+light moved with it while the caption was up.

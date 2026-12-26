@@ -9,7 +9,7 @@
 **Initial time:** 5 minutes
 **Background:** a dark corkboard (`scripts/cork.gdshader`, see "The look")
 
-Weris is a face-recognition speed game. The player studies one person (with their name), then must find that person in a growing grid of faces as fast as possible — without any name labels. It trains detection speed, which can later be tracked via response-time reports.
+Weris is a face-recognition speed game. The player studies one person (with their name), then must find that person in a grid of faces as fast as possible — without any name labels — and again, a few rounds running, in a new crowd each time (2026-12-26). How much faster each round is than the one before is the person being remembered better, and is what the stats show.
 
 ---
 
@@ -85,7 +85,7 @@ Root node `Level` (CanvasLayer, level.gd). Static children:
 - `TextureRect` — tiled grass background (`res://friends/art/grass.png`, fills screen)
 - `InstructionsLabel` — shows "This is {name}" during study phase (z_index=5, font_size=34), at offset_top=116 to offset_bottom=162, hidden by default
 - `FindLabel` — shows "Where is {name}?" during find phase (z_index=5, font_size=28), same position as InstructionsLabel, hidden by default
-- `FeedbackLabel` — centered feedback ("Correct!" / "Wrong person!"), z_index=10, hidden by default
+- `FeedbackLabel` — the answer in words ("Correct!" / "Wrong person!"), at the TOP where the question stood (y 99-153, set in `level.gd`; it lay over the faces), z_index=10, hidden by default
 - `CountdownLabel` — large countdown number (z_index=5, offset_right=680, offset_bottom=70, font_size=60); position.y is set dynamically in code, hidden by default
 
 Cards are instantiated dynamically at runtime. No StudyButton.
@@ -122,21 +122,19 @@ When `NameLabel.visible=false` (find mode): TextureRect fills full inner area �
 
 ## Gameplay Design
 
-### Config Variables (in `WerisG` / `globals.gd`)
+### One person, several rounds (2026-12-26, the user)
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `starting_difficulty` | 1 | Initial difficulty level |
-| `study_time_sec` | 10 | Seconds to study the target person (auto-advances, no player interaction). Updated per difficulty in `increase_difficulty()`. |
-| `find_time_sec` | 30 | Time limit to find the person in the grid |
-
-### Phase Flow
-
-Each round has three phases managed by `Phase` enum in level.gd:
+A level shows `people` persons, one after another. Each is shown ONCE and then looked for `rounds_per_person` times, every
+time in a new crowd and never in the cell they stood in the round before; both numbers are per level (`level_config.gd`). The level
+ends with the last person's last round, right or wrong, so every play has the same number of answers and a full set of rounds
+(it used to end at a number of right answers). The question says which round it is: "Where is Irina?   Round 2 of 4".
 
 ```
-STUDY → FIND → FEEDBACK → STUDY → ...
+STUDY → FIND → FEEDBACK → FIND → FEEDBACK → ... (rounds_per_person) → STUDY (the next person) → ...
 ```
+
+`WerisG.shown_lately` keeps the names of the last 12 people shown, across games: none of them is shown again so soon, so a person's
+first round really is their first.
 
 #### STUDY Phase
 1. Pick a random `target_idx` from the people pool
@@ -158,10 +156,10 @@ Study card sizing:
 3. One cell holds `target_idx` at a random position
 4. Remaining cells hold random distinct people (no duplicates, no target)
 5. Player taps a card → `_on_find_card_pressed`
-6. Auto-timeout after `WerisG.find_time_sec * 1000` ms (checked in `tick()`)
+6. Auto-timeout after the level's `find_ms` (checked in `tick()`)
 
 Grid sizing:
-- Usable top: `LABEL_BOTTOM + 4 = 166`
+- Usable top: `LABEL_BOTTOM + 4 = 166`; the photos keep 22 clear of each side (they hang a little crooked) and 12 from each other
 - `card_h_from_rows = int((usable_h - CARD_GAP*(rows-1)) / rows)`
 - `card_w = int(card_h_from_rows * 236/334)` — height-first portrait ratio
 - If `card_w > card_w_from_cols`: width-constrained, recalculate `card_h = int(card_w * 334/236)`
@@ -169,8 +167,12 @@ Grid sizing:
 - Card Node2D positioned at center-x of each cell: `start_x = (screen_w - total_grid_w)/2 + card_w/2`
 
 #### FEEDBACK Phase
-1. All cards cleared, feedback message shown for `FEEDBACK_DURATION_MS` (1500ms)
-2. Then: if level completion condition met → `level_is_done(true)`; otherwise → new STUDY phase
+1. **The player's own pick answers** (`_show_pick`, 2026-12-26, the user): the photo tapped always grows a little (`PICKED_SCALE` 1.10,
+   about its middle, kept on the screen and under the words), with a GREEN light round it when it is the right person and a RED one when it
+   is not. **The right person is never pointed out after a miss**: the same face is looked for again in the next round. Out of time,
+   nothing is lit. The crowd stays up and nobody is dimmed (it "defeats the purpose"). The answer in words stands at the top for
+   `FEEDBACK_DURATION_MS` (1500 ms).
+2. Then the next round, the next person, or the end of the level.
 
 ---
 
@@ -179,7 +181,6 @@ Grid sizing:
 ### Correct find:
 - Speed bonus: `max(1, 10 - int(elapsed_ms / 200))` → 1 to 10 points
 - +15s time
-- `num_corrects_in_level_so_far += 1`
 - Response time recorded in `times_to_answer` array (last 20 kept, for future speed report)
 - Sound: `res://art/sounds/FreeSFX/GameSFX/PickUp/Retro PickUp Coin 07.ogg`
 
@@ -193,14 +194,14 @@ Grid sizing:
 
 ## Difficulty Scaling
 
-| d | Grid | Corrects to level | Study time |
-|---|------|-------------------|------------|
-| 1 | 2×2 (4 faces) | 3 | 5s |
-| 2 | 3×2 (6 faces) | 5 | 4s |
-| 3 | 3×3 (9 faces) | 5 | 3s |
-| 4 | 4×3 (12 faces) | 10 | 3s |
-| 5 | 4×4 (16 faces) | 10 | 2s |
-| 6 | 5×4 (20 faces) | 15 | 2s |
+| Level | Crowd | People | Rounds each | Study time | Time to find |
+|---|------|---|---|------------|---|
+| 1 | 2×2 (4 faces) | 4 | 3 | 5 s | 15 s |
+| 2 | 3×2 (6 faces) | 4 | 3 | 4 s | 14 s |
+| 3 | 3×3 (9 faces) | 3 | 4 | 3 s | 13 s |
+| 4 | 4×3 (12 faces) | 3 | 4 | 3 s | 12 s |
+| 5 | 4×4 (16 faces) | 4 | 4 | 2 s | 11 s |
+| 6 | 5×4 (20 faces) | 4 | 4 | 2 s | 10 s |
 
 `WerisG.study_time_sec` is updated by `increase_difficulty()` in level.gd.
 
@@ -220,8 +221,6 @@ there says "This is the top level: the next one is a step harder."
 - Periodic auto-save every 60s via `game.save_ongoing_score()` during gameplay
 - Both `save_ongoing_score` and `save_score` are gated on `game.score_was_changed` (set in `GenericGameUtil.add_score_and_time` when `score != initial_score`). Scores at the unchanged initial value are never written to disk.
 
-**Last-level loop (level 6):** At max difficulty, completing the required finds saves the score silently via `game.sig_level_is_done` and immediately restarts at level 6 — no popup, no difficulty increase. `times_to_answer` is only cleared on a full new game (`from_scratch=true`), so the rolling average persists across loops.
-
 The scores button in the bottom bar shows a small orange dot badge whenever a new score is saved (any game). The badge disappears when the player opens the scores table. This is handled by `scripts/bottom_option_buttons.gd` via `MainGlobals.sig_new_best_score` / `sig_scores_viewed` signals, and persists across sessions via a flag file `user://new_best_v1_weris.gry`.
 
 ---
@@ -239,7 +238,8 @@ The scores button in the bottom bar shows a small orange dot badge whenever a ne
 
 ## Response Time Tracking
 
-`level.gd` stores up to 20 most recent correct find times in `times_to_answer`. This data is kept in memory only (not persisted). `mean_time_to_answer_ms()` returns the average. This data is shown in the level-done popup and in the score record for future speed-report analysis.
+`level.gd` keeps the times of the level's right finds in `times_to_answer` (the whole distribution goes on the record) and, round by
+round, `round_times` / `round_right` / `round_asked`. The level's card says "Time by round: 2.4, 1.9, 1.5 s".
 
 Score row format: `[didwin, wasaborted, difficulty, mean_time_ms, pct_correct]`
 
@@ -346,7 +346,8 @@ Only the failed level's points go back; everything earned in levels already pass
   the shared green backdrop (`ScreenBackdrop`), which had replaced a tiled grass texture.
 - **The cards are printed photos** (the shared card's `set_photo(true)`: an old print -- aged card
   stock, a deckled, nicked edge, a scorched stretch -- with a soft shadow, in place of the yellow zigzag), each with a **pushpin** at its top (`_add_pin`: a
-  colored head with a highlight and its shadow; the color is fixed by the card's place in the tree).
+  collar, a waist and a round head standing up from the print, lit from the upper left, with its shadow; the color is fixed by the card's
+  place in the tree). A photo is PUT UP, not switched on: it comes its last 12 units as it appears (`_arrive`), the grid's one after another.
   The grid's photos are tilted a couple of degrees each (`randf_range(-2.5, 2.5)`); the one to study
   stands straight.
 - The captions (instruction, "Where is ...?", the countdown) are a warm cream with a shadow, to read
@@ -362,9 +363,19 @@ and `scripts/session_stats.gd`). Metrics reset centrally in `reset(from_scratch)
 
 Response times are handed to the shared session record as a whole distribution, not just a mean: `game.record_times()` in `main.gd::get_game_score()` stores spread, median, within-session slope and lapse count beside the mean. The spread is the point — it moves before the mean does.
 
-Each find logs crowd size and time to the per-trial log; the Search panel fits the slope, which is the cost of each extra face and is steadier across sessions than raw speed. Failed and timed-out finds are excluded — they say nothing about search time.
+**Round by round** (2026-12-26). The record keeps `round_times_ms` (the mean time of the right finds in every person's round 1, round 2, ...),
+`round_solved`, `round_right`, `round_asked`, and `faster_pct` (the last round against the first). The stats screen shows them as:
+- the **Rounds** chart, the game's own (`GameInstrument.ROUND_GAMES`, as in Mosaic): time to find against the round, a line per level;
+- a tile on Details, "How much faster by the last round";
+- a sentence on Details: "At Level 3 you find a person in 2.4 s the first time you look for them, and in 1.2 s in round 4", with how
+  often the right person is picked in each where that changes.
 
-The Search tab is always present. It needs 3 sessions and correct finds at two or more crowd sizes, 4+ each — the crowd grows with the level, so the message says so rather than leaving the player guessing.
+Each find logs the crowd's size, the time, the person and the round to the per-trial log. What each extra face costs (the slope of time
+against crowd) is said in words on Details; it is worked out from FIRST rounds only, a later one being quick because the person is
+remembered. It was the game's chart until the rounds came.
+
+`rounds_per_person` is part of the task's signature: plays from before the rounds stay in the scores, but "your usual" and "then against
+now" are worked out from the new plays as soon as there is one (`StatsBaseline.same_rules`).
 
 ## The chooser tile
 
@@ -406,7 +417,7 @@ that the level bar, PLAY and the buttons stand on. The glass stops only on faces
 of the pinned card.
 
 **Never the same person twice running (2026-11-19):** the study card's person is compared by NAME with the last one
-(`WerisG.last_target`, kept across games) -- a new game reshuffles which person an index is, so the old index check let
+(`WerisG.shown_lately`, kept across games) -- a new game reshuffles which person an index is, so the old index check let
 the last face of one game come back as the first of the next. The poster's search does the same (`_target`, worked out
 cycle by cycle; the wall hangs some people twice), and its phone layout asks for the photos of the rows it grows once the
 menu lays out (the lens waited for them forever, unseen on a phone).

@@ -22,7 +22,9 @@ class_name GameInstrument
 # picture is a distinction the player would have to learn for no reason.
 const CHART_GAMES: Dictionary = {
 	"dino": "Recall",
-	"weris": "Search",
+	# Weris looks for the same person round after round (2026-12-26): the time per round is that person being remembered better. What
+	# each extra face in the crowd costs, its chart before, is said in words on the Details tab (_findings).
+	"weris": "Rounds",
 	# Gorilla's rounds log each lost baby -- how far away it appeared, whether it was rescued, how long
 	# it took. (Its "Counting" chart went with its count question, 2026-11-09.)
 	"gorilla": "Rescue",
@@ -41,7 +43,7 @@ const CHART_GAMES: Dictionary = {
 }
 
 # The games whose own view is time per round, per level (_round_curves), and what that time is.
-const ROUND_GAMES: Dictionary = {"mosaic": "time to rebuild", "lighthouse": "time to the pier"}
+const ROUND_GAMES: Dictionary = {"mosaic": "time to rebuild", "lighthouse": "time to the pier", "weris": "time to find"}
 
 # Polka Dots has a view of its own too, but not a curve: it compares two CONDITIONS rather than
 # plotting a metric against a scale, so it sits in the Charts tab as a pair of bars.
@@ -59,7 +61,7 @@ const MIN_BUCKETS: int = 2         # points needed to have a shape at all
 # A game's OWN VIEW: the one picture it is uniquely placed to draw. It occupies a single extra
 # metric slot in the Charts tab, whether it happens to be a curve or a table.
 #
-#   dino / weris / gorilla   a curve      (accuracy against lag, time against crowd, rescue time
+#   dino / weris / gorilla   a curve      (accuracy against lag, time against round, rescue time
 #                                         against how far away the baby appeared)
 #   polkadots                two bars     (accuracy with the choices up, against from memory)
 #   the other yes/no games   a 2x2        (said yes / said no against was yes / was no)
@@ -144,7 +146,8 @@ static func chart_for(folder: String) -> Control:
 		return null
 	var gu: GenericGameUtil = GenericGameUtil.new(folder, folder, 0, 5, 0)
 	if ROUND_GAMES.has(folder):
-		return _round_curves(gu, str(ROUND_GAMES[folder]))
+		# (Weris' rounds take a second or two: whole seconds, and tenths too, gave its scale the same number twice)
+		return _round_curves(gu, str(ROUND_GAMES[folder]), 2 if folder == "weris" else 0)
 	if has_chart(folder) or folder == "polkadots":
 		if gu.read_trial_blocks().size() < MIN_SESSIONS:
 			return null
@@ -401,13 +404,11 @@ static func summary_for(folder: String) -> Control:
 	# Where the game's own picture is a CHART it is not repeated here -- it is a metric in the Charts
 	# tab. Its headline is worth a card of prose, though, since that is the finding.
 	if has_chart(folder):
-		var c: Control = chart_for(folder)
-		var line: String = _slope_sentence(folder, c) if c != null else ""
-		if c != null:
-			c.free()
-		if line != "":
+		var lines: Array = _findings(folder, gu, sessions, where)
+		if not lines.is_empty():
 			col.add_child(ScoreBook._day_header("What your plays show"))
-			col.add_child(_finding_card(line))
+			for line: String in lines:
+				col.add_child(_finding_card(line))
 		return col
 
 	# (A "Your last 5 sessions" list stood here, 2026-12-05: it summed the same measures as the tiles above, which
@@ -581,7 +582,12 @@ static func _metric_tile(m: Dictionary, folder: String = "") -> Control:
 	if known:
 		grid.add_child(_row_value(_value_text(metric, float(b["mean"]) if metric == "faster_pct" else maxf(0.0, float(b["mean"]))), ScoreBook.TEXT, 18))
 	else:
-		grid.add_child(_row_value("a few more plays", ScoreBook.MUTED, 14))
+		# (wraps: on a phone, in one line, two tiles side by side were wider than the screen and the page was cut at both sides)
+		var few: Label = _row_value("a few more plays", ScoreBook.MUTED, 14)
+		few.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		few.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(few)
 	v.add_child(grid)
 	card.add_child(_padded(v, int(MainGlobals.ui_font_size(11))))
 	return card
@@ -612,6 +618,7 @@ static func time_name(folder: String) -> String:
 # What each measure is, under its name on a Details tile.
 const TILE_NOTES: Dictionary = {
 	"rt_mean": "how long you take to answer",
+	"faster_pct": "the last round against the first",
 	"react_mean": "how long you take to answer",
 	"rt_cv": "how much your answer times vary",
 	"react_cv": "how much your answer times vary",
@@ -670,6 +677,52 @@ static func _rule() -> Control:
 
 # The fitted line's headline, in words and rounded to whole units: a person's response has no
 # meaningful fraction of a millisecond, and a bare number beside a chart names nothing.
+static func _findings(folder: String, gu: GenericGameUtil, sessions: Array, where: String) -> Array:
+	var out: Array = []
+	var c: Control = null
+	if folder == "weris":
+		out.append(_rounds_sentence(sessions, where))
+		if gu.read_trial_blocks().size() >= MIN_SESSIONS:
+			c = _search_slope(gu.read_trials())
+	else:
+		c = chart_for(folder)
+	if c != null:
+		out.append(_slope_sentence(folder, c))
+		c.free()
+	return out.filter(func(line: String) -> bool: return line != "")
+
+# WERIS, the same person round after round: how long the first look takes against the last, and how often each is right.
+static func _rounds_sentence(sessions: Array, where: String) -> String:
+	var times: Dictionary = {}        # round -> [ms, ...], one a play
+	var right: Dictionary = {}
+	var asked: Dictionary = {}
+	for rec: Dictionary in sessions:
+		var ms: Array = rec.get("round_times_ms", [])
+		var r: Array = rec.get("round_right", [])
+		var a: Array = rec.get("round_asked", [])
+		for k in mini(ms.size(), mini(r.size(), a.size())):
+			if int(ms[k]) > 0:
+				if not times.has(k + 1):
+					times[k + 1] = []
+				(times[k + 1] as Array).append(float(ms[k]))
+			right[k + 1] = int(right.get(k + 1, 0)) + int(r[k])
+			asked[k + 1] = int(asked.get(k + 1, 0)) + int(a[k])
+	if not times.has(1) or times.size() < 2:
+		return ""
+	var last: int = 1
+	for k: int in times.keys():
+		last = maxi(last, k)
+	var t1: float = SessionStats.mean(times[1]) / 1000.0
+	var t2: float = SessionStats.mean(times[last]) / 1000.0
+	var line: String = "%sou find a person in %.1f s the first time you look for them, and in %.1f s in round %d." % [
+		("At " + where + " y") if where != "" else "Y", t1, t2, last]
+	if int(asked[1]) >= 8 and int(asked[last]) >= 8:
+		var p1: int = roundi(100.0 * float(right[1]) / float(asked[1]))
+		var p2: int = roundi(100.0 * float(right[last]) / float(asked[last]))
+		if absi(p2 - p1) >= 4:
+			line += " You pick the right person %d%% of the time in round 1, and %d%% in round %d." % [p1, p2, last]
+	return line
+
 static func _slope_sentence(folder: String, body: Control) -> String:
 	if not (body is ChartControl):
 		return ""
@@ -710,7 +763,7 @@ static func _body_for(folder: String) -> Control:
 			return readout
 		return _waiting("There's nothing from this game to show here yet.")
 	if ROUND_GAMES.has(folder):
-		var rc: Control = _round_curves(gu, str(ROUND_GAMES[folder]))
+		var rc: Control = chart_for(folder)
 		return rc if rc != null else _waiting("Finish a round and its time shows here.")
 	var blocks: Array = gu.read_trial_blocks()
 	var sessions: int = blocks.size()
@@ -722,8 +775,6 @@ static func _body_for(folder: String) -> Control:
 	match folder:
 		"dino":
 			panel = _lag_curve(trials)
-		"weris":
-			panel = _search_slope(trials)
 		"polkadots":
 			panel = _visibility_split(trials)
 		"gorilla":
@@ -749,9 +800,6 @@ static func _variety_needed_text(folder: String) -> String:
 		"dino":
 			return ("This compares how well you recognize a card against how long ago you saw it,\n"
 				+ "so it needs more rounds where cards come back after different gaps.")
-		"weris":
-			return ("This compares how long you take against how big the crowd is, so it needs\n"
-				+ "rounds at more than one crowd size. The crowd grows as you reach new levels.")
 		"polkadots":
 			return ("This compares how you do with the options on screen against from memory,\n"
 				+ "so it needs a few more rounds of each.")
@@ -805,13 +853,13 @@ static func _bucket_chart(buckets: Dictionary, x_title: String, y_title: String,
 		c.y_integer_only = y_scale >= 1.0
 	return c
 
-# MOSAIC and LIGHTHOUSE (ROUND_GAMES) -- each level's time per round. A Mosaic level plays one
+# MOSAIC, LIGHTHOUSE and WERIS (ROUND_GAMES) -- each level's time per round. A Mosaic level plays one
 # picture for several rounds, and a same-sea Lighthouse level one sea, so a line falling from round 1
 # to the last is it being learned. A point is the mean over every session at that level of that
 # round's time, finished rounds only (`round_solved`): a round that ran out or ran aground has no
 # finishing time, and counting what it lasted would draw a time nobody took. Null when no round has
 # been finished yet.
-static func _round_curves(gu: GenericGameUtil, y_name: String) -> Control:
+static func _round_curves(gu: GenericGameUtil, y_name: String, decimals: int = 0) -> Control:
 	var by_level: Dictionary = {}     # level -> {round index: [ms, ...]}
 	for rec: Dictionary in gu.read_sessions():
 		var times: Array = rec.get("round_times_ms", [])
@@ -847,7 +895,7 @@ static func _round_curves(gu: GenericGameUtil, y_name: String) -> Control:
 	c.x_title = "round"
 	c.y_title = y_name + " (sec)"
 	c.y_label_divisor = 1000.0
-	c.y_label_format = "%.0f"
+	c.y_label_format = "%%.%df" % decimals
 	c.y_min_padding = 0.12
 	return c
 
@@ -886,6 +934,8 @@ static func _search_slope(trials: Array) -> Control:
 	for t in trials:
 		if not (t is Dictionary) or not bool(t.get("right", false)):
 			continue    # a wrong or timed-out find says nothing about search time
+		if int(t.get("round", 1)) != 1:
+			continue    # looked for before: faster because they are remembered, whatever the crowd
 		var crowd: int = int(t.get("crowd", 0))
 		var ms: int = int(t.get("ms", 0))
 		if crowd <= 0 or ms <= 0:

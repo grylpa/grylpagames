@@ -214,6 +214,10 @@ func _layout() -> void:
 	# card area between the header text and the buttons
 	var card_top: float = text_top + instr_line + hint_line + pad + (24.0 if mob else 14.0)
 	var avail_h: float = btn_y - card_top - RAIL_H - (30.0 if mob else 20.0)
+	if not mob:
+		# (a desktop has little height: room is kept over the card for the tutorial's caption, which must not cover it)
+		card_top += avail_h * 0.08
+		avail_h *= 0.92
 	var avail_w: float = sw - (44.0 if mob else 40.0)
 	# The actual card is sized per-image (in _show_next_card) to the image's own aspect
 	# so the whole image shows uncropped; here we just store the area + the size fraction.
@@ -234,7 +238,6 @@ func _layout() -> void:
 
 	# feedback overlays the (fixed) center of the card area
 	_feedback.r = 74.0 if mob else 56.0
-	_place(_feedback, 0.0, card_top + avail_h * 0.5 - 160.0, sw, 320.0)
 	_lay_rail()
 
 	# yes/no buttons, mapped left = new, right = seen (matches swipe direction)
@@ -251,8 +254,10 @@ func _lay_rail() -> void:
 	var tall: float = 0.0
 	for asp: float in _aspects():
 		tall = maxf(tall, maxf(minf(_card_avail_w, _card_avail_h / asp) * _card_frac, 60.0) * asp)
-	_rail_y = _card_area_top + (_card_avail_h + tall) * 0.5
+	# in the middle of its room on a phone; at the foot of it on a desktop, by the buttons
+	_rail_y = _card_area_top + ((_card_avail_h + tall) * 0.5 if MainGlobals.is_mobile() else _card_avail_h)
 	_rail.lay(Vector2(8.0, _rail_y - 9.0), float(MainGlobals.screen_size.x) - 16.0, RAIL_H)
+	_place(_feedback, 0.0, _rail_y - tall * 0.5 - 160.0, float(MainGlobals.screen_size.x), 320.0)     # over the card's middle
 
 func _aspects() -> Array:
 	var out: Array = []

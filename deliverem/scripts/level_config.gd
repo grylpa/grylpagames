@@ -15,7 +15,7 @@ class_name DeliveremLevelConfig
 # THE THEME (2026-11-12), chosen in the main menu (DeliveremG.theme, saved with the settings): the weather and
 # the hour the roads lie in. LOOK_DAY the roads as they were; LOOK_NIGHT a dark cool lawn, darker asphalt
 # and streetlights casting warm pools (level.gd StreetLamp); LOOK_RAIN an overcast lawn, wet asphalt
-# with puddles (asphalt.gdshader `weather`), falling rain and ripples on the roads (level.gd RainFX).
+# with puddles (scripts/road_ground.gdshader), falling rain and ripples on the roads (level.gd RainFX).
 # Random picks one for every board. DeliveremG.look is the CURRENT board's (settled in create_board); pipe.gd,
 # level.gd and the shader read it. A new theme: one more entry here (before Random) and its look there.
 const LOOK_DAY: int = 0

@@ -217,6 +217,10 @@ func _layout() -> void:
 
 	var card_top: float = text_top + instr_line + hint_line + pad + (24.0 if mob else 14.0)
 	var avail_h: float = btn_y - card_top - RAIL_H - (30.0 if mob else 20.0)
+	if not mob:
+		# (a desktop has little height: room is kept over the card for the tutorial's caption, which must not cover it)
+		card_top += avail_h * 0.08
+		avail_h *= 0.92
 	var avail_w: float = sw - (44.0 if mob else 40.0)
 	var frac: float = 0.78
 	match card_size_key:
@@ -233,7 +237,6 @@ func _layout() -> void:
 	_card_center_x = sw * 0.5
 
 	_feedback.r = 74.0 if mob else 56.0
-	_place(_feedback, 0.0, card_top + avail_h * 0.5 - 160.0, sw, 320.0)
 	_lay_rail()
 
 	var bw: float = sw * 0.42
@@ -249,8 +252,10 @@ func _lay_rail() -> void:
 	var tall: float = 0.0
 	for asp: float in _aspects():
 		tall = maxf(tall, maxf(minf(_card_avail_w, _card_avail_h / asp) * _card_frac, 60.0) * asp)
-	_rail_y = _card_area_top + (_card_avail_h + tall) * 0.5
+	# in the middle of its room on a phone; at the foot of it on a desktop, by the buttons
+	_rail_y = _card_area_top + ((_card_avail_h + tall) * 0.5 if MainGlobals.is_mobile() else _card_avail_h)
 	_rail.lay(Vector2(8.0, _rail_y - 9.0), float(MainGlobals.screen_size.x) - 16.0, RAIL_H)
+	_place(_feedback, 0.0, _rail_y - tall * 0.5 - 160.0, float(MainGlobals.screen_size.x), 320.0)     # over the card's middle
 
 func _aspects() -> Array:
 	var out: Array = []
@@ -1025,7 +1030,7 @@ func tutorial_card_rect() -> Rect2:
 	var w: float = _card.card_width() if _card.has_method("card_width") else 160.0
 	var h: float = _card.card_height()
 	var c: Vector2 = (_card as Node2D).get_global_transform_with_canvas().origin
-	return Rect2(c.x - w * 0.5, c.y, w, h)
+	return Rect2(c.x - w * 0.5, maxf(c.y, _rail_y - h), w, h)      # (where it will stand: it is set down from a little above)
 
 func tutorial_has_card() -> bool:
 	return _card != null and is_instance_valid(_card)

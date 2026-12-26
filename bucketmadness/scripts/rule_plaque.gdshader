@@ -2,7 +2,7 @@ shader_type canvas_item;
 
 // THE RULE UNDER EACH POCKET IS A BRASS PLAQUE ON A MAHOGANY BOARD (2026-12-06; the user: the rule boxes were "too
 // plain", wanted "something that matches the game theme"): a varnished board with its grain and a rolled edge, and on
-// it a brushed brass plate with a sheen across it, an engraved border line and a slotted screw at each end. Drawn behind
+// it a brushed brass plate with a sheen across it, an engraved border line and a slotted screw in each corner. Drawn behind
 // the rule's Label (level.gd _rule_plaque), in the label's own pixels; nothing moves, so it costs one quad.
 
 uniform vec2 size = vec2(240.0, 50.0);
@@ -61,13 +61,15 @@ void fragment() {
 	float dbs = round_box(at - vec2(0.8, 1.4), ph, 4.0);
 	col = over(col, vec4(0.0, 0.0, 0.0, 0.45 * (1.0 - smoothstep(-0.5, 2.5, dbs))));
 	if (db < 1.0) {
+		// THE PLATE UNDER THE WORDS IS PALE AND EVEN (2026-12-26, the user: "very nice but its harder to read the rules"): the sheen, the
+		// brushing and the tarnish crossed the letters and its foot was half as light as its top. They stay near its edges.
 		float v = (at.y + ph.y) / (2.0 * ph.y);                       // 0 at the plate's top, 1 at its foot
+		float field = smoothstep(3.0, 15.0, -db);                      // 1 where the words are
 		float brushed = noise(vec2(p.x * 0.04, p.y * 2.6)) * 0.10 + noise(vec2(p.x * 0.5, p.y * 4.0)) * 0.05;
-		vec3 brass = vec3(0.70, 0.52, 0.22) * (0.92 + brushed);
-		brass *= 0.80 + 0.55 * exp(-pow((v - 0.30) / 0.20, 2.0));      // a sheen across it, as on a curved plate
-		brass *= 1.0 - 0.18 * smoothstep(0.55, 1.0, v);
-		brass += vec3(1.0, 0.92, 0.70) * 0.18 * exp(-pow((v - 0.26) / 0.06, 2.0));
-		brass *= 1.0 - 0.12 * smoothstep(0.5, 0.85, noise(p * 0.06 + 7.0));                      // a little tarnish
+		vec3 brass = mix(vec3(0.66, 0.46, 0.18), vec3(0.87, 0.67, 0.33), field) * (0.95 + brushed * mix(1.0, 0.55, field));
+		brass *= 1.05 - 0.12 * v;
+		brass += vec3(1.0, 0.92, 0.70) * 0.16 * exp(-pow((v - 0.15) / 0.10, 2.0));               // a sheen along its top
+		brass *= 1.0 - 0.14 * smoothstep(0.5, 0.85, noise(p * 0.06 + 7.0)) * (1.0 - field);       // a little tarnish
 		// the edge bevel
 		vec2 gb = vec2(dFdx(db), dFdy(db));
 		vec2 nb = length(gb) > 0.0 ? normalize(gb) : vec2(0.0, -1.0);
@@ -80,18 +82,17 @@ void fragment() {
 		brass = mix(brass, vec3(1.0, 0.90, 0.62), (1.0 - smoothstep(0.3, 0.8, lip)) * 0.35);
 		col = over(col, vec4(brass, 1.0 - smoothstep(-aa, aa, db)));
 
-		// a slotted brass screw at each end
-		for (int i = 0; i < 2; i++) {
-			float sx = (i == 0 ? -1.0 : 1.0) * (ph.x - 8.5);
-			vec2 q = at - vec2(sx, 0.0);
-			float r = min(4.2, ph.y * 0.42);
+		// a slotted brass screw in each corner (at the ends they took room from the words)
+		for (int i = 0; i < 4; i++) {
+			vec2 q = at - vec2((i % 2 == 0 ? -1.0 : 1.0) * (ph.x - 9.5), (i < 2 ? -1.0 : 1.0) * (ph.y - 9.5));
+			float r = 3.0;
 			float rd = length(q);
 			col = over(col, vec4(0.0, 0.0, 0.0, 0.40 * (1.0 - smoothstep(r - 0.5, r + 1.6, length(q - vec2(0.7, 1.0))))));
 			float dome = clamp(1.0 - rd / r, 0.0, 1.0);
 			vec3 head = vec3(0.62, 0.46, 0.19) * (0.75 + 0.45 * dome);
 			head += vec3(1.0, 0.93, 0.75) * 0.45 * (1.0 - smoothstep(0.0, r * 0.5, length(q - LIGHT_DIR * r * 0.4)));
 			head = mix(head, vec3(0.28, 0.18, 0.06), smoothstep(r - 0.9, r, rd));
-			vec2 slot_dir = normalize(vec2(1.0, i == 0 ? 0.55 : -0.35));
+			vec2 slot_dir = normalize(vec2(1.0, i == 0 ? 0.55 : (i == 1 ? -0.35 : (i == 2 ? -1.6 : 0.1))));
 			float slot = abs(dot(q, vec2(-slot_dir.y, slot_dir.x)));
 			head = mix(head, vec3(0.16, 0.10, 0.03), (1.0 - smoothstep(0.5, 1.0, slot)) * step(rd, r - 0.8));
 			col = over(col, vec4(head, 1.0 - smoothstep(r - 0.6, r + 0.4, rd)));

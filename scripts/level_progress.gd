@@ -161,8 +161,8 @@ static func for_game(folder: String, sessions: Array = []) -> Dictionary:
 			break
 	res["work_tries"] = tries
 	res["work_passes"] = passes
-	res["compare"] = compare_at_level(folder, recs)
-	res["own"] = own_reading(folder, recs)
+	res["compare"] = compare_at_level(folder, StatsBaseline.same_rules(recs))
+	res["own"] = own_reading(folder, StatsBaseline.same_rules(recs))
 	res["level_a_month_ago"] = _level_days_ago(folder, recs, order, 30.0)
 	return res
 

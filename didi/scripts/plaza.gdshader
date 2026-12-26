@@ -74,7 +74,7 @@ void fragment() {
 		vec2(blocks + 0.5 * floor(course), course), in_plaza);
 	vec2 cf = fract(cob);
 	float joint = smoothstep(0.0, 0.10, min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y)));
-	vec3 col = vec3(0.115, 0.122, 0.140) * (0.86 + 0.24 * hash(floor(cob))) * (0.72 + 0.28 * joint);
+	vec3 col = vec3(0.128, 0.134, 0.150) * (0.86 + 0.24 * hash(floor(cob))) * (0.72 + 0.28 * joint);
 	float wet = smoothstep(0.55, 0.80, noise(p / 11.0));
 	col = mix(col, col * 0.62, wet * 0.6);
 	// kerbs along the streets and round the square
@@ -96,10 +96,29 @@ void fragment() {
 	bool roof = is_roof(d);
 	bool wall = !roof && is_roof(d - vec2(0.0, wall_h));
 	if (roof) {
-		vec2 rr = vec2(sc.y, sc.x);
-		float ridge = smoothstep(0.0, 0.08, abs(fract(rr.x / 0.9) - 0.5) - 0.40);
-		float slates = 0.85 + 0.15 * hash(floor(vec2(rr.x / 0.22, rr.y / 0.30)));
-		col = vec3(0.075, 0.072, 0.085) * slates * (0.8 + 0.2 * ridge);
+		// HIPPED ROOFS OF WET SLATE, row behind row (2026-12-25; they were one near-black plane, most of a phone's screen).
+		// Everything here is a function of the street coordinates alone: the same under a 45-degree turn, and mirrored
+		// about each street, so no direction is marked.
+		float back = r - plaza_r - 0.15; float row = floor(back / 2.75); float in_row = back - row * 2.75;
+		float side = sc.x - half_w - 0.15; float e = min(side, min(in_row, 2.45 - in_row));
+		if (e < 0.0) { col = vec3(0.030, 0.032, 0.040); }                      // the alley between two rows
+		else {
+			bool on_side = side < min(in_row, 2.45 - in_row);
+			float along = on_side ? sc.y : atan(sc.x, sc.y) * r; float line = e / 0.17; float crs = floor(line);
+			float at_x = along / 0.24 + 0.5 * mod(crs, 2.0); vec2 id = vec2(floor(at_x), crs + row * 17.0);
+			float gap = smoothstep(0.0, 0.10, min(fract(at_x), 1.0 - fract(at_x))); float lap = fract(line);
+			float faces = on_side ? 0.72 : (in_row < 2.45 - in_row ? 1.25 : 0.50);     // the slope toward the square has its light
+			col = mix(vec3(0.080, 0.090, 0.125), vec3(0.125, 0.130, 0.165), hash(id)) * faces;
+			col *= (0.74 + 0.26 * gap) * (0.66 + 0.44 * smoothstep(0.0, 0.35, lap));
+			col += vec3(0.045, 0.055, 0.075) * smoothstep(0.80, 0.98, lap);            // wet lower edges
+			float third = min(max(side, in_row), min(max(side, 2.45 - in_row), max(in_row, 2.45 - in_row)));
+			col = mix(col, vec3(0.170, 0.180, 0.215), smoothstep(0.075, 0.045, third - e) * smoothstep(0.02, 0.10, e));   // ridge tiles
+			vec2 sky_w = vec2(in_row - 1.22, side - 0.36);                                       // a skylight on each side slope, some lit
+			float fr = max(abs(sky_w.x) / 0.21, abs(sky_w.y) / 0.15);
+			col = mix(col, vec3(0.045, 0.045, 0.055), smoothstep(1.10, 1.02, fr) * step(0.0, 1.5 - row));
+			float cross_ = min(abs(sky_w.x) / 0.02, 1.0);
+			col = mix(col, warm * (0.55 - 0.18 * row) * (1.0 - 0.45 * fr * fr) * (0.4 + 0.6 * cross_), smoothstep(0.90, 0.80, fr) * step(0.0, 1.5 - row));
+		}
 	} else if (wall) {
 		// how far down the wall, 0 under the eaves .. 1 at the street
 		float wy = 0.0;
@@ -118,7 +137,7 @@ void fragment() {
 	}
 
 	// --- the light ------------------------------------------------------------------------------
-	vec3 lit = col * 0.55;
+	vec3 lit = col * vec3(0.80, 0.86, 1.0);
 	float pool = 0.0;
 	float heads = 0.0;
 	for (int i = 0; i < 8; i++) {
@@ -134,7 +153,7 @@ void fragment() {
 		lit = mix(lit, vec3(0.05, 0.05, 0.06), pole);
 		heads += 1.0 - smoothstep(0.07, 0.16, length(d - lp - vec2(0.0, -0.88)));
 	}
-	lit += col * warm * pool * 2.5 * lamps * (roof ? 0.2 : 1.0);
+	lit += col * warm * pool * (0.45 + 2.3 * lamps) * (roof ? 0.2 : 1.0);
 	lit += warm * heads * (0.30 + 0.90 * lamps);
 	// lightning: the square only moderately brighter -- the people carry the light
 	lit = mix(lit, col * vec3(0.80, 0.86, 1.0) * 1.9 + vec3(0.02, 0.03, 0.04), flash);

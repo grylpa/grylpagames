@@ -4,8 +4,15 @@ var game: GenericGameUtil
 
 var max_difficulty := 6
 var level := 1
-var num_corrects_in_level_so_far := 0
-var num_corrects_for_next_level := 3
+# THE SAME PERSON FOR A FEW ROUNDS (WerisLevelConfig people / rounds_per_person): shown once, then looked for in one new crowd after another
+var people_in_level: int = 4
+var rounds_per_person: int = 3
+var person_no: int = 0              # which of the level's people this is, from 1
+var round_no: int = 0               # which of their rounds, from 1
+# what each round gave over the level's people, [round 1, round 2, ...]: the times of the right finds, how many right, how many asked
+var round_times: Array = []
+var round_right: Array = []
+var round_asked: Array = []
 var grid_cols := 2
 var grid_rows := 2
 # Per level, from WerisLevelConfig. `find_ms` used to be a single WerisG.find_time_sec of 30 s for
@@ -25,7 +32,7 @@ var feedback_start_time_ms := 0
 var feedback_level_done := false
 
 const FEEDBACK_DURATION_MS = 1500
-const CARD_GAP = 6
+const CARD_GAP = 12
 const LABEL_BOTTOM = 162  # bottom y of InstructionsLabel/FindLabel in scene (below HUD level label)
 
 # Card aspect ratio used for sizing (width:height = 236:334; matches the shared
@@ -37,6 +44,8 @@ var study_card = null
 var find_cards := []
 
 const CARD_SCRIPT: GDScript = preload("res://shared/scripts/card.gd")
+const PARTS: GDScript = preload("res://scripts/card_parts.gd")   # the light round the right face
+const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
 const YELLOW: Color = Color(1, 0.8039216, 0, 1)  # weris card border color
 
 signal started_playing
@@ -96,6 +105,12 @@ func _apply_look() -> void:
 		label.add_theme_constant_override("shadow_offset_y", 2)
 		label.add_theme_constant_override("shadow_outline_size", 5)
 	%FeedbackLabel.add_theme_color_override("font_color", Color(1.0, 0.96, 0.90))
+	# the answer in words stands where the question stood: in the middle of the screen it lay over the faces
+	%FeedbackLabel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	%FeedbackLabel.offset_left = -200.0
+	%FeedbackLabel.offset_right = 200.0
+	%FeedbackLabel.offset_top = 99.0
+	%FeedbackLabel.offset_bottom = 153.0
 	_make_timeout_bar()
 
 # The find-phase clock, along the top edge.
@@ -145,7 +160,10 @@ func _draw_timeout_bar() -> void:
 		0.0, 1.0)
 	var fill: Color = Color(1.0, 0.72, 0.15).lerp(Color(0.95, 0.25, 0.2), 1.0 - left) if left < 0.5 \
 		else Color(0.35, 0.9, 0.45).lerp(Color(1.0, 0.72, 0.15), (1.0 - left) * 2.0)
-	SessionBar.draw(_bar, _bar.size.x, left, Color(0.8, 0.85, 0.9), fill, 2.0)
+	var h: float = 18.0 if MainGlobals.is_mobile() else 12.0
+	_bar.draw_set_transform(Vector2(22.0, SessionBar.Y + 2.0))
+	LIT_BAR.draw(_bar, Vector2(_bar.size.x - 44.0, h), (_bar.size.x - 44.0) * left, fill)
+	_bar.draw_set_transform(Vector2.ZERO)
 
 func _process(_delta: float) -> void:
 	if _bar != null and is_instance_valid(_bar):
@@ -171,7 +189,15 @@ func new_game(from_scratch = true):
 	increase_difficulty(game.need_to_increase_level)
 	game.need_to_increase_level = false
 	game.level_label_changed("Level %d" % level)
-	num_corrects_in_level_so_far = 0
+	person_no = 0
+	_last_spot = -1
+	round_times.clear()
+	round_right.clear()
+	round_asked.clear()
+	for _k in rounds_per_person:
+		round_times.append([])
+		round_right.append(0)
+		round_asked.append(0)
 	_start_study_phase()
 	started_playing.emit()
 	game.level_is_ready = true
@@ -179,10 +205,10 @@ func new_game(from_scratch = true):
 func _clear_cards():
 	for c in find_cards:
 		if is_instance_valid(c):
-			c.queue_free()
+			PARTS.fade_away(c)
 	find_cards.clear()
 	if study_card != null and is_instance_valid(study_card):
-		study_card.queue_free()
+		PARTS.fade_away(study_card)
 		study_card = null
 
 # The phase's ambient plays on from where it was; the other one is paused, not stopped, so each
@@ -203,20 +229,22 @@ func _start_study_phase():
 	_clear_cards()
 	phase = Phase.STUDY
 	feedback_level_done = false
+	person_no += 1
+	round_no = 0
 
-	# NEVER THE PERSON OF THE TURN BEFORE (the user, 2026-11-19): compared by WHO, not by index -- a new game
-	# reshuffles which person an index is (WerisG.shuffle_people), so the index check let the last face of one game
-	# come straight back as the first of the next; WerisG.last_target outlives the game
+	# NEVER A PERSON SHOWN LATELY (the user, 2026-11-19: not the one of the turn before; since 2026-12-26 none of the last
+	# WerisG.KEEP_SHOWN, so a person's first round is their first): compared by WHO, not by index -- a new game reshuffles which
+	# person an index is (WerisG.shuffle_people). WerisG.shown_lately outlives the game
 	var num_people: int = WerisG.get_num_people()
 	if num_people > 1:
 		var tries: int = 0
 		target_idx = game.rng.randi_range(0, num_people - 1)
-		while WerisG.get_person_name(target_idx) == WerisG.last_target and tries < 50:
+		while WerisG.shown_lately.has(WerisG.get_person_name(target_idx)) and tries < 200:
 			target_idx = game.rng.randi_range(0, num_people - 1)
 			tries += 1
 	else:
 		target_idx = 0
-	WerisG.last_target = WerisG.get_person_name(target_idx)
+	WerisG.note_shown(WerisG.get_person_name(target_idx))
 
 	var screen_w = MainGlobals.screen_size.x
 	var screen_h = MainGlobals.screen_size.y
@@ -236,6 +264,7 @@ func _start_study_phase():
 	_add_pin(study_card, float(card_w))
 	study_card.set_width(float(card_w))
 	study_card.position = Vector2(screen_w / 2.0, LABEL_BOTTOM + 4)
+	_arrive(study_card, 0.0)
 
 	# Position countdown below the card
 	var countdown_y = LABEL_BOTTOM + 4 + card_h + 28
@@ -257,11 +286,12 @@ func _start_find_phase():
 	_ambient("amb_crowd")
 	_clear_cards()
 	phase = Phase.FIND
+	round_no += 1
 	%CountdownLabel.hide()
 	%InstructionsLabel.hide()
 	%FeedbackLabel.hide()
 	var first_name = WerisG.get_person_name(target_idx).split(" ")[0]
-	%FindLabel.text = "Where is %s?" % first_name
+	%FindLabel.text = "Where is %s?   Round %d of %d" % [first_name, round_no, rounds_per_person]
 	%FindLabel.show()
 
 	var screen_w = MainGlobals.screen_size.x
@@ -270,7 +300,7 @@ func _start_find_phase():
 
 	var usable_top = LABEL_BOTTOM + 4
 	var usable_h = screen_h - usable_top - buttons_h - 10
-	var usable_w = screen_w - 8
+	var usable_w = screen_w - 44               # clear of the edges: the prints hang a little crooked
 
 	# Compute card size: height-first for portrait ratio
 	var card_h_from_rows = int((usable_h - CARD_GAP * (grid_rows - 1)) / grid_rows)
@@ -309,8 +339,49 @@ func _start_find_phase():
 		card.position = Vector2(start_x + col * (card_w + CARD_GAP), start_y + row * (card_h + CARD_GAP))
 		card.card_pressed.connect(_on_find_card_pressed)
 		find_cards.append(card)
+		_arrive(card, 0.12 * float(i) / float(grid_size))
 
 	find_start_time_ms = int(game.game_time)
+
+# A print is put up, not switched on: it comes the last few units onto the board as it appears.
+func _arrive(card: Node2D, wait: float) -> void:
+	var to_pos: Vector2 = card.position
+	card.modulate.a = 0.0
+	card.position = to_pos - Vector2(0.0, 12.0)
+	var tw: Tween = card.create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "modulate:a", 1.0, 0.10).set_delay(wait)
+	tw.tween_property(card, "position", to_pos, 0.12).set_delay(wait)
+	card.set_meta("arriving", tw)
+	card.set_meta("stands", to_pos)
+
+# THE PLAYER'S OWN PICK ANSWERS (the user, 2026-12-26): it grows a little, with a green light round it when it is the right person and
+# a red one when it is not. The right person is NEVER pointed out after a miss -- the same face is looked for again in the next round,
+# and showing it would be a second look. The crowd stays up, nobody is dimmed. Out of time: nothing was picked, nothing is lit.
+const PICKED_SCALE: float = 1.10
+const LIGHT_RIGHT: Color = Color(0.35, 0.95, 0.42)
+const LIGHT_WRONG: Color = Color(1.0, 0.30, 0.24)
+
+func _show_pick(picked: int, is_right: bool) -> void:
+	for card: Node2D in find_cards:
+		card.set("tappable", false)
+		if int(card.get("meta")) != picked:
+			continue
+		var sz: Vector2 = card.call("scaled_size")
+		PARTS.halo(card, sz, LIGHT_RIGHT if is_right else LIGHT_WRONG)
+		card.z_index = 1
+		# tapped while it was still coming onto the board: it is there now
+		var arriving: Tween = card.get_meta("arriving", null) as Tween
+		if arriving != null:
+			arriving.kill()
+		card.modulate.a = 1.0
+		# it grows about its own middle (a card hangs from its top center), and stays on the screen and under the words
+		var half: Vector2 = sz * PICKED_SCALE * 0.5 + Vector2(10.0, 0.0)
+		var mid: Vector2 = (card.get_meta("stands", card.position) as Vector2) + Vector2(0.0, sz.y * 0.5).rotated(card.rotation)
+		mid.x = clampf(mid.x, half.x, maxf(half.x, float(MainGlobals.screen_size.x) - half.x))
+		mid.y = maxf(mid.y, %FeedbackLabel.offset_bottom + 8.0 + half.y)
+		var tw: Tween = card.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(card, "scale", Vector2.ONE * PICKED_SCALE, 0.16)
+		tw.tween_property(card, "position", mid - Vector2(0.0, sz.y * 0.5 * PICKED_SCALE).rotated(card.rotation), 0.16)
 
 # A PUSHPIN at the top of a photo: a colored head with a highlight and its shadow on the photo. The
 # color is fixed by the card's position in the tree, so it does not flicker between rounds.
@@ -323,10 +394,17 @@ func _add_pin(card: Node2D, w: float) -> void:
 	var col: Color = PIN_COLORS[card.get_index() % PIN_COLORS.size()]
 	pin.position = Vector2(0.0, w * 0.045)
 	pin.draw.connect(func() -> void:
-		pin.draw_circle(Vector2(r * 0.35, r * 0.55), r * 1.05, Color(0, 0, 0, 0.35))
-		pin.draw_circle(Vector2.ZERO, r, col.darkened(0.30))
-		pin.draw_circle(Vector2(-r * 0.12, -r * 0.12), r * 0.80, col)
-		pin.draw_circle(Vector2(-r * 0.35, -r * 0.35), r * 0.28, Color(1, 1, 1, 0.75)))
+		# seen from a little in front: a collar on the print, a waist, and the head standing up and to the left of it
+		for k in 3:
+			pin.draw_circle(Vector2(r * 0.55, r * 0.95) * (0.6 + 0.3 * float(k)), r * (0.95 + 0.12 * float(k)), Color(0, 0, 0, 0.16), true, -1.0, true)
+		pin.draw_circle(Vector2.ZERO, r * 0.86, col.darkened(0.48), true, -1.0, true)
+		pin.draw_circle(Vector2(-r * 0.06, -r * 0.08), r * 0.74, col.darkened(0.22), true, -1.0, true)
+		pin.draw_line(Vector2.ZERO, Vector2(-r * 0.24, -r * 0.62), col.darkened(0.42), r * 0.86, true)
+		var hd: Vector2 = Vector2(-r * 0.30, -r * 0.78)
+		pin.draw_circle(hd, r, col.darkened(0.36), true, -1.0, true)
+		for k in 5:
+			pin.draw_circle(hd - Vector2(r, r) * 0.055 * float(k), r * (0.94 - 0.13 * float(k)), col.darkened(0.14).lerp(col.lightened(0.24), float(k) / 4.0), true, -1.0, true)
+		pin.draw_circle(hd + Vector2(-r * 0.36, -r * 0.40), r * 0.20, Color(1, 1, 1, 0.85), true, -1.0, true))
 	card.add_child(pin)
 
 # The feedback as a speech bubble: green when found, red when wrong or out of time, light text.
@@ -346,6 +424,8 @@ func _feedback_bubble(bg: Color) -> void:
 	st.anti_aliasing = true
 	%FeedbackLabel.add_theme_stylebox_override("normal", st)
 
+var _last_spot: int = -1                # the cell the person stood in last
+
 func _build_grid_people(grid_size: int) -> Array:
 	var others := []
 	var tries := 0
@@ -357,6 +437,10 @@ func _build_grid_people(grid_size: int) -> Array:
 	var result = others.duplicate()
 	result.resize(grid_size - 1)
 	var target_pos = game.rng.randi_range(0, grid_size - 1)
+	# not where they stood a round ago: that would be found without looking
+	while target_pos == _last_spot and grid_size > 1:
+		target_pos = game.rng.randi_range(0, grid_size - 1)
+	_last_spot = target_pos
 	result.insert(target_pos, target_idx)
 	return result
 
@@ -364,18 +448,24 @@ func _on_find_card_pressed(pressed_idx: int):
 	if phase != Phase.FIND:
 		return
 	var elapsed = game.game_time - find_start_time_ms
-	_resolve_find(pressed_idx == target_idx, elapsed, false)
+	_resolve_find(pressed_idx == target_idx, elapsed, false, pressed_idx)
 
-func _resolve_find(is_correct: bool, elapsed_ms: int, timed_out: bool):
+func _resolve_find(is_correct: bool, elapsed_ms: int, timed_out: bool, picked: int = -1):
 	# Time against crowd size. The SLOPE of that -- the cost of each extra face -- is steadier
 	# across sessions than raw speed, and the level table already sweeps the crowd from 4 to 20,
 	# so the range needed to fit it comes for free.
-	game.record_trial({"crowd": grid_cols * grid_rows, "ms": elapsed_ms,
-		"right": is_correct, "timeout": timed_out})
+	# The ROUND says how often this person had been looked for already: only first rounds are read for the slope.
 	if phase != Phase.FIND:
 		return
+	game.record_trial({"crowd": grid_cols * grid_rows, "ms": elapsed_ms,
+		"right": is_correct, "timeout": timed_out, "person": person_no, "round": round_no})
 	phase = Phase.FEEDBACK
-	_clear_cards()
+	_show_pick(picked, is_correct)
+	var at_round: int = clampi(round_no - 1, 0, round_asked.size() - 1)
+	round_asked[at_round] = int(round_asked[at_round]) + 1
+	if is_correct:
+		round_right[at_round] = int(round_right[at_round]) + 1
+		(round_times[at_round] as Array).append(elapsed_ms)
 	%FindLabel.hide()
 	%InstructionsLabel.hide()
 
@@ -388,7 +478,6 @@ func _resolve_find(is_correct: bool, elapsed_ms: int, timed_out: bool):
 			times_to_answer.append(elapsed_ms)
 			while times_to_answer.size() > GenericGameUtil.MAX_TRIALS_PER_SESSION:
 				times_to_answer.remove_at(0)
-		num_corrects_in_level_so_far += 1
 		var first_name = WerisG.get_person_name(target_idx).split(" ")[0]
 		%FeedbackLabel.text = "Found %s! +%d" % [first_name, score]
 		_feedback_bubble(Color(0.20, 0.50, 0.34, 0.94))
@@ -401,7 +490,7 @@ func _resolve_find(is_correct: bool, elapsed_ms: int, timed_out: bool):
 
 	%FeedbackLabel.show()
 	feedback_start_time_ms = int(game.game_time)
-	feedback_level_done = is_correct and num_corrects_in_level_so_far >= num_corrects_for_next_level
+	feedback_level_done = person_no >= people_in_level and round_no >= rounds_per_person
 
 func tick():
 	if game.level_is_done or !game.level_is_ready or game.paused():
@@ -421,6 +510,8 @@ func tick():
 			if now - feedback_start_time_ms >= FEEDBACK_DURATION_MS:
 				if feedback_level_done:
 					level_is_done(true)
+				elif round_no < rounds_per_person:
+					_start_find_phase()                # the same person again, in a new crowd
 				else:
 					_start_study_phase()
 
@@ -429,6 +520,7 @@ func on_time_over():
 
 func level_is_done(didwin: bool):
 	game.level_is_done = true
+	_clear_cards()
 	_ambient("")
 	# The gate is decided BEFORE the level's score row is written: main.gd saves that row on
 	# game.sig_level_is_done, and it has to carry the score the player actually KEEPS, or
@@ -461,7 +553,8 @@ func level_is_done(didwin: bool):
 		game.need_to_increase_level = passed and level < max_difficulty
 		if not MainGlobals.sig_level_done_popup_closed.is_connected(_on_level_done_popup_closed):
 			MainGlobals.sig_level_done_popup_closed.connect(_on_level_done_popup_closed)
-		var textadd = "\n\nAverage find time: %s\nAccuracy: %d%%\n\n%s" % [GenericGameUtil.secs(mean_time_to_answer_ms()), pct, _progress_line(passed, need)]
+		var textadd = "\n\nAverage find time: %s\nTime by round: %s\nAccuracy: %d%%\n\n%s" % [
+			GenericGameUtil.secs(mean_time_to_answer_ms()) if not times_to_answer.is_empty() else "-", _times_by_round(), pct, _progress_line(passed, need)]
 		game.show_level_done_popup(self, "", "", level, textadd, passed)
 	else:
 		sig_level_is_done.emit(didwin)
@@ -480,7 +573,8 @@ func increase_difficulty(increase = true):
 	var cfg: Dictionary = game.endless_cfg(WerisLevelConfig.get_level(level), WerisLevelConfig.LEVELS, WerisLevelConfig.ENDLESS)
 	grid_cols = int(cfg["grid_cols"])
 	grid_rows = int(cfg["grid_rows"])
-	num_corrects_for_next_level = int(cfg["rounds"])
+	people_in_level = int(cfg["people"])
+	rounds_per_person = int(cfg["rounds_per_person"])
 	study_ms = int(cfg["study_ms"])
 	find_ms = int(cfg["find_ms"])
 	# The crowd size is the interesting variable here: comparing find times across sizes gives the
@@ -489,6 +583,7 @@ func increase_difficulty(increase = true):
 		"crowd": grid_cols * grid_rows,
 		"study_ms": study_ms,
 		"find_ms": find_ms,
+		"rounds_per_person": rounds_per_person,
 	})
 	# WerisG.study_time_sec is what the countdown label reads; keep it in step with the table.
 	WerisG.study_time_sec = int(round(float(study_ms) / 1000.0))
@@ -505,6 +600,26 @@ func mean_time_to_answer_ms() -> int:
 	for t in times_to_answer:
 		s += t
 	return roundi(float(s) / N)
+
+# ROUND BY ROUND (2026-12-26): the mean time of the right finds in every person's round 1, round 2, ... (0: none found in that round).
+func round_means() -> Array:
+	var out: Array = []
+	for times: Array in round_times:
+		out.append(roundi(SessionStats.mean(times)) if not times.is_empty() else 0)
+	return out
+
+# How much faster the last round was than the first, in percent; null while one of them has no find.
+func faster_pct() -> Variant:
+	var m: Array = round_means()
+	if m.size() < 2 or int(m[0]) <= 0 or int(m[m.size() - 1]) <= 0:
+		return null
+	return roundi(100.0 * (1.0 - float(m[m.size() - 1]) / float(m[0])))
+
+func _times_by_round() -> String:
+	var said: PackedStringArray = PackedStringArray()
+	for ms: int in round_means():
+		said.append("%.1f" % (float(ms) / 1000.0) if ms > 0 else "-")
+	return ", ".join(said) + " s"
 
 # What the player gets next, in words. An accuracy figure alone does not say whether they are
 # moving on, which is the only thing they want to know at that moment.

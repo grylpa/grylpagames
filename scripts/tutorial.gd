@@ -1311,11 +1311,34 @@ func _layout_panel() -> void:
 					y_side = low_limit - panel_h
 				elif above >= panel_h:
 					y_side = _spot_rect.position.y - panel_h
+		# Lying on something that matters (Ants' nest and food stand elsewhere on every map), it goes to the clearest place in
+		# either column; the one the step asked for is kept unless another covers less.
+		var in_way: Array = _obstacles()
+		var least: float = _cover_cost(in_way, Rect2(x_side, y_side, avail_w, panel_h))
+		if least > 0.5:
+			var under_skip: float = top_y
+			if _skip_btn != null:
+				under_skip = maxf(top_y, _skip_btn.position.y + _skip_btn.size.y + 8.0)
+			var lowest: float = maxf(low_limit - panel_h, under_skip)
+			for x_try: float in [x_side, screen.x - avail_w - PANEL_MARGIN, PANEL_MARGIN]:
+				for y_try: float in [under_skip, (under_skip + lowest) * 0.5, lowest]:
+					var c: float = _cover_cost(in_way, Rect2(x_try, y_try, avail_w, panel_h))
+					if c < least - 0.5:
+						least = c
+						x_side = x_try
+						y_side = y_try
 		_panel.position = Vector2(x_side, y_side)
 		_panel.size = Vector2(avail_w, panel_h)
 		return
 
-	var y: float = _best_y(_obstacles(), top_y, low_limit, panel_h, bottom_y, avail_w, panel_x)
+	var obstacles: Array = _obstacles()
+	var y: float = _best_y(obstacles, top_y, low_limit, panel_h, bottom_y, avail_w, panel_x)
+	# MainGlobals.screen_size already leaves most of the button bar out (footer_height, 40), so `low_limit` leaves a strip
+	# free over the bar as well. A caption with nowhere clear to go may use it, down to the bar itself (Headlights' docks on
+	# a desktop: the caption lay over the order line).
+	if _cover_cost(obstacles, Rect2(panel_x, y, avail_w, panel_h)) > 0.5:
+		var foot: float = minf(screen.y, float(MainGlobals.full_screen_size.y) - bottom_bar) - PANEL_MARGIN
+		y = _best_y(obstacles, top_y, foot, panel_h, foot - panel_h, avail_w, panel_x)
 	_panel.position = Vector2(panel_x, y)
 	_panel.size = Vector2(avail_w, panel_h)
 
@@ -1390,16 +1413,21 @@ func _best_y(obstacles: Array, top_y: float, low_limit: float, panel_h: float,
 	for c in cands:
 		var cy: float = c
 		var here: Rect2 = Rect2(panel_x, cy, maxf(panel_w, 1.0), panel_h)
-		var cost: float = 0.0
-		for r2 in obstacles:
-			var ov: Rect2 = here.intersection(r2["rect"])
-			if ov.size.x > 0.0 and ov.size.y > 0.0:
-				cost += ov.get_area() * float(r2["weight"])
+		var cost: float = _cover_cost(obstacles, here)
 		# Ties go to the lower position.
 		if cost < best_cost - 0.5 or (absf(cost - best_cost) <= 0.5 and cy > best_y):
 			best_cost = cost
 			best_y = cy
 	return best_y
+
+# How much of what matters a caption at `here` would cover.
+func _cover_cost(obstacles: Array, here: Rect2) -> float:
+	var cost: float = 0.0
+	for r in obstacles:
+		var ov: Rect2 = here.intersection(r["rect"])
+		if ov.size.x > 0.0 and ov.size.y > 0.0:
+			cost += ov.get_area() * float(r["weight"])
+	return cost
 
 # The caption's height, computed from the font rather than asked of a container. Font metrics are
 # available immediately, so the caption is correctly placed on the very first frame it appears —

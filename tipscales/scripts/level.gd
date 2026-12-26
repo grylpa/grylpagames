@@ -782,6 +782,9 @@ func _bake_materials() -> void:
 	for r in _rows():
 		for variant in 2:
 			crates.append(await _bake(CRATE_SHADER, _cell, {"paint": ART.set_color(r), "seed": float(r * 7 + variant * 3 + 1)}))
+	var minis: Array = []
+	for r in _rows():
+		minis.append(await _bake(CRATE_SHADER, ART.MINI, {"paint": ART.set_color(r), "seed": float(r * 7 + 3)}))
 	var papers: Array = []
 	var papers_rel: Array = []
 	var rel: Color = ART.RELEVANT
@@ -790,6 +793,7 @@ func _bake_materials() -> void:
 		papers_rel.append(await _bake(PAPER_SHADER, _card, {"seed": float(k * 5 + 2), "edge_col": Vector3(rel.r, rel.g, rel.b)}))
 	var leather: Texture2D = await _bake(LEATHER_SHADER, _bench_rect.size, {})
 	_tex_crates = crates
+	ART.set_minis(minis)
 	_tex_paper = papers
 	_tex_paper_rel = papers_rel
 	_tex_leather = leather

@@ -203,7 +203,6 @@ Rejected: horizontal lanes reserved before the rocks were placed -- they bent th
 them and capped the number of boats -- and lanes searched for after placing the rocks, which found no
 clear band on most levels.
 
-
 ## The boat
 
 **How it looks** (`_draw_boat`; sculpted since 2026-12-24, `devtools/make_lighthouse_things.py`): a small motorboat seen from above -- a hull whose
@@ -383,9 +382,13 @@ stand still while a caption is up).
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, extending the shared `scripts/menu_poster.gd`;
-the shared `main_menu.gd` keeps only a slim panel at the foot): night at sea, in layers -- sky, stars, the moon, clouds; the beams turned away; the sea with its swell, glints and distant ships; the lighthouse on its concrete platform with the walkway coming to it; the beams turned toward us and the glare. (See "THE LIGHTHOUSE ON A PLATFORM" below; the headland, the keeper's cottage and the boat of the earlier versions are gone.)
-Made up, never the board: the menu also opens mid-game.
+`scripts/menu_world.gd`, on the shared `scripts/scene_poster.gd` (`docs/pictures.md`: how such a poster works).
+
+A LIGHTHOUSE ON ITS ROCK BY MOONLIGHT (2026-12-25; drawn shape by shape before): a red and white tower, the keeper's cottage with its
+windows lit, steps down to a landing with a lantern, foam round the rocks, the moon's path on the sea. Two beams turn over it IN TRUE 3-D
+(menu_beams.gdshader): long and level side-on, short and wide as they swing toward us, hidden where the tower stands before them, their
+light sweeping the water. A small sailing boat crosses behind the island, its lantern lit. THE WORLD IS A RAY-MARCHED PICTURE
+(devtools/scenes/lighthouse.glsl; scripts/scene_poster.gd). Made up, never the board.
 
 ## Audio (2026-11-19)
 
@@ -407,10 +410,3 @@ The tower is unchanged above its plinth; its foot has no turf (a contact shadow 
 oval stood for the step, the plinth running across the doorway: "some gray strange thing on the doorstep").
 The beams (each slice's fade blended along it, every layer feathered across its width) and the glare (the discs' stack
 counted continuously, eased to nothing at its rim) were smoothed the same day.
-
-## Menu poster frame rate (2026-11-19)
-
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the sky's gradient and galaxy, the moon, the sea's gradient and haze, the rock, the cottage and the tower are drawn once (`cached_layer`); the 170 stars are one batched draw (`sprinkle`), their crosses live; the 22 rows of swell are one mesh built for the layout and waved on the GPU (`SWELL`, the same formulas); the clouds are one MultiMesh drifting on the GPU (`CLOUDS`), each bank's silver edge warmed by the beams in `_light_clouds`. THE BEAMS are one mesh each on the GPU (`BEAM`, 2026-11-20): the cone's 18 slices of three quads built once in the beam's own terms (`_beam_mesh`) and projected in the vertex shader as `_proj` does, two MeshInstance2D behind the sea and two in front, `_place_beams` showing each where its beam points. The sea's foam, the moon's path and the lamp's reflection (144 lines) are one MultiMesh (`_glints`, `GLINTS`): only each line's kind and number go over -- the instance data is half precision -- and the shader works out the rest with the same `h01`. Live on the CPU: the stars' crosses, the beams' streaks on the water, the boat, grass, water at the rock's foot, smoke.
-The glare over the front beams is one ColorRect (`_glare`, `GLARE` shader: the 30 discs' stack 1 - (1 - a)^n and the white core), placed each frame by `_place_glare`.
-
-The lantern is far above the horizon, so the gallery is SEEN FROM BELOW (`_ring_k` < 0: a ring's near side is higher on the screen). `_tower` draws it in that order: the far rail, the lantern room and the dome first; then the platform's underside over their feet; then the shaft, which hides the underside's far half; then the platform's near edge and the near rail. No deck top (it cannot be seen from below). It was drawn the other way round -- the shaft hid the whole underside and a deck seen from above sat on top (the user, 2026-11-20). THE LAMP is its own soft disc (`_lamp`, `LAMP` shader) inside a Control clipped to the lantern room's glazing, between the still tower and the live part 3 -- which draws the gallery's NEAR RAIL over it; the glare's halo (`_glare`, no core) stays over everything, as light in the air. As part of the glare the lamp had spilled forward over the rail and the platform.

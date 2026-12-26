@@ -10,8 +10,8 @@ extends RefCounted
 #     it -- a weight crossed out is rubbed off, leaving a smudge. A settled crate wears a BRASS PLATE with
 #     its weight stamped in.
 #   The WEIGHTS on the workbench are cast-iron bells, lit from above; the settled one is brass.
-#   The CLUES are engravings on old ledger paper lying on the counter: an ink balance with hatched shading,
-#     the crates in its pans as colored ink stamps; a clue whose crates are all known gets a DONE stamp across it.
+#   The CLUES are slips of old ledger paper on the counter, a small BRASS BALANCE standing on each (2026-12-25, devtools/make_balance.py;
+#     it was an ink sketch), the rack's own crates, small, in its pans; a clue whose crates are all known gets a DONE stamp across it.
 
 const PUZZLE: Script = preload("res://tipscales/scripts/puzzle.gd")
 
@@ -238,7 +238,6 @@ static func caption(cl: Dictionary, cols: int) -> String:
 			return "%s + %s > %s" % [n[0], n[1], n[2]]
 	return ""
 
-# A crate in an engraving: a colored ink STAMP, its letter left in the paper's color.
 # THE CRATE ON THE WORKBENCH: the papers that name it are MARKED (level.gd sets this before drawing them),
 # the paper itself only -- the crate's stamp inside is left plain (the user). They used to be the only
 # papers listed, and the list jumping away and back when a crate was picked was confusing (the user).
@@ -247,28 +246,45 @@ static var hl_crate: int = -1
 static func set_marked_crate(i: int) -> void:
 	hl_crate = i
 
+# THE RACK'S OWN CRATES, small (2026-12-25; they were flat ink stamps): a front per color, baked by level.gd at MINI.
+const MINI: Vector2 = Vector2(58.0, 49.0)
+static var minis: Array = []
+
+static func set_minis(list: Array) -> void:
+	minis = list
+
 static func _stamp(ci: CanvasItem, ctr: Vector2, s: float, idx: int, cols: int, face: Font, ring: bool, a: float) -> void:
 	var c: Color = set_color(idx / cols)
 	var r: Rect2 = Rect2(ctr - Vector2(s, s * 0.84) * 0.5, Vector2(s, s * 0.84))
-	ci.draw_rect(r, Color(c.darkened(0.08), 0.92 * a))
-	ci.draw_rect(r, Color(INK, 0.55 * a), false, maxf(1.0, s * 0.05))
-	ci.draw_line(r.position + Vector2(0, r.size.y * 0.5), Vector2(r.end.x, r.position.y + r.size.y * 0.5), Color(INK, 0.25 * a), 1.0)
 	if ring:
-		ci.draw_rect(r.grow(s * 0.14), Color(INK, 0.8 * a), false, maxf(1.5, s * 0.06))
-	var fs: int = int(s * 0.70)
+		for k in 3:
+			ci.draw_rect(r.grow(s * (0.05 + 0.05 * float(k))), Color(BRASS_DARK, (0.34 - 0.08 * float(k)) * a))
+	ci.draw_rect(Rect2(r.position + Vector2(s * 0.05, s * 0.05), r.size), Color(0, 0, 0, 0.22 * a))
+	var tex: Texture2D = minis[idx / cols] if idx / cols < minis.size() else null
+	if tex != null:
+		ci.draw_texture_rect(tex, r, false, Color(1.12, 1.12, 1.12, a))
+	else:
+		ci.draw_rect(r, Color(c.darkened(0.08), 0.92 * a))
+	var fs: int = int(s * 0.72)
 	var t: String = LETTERS[idx % cols]
-	var tw: float = face.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	ci.draw_string_outline(face, Vector2(ctr.x - tw * 0.5, ctr.y + fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(s * 0.08)), Color(INK, 0.75 * a))
-	ci.draw_string(face, Vector2(ctr.x - tw * 0.5, ctr.y + fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.98, 0.92, a))
+	var at: Vector2 = Vector2(ctr.x - face.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, ctr.y + fs * 0.36)
+	ci.draw_string_outline(face, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(s * 0.14)), Color(0.10, 0.06, 0.03, 0.88 * a))
+	ci.draw_string(face, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.98, 0.92, a))
 
-# engraver's hatching: diagonal strokes filling `r`
-static func _hatch(ci: CanvasItem, r: Rect2, col: Color, step: float) -> void:
-	var x: float = r.position.x - r.size.y
-	while x < r.end.x:
-		var p0: Vector2 = Vector2(maxf(x, r.position.x), r.end.y - maxf(0.0, r.position.x - x))
-		var p1: Vector2 = Vector2(minf(x + r.size.y, r.end.x), r.position.y + maxf(0.0, (x + r.size.y) - r.end.x))
-		ci.draw_line(p0, p1, col, 1.0)
-		x += step
+# THE BRASS BALANCE's parts (devtools/make_balance.py): one sheet, `u` of it to a unit of s
+const BALANCE: Texture2D = preload("res://tipscales/art/balance.png")
+const BAL_BASE: Rect2 = Rect2(8, 8, 240, 72)
+const BAL_SHAFT: Rect2 = Rect2(264, 16, 32, 112)
+const BAL_HEAD: Rect2 = Rect2(312, 8, 80, 104)
+const BAL_BEAM: Rect2 = Rect2(8, 152, 480, 40)
+const BAL_PAN: Rect2 = Rect2(8, 208, 400, 88)
+const BAL_LIP: Rect2 = Rect2(8, 230, 400, 66)          # the pan from its middle down: over the feet of what stands in it
+const BAL_U: float = 0.0085
+
+static func _part(ci: CanvasItem, r: Rect2, part: Rect2, a: float, shade: Vector2 = Vector2.ZERO) -> void:
+	if shade != Vector2.ZERO:
+		ci.draw_texture_rect_region(BALANCE, Rect2(r.position + shade, r.size), part, Color(0.10, 0.06, 0.03, 0.26 * a))
+	ci.draw_texture_rect_region(BALANCE, r, part, Color(1, 1, 1, a))
 
 # The paper: the engraving (or the shelf, for BETWEEN) and the caption. state: 0 live, 1 in focus, 2 set
 # aside, 3 settled (all its crates known), 4 off balance (settled, its weights do not balance). `tilt_deg`: the paper lies a little askew on the counter.
@@ -294,7 +310,6 @@ static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, sta
 		ci.draw_texture_rect(paper, lr, false, Color(1, 1, 1, 1) if a >= 1.0 else Color(0.78, 0.76, 0.72))
 	else:
 		ci.draw_rect(lr, PAPER)
-	var ink: Color = Color(INK, 0.9 * a)
 	# THE ENGRAVING has the paper to itself unless the rule is written out under it (the menu's switch: the
 	# picture says it all, so the written rule is off by default)
 	var rule_h: float = clampf(lr.size.y * 0.21, 26.0, 46.0) if show_rule else 0.0
@@ -305,9 +320,13 @@ static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, sta
 		var c: Array = cl["c"]
 		var sy: float = pic.position.y + s * 1.85
 		var shelf: Rect2 = Rect2(pic.position.x + pic.size.x * 0.14, sy, pic.size.x * 0.72, maxf(4.0, s * 0.18))
-		ci.draw_rect(shelf, Color(INK, 0.10 * a))
-		_hatch(ci, shelf, Color(INK, 0.45 * a), 3.0)
-		ci.draw_rect(shelf, ink, false, 1.2)
+		# a walnut shelf on two brass brackets
+		for bx: float in [0.12, 0.88]:
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(shelf.position.x + shelf.size.x * bx - s * 0.10, shelf.end.y), Vector2(shelf.position.x + shelf.size.x * bx + s * 0.10, shelf.end.y),
+				Vector2(shelf.position.x + shelf.size.x * bx, shelf.end.y + s * 0.24)]), Color(BRASS_DARK, a))
+		ci.draw_rect(Rect2(shelf.position + Vector2(2.0, 3.5), shelf.size), Color(0.10, 0.06, 0.03, 0.28 * a))
+		_vgrad(ci, shelf, Color(0.52, 0.31, 0.16, a), Color(0.25, 0.13, 0.06, a))
+		ci.draw_line(shelf.position + Vector2(0.0, 0.7), Vector2(shelf.end.x, shelf.position.y + 0.7), Color(0.86, 0.62, 0.38, 0.9 * a), 1.4)
 		var xs: Array = [pic.position.x + pic.size.x * 0.28, pic.get_center().x, pic.position.x + pic.size.x * 0.72]
 		_stamp(ci, Vector2(xs[0], sy - s * 0.46), s, c[1], cols, face, false, a)
 		_stamp(ci, Vector2(xs[2], sy - s * 0.46), s, c[2], cols, face, false, a)
@@ -329,67 +348,46 @@ static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, sta
 	else:
 		var pn: Array = pans(cl)
 		var tilt: float = deg_to_rad(10.0) * float(pn[3]) + swing
-		var pivot: Vector2 = Vector2(pic.get_center().x, pic.position.y + pic.size.y * 0.12)
-		var half: float = pic.size.x * 0.35
+		var most: int = maxi((pn[0] as Array).size(), (pn[1] as Array).size() + (1 if int(pn[2]) > 0 else 0))
+		var u: float = s * BAL_U
+		var shade: Vector2 = Vector2(s * 0.07, s * 0.10)
+		var pivot: Vector2 = Vector2(pic.get_center().x, pic.position.y + maxf(pic.size.y * 0.12, 58.0 * u))
+		# the arms: short enough for the widest pan to stay on the paper, and clear of the button in its corner
+		var half: float = minf(pic.size.x * 0.32, pic.size.x * 0.5 - _pan_w(s, most) * 0.5)
 		var dir: Vector2 = Vector2(cos(tilt), sin(tilt))
-		var lp: Vector2 = pivot - dir * half
-		var rp: Vector2 = pivot + dir * half
-		# the stand: a column hatched on its shaded side, a stepped base
+		var ends: Array = [pivot - dir * half, pivot + dir * half]
+		# the stand: the shaft, its turned foot, its head
 		var foot: float = pic.end.y
-		var col_w: float = maxf(5.0, s * 0.26)
-		var column: Rect2 = Rect2(pivot.x - col_w * 0.5, pivot.y, col_w, foot - pivot.y - s * 0.30)
-		_hatch(ci, Rect2(column.position.x + col_w * 0.5, column.position.y, col_w * 0.5, column.size.y), Color(INK, 0.40 * a), 2.6)
-		ci.draw_rect(column, ink, false, 1.2)
-		var base1: Rect2 = Rect2(pivot.x - s * 0.75, foot - s * 0.30, s * 1.5, s * 0.14)
-		var base2: Rect2 = Rect2(pivot.x - s * 1.05, foot - s * 0.16, s * 2.1, s * 0.16)
-		for bs in [base1, base2]:
-			_hatch(ci, Rect2(bs.position + Vector2(bs.size.x * 0.55, 0), Vector2(bs.size.x * 0.45, bs.size.y)), Color(INK, 0.40 * a), 2.6)
-			ci.draw_rect(bs, ink, false, 1.2)
-		# the beam: tapered from the pivot, with a pointer
-		var nrm: Vector2 = Vector2(-dir.y, dir.x)
-		var bw: float = maxf(2.0, s * 0.12)
-		ci.draw_colored_polygon(PackedVector2Array([lp + nrm * bw * 0.35, pivot + nrm * bw, rp + nrm * bw * 0.35,
-			rp - nrm * bw * 0.35, pivot - nrm * bw, lp - nrm * bw * 0.35]), Color(INK, 0.85 * a))
-		ci.draw_line(pivot, pivot + nrm * s * 0.70, ink, 1.4)
-		ci.draw_circle(pivot, maxf(3.0, s * 0.15), Color(PAPER, a))
-		ci.draw_arc(pivot, maxf(3.0, s * 0.15), 0.0, TAU, 16, ink, 1.4)
-		ci.draw_circle(lp, maxf(1.5, s * 0.07), ink)
-		ci.draw_circle(rp, maxf(1.5, s * 0.07), ink)
+		_part(ci, Rect2(pivot.x - 16.0 * u, pivot.y + 30.0 * u, 32.0 * u, foot - pivot.y - 92.0 * u), BAL_SHAFT, a, shade)
+		_part(ci, Rect2(pivot.x - 120.0 * u, foot - 72.0 * u, 240.0 * u, 72.0 * u), BAL_BASE, a, shade)
+		_part(ci, Rect2(pivot.x - 40.0 * u, pivot.y - 58.0 * u, 80.0 * u, 104.0 * u), BAL_HEAD, a, shade)
+		# the beam, turned about the pivot in the paper's own turn (its end rings sit on the two ends)
+		var turn: float = deg_to_rad(tilt_deg)
+		var bw: float = half * 2.0 * 480.0 / 456.0
+		var bh: float = maxf(40.0 * u * 1.15, 7.0)
+		ci.draw_set_transform(ctr + pivot.rotated(turn), turn + tilt, Vector2.ONE)
+		_part(ci, Rect2(-bw * 0.5, -bh * 0.5, bw, bh), BAL_BEAM, a, shade)
+		ci.draw_circle(Vector2.ZERO, s * 0.10, Color(BRASS_DARK, a), true, -1.0, true)
+		ci.draw_circle(Vector2(-s * 0.015, -s * 0.02), s * 0.065, Color(1.0, 0.90, 0.62, a), true, -1.0, true)
+		ci.draw_set_transform(ctr, turn, Vector2.ONE)
 		# the pans, each on three chains
 		for side in 2:
-			var end: Vector2 = lp if side == 0 else rp
+			var end: Vector2 = ends[side]
 			var items: Array = pn[side]
 			var n_items: int = items.size() + (1 if side == 1 and int(pn[2]) > 0 else 0)
-			var pw: float = maxf(s * 1.35, s * 1.12 * float(n_items) + s * 0.4)
-			var py: float = end.y + s * 1.95
+			var pw: float = _pan_w(s, n_items)
+			var py: float = end.y + s * 1.90
 			for k in 3:
-				var fx: float = -0.42 + 0.42 * float(k)
-				ci.draw_line(end, Vector2(end.x + pw * fx, py), Color(INK, 0.5 * a), 1.0)
-			var pan: PackedVector2Array = PackedVector2Array()
-			for i in 15:
-				var u: float = float(i) / 14.0
-				pan.append(Vector2(end.x - pw * 0.5 + pw * u, py + sin(u * PI) * s * 0.32))
-			ci.draw_colored_polygon(pan, Color(INK, 0.12 * a))
-			ci.draw_polyline(pan, ink, maxf(1.6, s * 0.07))
-			ci.draw_line(pan[0], pan[pan.size() - 1], ink, 1.2)
-			var x0: float = end.x - (float(n_items) - 1.0) * s * 0.56
+				ci.draw_line(end, Vector2(end.x + pw * (-0.47 + 0.47 * float(k)), py - (s * 0.07 if k == 1 else 0.0)), Color(BRASS_DARK, 0.85 * a), maxf(1.0, s * 0.032), true)
+			var pan: Rect2 = Rect2(end.x - pw * 0.5, py - s * 0.105, pw, s * 0.42)
+			_part(ci, pan, BAL_PAN, a, shade)
+			var x0: float = end.x - (float(n_items) - 1.0) * s * 0.52
 			for j in items.size():
-				_stamp(ci, Vector2(x0 + float(j) * s * 1.12, py - s * 0.40), s * 0.92, items[j], cols, face, false, a)
+				_stamp(ci, Vector2(x0 + float(j) * s * 1.04, py - s * 0.35), s * 0.94, items[j], cols, face, false, a)
 			if side == 1 and int(pn[2]) > 0:
-				# the brass weight, engraved, its kilos on it
-				var wc: Vector2 = Vector2(x0 + float(items.size()) * s * 1.12, py - s * 0.36)
-				var ws: float = s * 1.12
-				var wp: PackedVector2Array = PackedVector2Array([
-					wc + Vector2(-ws * 0.5, ws * 0.40), wc + Vector2(ws * 0.5, ws * 0.40),
-					wc + Vector2(ws * 0.32, -ws * 0.36), wc + Vector2(-ws * 0.32, -ws * 0.36)])
-				ci.draw_colored_polygon(wp, Color(BRASS, 0.85 * a))
-				wp.append(wp[0])
-				ci.draw_polyline(wp, ink, 1.2)
-				ci.draw_arc(wc + Vector2(0, -ws * 0.46), ws * 0.13, PI, TAU, 10, ink, 1.4)
-				var kt: String = str(int(pn[2]))
-				var kfs: int = int(ws * 0.66)
-				var kw: float = face.get_string_size(kt, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs).x
-				ci.draw_string(face, wc + Vector2(-kw * 0.5, ws * 0.28), kt, HORIZONTAL_ALIGNMENT_LEFT, -1, kfs, Color(INK, a))
+				# the brass weight, its kilos on it
+				_pan_weight(ci, Vector2(x0 + float(items.size()) * s * 1.04, py - s * 0.34), s * 0.98, int(pn[2]), face, a)
+			_part(ci, Rect2(pan.position.x, pan.position.y + pan.size.y * 0.25, pw, pan.size.y * 0.75), BAL_LIP, a)
 	if show_rule:
 		draw_rule(ci, Rect2(lr.position.x + 8.0, pic.end.y + 2.0, lr.size.x - 16.0, rule_h), cl, cols, face, a)
 	# DONE: a rubber stamp across a clue whose crates all have their weights -- nothing more to learn from it (it said
@@ -417,6 +415,27 @@ static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, sta
 	if aside_btn.size.x > 0.0 and state != 3 and state != 4:
 		_aside_button(ci, aside_btn.get_center() - ctr, aside_btn.size.x * 0.32, state == 2)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+# How wide a pan is with n things in it.
+static func _pan_w(s: float, n: int) -> float:
+	return s * (0.55 + 1.04 * float(n)) if n > 1 else s * 1.62
+
+# The brass weight in a pan: a bell with a ring, lit from the upper left, its number cut in.
+static func _pan_weight(ci: CanvasItem, c: Vector2, s: float, v: int, face: Font, a: float) -> void:
+	var top: float = c.y - s * 0.34
+	var bot: float = c.y + s * 0.42
+	ci.draw_arc(Vector2(c.x, top - s * 0.05), s * 0.13, PI, TAU, 14, Color(BRASS_DARK, a), maxf(2.0, s * 0.08), true)
+	for half: int in 2:
+		var x1: float = -1.0 if half == 0 else 1.0
+		var edge: Color = Color(0.72, 0.50, 0.18, a) if half == 0 else Color(0.42, 0.27, 0.09, a)
+		ci.draw_polygon(PackedVector2Array([Vector2(c.x - s * 0.10, top), Vector2(c.x + s * 0.32 * x1, top), Vector2(c.x + s * 0.47 * x1, bot), Vector2(c.x - s * 0.14, bot)]),
+			PackedColorArray([Color(1.0, 0.90, 0.56, a), edge, edge.darkened(0.15), Color(0.92, 0.70, 0.30, a)]))
+	ci.draw_rect(Rect2(c.x - s * 0.36, top - s * 0.02, s * 0.72, s * 0.07), Color(1.0, 0.88, 0.55, a))
+	var t: String = str(v)
+	var fs: int = int(s * 0.66)
+	var at: Vector2 = Vector2(c.x - face.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, c.y + s * 0.30)
+	ci.draw_string(face, at + Vector2(0.8, 1.2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.94, 0.70, 0.7 * a))
+	ci.draw_string(face, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.20, 0.11, 0.03, a))
 
 # THE SET-ASIDE BUTTON: a round brass push-button, the brass of the crates' plates (it was a plain inked
 # square box). Its sign says what it DOES, not a check -- a check reads as "correct", and nothing is checked

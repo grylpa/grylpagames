@@ -504,28 +504,16 @@ shows more than one screen of world and the lawn stopped short of the foot (2026
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, extending the shared `scripts/menu_poster.gd`; the
-shared `main_menu.gd` keeps only a slim panel at the foot): a GLADE seen from above in evening light --
-a lawn drawn once (lit from the top left, soft patches, ~4200 blades in three greens, clover, small
-flowers) and THE WOODS drawn once round an irregular glade (`_draw_woods`: trees sculpted LEAF BY LEAF, broadleaf crowns and conifers, `scripts/nature.gd`, 2026-12-24 -- smooth discs were "green balls"; shadows cast to the bottom right; an old dry-stone wall along
-part of the edge; a warm-to-cool light over all) -- with the game's own animals (beast_art.gd, under a
-Node2D scaled 2.2): a flock GRAZING IN STEPS (a sheep stands, then takes a few quick steps forward along its heading, which
-turns a little with every walk, so it moves only the way it faces and traces a small loop; each with a firm
-contact shadow -- drifting smoothly they floated "like clouds", steered like the dog they turned on the spot), the collie circling, two wolves creeping out of the trees until the dog dashes at them, stops short and BARKS (its head
-jerking with each bark, arcs of sound going out ahead of it) and they BOLT back into the trees, fast,
-kicking up dust (a 9 s cycle; the first version did not look like the dog scared them). The dog and the
-wolves at their NATURAL proportions: the game's girth (`BEAST_GIRTH`, stockier for a phone's small board)
-is taken off with a uniform scale. THE ANIMALS STEER (`_steer`): each turns toward the point it wants (at most 3.2 rad/s)
-and walks forward along its own heading, slowing almost to a stop while facing away -- moved along a path
-with their turns eased separately, they crabbed sideways through turns. THE DOG HAS ONE CONTINUOUS GOAL (2026-11-17): its own angle round the flock, going on round while circling and
-turning toward the first wolf's side while dashing, at a distance from the ring out to just short of the wolf,
-never inside the flock's edge. It used to have a "keep out of the flock" goal and a "circle" goal that took
-turns every frame near the flock's edge: it stood on the spot turning left and right (the jitter seen on a
-phone), measured as a heading flipping by 3.2 rad/s every frame for seconds at a time.
-The first version stood in the game's forest shader, whose square clearing read like a board. The glade shows
-at once. Made up, never the board: the menu also opens mid-game.
+`scripts/menu_world.gd`, on the shared `scripts/scene_poster.gd` (`docs/pictures.md`: how such a poster works).
 
-FAST ON A PHONE (2026-11-17): the lawn and the woods are still layers, baked (`menu_still_<0|1>_<m|d>.webp`, `devtools/make_menu_stills.gd`), and the animals come from one shipped picture: first frame 326 -> 49 ms. THE DOG HAS ONE CONTINUOUS GOAL -- its own angle round the flock, going on round while circling and turning toward the first wolf's side while dashing, never inside the flock's edge; a "keep out" goal and a "circle" goal took turns every frame near the edge and it stood turning left and right on the spot (the jitter seen on a phone).
+A HILL PASTURE AS THE LIGHT GOES (2026-12-25): a drystone wall with its gate and lantern, a stone farmhouse with lit windows, mist among
+the firs and a moon coming up. The flock grazes, each head going down to the grass and up again -- up at once and turned after the collie
+when it comes by, trotting its round of them. A wolf prowls round a thicket at the wood's edge: when the dog is on the far side it comes
+out toward the flock, slows and stares; when the dog comes round, it is gone behind the firs. Another goes to and fro behind the wall. THE
+WORLD IS A RAY-MARCHED PICTURE (devtools/scenes/wolves.glsl; scripts/scene_poster.gd); the animals are real 3-D (scripts/scene_body.gd),
+every foot standing still on the ground until it is lifted. **THEIR ROUNDS ARE LAID SO THAT NOTHING MEETS**: they share one clock (ROUND),
+so the wolf and the dog are always on opposite sides; devtools/probe_motion.gd measures it. (Pictures from 24 directions before: "the dogs
+and wolves turn sharply, and they pass through trees and sheep", the user.) Made up, never the board.
 
 ## Audio (2026-11-19)
 

@@ -66,7 +66,8 @@ const _CONFUSABLE_WITH: Dictionary = {
 # turned out not to be frames of one bucket at all, so swapping between them read as the bucket
 # being replaced rather than opening.
 
-var _trap_poly: Polygon2D = null
+const PARTS: GDScript = preload("res://scripts/card_parts.gd")
+var _verdict: Control = null
 var _chute: ChuteView = null
 var _stage: BucketStage = null
 # The three bucket pictures, in board order [left, dumpster, right]. They are built at runtime by
@@ -113,8 +114,6 @@ func _add_backdrop_depth() -> void:
 	var bg = get_node_or_null("Background")
 	var fb: FactoryBackdrop = FactoryBackdrop.new()
 	_backdrop = fb
-	fb.horizon = 0.74
-	fb.picture = load("res://art/icon_big.png")     # the app's own icon (the Android launcher icon), framed on the wall
 	fb.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(fb)
 	move_child(fb, 0)
@@ -128,6 +127,24 @@ func _add_backdrop_depth() -> void:
 	_bake_room.call_deferred()
 
 var _still: StillGround = null
+
+# THE TABLE AND ITS ROOM STAND STILL (2026-12-25): the row under the table always has room for a rule of three lines. It was as tall as the
+# longest rule, so the whole room stood higher or lower from level to level. (Once the plaques have their margins.)
+func _hold_table() -> void:
+	var rule: Label = %LeftRuleLabel
+	var was: String = rule.text
+	rule.text = "A\nB\nC"
+	$MainLayout/VBox/ContentVBox/BucketsRow.custom_minimum_size.y = ceilf(rule.get_combined_minimum_size().y) + _row_gap()
+	rule.text = was
+
+# What stands over a side's plaque in its column.
+func _row_gap() -> float:
+	var side: VBoxContainer = $MainLayout/VBox/ContentVBox/BucketsRow/LeftBucketSide
+	var h: float = 0.0
+	for c: Node in side.get_children():
+		if c is Control and c != %LeftRuleLabel and (c as Control).visible:
+			h += (c as Control).get_combined_minimum_size().y + float(side.get_theme_constant("separation"))
+	return h
 
 func _bake_room() -> void:
 	if _backdrop == null or not is_instance_valid(_backdrop):
@@ -162,14 +179,16 @@ var _plaques: int = 0
 
 func _brass_plaque(lbl: Label) -> void:
 	var sb: StyleBoxEmpty = StyleBoxEmpty.new()
-	sb.content_margin_left = 20.0        # clear of the screws
-	sb.content_margin_right = 20.0
+	sb.content_margin_left = 14.0
+	sb.content_margin_right = 14.0
 	sb.content_margin_top = 15.0
 	sb.content_margin_bottom = 17.0
 	lbl.add_theme_stylebox_override("normal", sb)
-	lbl.add_theme_color_override("font_color", Color(0.17, 0.10, 0.03))
-	lbl.add_theme_constant_override("outline_size", 0)
-	lbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.90, 0.62, 0.55))
+	# the letters are cut and filled with black enamel, and a little heavier than the face is
+	lbl.add_theme_color_override("font_color", Color(0.075, 0.040, 0.015))
+	lbl.add_theme_color_override("font_outline_color", Color(0.075, 0.040, 0.015))
+	lbl.add_theme_constant_override("outline_size", 2)
+	lbl.add_theme_color_override("font_shadow_color", Color(1.0, 0.95, 0.78, 0.6))
 	lbl.add_theme_constant_override("shadow_offset_x", 0)
 	lbl.add_theme_constant_override("shadow_offset_y", 1)
 	lbl.add_theme_constant_override("shadow_outline_size", 0)
@@ -201,7 +220,7 @@ func _ready() -> void:
 		item_font_size = 68
 		pair_font_size = 48
 		item_w = 230.0
-		item_h = 112.0
+		item_h = 104.0
 		%AvgTimeLabel.add_theme_font_size_override("font_size", 36)
 	# the plaques' lettering (2026-12-06, the user: "too narrow vertically and very hard to read" at 16 / 26)
 	for lbl: Label in [%LeftRuleLabel, %RightRuleLabel, %DumpsterLabel]:
@@ -211,45 +230,36 @@ func _ready() -> void:
 	# fallbacks), which on these WRAPPED rule labels nearly doubles the gap between lines --
 	# "Shape is / blue or red?" reading as two separate captions. Only the tick/cross needs
 	# symbols.
-	var f: Font = MainGlobals.get_system_sans_font()
 	var ft: Font = MainGlobals.get_text_font()
 	%LeftRuleLabel.add_theme_font_override("font", ft)
 	%RightRuleLabel.add_theme_font_override("font", ft)
 	%DumpsterLabel.add_theme_font_override("font", ft)
 	# The middle pocket is a net now (scripts/bucket_stage.gd); its plaque says what it takes.
-	%DumpsterLabel.text = "NEITHER"
+	%DumpsterLabel.text = "Neither"
+	_hold_table.call_deferred()
 	%AvgTimeLabel.add_theme_font_override("font", ft)
-	%FeedbackLabel.add_theme_font_override("font", f)
+	%AvgTimeLabel.add_theme_color_override("font_color", Color(1.0, 0.91, 0.72))
+	%AvgTimeLabel.add_theme_constant_override("shadow_outline_size", 6)
+	# the answer's seal, on the cloth's far half: it was a neon check or X in the middle of the screen, under the balls
+	%FeedbackLabel.hide()
+	_verdict = PARTS.Verdict.new()
+	_verdict.r = 46.0 if MainGlobals.is_mobile() else 40.0
+	add_child(_verdict)
 	%FallArea.clip_contents = true
 	_chute = ChuteView.new()
 	%FallArea.add_child(_chute)
 	%FallArea.move_child(_chute, 0)
-	_trap_poly = Polygon2D.new()
-	# The flat trapezoid is kept as the base fill under the drawn chute, so nothing shows through
-	# at the edges where the two disagree by a pixel.
-	_trap_poly.color = ChuteView.FELT_DARK
-	%FallArea.add_child(_trap_poly)
-	%FallArea.move_child(_trap_poly, 0)
 	%FallArea.resized.connect(_update_trapezoid)
 	call_deferred("_update_trapezoid")
 	_setup_bucket_images()
 	set_process(true)
 
 func _update_trapezoid() -> void:
-	if _trap_poly == null or not is_instance_valid(_trap_poly):
-		return
 	var sz: Vector2 = %FallArea.size
 	if sz.x < 10.0 or sz.y < 10.0:
 		return
 	var w: float = sz.x
-	var h: float = sz.y
 	var top_inset: float = maxf((w - item_w - 20.0) * 0.5, 10.0)
-	_trap_poly.polygon = PackedVector2Array([
-		Vector2(top_inset, 0.0),
-		Vector2(w - top_inset, 0.0),
-		Vector2(w, h),
-		Vector2(0.0, h)
-	])
 	if _chute != null and is_instance_valid(_chute):
 		_chute.size = sz
 		_chute.position = Vector2.ZERO
@@ -319,16 +329,13 @@ func _position_stage() -> void:
 	_stage.table = Rect2(fa.global_position - _stage.global_position, fa.size)
 	if _chute != null and is_instance_valid(_chute):
 		_stage.table_inset = _chute.top_inset
+		_stage.net_ends_behind(%DumpsterLabel.get_global_rect().get_center().y - _stage.global_position.y)
 		var pic: Array = _stage.end_picture()
 		if not pic.is_empty():
 			var at: Rect2 = pic[1]
 			_chute.end_picture = [pic[0], Rect2(at.position + _stage.global_position - _chute.global_position, at.size)]
 	if _backdrop != null and is_instance_valid(_backdrop):
-		# the table's end reaches end_height() below the felt; the carpet runs back under the table to there
-		_backdrop.table_bottom = fa.global_position.y - _backdrop.global_position.y + fa.size.y + _stage.end_height()
 		_backdrop.table_rect = Rect2(fa.global_position - _backdrop.global_position, fa.size)
-		if _chute != null and is_instance_valid(_chute):
-			_backdrop.table_inset = _chute.top_inset
 	var op: Array = []
 	for i in _bucket_images.size():
 		var img = _bucket_images[i]
@@ -447,6 +454,11 @@ func _build_modality(key: String) -> Dictionary:
 				"gen": func(ok): return _gen_straight_letter(ok),
 				"make": func(item): return _make_text(item)}
 	return {}
+
+# A rule as it stands on its plaque: a sentence, not capitals (2026-12-26: words have shapes, a line of capitals has none), wrapped by the
+# plaque itself.
+func _rule_text(side: int) -> String:
+	return str(current_pair[side].get("label", "")).replace("\n", " ")
 
 func _u(text: String) -> String:
 	return text.to_upper() if BucketMadnessG.use_uppercase else text
@@ -592,7 +604,7 @@ func _run_preview() -> void:
 		await _wait_ms(1000.0)
 		if game.level_is_done:
 			break
-	%AvgTimeLabel.text = "Average time : —"
+	%AvgTimeLabel.text = "Average time: —"
 
 # A wait measured in game_time, which excludes paused time. A plain SceneTreeTimer does not stop
 # for a help screen, a "return to menu?" dialog or a tutorial caption — and this countdown used to
@@ -661,13 +673,13 @@ func _clear_fall_area() -> void:
 		# The chute and its base fill are scenery, not items: this clears the round's falling
 		# object, and freeing the chute with it left the game running in an empty box from the
 		# first round onward.
-		if child != _trap_poly and child != _chute:
+		if child != _chute:
 			child.queue_free()
 	fall_item_node = null
 	if fall_tween != null:
 		fall_tween.kill()
 		fall_tween = null
-	%FeedbackLabel.modulate.a = 0.0
+	_verdict.leave()
 
 func _next_round() -> void:
 	# Wait the pause out rather than returning: nothing else would call this again, so a round
@@ -734,7 +746,8 @@ func _next_round() -> void:
 
 	fall_tween = create_tween()
 	_forget_when_done(fall_tween, "fall")
-	fall_tween.tween_property(fall_item_node, "position:y", h - item_h - 30.0, fall_duration)
+	_roll_to(fall_item_node.position.y, fall_item_node)
+	fall_tween.tween_method(_roll_to.bind(fall_item_node), fall_item_node.position.y, h - item_h - 30.0, fall_duration)
 	fall_tween.tween_callback(_on_fall_reached_bottom)
 	game.play_sound("roll")                    # the ball sets off down the felt
 
@@ -742,6 +755,17 @@ func _next_round() -> void:
 	waiting_for_input = true
 	_tut_notified_ready = false
 	game.tutorial_notify("item_dropped")   # no-op outside tutorial mode
+
+# The pair down the felt: its place, and its size there by the table's own perspective -- the cloth's width where the balls stand on it
+# against its width at the near end.
+func _roll_to(y: float, item: Control) -> void:
+	if not is_instance_valid(item):
+		return
+	item.position.y = y
+	if item is BallArt and _chute != null and is_instance_valid(_chute):
+		var felt: Vector2 = %FallArea.size
+		var far: float = (felt.x - 2.0 * _chute.top_inset) / maxf(felt.x, 1.0)
+		(item as BallArt).near = lerpf(far, 1.0, clampf((y + item.size.y * 0.97) / maxf(felt.y, 1.0), 0.0, 1.0))
 
 func _on_fall_reached_bottom() -> void:
 	fall_tween = null  # prevent _process from restarting it
@@ -805,18 +829,17 @@ func _evaluate_answer(bucket: int) -> void:
 		game.add_score_and_time(10 + speed_bonus, 0)
 		game.add_correct_or_mistake(1, 0)
 		game.play_sound("correct")
-		%FeedbackLabel.text = "✓"
-		%FeedbackLabel.modulate = Color.GREEN
 		_update_avg_label()
 	else:
 		var penalty: int = min(3, game.score)
 		game.add_score_and_time(-penalty, 0)
 		game.add_correct_or_mistake(0, 1)
 		game.play_sound("wrong")
-		%FeedbackLabel.text = "✗"
-		%FeedbackLabel.modulate = Color.RED
 
-	%FeedbackLabel.modulate.a = 1.0
+	var felt: Rect2 = (%FallArea as Control).get_global_rect()
+	_verdict.size = Vector2(200.0, 200.0)
+	_verdict.global_position = felt.position + Vector2(felt.size.x * 0.5, felt.size.y * 0.30 + _verdict.r * 0.45) - Vector2(100.0, 100.0)
+	_verdict.say("", is_right)
 	game.play_sound("drop")                    # into the pocket's leather
 	_open_one(bucket)
 	_bucket_react(bucket, is_right)
@@ -886,7 +909,7 @@ func _evaluate_answer(bucket: int) -> void:
 					item.queue_free())
 
 	await _wait_ms(700.0)
-	%FeedbackLabel.modulate.a = 0.0
+	_verdict.leave()
 
 	if game.level_is_done:
 		return
@@ -904,14 +927,14 @@ func _evaluate_answer(bucket: int) -> void:
 
 func _update_avg_label() -> void:
 	if times_to_answer.is_empty():
-		%AvgTimeLabel.text = "Average time : —"
+		%AvgTimeLabel.text = "Average time: —"
 	else:
 		%AvgTimeLabel.text = "Average time: %s" % GenericGameUtil.secs(mean_response_time_ms())
 
 func _show_labels() -> void:
 	if current_pair.size() >= 2:
-		%LeftRuleLabel.text = _u(current_pair[0].get("label", ""))
-		%RightRuleLabel.text = _u(current_pair[1].get("label", ""))
+		%LeftRuleLabel.text = _rule_text(0)
+		%RightRuleLabel.text = _rule_text(1)
 	%LeftRuleLabel.modulate.a = 1.0
 	%RightRuleLabel.modulate.a = 1.0
 
@@ -1104,9 +1127,9 @@ func tutorial_bucket_name(bucket: int) -> String:
 func tutorial_matching_rule() -> String:
 	if current_pair.size() < 2 or active_category == 2:
 		return ""
-	return _u(current_pair[0 if active_category == 0 else 1].get("label", ""))
+	return _rule_text(0 if active_category == 0 else 1)
 
 func tutorial_rule_text(side: int) -> String:
 	if current_pair.size() < 2:
 		return ""
-	return _u(current_pair[clampi(side, 0, 1)].get("label", ""))
+	return _rule_text(clampi(side, 0, 1))

@@ -38,7 +38,7 @@ static var _prints: Dictionary = {}       # game folder -> its fingerprint (work
 # the shared files a poster's shaders can come from (each game's own folder is taken whole)
 const SHARED_DEPS: Array = ["res://scripts/menu_poster.gd", "res://scripts/menu_poster3d.gd", "res://scripts/mesh_gather.gd", "res://scripts/drawn_once.gd",
 	"res://scripts/scene_poster.gd", "res://scripts/scene_poster.gdshader", "res://scripts/scene_body.gd", "res://scripts/scene_body.gdshader", "res://scripts/scene_body.gdshaderinc", "res://scripts/scene_fur.gdshader", "res://scripts/scene_shade.gdshader", "res://scripts/scene_veil.gdshader",
-	"res://scripts/menu_darkness.gdshader", "res://scripts/menu_light.gdshader", "res://scripts/ball_art.gd",
+	"res://scripts/menu_darkness.gdshader", "res://scripts/menu_light.gdshader", "res://scripts/ball_art.gd", "res://scripts/pocket_net.gd",
 	"res://scripts/monster_art.gd", "res://scripts/relief.gd", "res://scripts/relief.gdshader", "res://scripts/nature.gd", "res://scripts/sleek.gd", "res://shared/scripts/card.gd"]
 const PRINT_EXTS: Array = ["gd", "gdc", "gdshader", "gdshaderinc", "tscn", "tres", "remap"]
 

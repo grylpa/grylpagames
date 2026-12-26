@@ -62,7 +62,15 @@ var _people_file_names = [
 ]
 
 var _people = []
-var last_target: String = ""            # the person the last study card showed (level.gd: never the same twice running)
+# the people the last study cards showed, newest last (level.gd: none of them is shown again so soon)
+const KEEP_SHOWN: int = 12
+var shown_lately: Array = []
+
+func note_shown(who: String) -> void:
+	shown_lately.append(who)
+	while shown_lately.size() > KEEP_SHOWN:
+		shown_lately.remove_at(0)
+
 var _people_names = []
 var _people_idx = []
 

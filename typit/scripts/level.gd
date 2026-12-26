@@ -770,10 +770,16 @@ func _build_num_keyboard() -> Array:
 		keys.append(_char_key(row1[i2], row1[i2], left + float(i2) * unit + kw * 0.5, row_ys[1]))
 	var bs_w: float = kw * 1.5
 	var row2: Array = [".", ",", "?", "!", "'", "+", "=", "%", "*"]
-	var x: float = (_sw - (float(row2.size()) * (kw + KEY_GAP) + bs_w)) * 0.5
+	# nine signs and a back key are wider than the ten keys over them: they were centered, so on a phone the first sign and the back
+	# key ran off both sides of the screen. The row starts where the others do and its keys give up the difference.
+	var kw2: float = (total_w - bs_w - float(row2.size()) * KEY_GAP) / float(row2.size())
+	var x: float = left
 	for i3: int in row2.size():
-		keys.append(_char_key(row2[i3], row2[i3], x + kw * 0.5, row_ys[2]))
-		x += kw + KEY_GAP
+		var k: Dictionary = _char_key(row2[i3], row2[i3], x + kw2 * 0.5, row_ys[2])
+		k["w"] = kw2
+		k["hit_w"] = kw2 + KEY_GAP
+		keys.append(k)
+		x += kw2 + KEY_GAP
 	keys.append(_special_key("⌫", "backspace", "backspace", x + bs_w * 0.5, row_ys[2], bs_w))
 	_bottom_row(keys, "ABC", "alpha", "alpha_toggle", left, total_w, row_ys[3])
 	return keys
@@ -1042,7 +1048,7 @@ func _draw_paper(d: Control) -> void:
 	var sub_fs: int = maxi(11, int(float(hfs) * 0.55))
 	d.draw_string(_text_font, Vector2(r.position.x + 22.0, r.position.y + 12.0 + head * 0.55 + float(sub_fs) + 4.0),
 		"NIGHT SERVICE  ·  RECEIVED BY WIRE", HORIZONTAL_ALIGNMENT_LEFT, -1, sub_fs, Color(RED_INK.r, RED_INK.g, RED_INK.b, 0.55))
-	var hy: float = r.position.y + head + 8.0
+	var hy: float = maxf(r.position.y + head + 8.0, r.position.y + 12.0 + head * 0.55 + float(sub_fs) * 1.35 + 8.0)          # under its second line: on a desktop it ran through it
 	var x: float = r.position.x + 18.0
 	while x < r.end.x - 18.0:
 		d.draw_line(Vector2(x, hy), Vector2(x + 3.0, hy), Color(RED_INK.r, RED_INK.g, RED_INK.b, 0.45), 1.0)

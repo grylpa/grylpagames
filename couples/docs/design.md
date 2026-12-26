@@ -82,7 +82,10 @@ there says "This is the top level: the next one is a step harder."
   counts down `show_time`) → FEEDBACK → GAP → next board.
 - **Selection**: tap a card to select it (pops up via scale + z-index); tap it again to
   deselect; tap a **different** card to commit the pair. Match → correct, else → wrong. On
-  resolve the correct pair is tinted green so the player sees the answer. Timeout = miss.
+  resolve the correct pair is shown so the player sees the answer. Timeout = miss.
+- **What the player sees** (2026-12-25, `scripts/card_parts.gd`): the cards are dealt in one after another and fade out together; the
+  held card has a soft GOLD light round it, the right pair a GREEN one (`halo`; they were tinted, which changed the pictures being
+  compared); the verdict is a round seal with its word (`Verdict`).
 - Hit-testing is done in `level._input` against each card's stored screen `rect` (the reused
   dino card has no input of its own).
 
@@ -157,6 +160,9 @@ Specific to this game:
   `answered_right`, `answered_wrong` — all `game.tutorial_notify`, no-ops outside tutorial mode.
 - Points for the coach, all in screen coordinates: `tutorial_grid_rect`, `tutorial_selected_rect`,
   `tutorial_twin_rect`, `tutorial_pair_rect`, `tutorial_bar_rect`.
+
+**A pair at opposite ends of the board** spans all of it and leaves a caption nowhere to go: the step that shows the answer then points
+at the lower of the two cards alone (`tutorial_pair_rect`); both are lit green anyway.
 
 ## The level intro
 

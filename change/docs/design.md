@@ -23,7 +23,7 @@ change/
 │   ├── level.tscn       # CanvasLayer + level.gd (UI built in code)
 │   └── main.tscn        # Main + Level + HUD + GameTick + Help
 └── art/
-    └── game_screen_200.png   # chooser tile, drawn by devtools/make_thumbs.py change()
+    └── game_screen_200.png   # chooser tile (a ray-marched cash register)
 ```
 **The coins are STRUCK** (`coin.gd`, 2026-12-24, `devtools/make_coins.py`; they were shaded circles with embossed text): each has a
 real height -- a raised beaded rim, a branch of leaves, the value cut into the metal -- kept as a relief picture
@@ -44,9 +44,8 @@ a register bell) and `wrong` (a soft low wooden knock). They replaced an arcade 
 shaker, a vibraphone tune now and then -- at -6 dB while the board is up (`main.gd` `show_level`),
 stopped at the menu. Nothing in it falls on the beat in a way that could pass for a coin.
 
-**The chooser tile** is drawn (`devtools/make_thumbs.py`, `change()`): the game's minted coins on
-the felt, one already in the corner of the wooden tray. The coins wear an embossed STAR instead of a
-value, because a tile carries no numbers.
+**The chooser tile** is a ray-marched picture (`devtools/scenes/tiles/change_c.glsl`, `devtools/make_tiles.py`; the user chose it 2026-12-26): an old red and brass CASH REGISTER, its drawer open on
+copper, silver and gold coins. They wear a STAR instead of a value: a tile carries no numbers. Before it: a drawn pile of coins.
 
 ## Autoloads
 - `ChangeG` — `game := GenericGameUtil.new("Change","change",0,2,0)`, settings save/load.

@@ -12,6 +12,38 @@ const CREAM: Color = Color(1.0, 0.95, 0.85)
 const GOOD: Color = Color(0.33, 0.80, 0.42)
 const BAD: Color = Color(0.93, 0.36, 0.30)
 
+# A soft light round a card's edge, behind it, faded in (or out: a color with no alpha). `sz` is the card's size; a card is a
+# Node2D anchored at its top center (shared/scripts/card.gd).
+static func halo(card: Node2D, sz: Vector2, col: Color) -> void:
+	var glow: Panel = card.get_node_or_null("Halo") as Panel
+	if glow == null:
+		if col.a <= 0.0:
+			return
+		glow = Panel.new()
+		glow.name = "Halo"
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb: StyleBoxFlat = StyleBoxFlat.new()
+		sb.draw_center = false                      # a ring: nothing under the card to show through it as it fades
+		sb.border_color = Color.WHITE
+		sb.set_border_width_all(4 + int(sz.x * 0.03))
+		sb.set_corner_radius_all(6)
+		sb.shadow_color = Color(1, 1, 1, 0.55)
+		sb.shadow_size = int(maxf(8.0, sz.x * 0.10))
+		glow.add_theme_stylebox_override("panel", sb)
+		glow.position = Vector2(-sz.x * 0.5 - 4.0, -4.0)
+		glow.size = sz + Vector2(8.0, 8.0)
+		glow.modulate = Color(col, 0.0)
+		card.add_child(glow)
+		card.move_child(glow, 0)
+	var tw: Tween = glow.create_tween()
+	tw.tween_property(glow, "modulate", col, 0.14)
+
+static func fade_away(node: CanvasItem, secs: float = 0.14) -> void:
+	node.z_index = 0
+	var tw: Tween = node.create_tween()
+	tw.tween_property(node, "modulate:a", 0.0, secs)
+	tw.tween_callback(node.queue_free)
+
 class Plank extends Control:
 	var corner: float = 14.0
 	var edge: float = 7.0
@@ -201,6 +233,8 @@ class Verdict extends Control:
 					draw_circle(p, w * 0.5, pass_at[1] as Color, true, -1.0, true)
 					if k > 0:
 						draw_line(c + (ln[k - 1] as Vector2) * r + (pass_at[0] as Vector2), p, pass_at[1] as Color, w, true)
+		if word == "":
+			return
 		var ww: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var plate: Rect2 = Rect2(Vector2(c.x - ww * 0.5 - r * 0.40, c.y + r * 1.22), Vector2(ww + r * 0.80, float(fs) * 1.42))
 		var sb: StyleBoxFlat = StyleBoxFlat.new()

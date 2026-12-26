@@ -956,9 +956,9 @@ func _fit_ground_to_board() -> void:
 	if f == null:
 		return
 	# NOT A LAWN: the field is the shared ground node (so its sizing, its place behind the board and
-	# probe_lawn all hold), but it draws a PLANT-ROOM FLOOR -- dark steel plates with seams and corner
-	# rivets, a faint brushed sheen -- the ground a pneumatic system is bolted to. A lawn under glass
-	# tubes was "not the most appropriate background for a pneumatic system" (user, 2026-10-25).
+	# probe_lawn all hold), sown bare, and it draws a PLANT-ROOM FLOOR (_draw_plant_floor) -- the ground a pneumatic
+	# system is bolted to. A lawn under glass tubes was "not the most appropriate background for a pneumatic system"
+	# (user, 2026-10-25).
 	for c in f.draw.get_connections():
 		f.draw.disconnect(c["callable"])
 	var blades: Node = f.get_node_or_null("Blades")      # the grass blades, a MultiMesh child
@@ -968,17 +968,17 @@ func _fit_ground_to_board() -> void:
 	f.queue_redraw()
 	_field = f
 
-# the tanks, drums, crates and valves that stand about the plant, on the floor round the board
+# the tanks, drums, crates and valves that stand about the plant, on the floor round the board: ONLY these. The floor itself is
+# the shader below (without it the board lies on bare green)
 const ROAD_GROUND: GDScript = preload("res://scripts/road_ground.gd")
 var _field: Control = null
 
 const PLANT_FLOOR_SHADER: Shader = preload("res://pneumo/scripts/plant_floor.gdshader")
 
-# THE FLOOR IS ONE SHADER (2026-12-07, plant_floor.gdshader: brushed, bevelled steel plates, domed rivets, scuffs and
-# stains, a soft warm light from the top left), after the chooser tile's floor, which the user liked. It runs UNDER THE
-# TUBES too, which are see-through: their plates and seams show through the plastic (tube_net.gdshader). Until then the
-# floor was drawn shape by shape, with one plain plate under every tube and gate cell -- seams through the clear glass
-# read as cross-sections inside it (2026-10-25); in the darker, tinted plastic ducts they read as the floor below.
+# THE FLOOR IS ONE SHADER (2026-12-07, plant_floor.gdshader: poured concrete). It runs UNDER THE TUBES too, which are
+# see-through: it shows through the plastic (tube_net.gdshader). Until then the floor was drawn shape by shape, with one plain
+# plate under every tube and gate cell -- seams through the clear glass read as cross-sections inside it (2026-10-25); in
+# the darker, tinted plastic ducts they read as the floor below.
 func _draw_plant_floor(f: Control) -> void:
 	var mat: ShaderMaterial = f.material as ShaderMaterial
 	if mat == null or mat.shader != PLANT_FLOOR_SHADER:

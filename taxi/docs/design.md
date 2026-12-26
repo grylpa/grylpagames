@@ -237,13 +237,11 @@ still read.
   curb is dark (`empty_space.gd RIM`). "paving" (warm terracotta) is kept as an option. A golden-hour
   light with building shadows was tried, read as smudges, and was removed, as were the rooftop
   blocks' shader code and the road stud.
-- **The cab is drawn** (`MonsterArt._draw_taxi`, inside the head node so the selection marks stay on
-  top): yellow body, windows, checkered roof sign, lights. As the tank empties a see-through red wash
-  creeps over it from the back (read from `GasSprite.region_rect`). **Passengers** are a badge -- a disc
-  in their color with a white figure (dark on a light passenger) that bobs now and then.
-- **Gas station**: a drawn yellow sign with a black pump (`taxi/scripts/gas_station_art.gd`).
-  **Buy button**: `taxi/art/buy_taxi.png`, a shopping cart with a diagonal cab, at right angles to the
-  disabled slash; **lives icon** `art/taxi_icon.png` (both `make_thumbs.py taxi_icons`).
+- **The cabs, the customers and the fuel station are ray-marched pictures** (2026-12-25, `taxi/scripts/board_art.gd`, `gas_station_art.gd`,
+  `devtools/make_taxi_things.py`): a cab for each way it can point, its fuel still shown as a red wash creeping over it from the back; a customer
+  hailing in a coat of their own color and, while riding, their badge on the cab's roof; the station a canopy over two pumps. A customer's
+  dock is a map pin on a lit ring (`scripts/dock_art.gd`). The **buy button** `taxi/art/buy_taxi.png` and the **lives icon** `art/taxi_icon.png` come from
+  the same tool.
 - **Doors**: none in play. `add_door_at`, `on_clicked_door` and the door cost in path-finding are kept from
   the game it was built from, but nothing places a door (checked 2026-11-12).
   Live docks skip orange and brown. **Board**: `init_sizes_odd()`, `buttons_height = 0`.
@@ -281,9 +279,13 @@ One that does not fit, or whose cell is taken, starts at a free starting spot in
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, extending the shared `scripts/menu_poster.gd`;
-the shared `main_menu.gd` keeps only a slim panel at the foot): A CITY AVENUE AT NIGHT and the player's CAB STATION, in 3-D through one camera. The STILL SCENE IS A PICTURE shipped with the game, `taxi/art/menu_city.webp` (baked by `devtools/make_menu_bake.gd` through this script's `bake_mode`, at twice the size, centered on `BAKE_CY`; the layouts only slide it up or down): the sky, the road and sidewalks in lit tiles, the blocks (drawn far to near; every window a recess with its reveal, soffit and sill, lit rooms or dark glass, recessed shopfronts with awnings), the lamp posts, and the station built in REAL 3-D by `taxi/scripts/menu_station3d.gd` -- concrete forecourt, painted-brick building with a lit garage (a cab, tires) and shop, the canopy with its checker and CITY CABS, steel columns, a raised island with bollards, two rounded glossy pumps (lit displays, nozzles, hoses), a price sign -- at 1:100 so the engine's lights reach (they fall off by metres), with both faces of its meshes drawn. At run time only what moves is drawn: THE CARS IN REAL 3-D (2026-11-18, `taxi/scripts/menu_cars3d.gd`; the hand-projected 2-D cabs were "childish and cartoonish"): a see-through 3-D view with the poster's own camera, lit by the street's lights; each car a LOFTED BODY (sections along its length: a rounded lower body, a shoulder, the glasshouse leaning in) with dark glossy glass, chrome-rimmed wheels, bumpers, lit lenses, mirrors -- a cab with its checker band and roof sign (lit when free), one car in three private -- and a soft shadow; depth FOG in the city's haze, so a car far down the avenue comes out of it and the near lane's cars come from behind us (they spawned inside the picture, "suddenly"). In 2-D: the lamps' and the cars' glows (one soft texture: stacked circles showed rings) and streaks on the wet road, the neon's breath. One cab comes up from behind us to the pump, waits, and pulls out -- gathering speed evenly to the lane's, its heading taken over a stretch of its path (from one segment to the next it jumped: the jitter) -- and drives off down the avenue, the next cycle's cab already on its way; lane cars that would meet it where it shares their lane are left out (`_merge_conflicts`). Re-bake when the still parts change. Without the picture the poster falls back to drawing the city itself. The station's sidewalk is a raised curb with two DRIVEWAYS (2026-11-20, `menu_station3d.gd` `DRIVE_IN` / `DRIVE_OUT`, `ramp_mesh`): a dropped curb and a concrete apron sloping from the road up to the forecourt where the cab turns in and pulls out; the cab rides them (`_ground_y` at its front and rear axles: its height between them and its pitch, passed to `menu_cars3d.gd` `set_cars` as an item's sixth value) -- it used to step 4 units in one frame, "falling" onto the road.
-Made up, never the board: the menu also opens mid-game.
+`scripts/menu_world.gd`, on the shared `scripts/scene_poster.gd` (`docs/pictures.md`: how such a poster works).
+
+A BIG CITY'S AVENUE AFTER RAIN, BY NIGHT (2026-12-25; drawn shape by shape before), windows and neon lit, every lamp in the wet street,
+and on the right YOUR STATION: a canopy with checkered trim and a lit TAXI sign, pumps, a booth, people waiting. Cabs come up the avenue,
+turn in, take someone aboard and are away into the city; others come down it. THE WORLD IS A RAY-MARCHED PICTURE with its lamps apart
+(devtools/scenes/taxi.glsl; scripts/scene_poster.gd), the cabs real 3-D bodies (scripts/scene_body.gd), their headlamps on the wet street.
+One clock (`t`): no jumps, no pops. Made up, never the board.
 
 ## Audio (2026-11-19)
 
@@ -322,6 +324,3 @@ Tile by tile, with their curbs and rounded corners, the roads were thousands of 
 `still_parts`) is part of the board's one still picture now (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks, lamps and
 everything that moves stay live over it.
 
-**Sculpted (2026-12-24)**: the cab and the passengers' badges, the docks and the doors are the shared lit pictures
-(`devtools/make_actors.py`, `make_docks.py`, `make_doors.py`). **The poster's** cars are joined into one mesh per kind of material
-(`scripts/mesh_gather.gd`): 245 -> 173 draws a frame.

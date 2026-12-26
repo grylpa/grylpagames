@@ -348,10 +348,9 @@ lights on; with the fix, at full light.)
 
 ## Look (2026-10)
 
-- Docks are beacon pads (`scripts/dock_art.gd`); a dock showing a bomb or an icon has no chevrons, and
-  its content is centered on the pad. Live docks skip orange and brown.
-- Bombs, the player and the hazards are `scripts/monster_art.gd`'s; doors the shared drawn gate / nail
-  stubs. A door turns whenever it is tapped (2026-11-12; it used to refuse with an actor in the cell,
+- Docks (`scripts/dock_art.gd`, 2026-12-25): a tub heaped with glowing crystals in the mine, a glazed basin between bushes in the garden; a dock
+  showing a bomb or an icon has no arrows, and its content stands in the middle of it. Live docks skip orange and brown.
+- Bombs, the player and the hazards are `scripts/monster_art.gd`'s; doors are `scripts/door_art.gd`'s. A door turns whenever it is tapped (2026-11-12; it used to refuse with an actor in the cell,
   `DoorGuard`). Nothing that moves reads a door here: the bombs (the "agents") stand still and the
   player is steered.
 - Paths: rounded corners (`scripts/road_corners.gd`), flagstones and a stone edging (see "A garden at

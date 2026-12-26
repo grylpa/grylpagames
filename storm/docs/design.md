@@ -999,33 +999,13 @@ recordings (`thunder_1`, `_2`, `_4` -- not the 24-s `thunder_3`, which the next 
 loud as in the game (menu sounds are never quieter), on two players of the game's sound registry in turn (`menu_thunder`, `menu_thunder2`), never from the
 off-screen copy that prepares the poster's shaders, and stopped when the menu closes.
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: THE HOUSE AT NIGHT
-IN THE STORM, seen THREE-QUARTER from the front left (2026-11-18; front-on it was "completely flat"). Two stories of
-clapboard on a stone foundation under a shingled roof, white trim, windows on the front and the side wall (curtains lit
-warm, shutters), a porch with its lamp, a loose shutter swinging; the downspout at the right corner turns onto a
-concrete splash block that runs the water into a round cast-iron YARD DRAIN; a bucket catches the porch roof's drips;
-a rain barrel; stepping stones; a PICKET FENCE that closes the yard all the way round (`_fence_run`: front, both sides
-and the back, posts every 120 or so, two rails, a gate on the path -- a run across the front alone "meant nothing", the
-user); a bare tree bent by the wind. In 2-D:
-the sky -- banks of soft cloud (`_soft`) lit from inside round the bolt -- and the LIGHTNING: a channel split again and
-again (midpoint displacement, `_bolt_path`) with forking branches, two or three return strokes re-lighting it
-(`_strokes`); the rain outside, gutter drips, the water pouring onto the splash block and swirling into the drain,
-rings in the puddles, chimney smoke, leaves; DRIPS off the porch roof into the bucket -- a bead swelling at the eave,
-letting go, falling ever faster as a streak, landing with a ring and a crown of droplets, at uneven beats (they read as
-water spilling unnaturally); someone's SHADOW crossing the lower right window's lit curtain (`_shadow_figure`, soft, cut
-to the four PANES, so the cross bars and the frame stay in front of it -- cut only at the frame, it walked in front of
-the window; degenerate slivers are skipped) WALKING, not gliding (2026-11-18): a constant pace with eased starts and stops and a pause midway
-(`_walk_x`), the bob, sway and lean taken from the distance walked, and the BUCKET (an arm and a pail with its bail,
-drawn apart) swinging from the shoulder as a pendulum lagging the steps. Baked with a clear sky (`menu_house.webp`,
-`menu_house_d.webp`). Made up, never the board.
+`scripts/menu_world.gd`, on the shared `scripts/scene_poster.gd` (`docs/pictures.md`: how such a poster works).
 
-THE DOWNSPOUT'S FOOT (2026-11-20): the elbow slopes DOWN from the pipe's bottom to the concrete splash block
-(`ELBOW_C`, `ELBOW_TO`, `_elbow_rot`), in duller weathered galvanized steel with its dark open mouth; the water
-(`_spout_water`) leaves the mouth along the elbow and falls under its weight onto the block -- a translucent band with a
-brighter core and streaks running down it, foam where it lands, droplets thrown out and falling back -- then runs down
-the block into the yard drain. The elbow pointed up and out, its bright metal caught the windows' light, and the water
-was seven short white streaks in a tight cone: "a bunsen blow torch instead of water", the user. Re-baked
-(`menu_house.webp`, `menu_house_d.webp`).
+AN OLD HOUSE IN THE STORM (2026-12-25; plain solids before): clapboard and a shingled turret, a porch with its lantern lit, somebody
+passing behind a curtain, a leaning picket fence, the yard under water with the windows lying in it, a bare tree bent by the wind. Every
+bolt of lightning truly lights it all, with its own hard shadows. Live: the clouds, the bolts BEHIND the house, rain far and near, drips
+off the porch, rings in the puddles, smoke torn off the chimney, leaves, thunder. THE WORLD IS A RAY-MARCHED PICTURE with its lamps apart
+(devtools/scenes/storm.glsl; scripts/scene_poster.gd). Made up, never the board.
 
 ## Menu poster frame rate (2026-11-19)
 

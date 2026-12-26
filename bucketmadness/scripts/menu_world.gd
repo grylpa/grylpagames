@@ -3,10 +3,10 @@ extends "res://scripts/menu_poster3d.gd"
 # POCKETS' OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A BILLIARD ROOM AT
 # NIGHT, seen low over the table -- REAL 3-D since 2026-11-18 (the drawn table and bare room were "flat"): the felt
 # running away under a long green-shaded billiard lamp, rubber cushions, polished rails inlaid with diamond sights, a
-# leather pocket in the near rail; wood-paneled walls with a rack of cues, a bead scoreboard and a framed print;
+# leather pocket through the near rail, its net hanging over a pail; wood-paneled walls with a rack of cues, a bead scoreboard and a framed print;
 # bottles of beer standing on the far rail; a cue lying across the near corner. The game's own pair of balls
 # (scripts/ball_art.gd) rolls up the felt toward the pocket -- placed by the 3-D camera, so its size and place follow
-# the table's perspective, its labels turning as it rolls -- and drops in; then the next pair. The room is baked, one
+# the table's perspective, its labels turning as it rolls -- and drops through the net; then the next pair. The room is baked, one
 # picture per platform (`menu_room.webp`, `menu_room_d.webp`); the balls are live. Made up, never the board.
 
 const PAIRS: Array = [
@@ -18,14 +18,26 @@ const ROLL: float = 3.2          # seconds up the felt
 const DROP: float = 1.0          # then into the pocket
 const TABLE_Y: float = 165.0     # (a table's height off the floor: at 80 it sat on the floor with stubs for legs -- the user)
 const FAR_Z: float = -1500.0
-const POCKET: Vector3 = Vector3(0.0, TABLE_Y, 16.0)   # the hole's center, on the felt's plane, half in the near rail
+const POCKET: Vector3 = Vector3(0.0, TABLE_Y, 34.0)   # the hole's center, on the felt's plane: it goes right through the near rail
 const BALL_R: float = 26.0
-const HOLE_R: float = BALL_R * 1.5
-const RAIL_IN_Z: float = 10.0     # the near rail's inner face: the felt ends here, the rail runs on to z 66
+const HOLE_R: float = 45.0
+const RAIL_IN_Z: float = 10.0     # the near rail's inner face: the felt ends here, the rail runs on to RAIL_OUT_Z
+const RAIL_OUT_Z: float = 66.0
+# THE NET AND THE PAIL (2026-12-26, the user: "we have a very nice drop into the net effect in the game. maybe we can have it in the
+# poster, too?"): an open pocket as on an old table -- a brass iron, a leather collar under it, the game's own string net
+# (scripts/pocket_net.gd) hanging from that in a gap in the apron -- and an oak pail on the rug, which the balls drop into.
+const POCKET_NET: GDScript = preload("res://scripts/pocket_net.gd")
+const COLLAR_Y: float = TABLE_Y - 13.0       # the collar's foot: the net's top
+const NET_R: float = 43.0
+const PAIL: Vector3 = Vector3(0.0, 1.5, 40.0)
+const PAIL_R: float = 45.0                    # its rim, outside; its foot is narrower
+const PAIL_H: float = 46.0
 
 var _balls: BallArt = null
 var _pair: int = -1
 var _bsize: Vector2 = Vector2.ZERO
+var _net: RefCounted = POCKET_NET.new()
+var _net_layer: Control = null
 
 func _baked_path() -> String:
 	return "res://bucketmadness/art/menu_room.webp" if mobile else "res://bucketmadness/art/menu_room_d.webp"
@@ -431,12 +443,18 @@ func _build_still() -> void:
 			cyl(12.0, 13.0, 10.0, brass, lp + Vector3(0.0, 5.0, 0.0), Vector3.ZERO, null, 16)
 			cyl(10.0, 10.0, 4.0, brass, lp + Vector3(0.0, 1.0, 0.0), Vector3.ZERO, null, 16)
 	box(Vector3(712.0, 22.0, 56.0), rail_wood, Vector3(0.0, TABLE_Y + 4.0, FAR_Z - 28.0))
-	_notched_slab(-356.0, 356.0, RAIL_IN_Z, 66.0, TABLE_Y - 7.0, TABLE_Y + 15.0, false, mat(Color.WHITE, 0.2, 0.0, tex_wood(128, Color(0.36, 0.15, 0.06), 4)), 180.0, true)
+	for half: float in [-1.0, 1.0]:
+		_rail_half(half, mat(Color.WHITE, 0.2, 0.0, tex_wood(128, Color(0.36, 0.15, 0.06), 4)))
 	# the near end's apron, its carved panels framed in beads, the brass bead along its top
-	box(Vector3(712.0, 46.0, 20.0), rail_wood, Vector3(0.0, TABLE_Y - 30.0, 66.0))
-	cyl(3.0, 3.0, 712.0, brass, Vector3(0.0, TABLE_Y - 9.0, 77.0), Vector3(0.0, 0.0, 90.0), null, 10)
-	for ap in 4:
-		box(Vector3(130.0, 26.0, 2.0), mat(Color.WHITE, 0.3, 0.0, tex_wood(64, Color(0.28, 0.11, 0.05), 8)), Vector3(-240.0 + float(ap) * 160.0, TABLE_Y - 32.0, 77.0))
+	# (with a gap for the pocket, a turned half-column at each side of it)
+	for ah: float in [-1.0, 1.0]:
+		var gap: float = HOLE_R + 16.0
+		box(Vector3(356.0 - gap, 46.0, 20.0), rail_wood, Vector3(ah * (356.0 + gap) * 0.5, TABLE_Y - 30.0, 66.0))
+		cyl(3.0, 3.0, 356.0 - gap, brass, Vector3(ah * (356.0 + gap) * 0.5, TABLE_Y - 9.0, 77.0), Vector3(0.0, 0.0, 90.0), null, 10)
+		cyl(7.0, 7.0, 44.0, rail_wood, Vector3(ah * gap, TABLE_Y - 30.0, 72.0), Vector3.ZERO, null, 20)
+		sphere(7.6, brass, Vector3(ah * gap, TABLE_Y - 54.0, 72.0))
+		for ap in 2:
+			box(Vector3(122.0, 26.0, 2.0), mat(Color.WHITE, 0.3, 0.0, tex_wood(64, Color(0.28, 0.11, 0.05), 8)), Vector3(ah * (gap + 76.0 + float(ap) * 140.0), TABLE_Y - 32.0, 77.0))
 	box(Vector3(712.0, 46.0, 20.0), rail_wood, Vector3(0.0, TABLE_Y - 30.0, FAR_Z - 66.0))
 	# A RUG under the table: hand-knotted, pale, a medallion and border (`_rug`), its fringes at the ends
 	var rug_l: float = length + 500.0
@@ -461,26 +479,24 @@ func _build_still() -> void:
 			var fringe: MeshInstance3D = box(Vector3(2.4, 1.0, flen), warp, Vector3(fx + 3.0 * (h01(fk * 3) - 0.5), 0.5, fz + fe * flen * 0.5), Vector3(0.0, (h01(fk * 7) - 0.5) * 14.0, 0.0))
 			fringe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	box(Vector3(600.0, 13.0, 13.0), cushion, Vector3(0.0, TABLE_Y + 2.0, FAR_Z + 4.0), Vector3(45.0, 0.0, 0.0))
-	# THE POCKET: a real hole through the felt and the rail -- under it a deep leather cup, open at the top, its walls
-	# going down into the dark; the rail's cut edge bound in a brass POCKET IRON, a crescent plate lying on the rail
-	# round it with a bead at its rim
-	var cup: SurfaceTool = SurfaceTool.new()
-	cup.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cup_y0: float = TABLE_Y - 46.0          # (above the apron's foot: deeper, it hung out under the table)
-	for cs in 40:
-		var ca0: float = TAU * float(cs) / 40.0
-		var ca1: float = TAU * float(cs + 1) / 40.0
-		var q: Array = [Vector3(cos(ca0) * HOLE_R, TABLE_Y + 14.0, sin(ca0) * HOLE_R), Vector3(cos(ca1) * HOLE_R, TABLE_Y + 14.0, sin(ca1) * HOLE_R),
-			Vector3(cos(ca1) * HOLE_R * 0.8, cup_y0, sin(ca1) * HOLE_R * 0.8), Vector3(cos(ca0) * HOLE_R * 0.8, cup_y0, sin(ca0) * HOLE_R * 0.8)]
-		for vi in [0, 1, 2, 0, 2, 3]:
-			var qv: Vector3 = q[vi]
-			cup.set_normal(-Vector3(qv.x, 0.0, qv.z).normalized())
-			cup.set_uv(Vector2(float(cs + (1 if vi in [1, 2] else 0)) / 10.0, (TABLE_Y + 14.0 - qv.y) / 40.0))
-			cup.add_vertex(qv)
-	var cup_m: StandardMaterial3D = mat(Color.WHITE, 0.7, 0.0, tex_speckle(64, Color(0.13, 0.07, 0.04), 0.2, 9))
-	cup_m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	put(cup.commit(), cup_m, POCKET * Vector3(1.0, 0.0, 1.0))
-	cyl(HOLE_R * 0.8, HOLE_R * 0.8, 2.0, mat(Color(0.03, 0.02, 0.015), 1.0), Vector3(POCKET.x, cup_y0, POCKET.z), Vector3.ZERO, null, 32)
+	# THE POCKET: a real hole through the felt and the rail. Behind and at its sides a leather lining goes down into the dark under
+	# the table; at the front it is a COLLAR of saddle leather, stitched and studded, the net hanging from its foot
+	var leather_m: StandardMaterial3D = mat(Color.WHITE, 0.62, 0.0, tex_speckle(64, Color(0.30, 0.15, 0.07), 0.25, 9))
+	var lining: StandardMaterial3D = mat(Color.WHITE, 0.8, 0.0, tex_speckle(64, Color(0.10, 0.055, 0.03), 0.2, 9))
+	put(_band(HOLE_R, HOLE_R * 0.98, TABLE_Y + 14.0, TABLE_Y - 62.0, PI * 0.96, TAU + PI * 0.04), lining, POCKET * Vector3(1.0, 0.0, 1.0))
+	put(_band(HOLE_R, HOLE_R * 0.97, TABLE_Y + 14.0, COLLAR_Y, 0.0, PI), lining, POCKET * Vector3(1.0, 0.0, 1.0))
+	var a_out: float = asin((RAIL_OUT_Z - POCKET.z) / (HOLE_R + 5.0))
+	put(_band(HOLE_R + 6.0, HOLE_R + 2.0, TABLE_Y + 15.0, COLLAR_Y, a_out * 0.7, PI - a_out * 0.7), leather_m, POCKET * Vector3(1.0, 0.0, 1.0))
+	for welt: float in [0.0, 1.0]:
+		var line: PackedVector3Array = PackedVector3Array()
+		for wk in 25:
+			var wa: float = lerpf(a_out * 0.7, PI - a_out * 0.7, float(wk) / 24.0)
+			line.append(Vector3(POCKET.x + cos(wa) * (HOLE_R + 3.0 + 3.0 * (1.0 - welt)), lerpf(TABLE_Y + 11.0, COLLAR_Y + 1.0, welt), POCKET.z + sin(wa) * (HOLE_R + 3.0 + 3.0 * (1.0 - welt))))
+		put(tube_mesh(line, 1.9, 8), leather_m, Vector3.ZERO)
+	for sd in 7:
+		var sa: float = lerpf(a_out * 0.95, PI - a_out * 0.95, float(sd) / 6.0)
+		sphere(2.7, brass, Vector3(POCKET.x + cos(sa) * (HOLE_R + 5.2), TABLE_Y + 1.0, POCKET.z + sin(sa) * (HOLE_R + 5.2)))
+	_pail(brass)
 	# the pocket iron: the crescent of brass on the rail's top round the cut, its bead
 	var dz0: float = RAIL_IN_Z - POCKET.z
 	var iron_pts: PackedVector2Array = PackedVector2Array()
@@ -683,6 +699,60 @@ func _hall(wood: StandardMaterial3D, brass: StandardMaterial3D, leather: Standar
 			sphere(9.0, glow(Color(1.0, 0.86, 0.60)), scp + Vector3(-sw * 14.0, 6.0, 0.0))
 			light(scp + Vector3(-sw * 30.0, 10.0, 0.0), Color(1.0, 0.80, 0.55), 1.4, 260.0)
 
+# A band round an upright axis: r0 at y0 down to r1 at y1, from angle a0 to a1 (0 is +x, a quarter turn is toward the viewer)
+func _band(r0: float, r1: float, y0: float, y1: float, a0: float, a1: float) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs: int = 40
+	for k in segs + 1:
+		var a: float = lerpf(a0, a1, float(k) / float(segs))
+		for v in 2:
+			st.set_normal(Vector3(cos(a), 0.0, sin(a)))
+			st.set_uv(Vector2(a * r0 / 60.0, float(v) * absf(y0 - y1) / 60.0))
+			st.add_vertex(Vector3(cos(a) * (r0 if v == 0 else r1), y0 if v == 0 else y1, sin(a) * (r0 if v == 0 else r1)))
+	for k2 in segs:
+		for ix: int in [0, 1, 2, 2, 1, 3]:
+			st.add_index(k2 * 2 + ix)
+	return GATHER.commit(st)
+
+# AN OAK PAIL: staves, each its own shade, two brass hoops, its rim's thickness, a dark inside with a few balls already in it
+func _pail(brass: StandardMaterial3D) -> void:
+	var staves: int = 18
+	var foot_r: float = PAIL_R * 0.80
+	for k in staves:
+		var a0: float = TAU * float(k) / float(staves)
+		var a1: float = TAU * (float(k) + 0.955) / float(staves)
+		var oak: StandardMaterial3D = mat(Color.WHITE, 0.55, 0.0, tex_wood(64, Color(0.66, 0.43, 0.22).darkened(0.18 * h01(k * 7 + 3)), 30 + k))
+		put(_band(PAIL_R, foot_r, PAIL_H, 0.0, a0, a1), oak, PAIL)
+		put(_band(PAIL_R - 4.0, foot_r - 4.0, PAIL_H, 3.0, a0, a1), mat(Color(0.13, 0.075, 0.04), 0.9), PAIL)
+		var rim: SurfaceTool = SurfaceTool.new()
+		rim.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for vi: Vector2 in [Vector2(a0, 0.0), Vector2(a1, 0.0), Vector2(a1, 4.0), Vector2(a0, 0.0), Vector2(a1, 4.0), Vector2(a0, 4.0)]:
+			rim.set_normal(Vector3.UP)
+			rim.set_uv(Vector2(vi.x, vi.y / 20.0))
+			rim.add_vertex(Vector3(cos(vi.x) * (PAIL_R - vi.y), PAIL_H, sin(vi.x) * (PAIL_R - vi.y)))
+		put(GATHER.commit(rim), oak, PAIL)
+	put(_band(foot_r, foot_r, 0.4, 0.0, 0.0, TAU), brass, PAIL)
+	for hy: float in [0.22, 0.78]:
+		var hr: float = lerpf(foot_r, PAIL_R, hy) + 0.9
+		put(_band(hr + 0.4, hr - 0.2, PAIL_H * hy + 4.0, PAIL_H * hy - 4.0, 0.0, TAU), brass, PAIL)
+	cyl(foot_r - 4.0, foot_r - 4.0, 2.0, mat(Color(0.07, 0.04, 0.025), 1.0), PAIL + Vector3(0.0, 2.0, 0.0), Vector3.ZERO, null, 32)
+	# the pail's own shade on the rug
+	for sk in 9:
+		var shade: MeshInstance3D = cyl(PAIL_R * (0.84 + 0.05 * float(sk)), PAIL_R * (0.84 + 0.05 * float(sk)), 0.1, mat(Color(0.0, 0.0, 0.0, 0.10), 1.0), PAIL + Vector3(-3.0, 0.2 + 0.12 * float(sk), -4.0), Vector3.ZERO, null, 40)
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	light(PAIL + Vector3(-30.0, 62.0, 96.0), Color(1.0, 0.82, 0.58), 0.55, 125.0)
+
+# One half of the near rail, its inner end cut round by the pocket, which goes right through.
+func _rail_half(side: float, m: StandardMaterial3D) -> void:
+	var a_out: float = asin((RAIL_OUT_Z - POCKET.z) / HOLE_R)
+	var a_in: float = asin((RAIL_IN_Z - POCKET.z) / HOLE_R)
+	var outline: PackedVector2Array = PackedVector2Array([Vector2(side * 356.0, RAIL_IN_Z), Vector2(side * 356.0, RAIL_OUT_Z)])
+	for k in 17:
+		var a: float = lerpf(a_out, a_in, float(k) / 16.0)
+		outline.append(Vector2(side * cos(a) * HOLE_R, POCKET.z + sin(a) * HOLE_R))
+	_slab(outline, TABLE_Y - 7.0, TABLE_Y + 15.0, m, 180.0, true, Vector2(-356.0, RAIL_IN_Z), Vector2(712.0, 56.0))
+
 # A SLAB with a round bite out of one long edge (the pocket): its top and bottom faces triangulated from the outline,
 # its outer walls and the bite's curved wall; `bite_far` takes the bite out of its z1 (far from the viewer: the felt's
 # near edge) side, else out of its z0 side (the rail's inner edge). uv_per: the top's texture repeat in units (0: one
@@ -712,16 +782,19 @@ func _notched_slab(x0: float, x1: float, z0: float, z1: float, y0: float, y1: fl
 		outline.append(Vector2(x0, z0))
 		outline.append_array(PackedVector2Array(arc))
 		outline.append_array(PackedVector2Array([Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)]))
+	_slab(outline, y0, y1, m, uv_per, grain_x, Vector2(x0, z0), Vector2(x1 - x0, z1 - z0))
+
+# Any flat outline (x, z) made a slab from y0 to y1.
+func _slab(outline: PackedVector2Array, y0: float, y1: float, m: StandardMaterial3D, uv_per: float, grain_x: bool, at: Vector2, span: Vector2) -> void:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var idx: PackedInt32Array = Geometry2D.triangulate_polygon(outline)
-	var span: Vector2 = Vector2(x1 - x0, z1 - z0)
 	for face in 2:
 		var fy: float = y1 if face == 0 else y0
 		for i in idx:
 			var o: Vector2 = outline[i]
 			st.set_normal(Vector3.UP if face == 0 else Vector3.DOWN)
-			var uv: Vector2 = (o - Vector2(x0, z0)) / (Vector2(uv_per, uv_per) if uv_per > 0.0 else span)
+			var uv: Vector2 = (o - at) / (Vector2(uv_per, uv_per) if uv_per > 0.0 else span)
 			st.set_uv(Vector2(uv.y, uv.x) if not grain_x else uv)
 			st.add_vertex(Vector3(o.x, fy, o.y))
 	# the walls: every outline edge, its normal pointing out of the slab (into the hole on the bite)
@@ -752,35 +825,66 @@ func _signed_area(poly: PackedVector2Array) -> float:
 
 # --- live: the pair of balls rolling up the felt into the pocket ---------------------------------------------------
 
-# THE NEAR RAIL OVER THE SINKING BALL: the balls are 2-D over the baked table, so one going into the pocket was drawn
-# over the rail round the hole ("they fall into the table wood", the user). The rail's face below its inner top edge is
-# drawn again from the baked picture OVER them -- with the lower half of the pocket's mouth cut out of its top edge -- so
-# a ball dropping in goes down behind the rail, into the hole
-func _rail_cover() -> void:
-	if _bg_tex == null or _cam3 == null:
-		return
+# WHAT STANDS IN FRONT OF A BALL GOING DOWN: the balls and the net are 2-D over the baked table ("they fall into the table wood",
+# the user), so the pocket's near side -- the iron and the collar -- and the pail's front are drawn again from the baked picture OVER them
+# between two lines of as many points, the upper and the lower, in strips
+func _cover(on: CanvasItem, upper: PackedVector2Array, lower: PackedVector2Array) -> void:
 	var off: Vector2 = Vector2(0.0, _cy3 - BAKE_CY)
 	var ts: Vector2 = _bg_tex.get_size()
-	var left: Vector2 = screen_of(Vector3(-260.0, TABLE_Y + 15.0, RAIL_IN_Z))
-	var right: Vector2 = screen_of(Vector3(260.0, TABLE_Y + 15.0, RAIL_IN_Z))
-	var pts: PackedVector2Array = PackedVector2Array([left])
-	# the cut's NEAR edge along the rail's top, left to right, round the far side of the hole from us
-	var dz: float = RAIL_IN_Z - POCKET.z
-	var a_l: float = atan2(dz, -sqrt(HOLE_R * HOLE_R - dz * dz))
-	var a_r: float = atan2(dz, sqrt(HOLE_R * HOLE_R - dz * dz))
-	if a_l < a_r:
-		a_l += TAU
-	for k in 25:
-		var a: float = lerpf(a_l, a_r, float(k) / 24.0)
-		pts.append(screen_of(POCKET + Vector3(cos(a) * HOLE_R, 15.0, sin(a) * HOLE_R)))
-	pts.append(right)
-	var depth: float = 140.0
-	pts.append(right + Vector2(0.0, depth))
-	pts.append(left + Vector2(0.0, depth))
+	var pts: PackedVector2Array = upper + lower
 	var uvs: PackedVector2Array = PackedVector2Array()
 	for p in pts:
 		uvs.append((p - off) / ts)
-	cv.draw_polygon(pts, PackedColorArray([Color.WHITE]), uvs, _bg_tex)
+	var idx: PackedInt32Array = PackedInt32Array()
+	var n: int = upper.size()
+	for k in n - 1:
+		idx.append_array(PackedInt32Array([k, k + 1, n + k, n + k, k + 1, n + k + 1]))
+	RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), idx, pts, PackedColorArray([Color.WHITE]), uvs, PackedInt32Array(), PackedFloat32Array(), _bg_tex.get_rid())
+
+# half a circle lying level, its near side (or its far one), from left to right on the screen
+func _half(c: Vector3, r: float, near: float = 1.0) -> PackedVector2Array:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for k in 33:
+		var a: float = lerpf(PI, 0.0, float(k) / 32.0)
+		pts.append(screen_of(c + Vector3(cos(a) * r, 0.0, sin(a) * r * near)))
+	return pts
+
+func _covers() -> void:
+	if _bg_tex == null or _cam3 == null or _bottom3 < 0.0 or _vpc.size.x < 20.0:
+		return            # not laid out yet: every point falls in one place
+	var mid: Vector3 = Vector3(POCKET.x, 0.0, POCKET.z)
+	_cover(cv, _half(mid + Vector3(0.0, TABLE_Y + 16.2, 0.0), HOLE_R), _half(mid + Vector3(0.0, COLLAR_Y, 0.0), HOLE_R + 2.0))
+	# (and the rug before it: a ball is hidden once it is under the rim, and lower than the pail's foot by then)
+	_cover(cv, _half(PAIL + Vector3(0.0, PAIL_H, 0.0), PAIL_R - 4.0), _half(PAIL - Vector3(0.0, 36.0, 0.0), PAIL_R))
+
+func _setup() -> void:
+	super._setup()
+	if bake_mode:
+		return
+	_net.long_r = 2.05
+	_net.gone = 2.0
+	_net_layer = Control.new()
+	_net_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_net_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_net_layer.draw.connect(_draw_net)
+	_net.sway = 0.35
+	_net.into_shade = true
+	_net.hemp = Color(0.86, 0.73, 0.52)                      # hemp in a warm room (white, it was a basketball hoop's)
+	_net.ball_tint = Color(0.94, 0.90, 0.83)
+	add_child(_net_layer)
+
+# the net, hanging from the collar's foot, its size there by the camera's own scale
+func _draw_net() -> void:
+	if _cam3 == null:
+		return
+	var top: Vector3 = Vector3(POCKET.x, COLLAR_Y, POCKET.z)
+	var r: float = screen_of(top + Vector3(NET_R, 0.0, 0.0)).x - screen_of(top).x
+	_net.cord = maxf(0.9, r * 0.026)
+	_net.draw(_net_layer, screen_of(top), r)
+	# a ball still up in the collar is behind its front: the hole's picture again, over it
+	if _bg_tex != null and _vpc.size.x > 20.0:
+		var mouth: Vector3 = Vector3(POCKET.x, TABLE_Y + 16.2, POCKET.z)
+		_cover(_net_layer, _half(mouth, HOLE_R, -1.0), _half(mouth, HOLE_R))
 
 func _tick(delta: float) -> void:
 	super._tick(delta)
@@ -789,6 +893,8 @@ func _tick(delta: float) -> void:
 	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
 	if full.x <= 0.0:
 		return            # no screen size yet: balls made now would have zero-sized labels
+	_net.tick(minf(delta, 0.05))
+	_net_layer.queue_redraw()
 	var cycle: float = ROLL + DROP
 	var n: int = int(t / cycle)
 	var u: float = fmod(t, cycle)
@@ -811,19 +917,23 @@ func _tick(delta: float) -> void:
 	# losing speed but never stopping: it still rolls as it reaches the pocket and drops straight in (decelerating to a
 	# stop at the lip, it paused there -- the user)
 	var dist: float = p * (1.55 - 0.55 * p)
-	var z: float = lerpf(FAR_Z + 200.0, POCKET.z - 50.0, dist)     # struck at the far end, rolling on to the lip
+	var z: float = lerpf(FAR_Z + 125.0, POCKET.z - 50.0, dist)     # struck at the far end, rolling on to the lip
 	var world: Vector3 = Vector3(sin(dist * 2.4) * 60.0 * (1.0 - dist), TABLE_Y + BALL_R, z)
 	var here_px: float = screen_of(world + Vector3(100.0, 0.0, 0.0)).distance_to(screen_of(world))
 	var sc: float = here_px / maxf(1.0, ref_px)
 	var ctr: Vector2 = screen_of(world)
+	_balls.modulate.a = clampf(u / 0.25, 0.0, 1.0)            # it is there by degrees, never in one frame
 	_balls.roll_angle = dist * 26.0
 	_balls.scale = Vector2(sc, sc)
 	_balls.position = ctr - _bsize * 0.5 * sc
 	if u >= ROLL and not _balls.has_meta("sinking"):
 		_balls.set_meta("sinking", true)
 		var pocket_px: Vector2 = screen_of(POCKET + Vector3(0.0, -BALL_R * 0.6, 0.0))   # its center goes down into the cup
-		_balls.sink_into((pocket_px - _balls.position) / sc, 46.0 / sc)
+		# (it goes down behind the pocket's near edge, and shows again in the net)
+		var rim_px: float = screen_of(POCKET + Vector3(0.0, 16.0, HOLE_R)).y - pocket_px.y
+		_balls.sink_into((pocket_px - _balls.position) / sc, 46.0 / sc, rim_px / sc)
+		_net.catch_pair(_balls)
 
 func _paint_top(_full: Vector2, _bottom: float) -> void:
-	_rail_cover()
+	_covers()
 	title("Pockets", "Send rolling balls into the right pocket", Color(0.98, 0.88, 0.60), Color(0.12, 0.06, 0.02), Color(1.0, 0.8, 0.4, 0.22))

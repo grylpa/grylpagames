@@ -348,9 +348,18 @@ func set_new_speed_scale(new_scale):
 var time_to_turn_feet_off := 0
 var last_pos := Vector2.ZERO
 var velocity := Vector2.ZERO
+var _last_process_ms: int = MainGlobals.timems()
+
 func _process(_delta: float) -> void:
 	_ease_head_angle(_delta)
 	$Head.rotation = _head_angle
+	# A PAUSE HOLDS A STEP WHERE IT IS (2026-12-26): a step is timed on the wall clock, so under a tutorial caption or the
+	# help screen it ran on to the end of its cell. Its clocks wait with the game, and it goes on from there.
+	var clock_ms: int = MainGlobals.timems()
+	if game != null and game.paused():
+		time_set_target_pos += clock_ms - _last_process_ms
+		last_major_tick_ms += clock_ms - _last_process_ms
+	_last_process_ms = clock_ms
 	# Not while dying: mark_hit() is tweening the head's scale, and a pulse writing the same
 	# property every frame would fight it. (A monster cannot hit a powered player — that branch of
 	# _check_agent_collisions only runs unpowered — but the power outlives a kill now, so the two
@@ -362,6 +371,11 @@ func _process(_delta: float) -> void:
 
 	velocity = (position - last_pos) / _delta
 	last_pos = position
+	if game != null and game.paused():
+		if is_really_moving:           # standing in a pause: no footsteps; walking on starts them again
+			is_really_moving = false
+			sig_is_really_moving.emit(false)
+		return
 	if time_to_turn_feet_off > 0 and MainGlobals.timems() > time_to_turn_feet_off and is_really_moving:
 		is_really_moving = false
 		# print("is_really_moving " + str(is_really_moving))

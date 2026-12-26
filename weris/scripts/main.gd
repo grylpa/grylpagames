@@ -37,7 +37,8 @@ func _ready() -> void:
 		"A person will appear with their name.\n" +
 		"Memorize them.\n" +
 		"Then find them hidden among strangers\n" +
-		"as fast as you can!")
+		"as fast as you can!\n" +
+		"You look for the same person a few times, in a new crowd each time.")
 	if !game.shown_instructions:
 		game.show_instructions(self)
 		WerisG.save_settings()
@@ -140,6 +141,13 @@ var POS_SCORE_PCT_CORRECT := 8
 func get_game_score(_didwin, _wasaborted):
 	# Keep the WHOLE distribution, not just its mean: spread and drift are what move first.
 	game.record_times($Level.times_to_answer, "rt")
+	# Round by round, over the level's people: remembering a person better shows as finding them faster. The stats screen's
+	# "Rounds" chart reads these (GameInstrument.ROUND_GAMES), the same names Mosaic keeps.
+	var means: Array = $Level.round_means()
+	game.record_metrics({"round_times_ms": means, "round_solved": means.map(func(ms: int) -> bool: return ms > 0),
+		"round_right": ($Level.round_right as Array).duplicate(), "round_asked": ($Level.round_asked as Array).duplicate()})
+	if $Level.faster_pct() != null:
+		game.record_metrics({"faster_pct": int($Level.faster_pct())})
 	var last_level = $Level.level
 	var total: int = game.corrects + game.mistakes
 	var pct: int = 100 if total == 0 else int(100.0 * game.corrects / total)

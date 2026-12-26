@@ -313,22 +313,15 @@ truck stopped at the receiver delivered nothing until it was driven back past it
 the default, which picks one for every board. `DelemfpLevelConfig.THEMES` is the list; `DelemfpG.theme` the choice
 (saved as the third settings value -- an older save has none and gets Random), `DelemfpG.look` the
 current board's, settled at the start of `create_board()` (`DelemfpG.settle_look`).
-- **Night**: the lawn tinted `NIGHT_LAWN`, the asphalt darker and cooler with dimmer markings
-  (asphalt.gdshader `weather` 1), the curbs dim (pipe.gd), and STREETLIGHTS (`StreetLamp`) on lawn cells
-  beside the roads, 4.5 cells apart, each a smooth additive pool of warm light (one radial gradient --
-  stacked circles show as rings -- and no shadow: it is the light).
-- **Rain**: the lawn overcast (`RAIN_LAWN`), the asphalt wet (`weather` 2: darker, a sheen in long soft
-  streaks, puddles catching the sky at their rims), and `RainFX`: slanted streaks falling over whatever
-  part of the board is on screen, and ripple rings spreading now and then on a road.
+- **Night** and **Rain** are looks of the painted ground (`scripts/road_ground.gd`, `docs/pictures.md`): a dark, cool ground with STREETLIGHTS on
+  cells beside the roads (`_place_streetlights` picks the places, at least 4.5 cells apart; the ground's shader lights the road round each),
+  or an overcast one with a wet road and puddles. `RainFX` (level.gd) is the live part of the rain: slanted streaks over whatever part of the
+  board is on screen, and ripple rings on the roads.
 The same code is in Valet, Dispatch and Headlights, each its own copy.
 
-**Phone contrast** (2026-11-12, measured at phone size: the median brightness of road cells against
-the cells round them, as a WCAG ratio): Day 1.2-1.3 (the look as it was), Night 1.6, Rain 1.6-1.7. Night
-and rain first measured 1.4-1.5 -- dark roads: a phone's glare eats the darkest steps -- so the night is
-put in the LAWN (`NIGHT_LAWN` 0.22/0.28/0.38) while the roads stay nearly as bright as by day, cool
-(`weather` 1: x 0.84/0.88/1.02), and wet roads are barely darker (x 0.96). Reaching 2 would take lighter
-asphalt in every theme, Day included (not done: asked). The light curb lines, which this measure does not
-see, carry the road edges.
+**Phone contrast**: the roads must stay easy to tell from the ground round them in a phone's glare. The night is therefore put in the GROUND, while the
+roads stay nearly as bright as by day. Measured on 2026-11-12, on the look before this one, as 1.2-1.3 by day and 1.6-1.7 at night and in the
+rain (a WCAG ratio); the painted ground has not been measured.
 
 ## The skeleton and its backing line
 
@@ -443,13 +436,6 @@ The ambient, still `motor` in code, is a NIGHT DRIVE -- a pulsing bass, soft ele
 
 Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; names in code kept): `dispatch` a new delivery (a soft two-tone bell), `delivery` one delivered (a thud and a ding). The engine recording stays. They replaced a heavy bell and an arcade coin.
 
-## The road (the 2026-10-25 look pass)
-
-The road is asphalt (`asphalt.gdshader`, one material on every road sprite, set in `pipe.gd`'s
-`_dress_road`): aggregate grain, faint wear, a rare stain, in world coordinates, with the tile art's
-yellow markings kept. Each side with no road beyond it gets a thin curb with a faint lit edge and a
-shadow on the road. **Kept thin** (a 1.5 px strip in a stone close to the surface's own tone, a 3 px shadow, the lit edge faint): at 4 px with a bright stone and a lit line the walls were thick and distracting (user, 2026-10-25). **Corners join** (`_draw_curb` / `_draw_kerb` / `_draw_walls` in `pipe.gd`): on a bend the two strips are mitered on the 45-degree diagonal, and at an inside corner (two open sides, but no road across the corner) the tile draws the small corner piece joining its neighbors' strips, lit edge and shadow carried round; `set_rot` records the diagonal neighbors (`_diag`). Plain full-length strips, the first version, overlapped on bends and left a square hole at every inside corner. It was flat gray straight onto the lawn.
-
 ## Look (2026-10)
 
 - **The vehicle is sculpted** (`scripts/cargo_train_art.gd`, 2026-12-24, `devtools/make_trucks.py` -> `art/actors/trucks.png`; it was
@@ -462,37 +448,25 @@ shadow on the road. **Kept thin** (a 1.5 px strip in a stone close to the surfac
 - **Smooth turns** (agent.gd `_pose_art`): every part is posed on a short average of the trail and
   points along its chord, so a corner is taken on an arc; a reversal swings at most `ART_TURN_RATE`.
   Drawing only -- `position`, the Tail node and `body_ids` are untouched.
-- **Docks** are beacon pads (`scripts/dock_art.gd`, sculpted since 2026-12-24); the numbered dock shows its number dark on the
-  pad. The **depot's cell** carries meta `under_dock`: its road is hidden (`pipe.hide_surface()`) and
-  `RoadCorners` treats it as a dock, so the road runs square up under the depot like any dock.
-- **Roads**: rounded inside and outside corners (`scripts/road_corners.gd`), curbs above the road
-  surface (`_curb.z_index = 1`), straights and bends with a slight crown and two tire tracks, no
-  center dashes inside a junction (asphalt.gdshader `open_sides`).
-- **Lawn**: short dense blades plus a few small things lying about (`scripts/lawn_scatter.gd`; its trees, bushes and stones sculpted leaf by leaf, `scripts/nature.gd`).
+- **The ground is one picture** (2026-12-25, `scripts/road_ground.gd`, `docs/pictures.md`): a country road (COUNTRY): asphalt with white edge lines, gravel shoulders, meadow and pine woods. A road cell draws nothing of its
+  own now (`pipe.gd`).
+- **Docks** (`scripts/dock_art.gd`): the same little SHOPS as Dispatch's, each with its giant goods on the roof and its number on a big sign, and a post office for the depot. Three arrows of lit glass before a live one run the way things flow; an idle one's stand
+  still and dim.
 - **Board size**: `init_sizes_odd()` and `buttons_height = 0` (see CLAUDE.md, the drawn art layer).
 
 ## The main menu's poster
 
 **Options on show (2026-11-19):** the menu shows this game's extra options beside the level row, with no settings cog (`main_menu.show_all_options(false)` in `main.gd`); the scene STAYS where it was -- only the empty road lies under the rows.
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`, RENDERED LIVE
-(no picture, `_baked_path` empty): A WAREHOUSE LANE AT NIGHT at street level. A lane of wet cobbles (a ribbon along a
-Catmull-Rom path, in lengths -- a mesh takes at most 8 lights -- stone curbs, faint puddle films that catch the lights'
-shine) curving away between brick warehouses (string courses, cornices, windows -- a few lit -- drainpipes, wall lamps
-on goosenecks, each a real dim warm light, a fire escape), three loading doors on the left wall (steel frames, ribbed
-roll-up doors in their colors, hazard-striped steps, canopies) each with an ENAMEL NUMBER SIGN over it. Up the lane
-comes the game's truck: a cab-over tractor (green enamel, windscreen, mudguards, chrome grille and bumper, roof lamp)
-pulling three wooden flatbeds, each with a taped carton labelled in its door's color; its two HEADLAMPS are real spot
-lights (one casting shadows) that sweep the brick and the cobbles as it rounds the bend, with a soft additive beam in
-the damp air before each and a flare at each lens (a billboard that keeps the 1:100 scale and is hidden by whatever
-stands in front of it); red tail lamps and their glow behind. Each door's sign lights in its color as the truck passes
-(`_sign_mats`), its figure turning to dark ink. THE LANE IS NEVER EMPTY (2026-11-18, the user: never a time without a
-car, and it vanished at the front instead of going all the way down): each truck starts just behind the far bend
-(`ENTER_D`), where the walls still hide it and its light is already on the brick, drives all the way down past the end
-of the lane and under the camera (`_at` runs straight on past the path's end) until its last cart is out of the foot of
-the picture, and the next comes round the bend at that moment. Depth fog in the night's blue. 2026-11-18: rebuilt live -- the night had
-been a 2-D veil with holes cut for the beams, and the beams, glare and door badges were drawn over everything ("many
-many 3d ordering bugs"). First frame ~250 ms (the lane is built and its shaders compiled then). Made up, never the board.
+`scripts/menu_world.gd`, on the shared `scripts/scene_poster.gd` (`docs/pictures.md`: how such a poster works).
+
+A MOUNTAIN ROAD AT NIGHT (2026-12-25): it comes down through a pine forest under a cold moon in three hairpin bends, a cabin by it with
+its windows lit, and the only light that counts is the delivery trucks' own. THE ROAD RUNS ACROSS THE PICTURE: coming straight down toward
+us, as it did first, the truck was most of its time behind the menu's buttons. Two trucks, half a round apart, three parcels each. Their
+headlamps are worked out LIVE on the road, the trunks and the needles they fall on, trees throwing their shadows (scene_poster.gdshader
+`headlamps`): baked at nine places and faded from one to the next, patches of road lit up "unrelated to anything" (the user). THE WORLD IS
+A RAY-MARCHED PICTURE (devtools/scenes/delemfp.glsl; scripts/scene_poster.gd); trucks and carts are real 3-D (scripts/scene_body.gd). Made
+up, never the board.
 
 ## Audio (2026-11-19)
 
@@ -517,12 +491,7 @@ over 60 s used to be thrown away, so the slower a player was the more of their t
 **A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
 the menu, and then as a level they had left.
 
-## The roads are drawn once (2026-12-24)
+## The still ground (2026-12-06)
 
-Tile by tile, with their curbs and rounded corners, the roads were ~1,300 draws a frame. What never changes on a tile (`pipe.gd`
-`still_parts`) is part of the board's one still picture now (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks, lamps and
-everything that moves stay live over it.
-
-**The poster** has more than eight lights in its live view, and a mesh takes at most eight, so its live solids are joined only within 420
-units of each other (`menu_world.gd` `_gather_cell`; `scripts/mesh_gather.gd`): 473 -> 197 draws a frame, and its first opening on an
-empty shader cache 1,423 -> 904 ms.
+The painted ground goes into the board's one still picture (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks and everything that moves
+stay live over it.

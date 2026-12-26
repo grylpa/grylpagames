@@ -417,19 +417,13 @@ func _clear_board() -> void:
 	for entry in _cards:
 		var node = entry["node"]
 		if is_instance_valid(node):
-			_fade_away(node)
+			PARTS.fade_away(node)
 		var hit = entry.get("hit", null)
 		if hit != null and is_instance_valid(hit):
 			hit.queue_free()
 	_cards.clear()
 	_target_cells = []
 	_selected = -1
-
-func _fade_away(node: Node2D) -> void:
-	node.z_index = 0
-	var tw: Tween = node.create_tween()
-	tw.tween_property(node, "modulate:a", 0.0, 0.14)
-	tw.tween_callback(node.queue_free)
 
 # --- Selection / resolution -------------------------------------------------
 
@@ -459,30 +453,8 @@ func _ease(entry: Dictionary, to_scale: Vector2, to_pos: Vector2) -> void:
 	tw.tween_property(card, "modulate:a", 1.0, 0.10)
 	entry["move"] = tw
 
-# A soft light round a card's edge, behind it: gold for the one picked, green for the couple at the end.
 func _halo(entry: Dictionary, col: Color) -> void:
-	var glow: Panel = entry.get("glow", null)
-	if glow == null:
-		if col.a <= 0.0:
-			return
-		var card: Node2D = entry["node"]
-		var sz: Vector2 = (entry["rect"] as Rect2).size
-		glow = Panel.new()
-		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = Color.WHITE
-		sb.set_corner_radius_all(6)
-		sb.shadow_color = Color(1, 1, 1, 0.55)
-		sb.shadow_size = int(maxf(8.0, sz.x * 0.10))
-		glow.add_theme_stylebox_override("panel", sb)
-		glow.position = Vector2(-sz.x * 0.5 - 4.0, -4.0)
-		glow.size = sz + Vector2(8.0, 8.0)
-		glow.modulate = Color(col, 0.0)
-		card.add_child(glow)
-		card.move_child(glow, 0)
-		entry["glow"] = glow
-	var tw: Tween = glow.create_tween()
-	tw.tween_property(glow, "modulate", col, 0.14)
+	PARTS.halo(entry["node"], (entry["rect"] as Rect2).size, col)
 
 func _on_card_tapped(idx: int) -> void:
 	# ignore a too-early tap (e.g. a leftover press as the board appears)
@@ -727,12 +699,17 @@ func tutorial_selection_is_pair() -> bool:
 # Both halves of the answer, for the step that explains a wrong guess.
 func tutorial_pair_rect() -> Rect2:
 	var res: Rect2 = Rect2()
+	var lower: Rect2 = Rect2()
 	for entry in _cards:
 		if not _target_cells.has(int(entry["cell"])):
 			continue
 		var r: Rect2 = entry["rect"]
 		res = r if res.size.x <= 0.0 else res.merge(r)
-	return res
+		if lower.size.x <= 0.0 or r.position.y > lower.position.y:
+			lower = r
+	# A pair at opposite ends of the board spans all of it and leaves the caption nowhere to go: then the lower card alone
+	# (both are ringed in green anyway).
+	return res if res.size.y <= 400.0 else lower
 
 # Whether the board just resolved was answered correctly, so the coach can react to what actually
 # happened rather than assuming the player got it right.

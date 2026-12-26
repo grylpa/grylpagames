@@ -121,22 +121,13 @@ assumes they are doing it wrong.
 
 ## Look and sound (the 2026-10-24 pass)
 
-- **The floor is worn flagstone** (`flagstone.gdshader`, one material shared by every floor sprite,
-  set in `pipe.gd`'s `_ready`): irregular slabs (nearest of a jittered grid, about 46 px), each its own
-  shade, thin faint joints with a little moss, in world coordinates. **Low contrast on purpose**: a
-  closed door is a thin diagonal line and must stay the clearest line on the floor -- a first version's
-  dark, wide joints ran at every angle and competed with the doors.
-- **A thin stone kerb** (`pipe.gd` `_draw_kerb`, 1.5 px, 3 px shadow) on each side of a floor tile with
-  no floor beyond it, with its shadow on the floor. The floor was flat gray squares straight onto the
-  grass. (At 4 px it was thick and distracting.)
-- **The doors are drawn** (`door.gd` `_draw`; the two sprites are hidden). Shut, a door is a RAISED
-  BAR across the junction's diagonal -- a soft shadow, a dark base, a pale-green lit top, a post at
-  each end -- the solid thing a creature turns away from; open, it is the bar's pivot alone, a small
-  stud. The light stays at the screen's top left however the door is turned. It was a 2 px pale line
-  and a hollow ring, which on the flagstones did not look like anything a creature could bump into:
-  "where are the walls? it's very strange to see the monsters turn with no reason" (user,
-  2026-10-25). The floor never had inner walls -- bricks and doors are the only obstacles, and a
-  creature also turns where its shortest route turns.
+- **The floor is one painted picture** (2026-12-25, `scripts/road_ground.gd`, `docs/pictures.md`; COURT or DUNGEON by the theme): one slab to a cell, so
+  the grid the creatures turn on is seen. **Low contrast on purpose**: a closed door is a thin diagonal bar and must stay the clearest
+  line on the floor.
+- **A shut door is a solid thing**: an oak beam bound in iron between two posts (`scripts/door_art.gd`); open, only the posts are left. As a thin pale
+  line it did not look like anything a creature could bump into: "where are the walls? it's very strange to see the monsters turn with no
+  reason" (user, 2026-10-25). The floor never had inner walls -- bricks and doors are the only obstacles, and a creature also turns
+  where its shortest route turns.
 - **Sounds** (`devtools/make_parkem_sounds.py`; names in code kept): `motor` = MUSIC since 2026-11-09
   (`parkem_ambient.ogg`, `make_ambient_sounds.py` `detour`: a playful monster march -- pizzicato bass, celesta with a chromatic sting, a bassoon-like tune, a frame drum; -6 dB; the evening garden before it, a breeze and crickets, was heard as noise), `dispatch` = a creature appearing, `swoosh` = a creature setting off (a patter of
   little feet), `door` = a door turned (a short soft clack, -3 dB -- it is the player's every move),
@@ -316,7 +307,6 @@ Creatures stopped against creatures parked, plus door actions.
 
 A raw count is only comparable against the same task, which is exactly what a baseline is built from — the same reasoning that already let Crack the Safe's `cycles_opened` work.
 
-
 ## The chooser tile
 
 `art/game_screen_200.png` is **drawn** (`devtools/make_thumbs.py`), not grabbed: the creature, the
@@ -337,7 +327,7 @@ are used; a disc swept along a bezier has no joints at all. The arrowhead is the
 left, aimed along the curve's own tangent so it continues the stroke rather than sitting across
 it.
 
-**Everything in it is the game's own.** The creature is the monster head the board draws (`_monster_head`, a copy of `scripts/monster_art.gd`); the receiver is the game's beacon pad (`_pad`); the door is the
+**Everything in it is the game's own.** The creature is the monster head the board draws (`_monster_head`, a copy of `scripts/monster_art.gd`); the receiver is a beacon pad (`_pad`), the game's until 2026-12-25; the door is the
 pale green of `parkem/art/door_diag.png` (`114,179,120`); the floor is the dungeon slabs, one per cell. The ghost route is drawn *under* the door,
 so the block reads as an interruption rather than being implied.
 
@@ -353,13 +343,10 @@ Four tiles were made for this game and the first three are worth knowing about:
    it.
 4. The same three objects with a **red-and-white road barrier** for the door and a **blob monster
    invented in `make_thumbs.py`** for the creature. Neither exists in this game: the barrier is a
-   sign borrowed from outside it, and the board's creature is the `Enemy` head from
-   `art/enemy_head_sway.png` that `agent.gd` plays and tints.
+   sign borrowed from outside it, and the board's creature is the armored bug of `scripts/monster_art.gd`.
 
 `devtools/install_thumbs.py` copies it in; the published thumbnail under `docs/src/thumbs/` is
 derived from it by the games-doc build and must not be written by hand.
-
-**Corners join** (`_draw_curb` / `_draw_kerb` / `_draw_walls` in `pipe.gd`): on a bend the two strips are mitered on the 45-degree diagonal, and at an inside corner (two open sides, but no floor across the corner) the tile draws the small corner piece joining its neighbors' strips, lit edge and shadow carried round; `set_rot` records the diagonal neighbors (`_diag`). Plain full-length strips, the first version, overlapped on bends and left a square hole at every inside corner.
 
 ## Look (2026-10)
 
@@ -386,19 +373,11 @@ derived from it by the games-doc build and must not be written by hand.
 - **Themes** (2026-11-12): "Theme" in the main menu (a list) -- **Dungeon**, **Courtyard**, and
   **Random**, the default, a pick for every board (`ParkemLevelConfig.THEMES`; `ParkemG.theme` the choice,
   saved as the third settings value; `ParkemG.look` the current board's, settled in `create_board`). The
-  look is the floor's style below, and what it lies in: the courtyard in the lawn with its garden things
-  and the litter; the dungeon in DARKNESS (`dungeon_wall.gdshader`: near-black rough rock, only a
-  faint low-contrast grain, no joints or pattern) over the lawn's area, the lawn and the litter hidden
-  (level `_fit_ground_to_board`). A first version, dressed stone in courses, was a second set of tiles of
-  another shape in nearly the floor's color: a mismatch and a distraction. Phone contrast (path cells
-  against the cells round them, median, WCAG): dungeon 2.2, courtyard 3.3.
-- **Floor**: `flagstone.gdshader` `floor_style` (pipe.gd, from `ParkemG.look`; it was a constant) -- 2 is a
-  DUNGEON: ONE dark blue-gray slab per board cell (so the grid the creatures turn on is visible),
-  slightly irregular edges, deep joints, hairline cracks, warm torchlight pools. 0 is the old mossy
-  courtyard; a forest floor (1) was rejected and removed. A few leaves, weed tufts and edge shrubs/ferns
-  (`parkem/scripts/litter.gd`) and the lawn scatter round the board.
-- **Shut door** is the shared drawn gate (`scripts/door_art.gd`, set up in door.gd); open stays the
-  stud. **Bricks** are `BlockArt` (since 2026-12-24 a brick PIER seen from above: a ring of bricks on edge round a raised capstone, its south face below, its shadow on the floor; it was a wall's face lying flat), the type picked per cell. **Board** 17x17 on desktop
+  courtyard is worn slabs within a low mossy wall, leaves on them, a garden round it; the dungeon dark slabs between thick dressed walls cut in
+  the rock, lit by BRAZIERS (`_place_braziers`), and nothing round it but the dark: dressed stone in courses there was a second set of
+  tiles in nearly the floor's color, a mismatch and a distraction. A forest floor was tried and rejected.
+- **Senders and receivers** are stone beasts' heads with glowing mouths, in the creature's color (`scripts/dock_art.gd`).
+- **Bricks** are `BlockArt` (since 2026-12-24 a brick PIER seen from above: a ring of bricks on edge round a raised capstone, its south face below, its shadow on the floor; it was a wall's face lying flat), the type picked per cell. **Board** 17x17 on desktop
   (`buttons_height = 0`, `init_sizes_odd()`). The HUD counter wears `art/monster_head_icon.png`
   (`make_thumbs.py monster_icon`).
 
@@ -432,7 +411,7 @@ Nothing visible changed; the game was played after the change by the level bots 
 
 ## The still ground is one picture (2026-12-06)
 
-The user: "all games need to be fast on phones, too, and certainly on intels". The lawn (or the dungeon's walls) and every floor tile with its kerb (`_bake_ground`; `pipe.gd` `still_parts()`) never changes while a board is played but was drawn every frame (~2,000 draws a frame of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 7.6% -> 0.2%. The flagstone shader places its pattern by `MODEL_MATRIX`, which this renderer's batching changes: a few edge tiles show different (equally good) cracks in the picture than live -- and the picture keeps them steady.
+The user: "all games need to be fast on phones, too, and certainly on intels". The lawn (or the dungeon's walls) and every floor tile with its kerb (`_bake_ground`; `pipe.gd` `still_parts()`) never changes while a board is played but was drawn every frame (~2,000 draws a frame of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 7.6% -> 0.2%.
 
 **One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
 right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other
@@ -441,6 +420,5 @@ that level a second time (`_did_per_level_save` is set in `on_game_is_done` too)
 
 ## Sculpted (2026-12-24)
 
-The creatures (head and segments), the player's docks, the doors and the brick piers are lit pictures now, shared by all the route
-games (`devtools/make_actors.py`, `make_docks.py`, `make_doors.py`, `make_bricks.py`, drawn by `scripts/relief.gd`), in the shapes and
-places described above.
+The creatures (head and segments) and the brick piers are lit pictures, shared by all the route games (`devtools/make_actors.py`,
+`make_bricks.py`, drawn by `scripts/relief.gd`), in the shapes and places described above.

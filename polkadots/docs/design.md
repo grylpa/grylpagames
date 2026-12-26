@@ -7,7 +7,7 @@
 **Singleton:** `PolkadotsG`
 **Save key (short name):** `polkadots`
 **Initial time:** 5 minutes
-**Background color:** `Color(0.155, 0.180, 0.215)` (dark slate, the cloth's own color)
+**Background:** a deep blue tablecloth (`scripts/tablecloth.gdshader`)
 
 Polka Dots is a letter/number recognition game. Each round shows a pattern of dots arranged so they outline a letter or digit. The player must identify which character the dots form by tapping one of the displayed options.
 
@@ -24,7 +24,10 @@ polkadots/
 │   ├── level_config.gd       (PolkadotsLevelConfig — per-level params array)
 │   ├── main.gd
 │   ├── level.gd
-│   └── dots_display.gd       (Control subclass, renders dot pattern + letter reveal)
+│   ├── dots_display.gd       (the dots, and the letter shown under them at the end)
+│   ├── enamel_dish.gd        (a dish of the enamel set: the tray, and a saucer for each letter)
+│   ├── enamel.gdshader       (how a dish looks)
+│   └── tablecloth.gdshader   (the cloth under them)
 └── scenes/
     ├── main.tscn
     ├── level.tscn
@@ -339,42 +342,28 @@ scores wiring lives in `main.gd`.
 
 `art/game_screen_200.png` (200 x 200) is **drawn** (`devtools/make_thumbs.py`, `polkadots()`), not grabbed. The old tile was a screen grab of the dotted letter and its letter options.
 
-It is now **what polka dots are**, not the game's own card: a blue polka-dot mug of coffee, steaming,
-on a warm terracotta ground (on beige the white steam was invisible). No handle -- drawn beside the
-cup it read as a separate object -- and a slight slant, narrower at the foot than at the rim. It is
-drawn in perspective: the eye is above it, so the ellipse at its foot is rounder than the rim's;
-each row of dots runs along the ellipse of its own height at that height's width, every dot narrows
-as it turns away, the shading follows the same width, light comes from the upper left, and the steam
-rises from the middle of the coffee. A bow tie and an umbrella in polka dots, a color-vision plate
-and a letter of dots were tried on the way.
+It is **what polka dots are**, not the game's own card: a dotted enamel mug full of coffee on a dotted cloth, ray-marched since
+2026-12-25 (`devtools/scenes/tiles/polkadots.glsl`, `devtools/make_tiles.py`). Before it the same mug was drawn (`devtools/make_thumbs.py`).
 
 ## Sounds
 
 Made for this game by `devtools/make_answer_sounds.py` (synthesized, seeded; one timbre per family of
 games): a bell chime for right, a soft low bell note for wrong. They replaced an arcade coin and a swoosh shared by nearly every game in the app.
 
-**A dressmaker's table** (2026-11-12; it was green felt, `felt.gdshader`, now deleted):
-- **The tablecloth** (`linen.gdshader`, 2026-11-15, on the full-screen ColorRect in the CanvasLayer at
-  -10 that `main.gd` adds): a dark, cool slate LINEN -- a fine plain weave at very low contrast, a faint
-  slub here and there, a soft light from the top left. NOTHING lies on it. It replaced wooden boards
-  (`worktable.gdshader`, deleted) with a yellow tape measure, a spool and a tomato pin cushion round
-  the bottom edge: the wood was "more distracting than beautiful", the tape looked out of place, and
-  the cushion showed through the menu button. The panels are the stimulus; the ground stays all but plain.
-- **Cloth** (`polka_cloth.gd`, `PolkaCloth`, laid by `level._dress_cloths()` UNDER the dots and the
-  letters): the dot panel is a square of fabric (corners 5, not 16) pinned at its corners with
-  yellow-headed pins (red vanished on the red panels), each going into the cloth, under a little fold, and out again; every option is a cloth label. Both carry a faint
-  weave and a STITCHED seam inside the edge, since 2026-12-24 by a shader (`cloth.gdshader`: threads over and under, a turned hem, soft folds, a dip at each pin) that lays on LIGHT AND SHADE ONLY and is drawn once. The option letters are EMBROIDERED (`stitched.gdshader`: satin stitch, shade only) and each dot is a BEAD sewn on (`dots_display.gd` `_bead`: full color nearly to its edge, a thin shadow), so sizes and colors read as before. Their colors all come from the level's panel color, which is
-  never changed: it is part of the stimulus.
+## The board: an enameled tray (2026-12-25, accepted by the user 2026-12-26)
 
-**The panels' FORM, not their colors** (`level.gd` `_apply_layout`): the panel, letter and dot colors are
-set per level and are part of the stimulus, so they are untouched. The dots panel is rounded (16) with
-a soft shadow (`_style_panel`); the options are RAISED tiles, lifted on ONE soft shadow that shrinks
-when pressed (a darker lip under each as well read as a double shadow). One light, from the top left:
-every shadow falls down and to the right. No `clip_contents` on the options or on the two holders --
-it cut the shadows off square. The two holder `PanelContainer`s draw
-nothing (their default pale frame sat round the panels like a mat), the dots are anti-aliased (same
-size and color), and the floating feedback ("+N", "-> K") has a thick dark outline so it reads over a
-panel of any color -- red on a red panel was invisible.
+- **The tray** (`enamel_dish.gd`, `enamel.gdshader`): one large dish of old enamelware on a blue cloth -- a rolled white rim with a few chips, a
+  wall going down, an all but level floor in the LEVEL'S PANEL COLOR (part of the stimulus: never change it). The floor is where the dots
+  are read, so nothing is on it but a sheen of a few percent.
+- **The letters** stand on round saucers of the same set, in the same color, large and white in the reading face. A saucer is pressed down
+  and let up smoothly (`press`). Three stand in a row; five in two rows.
+- **The dots** (`dots_display.gd`) are dabs of white glaze on the tray's floor, WHEREVER THE ROUND PUTS THEM: a board of discs in rows, tried
+  for a day, had lost the polka dots ("i never meant for you to lose the polka dots look"). They come in and go within 0.12 s. At the end of
+  a round the letter they lie on shows under them, darker, and fades again (`reveal_letter`).
+- **The cloth** (`tablecloth.gdshader`): deep blue linen with a woven polka dot of its own, only a little lighter than the cloth and smaller than any
+  dot of the game, so it never competes with what is read on the tray.
+- Every dish and the cloth are drawn once (`DrawnOnce`). It was a dressmaker's table before: squares of pinned, stitched cloth with
+  embroidered letters and beads for dots.
 
 ## The adaptive pace (2026-11-15)
 

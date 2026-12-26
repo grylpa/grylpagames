@@ -105,9 +105,18 @@ func set_target_pos(p):
 		position = starting_position + (p - starting_position) * clampf(float(now_ms - time_set_target_pos) \
 			/ (float(time_from_start_to_target_ms) * game.time_scale / speed_scale), 0.0, 1.0)
 
+var _last_process_ms: int = MainGlobals.timems()
+
 func _process(_delta: float) -> void:
 	_ease_head_angle(_delta)
 	$Head.rotation = _head_angle
+	# A PAUSE HOLDS A STEP WHERE IT IS (2026-12-26): a step is timed on the wall clock, so under a tutorial caption or the
+	# help screen it ran on to the end of its cell. Its clocks wait with the game, and it goes on from there.
+	var clock_ms: int = MainGlobals.timems()
+	if game != null and game.paused():
+		time_set_target_pos += clock_ms - _last_process_ms
+		last_major_tick_ms += clock_ms - _last_process_ms
+	_last_process_ms = clock_ms
 	if MainGlobals.timems() - time_created_ms > game.time_to_auto_start_moving_ms and is_automoving_agent:
 		is_moving = true
 	if set_target_once and is_moving:

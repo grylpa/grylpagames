@@ -280,6 +280,40 @@ func _paper_outline(sz: Vector2, margin: float, rng: RandomNumberGenerator) -> P
 			_outline_u.append(u)
 	return pts
 
+# THE STOCK IS ONE SHEET WITH A HOLE WHERE THE PRINT LIES (2026-12-26): yellowed at its cut edge, cream further in, no part of it
+# lying over another. It was a dozen rects piled on the outline, under the print as well: faded in or out (`modulate`), each of them
+# faded on its own, so the pile stayed white while the picture on it went, and every card passed through a milky blank.
+func _draw_stock(c: Control, outline: PackedVector2Array, sz: Vector2, margin: float) -> void:
+	var pts: PackedVector2Array = PackedVector2Array()
+	var cols: PackedColorArray = PackedColorArray()
+	var idx: PackedInt32Array = PackedInt32Array()
+	var n: int = outline.size()
+	var a_in: float = margin * 0.35          # the yellowed edge ends here
+	var b_in: float = margin * 1.05          # and the cream is full here, just under the print's edge
+	for k in n:
+		var side: int = _outline_side[k]
+		var u: float = _outline_u[k]
+		var p: Vector2 = outline[k]
+		match side:                           # a nick is no deeper than the yellowed edge
+			0: p.y = minf(p.y, a_in)
+			1: p.x = maxf(p.x, sz.x - a_in)
+			2: p.y = maxf(p.y, sz.y - a_in)
+			3: p.x = minf(p.x, a_in)
+		pts.append(p)
+		cols.append(_PAPER_EDGE)
+		for inset: float in [a_in, b_in]:
+			var q: Array = [Vector2(inset, inset), Vector2(sz.x - inset, inset), sz - Vector2(inset, inset), Vector2(inset, sz.y - inset)]
+			pts.append((q[side] as Vector2).lerp(q[(side + 1) % 4], u))
+			cols.append(_PAPER_EDGE if inset == a_in else _PAPER)
+		var o: int = k * 3
+		var m: int = ((k + 1) % n) * 3
+		idx.append_array(PackedInt32Array([o, m, m + 1, o, m + 1, o + 1, o + 1, m + 1, m + 2, o + 1, m + 2, o + 2]))
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), idx, pts, cols)
+	# under a name the sheet goes on: from the print's foot down
+	var foot: float = _image.position.y + _image.size.y - 1.0
+	if sz.y - b_in > foot + 1.0:
+		c.draw_rect(Rect2(Vector2(b_in, foot), Vector2(sz.x - b_in * 2.0, sz.y - b_in - foot)), _PAPER, true)
+
 func _draw_paper() -> void:
 	var c: Control = _photo_bg
 	var sz: Vector2 = c.size
@@ -295,14 +329,7 @@ func _draw_paper() -> void:
 		for p: Vector2 in outline:
 			moved.append(p + (sh[0] as Vector2))
 		c.draw_colored_polygon(moved, Color(0, 0, 0, float(sh[1])))
-	# the stock: yellowed at the edge, cream inside (a smaller lighter panel over the edge color)
-	c.draw_colored_polygon(outline, _PAPER_EDGE)
-	var inner: Rect2 = Rect2(Vector2(margin * 0.35, margin * 0.35), sz - Vector2(margin * 0.7, margin * 0.7))
-	var steps: int = 12
-	for k in steps:
-		var t: float = float(k + 1) / float(steps)
-		var r: Rect2 = inner.grow(-margin * 0.06 * float(k))
-		c.draw_rect(r, _PAPER_EDGE.lerp(_PAPER, t), true)
+	_draw_stock(c, outline, sz, margin)
 	# a stain or two, faint rings of tea
 	for _i in rng.randi_range(0, 2):
 		var at: Vector2 = Vector2(rng.randf_range(0.1, 0.9) * sz.x, rng.randf_range(0.82, 0.97) * sz.y)

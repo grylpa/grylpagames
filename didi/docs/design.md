@@ -202,7 +202,8 @@ a four-tile margin and the whole canvas, laid out from the board's CENTER and `t
 square seen STEEPLY FROM ABOVE, as an old top-down adventure game draws a town: the round square and its
 EIGHT STREETS laid out flat (each answer direction is a street, each spot stands at a street's mouth),
 the buildings between the streets drawn with their roofs AND the brick front wall that faces us (lit
-windows here and there), lamp posts at the street mouths standing up the screen, a round fountain in the
+windows here and there; the roofs are hipped, of wet slate tile by tile, in rows with alleys between them, with ridge tiles and a few lit
+skylights, 2026-12-25 -- they were one near-black plane, most of a phone's screen), lamp posts at the street mouths standing up the screen, a round fountain in the
 middle, rain.
 
 **Three tries, 2026-11-15.**
@@ -218,11 +219,14 @@ middle, rain.
 walls break it (they face us, at the top), and they stand outside the ring, behind no one. Every
 umbrella is the same size (`CANOPY_TILES`), every person without one too (`PERSON_BOOST` larger), and each
 figure stands `FIG_DROP_TILES` below its point so its UMBRELLA, not its feet, is on the ring.
+The roofs are worked out from the street's own coordinates alone (how far along it, how far to its side), so they are the same under a
+45-degree turn and mirrored about each street: no direction is marked. Keep it so.
 
 Its lights, set every frame by `_light_plaza()`: `flash` -- the square only MODERATELY brighter, so the eye goes to
 the people (drawn in their true colors); `mask` -- RAIN RUNNING DOWN THE GLASS we look
 through, `MASK_MS`: streams and scattered beads over a dark blue wash, soft and low contrast; `lamps` --
-warm pools at the street mouths, for the answer. The rain: thin slanted streaks and splash rings.
+warm pools at the street mouths, for the answer (a fifth of that light stays on between, so the cobbles are never
+black). The rain: thin slanted streaks and splash rings.
 
 **The mask's history.** Blocky noise read as TV static; a sheet of driving rain was "disturbing"; plain
 BLACK was calm but lets the afterimage linger (a dark field prolongs it), so the player effectively saw

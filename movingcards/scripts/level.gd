@@ -22,15 +22,18 @@ var cards: Array = []
 var move_order: Array = []
 
 # The shared HUD's top strip: score and the correct/wrong counters at y 0..60, and the per-round
-# instruction line ("ORDER: 3,1,2") below them at y 65..115. A card's top edge starts at
-# TOP_MARGIN + pad - CARD_SIZE/2, so this clears the line with a 21px gap.
-const TOP_MARGIN: float = 130.0
+# instruction line ("Tap in this order: 3, 1, 2"), on the table's stone edge, at y 64..110 (main.gd LINE_Y). A card's top edge starts at
+# TOP_MARGIN + pad - _card_size/2: inside the tiles' border.
+const TOP_MARGIN: float = 154.0
 const BOTTOM_MARGIN: float = 80.0
-const CARD_SIZE: float = 80.0
-# The table's wooden rail and its inlay line run round the sides (felt.gdshader, `rail` 26 and the
-# inlay 16 in from it): cards stay inside the inlay. They were placed to within 6 px of the screen
-# edge, on the rail and over it ("can the cards not be out of the table?").
-const TABLE_SIDE: float = 40.0
+# HOW LARGE A CARD IS (2026-12-25): as large as the board has room for with this many cards on it. They were all 80 units, which on a
+# phone left two or three small tiles on a big empty ground. `_card_k` scales the card (drawn at 80, baked at 3 times that).
+const CARD_UNIT: float = 80.0
+var _card_k: float = 1.0
+var _card_size: float = 80.0
+# The table's border runs round the sides (mosaic_table.gdshader): cards stay inside it. They were once placed to within 6 px of the screen's
+# edge ("can the cards not be out of the table?").
+const TABLE_SIDE: float = 62.0
 const MIN_TRAVEL_DIST: float = 180.0
 
 @export var card_scene: PackedScene = load("res://movingcards/scenes/card.tscn")
@@ -52,28 +55,41 @@ func _ready() -> void:
 	game.set_sound_volume("ambient", -6.0)
 	MovingCardsG.init_globals()
 	level = MovingCardsG.starting_level
-	_dress_table()
+	_dress_ground()
 	# every card picture a round can need, baked now rather than as the first round deals (card_art.gd)
 	preload("res://movingcards/scripts/card_art.gd").prepare(self)
 
-# The table: a teal baize (felt.gdshader) on the full-screen TextureRect, in place of its flat orange
-# image. The shader works in the rect's own pixels, so it is told the rect's size whenever that changes.
+# The ground: a garden table laid with blue glass tiles (mosaic_table.gdshader) on the full-screen TextureRect, and the sun drifting
+# over it through leaves (sunlight.gdshader), under the cards. The shader works in the rect's own pixels, so it is told the rect's size whenever that changes.
 const HUD_STRIP: float = 58.0
 
-func _dress_table() -> void:
+var _still: StillGround = null
+
+func _dress_ground() -> void:
 	var bg: TextureRect = $TextureRect
 	var mat: ShaderMaterial = ShaderMaterial.new()
-	mat.shader = preload("res://movingcards/scripts/felt.gdshader")
+	mat.shader = preload("res://movingcards/scripts/mosaic_table.gdshader")
 	bg.material = mat
 	var fit: Callable = func() -> void:
 		mat.set_shader_parameter("size", bg.size)
-		# the table's rail goes round what is SEEN: the screen below the HUD's strip
+		# the table lies in what is SEEN: the screen below the HUD's strip
 		var view: Rect2 = Rect2(Vector2(0.0, HUD_STRIP), Vector2(MainGlobals.screen_size) - Vector2(0.0, HUD_STRIP))
 		var r: Rect2 = bg.get_global_rect().intersection(view)
 		mat.set_shader_parameter("table", Vector4(r.position.x - bg.global_position.x, r.position.y - bg.global_position.y,
 			r.size.x, r.size.y))
 	bg.resized.connect(fit)
 	fit.call()
+	var sun: ColorRect = ColorRect.new()
+	sun.name = "Sun"
+	sun.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sun.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var sun_mat: ShaderMaterial = ShaderMaterial.new()
+	sun_mat.shader = preload("res://movingcards/scripts/sunlight.gdshader")
+	sun_mat.set_shader_parameter("sun", preload("res://movingcards/art/sunlight.png"))
+	sun.material = sun_mat
+	sun.resized.connect(func() -> void: sun_mat.set_shader_parameter("size", sun.size))
+	add_child(sun)
+	move_child(sun, bg.get_index() + 1)
 
 func new_game(from_scratch: bool = true) -> void:
 	show()
@@ -99,6 +115,10 @@ func _load_level_cfg() -> void:
 	current_level_cfg = game.endless_cfg(MovingCardsLevelConfig.LEVELS[idx], MovingCardsLevelConfig.LEVELS, MovingCardsLevelConfig.ENDLESS)
 	num_cards = int(current_level_cfg["num_cards"])
 	MovingCardsG.card_move_speed = 200.0 * float(current_level_cfg["speed_scale"])
+	# as large as the random layout still finds room for (counted over hundreds of boards for each number of cards, 2026-12-26)
+	var sizes: Array = [1.9, 1.9, 1.9, 1.7, 1.5, 1.36, 1.24, 1.12, 1.05] if MainGlobals.is_mobile() else [1.4, 1.4, 1.3, 1.2, 1.0, 0.92, 0.86, 0.80, 0.76]
+	_card_k = float(sizes[clampi(num_cards - 1, 0, sizes.size() - 1)])
+	_card_size = CARD_UNIT * _card_k
 	score_if_successful = 5 + 2 * level
 
 func _start_round() -> void:
@@ -110,9 +130,9 @@ func _start_round() -> void:
 	create_board()
 	var display_sec: float = float(int(current_level_cfg["display_time_ms"])) / 1000.0
 	if bool(current_level_cfg["random_order"]):
-		sig_message.emit("ORDER: " + (",".join(card_click_order.map(str))), false)
+		sig_message.emit("Tap in this order: " + (", ".join(card_click_order.map(str))), false)
 	else:
-		sig_message.emit("Remember the cards", false)
+		sig_message.emit("Remember where they are", false)
 	$ShowCardsTimer.wait_time = display_sec
 	$ShowCardsTimer.start()
 
@@ -141,10 +161,6 @@ func enter_start_clicking_mode() -> void:
 	in_card_moving_mode = false
 	can_start_clicking = true
 	sig_message.emit("", false)
-	# if bool(current_level_cfg["random_order"]):
-	# 	sig_message.emit("ORDER: " + (",".join(card_click_order.map(str))), true)
-	# else:
-	# 	sig_message.emit("Click in order", true)
 	sig_can_start_clicking.emit()
 
 # ---- Fixed position arrays (board-coordinate units, indexed by num_cards - 2) ----
@@ -185,6 +201,11 @@ var _end_positions_moving: Array = [
 func create_board() -> void:
 	while !cards.is_empty():
 		cards.pop_back().queue_free()
+
+	# the table never changes: drawn once and shown as one picture
+	if _still == null:
+		_still = StillGround.attach(self)
+		_still.bake([$TextureRect])
 
 	var moving: bool = bool(current_level_cfg["moving_cards"])
 	var use_random_style: bool = current_level_cfg["movement_style"] == "random"
@@ -234,8 +255,8 @@ func create_board() -> void:
 
 func _gen_random_positions(count: int, area_size: Vector2) -> Array:
 	var result: Array = []
-	var pad: float = CARD_SIZE / 2.0 + 6.0
-	var min_sep: float = CARD_SIZE + 32.0
+	var pad: float = _card_size / 2.0 + 6.0
+	var min_sep: float = _card_size + 32.0
 	var x_min: float = pad + TABLE_SIDE
 	var x_max: float = area_size.x - pad - TABLE_SIDE
 	var y_min: float = TOP_MARGIN + pad
@@ -264,8 +285,8 @@ func _gen_random_positions(count: int, area_size: Vector2) -> Array:
 # and does not overlap any other end position or any start position
 func _gen_end_positions_for(starts: Array, area_size: Vector2) -> Array:
 	var ends: Array = []
-	var pad: float = CARD_SIZE / 2.0 + 6.0
-	var min_sep: float = CARD_SIZE + 32.0
+	var pad: float = _card_size / 2.0 + 6.0
+	var min_sep: float = _card_size + 32.0
 	var x_min: float = pad + TABLE_SIDE
 	var x_max: float = area_size.x - pad - TABLE_SIDE
 	var y_min: float = TOP_MARGIN + pad
@@ -299,7 +320,7 @@ func _gen_end_positions_for(starts: Array, area_size: Vector2) -> Array:
 # Greedily swap end positions between pairs to maximize path crossings.
 # Only swaps when travel distance, end-end separation, and end-start separation are all met.
 func _optimize_crossings(starts: Array, ends: Array) -> Array:
-	var min_sep: float = CARD_SIZE + 32.0
+	var min_sep: float = _card_size + 32.0
 	var best_ends: Array = ends.duplicate()
 	var improved: bool = true
 	while improved:
@@ -357,6 +378,7 @@ func add_card_at(start_px: Vector2, end_px: Vector2, card_id: int, will_move: bo
 	var card = card_scene.instantiate()
 	var target: Vector2 = end_px if will_move else start_px
 	card.set_id(card_id)
+	card.scale = Vector2.ONE * _card_k
 	add_child(card)
 	cards.append(card)
 	card.position = start_px
@@ -374,7 +396,7 @@ func _bow_for(from: Vector2, to: Vector2) -> float:
 	var amount: float = clampf(span * 0.13, 10.0, 40.0) * (1.0 if randf() < 0.5 else -1.0)
 	var side: Vector2 = (to - from).normalized().orthogonal()
 	var apex: Vector2 = from.lerp(to, 0.5) + side * amount
-	var pad: float = CARD_SIZE / 2.0 + 4.0
+	var pad: float = _card_size / 2.0 + 4.0
 	var area: Vector2 = MainGlobals.screen_size
 	var room: Rect2 = Rect2(pad + TABLE_SIDE, TOP_MARGIN + pad,
 		area.x - (pad + TABLE_SIDE) * 2.0, area.y - BOTTOM_MARGIN - TOP_MARGIN - pad * 2.0)

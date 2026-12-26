@@ -62,22 +62,15 @@ going into a dock on that same edge was counted as back inside, its link stretch
 the default, which picks one for every board. `DeliveremLevelConfig.THEMES` is the list; `DeliveremG.theme` the choice
 (saved as the fourth settings value -- an older save has none and gets Random), `DeliveremG.look` the
 current board's, settled at the start of `create_board()` (`DeliveremG.settle_look`).
-- **Night**: the lawn tinted `NIGHT_LAWN`, the asphalt darker and cooler with dimmer markings
-  (asphalt.gdshader `weather` 1), the curbs dim (pipe.gd), and STREETLIGHTS (`StreetLamp`) on lawn cells
-  beside the roads, 4.5 cells apart, each a smooth additive pool of warm light (one radial gradient --
-  stacked circles show as rings -- and no shadow: it is the light).
-- **Rain**: the lawn overcast (`RAIN_LAWN`), the asphalt wet (`weather` 2: darker, a sheen in long soft
-  streaks, puddles catching the sky at their rims), and `RainFX`: slanted streaks falling over whatever
-  part of the board is on screen, and ripple rings spreading now and then on a road.
+- **Night** and **Rain** are looks of the painted ground (`scripts/road_ground.gd`, `docs/pictures.md`): a dark, cool ground with STREETLIGHTS on
+  cells beside the roads (`_place_streetlights` picks the places, at least 4.5 cells apart; the ground's shader lights the road round each),
+  or an overcast one with a wet road and puddles. `RainFX` (level.gd) is the live part of the rain: slanted streaks over whatever part of the
+  board is on screen, and ripple rings on the roads.
 The same code is in Valet, Dispatch and Headlights, each its own copy.
 
-**Phone contrast** (2026-11-12, measured at phone size: the median brightness of road cells against
-the cells round them, as a WCAG ratio): Day 1.2-1.3 (the look as it was), Night 1.6, Rain 1.6-1.7. Night
-and rain first measured 1.4-1.5 -- dark roads: a phone's glare eats the darkest steps -- so the night is
-put in the LAWN (`NIGHT_LAWN` 0.22/0.28/0.38) while the roads stay nearly as bright as by day, cool
-(`weather` 1: x 0.84/0.88/1.02), and wet roads are barely darker (x 0.96). Reaching 2 would take lighter
-asphalt in every theme, Day included (not done: asked). The light curb lines, which this measure does not
-see, carry the road edges.
+**Phone contrast**: the roads must stay easy to tell from the ground round them in a phone's glare. The night is therefore put in the GROUND, while the
+roads stay nearly as bright as by day. Measured on 2026-11-12, on the look before this one, as 1.2-1.3 by day and 1.6-1.7 at night and in the
+rain (a WCAG ratio); the painted ground has not been measured.
 
 ## Files
 
@@ -314,32 +307,14 @@ clears it when each level's record is saved and when a new play starts, and the 
 
 ## The chooser tile
 
-`art/game_screen_200.png` (200 x 200) is **drawn** (`devtools/make_thumbs.py`, `dispatch()`), not grabbed. The old tile was a screen grab of a whole yard, every dock and door a few pixels.
-
-It is now the order and the directing together. Three orange docks round the roads, marked with one,
-two and three white dots (drawn: digits are text, and tiles carry none). The docks are stretched
-wider than the sprite's own proportions (`_dock(..., wide=1.45)`) so the dots can be big enough to
-count at chooser size, and each set lies along its dock's wide side, clear of the tile's edge -- the
-right-hand dock's three dots run down it, since across it they were pushed off the tile. The one-dot dock is lit --
-it is next -- and a dotted route runs from the red truck's nose through the door bar and up into it;
-the two- and three-dot docks wait behind and ahead. The truck is the game's, carrying its packets as
-cargo segments. The first version (one junction, a tap ring on the door, an arrow into one dock) was
-too like Valet's tile, which has the same shape.
-
-The three route games share one drawing kit in `make_thumbs.py` (`_road`, `_door`, `_pad`, `_vehicle`): the vehicle as the game draws it (`_engine`, `_wagon`, `_van` -- copies of `scripts/cargo_train_art.gd`) in a vehicle color, joined by a drawbar in that color over a dark backing, the pale green door bar, and the docks as beacon pads (`_pad`, a copy of `scripts/dock_art.gd`), on `GrassField`'s lawn. No numbers: digits are text, and tiles carry none.
+`art/game_screen_200.png` (200 x 200) is a ray-marched picture (`devtools/scenes/tiles/deliverem_c.glsl`, `devtools/make_tiles.py`; the user chose it 2026-12-26): a red delivery SCOOTER with three parcels
+piled high behind its seat. Turned down: the drawn yard with dotted docks, a truck, a junction, a shop, a winged parcel, a clipboard, a front door.
 
 ## Sounds
 
 The ambient, still `motor` in code, is a DAY-STREET groove -- electric piano, a round bass, light drums -- with a car going by and a horn far off now and then (it was the van idling: one held tone) (`deliverem_ambient.ogg`, `devtools/make_ambient_sounds.py`, -6 dB, mastered by its audible band). It replaced the stock `engine-pulling-something.mp3` (deleted on 2026-10-30). The delayed start after a dispatch no longer restarts a loop that is already playing (`play_sound("motor", false)`).
 
 Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; names in code kept): `dispatch` a new delivery (a soft two-tone bell), `delivery` one delivered (a thud and a ding), `door` a junction turned (a short clack). The engine recording stays. They replaced a heavy bell, an arcade coin and a door creak.
-
-## The road (the 2026-10-25 look pass)
-
-The road is asphalt (`asphalt.gdshader`, one material on every road sprite, set in `pipe.gd`'s
-`_dress_road`): aggregate grain, faint wear, a rare stain, in world coordinates, with the tile art's
-yellow markings kept. Each side with no road beyond it gets a thin curb with a faint lit edge and a
-shadow on the road. **Kept thin** (a 1.5 px strip in a stone close to the surface's own tone, a 3 px shadow, the lit edge faint): at 4 px with a bright stone and a lit line the walls were thick and distracting (user, 2026-10-25). **Corners join** (`_draw_curb` / `_draw_kerb` / `_draw_walls` in `pipe.gd`): on a bend the two strips are mitered on the 45-degree diagonal, and at an inside corner (two open sides, but no road across the corner) the tile draws the small corner piece joining its neighbors' strips, lit edge and shadow carried round; `set_rot` records the diagonal neighbors (`_diag`). Plain full-length strips, the first version, overlapped on bends and left a square hole at every inside corner. It was flat gray straight onto the lawn.
 
 ## Look (2026-10)
 
@@ -353,93 +328,27 @@ shadow on the road. **Kept thin** (a 1.5 px strip in a stone close to the surfac
 - **Smooth turns** (agent.gd `_pose_art`): every part is posed on a short average of the trail and
   points along its chord, so a corner is taken on an arc; a reversal swings at most `ART_TURN_RATE`.
   Drawing only -- `position`, the Tail node and `body_ids` are untouched.
-- **Docks** are beacon pads (`scripts/dock_art.gd`, sculpted since 2026-12-24); the numbered dock shows its number dark on the
-  pad. The **depot's cell** carries meta `under_dock`: its road is hidden (`pipe.hide_surface()`) and
-  `RoadCorners` treats it as a dock, so the road runs square up under the depot like any dock.
-- **Roads**: rounded inside and outside corners (`scripts/road_corners.gd`), curbs above the road
-  surface (`_curb.z_index = 1`), straights and bends with a slight crown and two tire tracks, no
-  center dashes inside a junction (asphalt.gdshader `open_sides`).
-- **Lawn**: short dense blades plus a few small things lying about (`scripts/lawn_scatter.gd`; its trees, bushes and stones sculpted leaf by leaf, `scripts/nature.gd`).
+- **The ground is one picture** (2026-12-25, `scripts/road_ground.gd`, `docs/pictures.md`): a town (TOWN): asphalt with granite curbs, paved sidewalks, garden lawns. A road cell draws nothing of its
+  own now (`pipe.gd`).
+- **Docks** (`scripts/dock_art.gd`): little SHOPS, each with its giant goods on the roof and its number on a big sign, and a post office for the depot. Three arrows of lit glass before a live one run the way things flow; an idle one's stand
+  still and dim.
+- **Doors** (`scripts/door_art.gd`): a red and white road barrier with a lamp at each end; open, only what it hangs on is left.
 - **Board size**: `init_sizes_odd()` and `buttons_height = 0` (see CLAUDE.md, the drawn art layer).
 
 ## The main menu's poster
 
 **Options on show (2026-11-19):** the menu shows this game's extra options beside the level row, with no settings cog (`main_menu.show_all_options(true)` in `main.gd`); the scene MOVES up to clear them -- the road the trucks run on was under the level row on a desktop.
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: A DEPOT
-YARD IN THE LATE AFTERNOON -- a low sun casting long shadows, a hazy dusk sky, a brick warehouse with three numbered
-loading bays (a steel frame in each bay's color, a canopy, a number board, painted guide lines across the concrete
-apron), a road along the front, pallets, drums, trees. Along the road comes the game's delivery truck: an engine
-pulling three flatbed carts, each with a parcel in its bay's color. As it passes the bays the REAR cart peels off,
-curves across the apron into its bay (its ROLL-UP door rolls up for it -- drawn shorter from its top edge, as a
-roll-up door does), the bay's number lights, the door rolls down behind it: bay 1, then 2, then 3, in order; the
-engine drives on and out (the cycle is taken from the camera, see below). The warehouse's main block stands BEHIND the bays, so an open door shows its
-dark bay (in front, it showed brick). The yard is baked, one picture per platform (`menu_yard.webp`,
-`menu_yard_d.webp`); the truck, doors and numbers are live; a cart is gone only behind its closed door. Made up, never
-the board.
+`scripts/menu_world.gd`, on the shared `scripts/scene_poster.gd` (`docs/pictures.md`: how such a poster works).
 
-**2026-11-18:** the truck is at the lane's edge from the first frame (no wait). Detail pass: a corrugated roof, high windows, gooseneck lamps over the bays, downspouts, expansion joints and oil stains on the apron, trees of several clumps; the cab's grille, chrome bumper, mirrors, door line and handle, exhaust stack; carts with planks and slatted side rails, parcels with labels.
-
-**2026-11-18, the user's second round** ("numbers unreadable when their backgrounds are colored ... door frames are
-flat ... the shadow cast by the roofs does not affect the numbers ... the bottom"): the lit plates' figures turn to DARK
-INK as the plate lights (white on a lit plate could not be read), outlined; shadow-only copies of the canopies in the
-live view throw their shadows on the signs; each bay's FRAME a painted steel channel (a bevelled flange bolted to the
-wall, its return lining the opening, worn paint, a black rubber seal, guide tracks, a drum housing) with rubber dock
-bumpers on steel plates; the verge mown grass (`_grass`).
-
-**2026-11-18, a full quality pass** (the user: "cars still have no proper lighting and textures, the target numbers are
-3d wrong"): a stronger, warmer low sun and less flat fill; each BAY lit warm inside with racking and stock; canopies
-raised high on brackets, clear of the NUMBER SIGNS -- enamel plates flat on the brick (a white border, the figure, four
-screws), lit live (a live sign drew over the baked canopy in front of it); the TRUCK rebuilt -- a rounded clear-coated
-cab, a raked windscreen and side windows, a pinstripe, door seams and handles, steps, arched fenders over treaded tires
-on chrome rims with wheel nuts, chrome grille and bumper, headlamps in bezels, marker lamps, mirrors, a fuel tank, an
-exhaust stack; the CARTS steel-framed with plank decks and stake sides; the PARCELS cardboard with a band in their bay's
-color and the bay's NUMBER on a label; the ROAD textured asphalt with repair patches, worn wheel tracks, and a footpath.
-
-**2026-11-18, the third round** ("the shadow cast by the canopies over the numbers does not seem to affect the numbers";
-"after all carts entered and the puller has left, immediately enter a new one. no pause"): the NUMBER SIGNS are BAKED --
-white plate, the bay's color darkened, the figure, screws -- so the canopies' baked shadows fall on them; the live view
-only lays a lit plate and dark ink over a sign once its parcel is in -- a PAINTED plate in the bay's bright color lit by
-the sun (only a faint glow), with shadow-only copies of each canopy and its brackets in the live view, so the shade
-lies on it as on the brick (glowing, it looked unshaded; an unlit sign's inset is grayed so the change reads). THE CYCLE IS TAKEN FROM THE CAMERA
-(`_cyc`, `_enter_x`, on the first frame): the engine comes in with its nose just off the left edge and the next truck
-comes in the moment the last one's engine leaves the right edge (never before the last door is down); the doors open
-and close quicker, and last round's signs fade as the new truck comes in.
-
-**2026-11-18, round 4 -- REAL MATERIALS** (the user: "this poster does not follow the rule. you were lazy here and did
-not bother with proper 3d, texture, effects etc. its all still just a cartoon"; and "STILL the shadows do not affect the
-big numbers below them correctly when colored"):
-- **The numbers**: the sign's inset and figure are LIVE AND OPAQUE -- the inset a painted plate whose color changes in
-  place (`_unlit_col`, muted, to the bay's bright color) when its parcel is in, the figure a raised `TextMesh` (white to
-  dark ink). They were faded in with alpha over a baked sign, and a `Label3D` figure -- see-through things that did not
-  take the live view's shadow as the brick round them takes the baked one. Opaque and lit by the sun, with the
-  shadow-only canopy copies, the shade now lies across them exactly (one half-lit, two in shade, as the brick shows).
-  The baked sign is only the white plate and its screws.
-- **Every surface a texture with a NORMAL MAP** (`_normal_map` from a height field, `_tmat`): old red BRICK in stretcher
-  bond (`_brick`: each brick its own fired tone, over-fired headers, pits, chipped arrises, raked mortar), laid as quads
-  at a fixed brick size (`_brick_face`, `BRICK_TILE`: a box spread its texture over six faces, every stretch at its own
-  scale) with GRIME over them (`_grime`: splash at the foot, streaks from the coping); CONCRETE (`_concrete`: a mottle,
-  aggregate, hairline cracks) for the apron, plinth, coping, curbstones and footpath slabs; ASPHALT (`_asphalt`: grayed
-  tar, aggregate, sealed cracks); corrugated galvanized ROOFING (`_corrugated`); mown GRASS; BARK and clumps of LEAVES
-  (`_bark`, `_leaves`) for the trees.
-- **The building and yard**: a concrete plinth with a chamfered top, steel lintels over the openings, a precast coping
-  with its drip line, downspouts on brackets with hopper heads and shoes, yellow BOLLARDS with black bands beside each
-  bay, TIRE MARKS curving in from the road into each bay (traced from `_cart_pose`), pallets of boards with wrapped loads,
-  ribbed oil drums, curbstones each their own gray, footpath slabs.
-- **The ROLL-UP DOORS**: ribbed steel in a weathered tone of the bay's color (`_door_tex`: ribs painted in, grime and
-  rust toward the foot, scuffs -- a normal map there cost the first frame a shader compile), a bottom rail with its
-  seal and handle; the door ROLLS UP as a curtain does -- its visible height shrinking from the bottom while its texture
-  slides (`uv1_scale` / `uv1_offset`), so the ribs keep their spacing and the bottom rail rides up with it (it used to
-  be squashed).
-- **The sky and distance**: a late-afternoon sky with cumulus lit warm on their sunward sides and the sun's glow
-  (`_sky`; its texture does not repeat -- repeating, the bottom rows' mipmaps bled into the top, a line across the sky),
-  a hazy band of trees and roofs beyond (`_distance`), and DEPTH FOG in the picture only (in the live view it made every
-  live material compile again on the first frame).
-
-THE DOORS (2026-11-20): a door rolls down while its cart goes 150 on inside (`DOOR_SHUT_START` / `DOOR_SHUT_END`, about a
-second; it was 70, half a second), and the truck's cycle lasts until EVERY door is down -- bay 3's is the last to close (its
-cart is the first behind the engine); the cycle was taken from bay 1's, so bay 3's door was still open when the next truck
-came and snapped shut ("shutter 3 closes abruptly", the user).
+A VALLEY TOWN AT DUSK (2026-12-25; a brick warehouse front by day before, plain beside Mind Palace's palace: "surely you can do similar
+improvements for other posters ... dispatch comes to mind", the user). A road winds up the valley to the pass, lamps along it, windows
+lit; by it three depots, 1, 2 and 3, each in its color. The game's delivery truck drives up it, three carts behind, a parcel in a depot's
+color on each: at depot 1 the last cart peels off, up the driveway and in, and the depot's lamps come up bright; then 2, then 3; the truck
+goes on over the pass into the sunset and the next one comes. THE WORLD IS A RAY-MARCHED PICTURE with its lamps apart
+(devtools/scenes/deliverem.glsl; scripts/scene_poster.gd); the trucks and carts are real 3-D bodies (scripts/scene_body.gd), gone behind
+trees and houses as they pass. TWO TRAINS, half a round apart: with one, the road lay empty from the pass until it came up from below
+again ("there's a pause after the car goes to the top", the user). Made up, never the board.
 
 ## Audio (2026-11-19)
 
@@ -468,10 +377,7 @@ over 60 s used to be thrown away, so the slower a player was the more of their t
 **A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
 the menu, and then as a level they had left.
 
-## The roads are drawn once (2026-12-24)
+## The still ground (2026-12-06)
 
-Tile by tile, with their curbs and rounded corners, the roads were thousands of draws a frame. What never changes on a tile (`pipe.gd`
-`still_parts`) is part of the board's one still picture now (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks, lamps and
-everything that moves stay live over it.
-
-**The poster's** live solids are joined into one mesh per kind of material (`scripts/mesh_gather.gd`): 649 -> 397 draws a frame.
+The painted ground goes into the board's one still picture (`level._bake_ground`, `scripts/still_ground.gd`); doors, docks and everything that moves
+stay live over it.
