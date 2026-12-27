@@ -38,10 +38,10 @@ const HEADING: Dictionary = {"a": 0.62, "b": 0.90, "ant_b": -0.45}        # whic
 const LOOK_DOWN: float = 0.42                          # how steeply the sheets' camera looks down
 
 const PACE: float = 105.0                              # the crawlers', units a second
-const ROLLER: float = 4.4                             # the beetle and the ball (2.8 was "too small", the user)
+const ROLLER: float = 4.4                             # the beetle and the ball (2.8 was "too small", the author)
 const BEETLE_BEHIND: float = 300.0
 const SNAKE_W: float = 46.0
-const SNAKE_LONG: float = 690.0                        # from her nose to her tail (alone: the user did not want her little one along)
+const SNAKE_LONG: float = 690.0                        # from her nose to her tail (alone: the author did not want her little one along)
 
 var kind: String = ""
 var files: Array[String] = []                          # which sheets it wears
@@ -121,7 +121,7 @@ func in_sight(ahead: float) -> bool:
 
 # ---- those that crawl along a winding way: the mother snake, the beetle after the ball ------------------------------
 
-# THEY COME STRAIGHT IN (the user: "the snakes start parallel to the screen edge before going in, make them go in right away"): the way crosses the
+# THEY COME STRAIGHT IN (the author: "the snakes start parallel to the screen edge before going in, make them go in right away"): the way crosses the
 # screen's edge squarely, or nearly, at both its ends, and winds only in between.
 func _set_crawling() -> void:
 	var rim: float = 16.0 if kind == "snake" else 62.0    # from the leader's middle to its front

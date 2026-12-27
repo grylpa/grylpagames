@@ -52,7 +52,7 @@ const EYE_DIST: float = 4.6            # the perspective's eye, in tile sizes (t
 const HOVER_RATE: float = 5.0          # per second, the ease into and out of a hover
 
 # untidiness, as a share of the tile's size: the grid has room for it, a list row less
-# No offset: a tile's CENTER never moves (the user's rule) -- the turn, the tilt and the size all
+# No offset: a tile's CENTER never moves (the author's rule) -- the turn, the tilt and the size all
 # happen about the plain tile's own center, in every view.
 # Never above 1: a tile at rest must not be bigger than the plain one it returns to under the pointer.
 const GRID_UNTIDY: Dictionary = {"tilt_deg": 4.0, "s_min": 0.88, "s_max": 0.98}

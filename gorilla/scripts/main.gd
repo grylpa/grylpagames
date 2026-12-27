@@ -141,7 +141,7 @@ func _on_level_started_playing() -> void:
 	game.playing = true
 	hud.restart_time_left_timer()
 
-# THE LEVEL'S MOVES RUN EVERY FRAME (2026-12-06, the user: "gorilla has become jittery ... not very responsive"): they ran
+# THE LEVEL'S MOVES RUN EVERY FRAME (2026-12-06, the author: "gorilla has become jittery ... not very responsive"): they ran
 # on the 50 ms GameTick, so the gorilla and every monster stood at each cell until the next tick (up to 50 ms) before
 # starting the next one, and a turn waited for it too. Wolves was fixed the same way on 2026-11-13. The timer now
 # only keeps the game clock and the saves.

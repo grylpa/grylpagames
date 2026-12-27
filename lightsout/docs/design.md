@@ -22,14 +22,14 @@ lightsout/
 
 ## Moves every frame, steps chained (2026-12-06)
 
-The user: the actors' motion was "not very responsive". Now the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. The player's step is chained the same way (`player.gd` `set_target_pos`), and it snaps onto the cell when a step ends. Held frames of the player (the bot player, level 1): 8.8% -> 0%.
+The author: the actors' motion was "not very responsive". Now the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. The player's step is chained the same way (`player.gd` `set_target_pos`), and it snaps onto the cell when a step ends. Held frames of the player (the bot player, level 1): 8.8% -> 0%.
 
 ## The board
 
 `create_board()` carves a pipe maze and places `targets`. Each target is one of three kinds
 (`target.gd`): a **sender**, a **receiver**, or a **bomb**. `add_player_at()` picks the closest
 target as the sender and the farthest as the receiver, assigns both the same `transaction_id`, and
-gives the player that id — so exactly one receiver on the board is "yours". **Never a straight run** (2026-12-09, the user): the
+gives the player that id — so exactly one receiver on the board is "yours". **Never a straight run** (2026-12-09, the author): the
 paths are a regular grid, so a receiver on the opposite wall in line with the start was a walk straight across;
 `find_farthest_target` leaves those out, and every goal takes at least two turns.
 
@@ -274,7 +274,7 @@ corner at chooser size), a light switch, a light bulb with the maze in its glass
 
 `explosion` (`lightsout_boom.ogg`) is a BIG explosion: a crack, an overdriven roar sweeping down from 5 kHz, a "whoomp" of pressure, crackle, debris raining down and a rolling rumble kept in the midrange. The first was a 50-110 Hz sine under low noise (a phone played nothing); the second had the crack and the roar but no body or debris, and was "very bland".
 
-Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; names in code kept): `motor` the ambient, a quiet night -- a slow harp ostinato in minor, a low reed, crickets (`lightsout_ambient.ogg`, `make_ambient_sounds.py`, -6 dB; it was a car engine, then a low hum the user found bad), which plays on between rounds and stops at the main menu, `feet` steps on stone (were on grass), `delivered` the lights coming on (a switch and a rising shimmer; was an arcade coin), `explosion` the explosion above (was a car crash), `start` a soft switch click.
+Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; names in code kept): `motor` the ambient, a quiet night -- a slow harp ostinato in minor, a low reed, crickets (`lightsout_ambient.ogg`, `make_ambient_sounds.py`, -6 dB; it was a car engine, then a low hum the author found bad), which plays on between rounds and stops at the main menu, `feet` steps on stone (were on grass), `delivered` the lights coming on (a switch and a rising shimmer; was an arcade coin), `explosion` the explosion above (was a car crash), `start` a soft switch click.
 
 ## A garden at night (2026-11-12)
 
@@ -321,7 +321,7 @@ rock. (Reproduced by starting a new board mid-fade: the new paths came out at th
 lights on; with the fix, at full light.)
 - **Tunnel floor** (`garden_path.gdshader` `look` 1, `mine_floor`): packed earth and gravel, coal dust
   in patches, sparse small stones, falling into shadow toward each tunnel wall (`open_sides`).
-  The shade is measured to the NEAREST WALL (`wall_dist`, 2026-12-06, the user: "junction shadows are incorrect"):
+  The shade is measured to the NEAREST WALL (`wall_dist`, 2026-12-06, the author: "junction shadows are incorrect"):
   it fell off from each tile's closed sides only, so along a pillar it stopped square at the junction tile's edge and
   the junction had none at the pillar's rounded corner -- a light notch at every pillar corner. `pipe.gd` now also
   passes `fillet_corners` (RoadCorners.corners) and `trim_a` / `trim_b` (RoadCorners.trims), so the shade follows
@@ -372,7 +372,7 @@ catch (`CYCLE` 9 s). The gallery is baked (`menu_mine.webp`, lit by its lanterns
 timber set long, since the renderer lights an object with at most eight lights); the dark is the base's veil
 (`add_darkness`, a hole round each lit lantern) and the flames are drawn over it. Made up, never the board.
 
-**2026-11-18:** short pauses (the user): out from 0.6 s, a half-second dark, back from 3 s; `CYCLE` 5 s. REAL RELIEF: the walls and roof are displaced rock faces (`_rock_face`, layered value noise, smooth normals) over a gravel bed with glossy puddles; rails with head and foot; HURRICANE LANTERNS (bail, cap, glass globe, wire guards, base) and flames as flickering teardrops with a halo (flat discs before); a tapered iron coal cart with bands, rivets, spoked wheels and faceted lumps; a slatted TNT crate with dynamite and a fuse, round black bombs with lit fuses; the way out a signal lamp (housing, hood, green lens) with an EXIT sign.
+**2026-11-18:** short pauses (the author): out from 0.6 s, a half-second dark, back from 3 s; `CYCLE` 5 s. REAL RELIEF: the walls and roof are displaced rock faces (`_rock_face`, layered value noise, smooth normals) over a gravel bed with glossy puddles; rails with head and foot; HURRICANE LANTERNS (bail, cap, glass globe, wire guards, base) and flames as flickering teardrops with a halo (flat discs before); a tapered iron coal cart with bands, rivets, spoked wheels and faceted lumps; a slatted TNT crate with dynamite and a fuse, round black bombs with lit fuses; the way out a signal lamp (housing, hood, green lens) with an EXIT sign.
 
 ## Audio (2026-11-19)
 
@@ -387,11 +387,11 @@ Nothing visible changed; the game was played after the change by the level bots 
 
 ## The still ground is one picture (2026-12-06)
 
-The user: "all games need to be fast on phones, too, and certainly on intels". The garden's lawn or the mine's rock (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (most of ~13 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 1.2% -> 0.1%.
+The author: "all games need to be fast on phones, too, and certainly on intels". The garden's lawn or the mine's rock (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (most of ~13 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 1.2% -> 0.1%.
 
 ## The player's feet walk (2026-12-06; removed 2026-12-11)
 
-The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
+The author: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
 two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
 the ground. The player is the shared round creature (`scripts/monster_art.gd` `_draw_player`), so the fix is there, for
 every game that shows it: two feet UNDER the body, side by side, stepping STRAIGHT along the way it goes (`_step`, from
@@ -401,7 +401,7 @@ under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, 
 its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
 stops.
 
-**The feet are GONE (2026-12-11), in every game that shows the player.** The user, playing Lights Out: the legs "look
+**The feet are GONE (2026-12-11), in every game that shows the player.** The author, playing Lights Out: the legs "look
 like strange blue flashes" -- the quick forward swing of each foot read as a flicker. `MonsterArt._draw_player` no
 longer draws them (`_draw_foot` removed); the feet are still worked out for the waddle (the body leans toward the foot
 that would be ahead), and the eyes and the blink stay.

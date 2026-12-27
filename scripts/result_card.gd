@@ -144,7 +144,7 @@ static func build_choice(host: CanvasLayer, accent: Color, suggested_text: Strin
 	row.add_child(oth)
 	return parts
 
-# THE CARD (2026-12-11, the user chose it from previews; it was a flat navy panel under a flat colored header band,
+# THE CARD (2026-12-11, the author chose it from previews; it was a flat navy panel under a flat colored header band,
 # while the stats, Progress, About and help screens had moved on): a LIT card -- deep soft shadow, the body lighter
 # toward its top, a fine grain, a bevel, a gold hairline inset -- with an EMBLEM sitting on its top edge (the chooser
 # buttons' family: a lit dark disc, a ring and a glyph in the card's tone), the title under it in the tone, in the

@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-// THE RULE UNDER EACH POCKET IS A BRASS PLAQUE ON A MAHOGANY BOARD (2026-12-06; the user: the rule boxes were "too
+// THE RULE UNDER EACH POCKET IS A BRASS PLAQUE ON A MAHOGANY BOARD (2026-12-06; the author: the rule boxes were "too
 // plain", wanted "something that matches the game theme"): a varnished board with its grain and a rolled edge, and on
 // it a brushed brass plate with a sheen across it, an engraved border line and a slotted screw in each corner. Drawn behind
 // the rule's Label (level.gd _rule_plaque), in the label's own pixels; nothing moves, so it costs one quad.
@@ -61,7 +61,7 @@ void fragment() {
 	float dbs = round_box(at - vec2(0.8, 1.4), ph, 4.0);
 	col = over(col, vec4(0.0, 0.0, 0.0, 0.45 * (1.0 - smoothstep(-0.5, 2.5, dbs))));
 	if (db < 1.0) {
-		// THE PLATE UNDER THE WORDS IS PALE AND EVEN (2026-12-26, the user: "very nice but its harder to read the rules"): the sheen, the
+		// THE PLATE UNDER THE WORDS IS PALE AND EVEN (2026-12-26, the author: "very nice but its harder to read the rules"): the sheen, the
 		// brushing and the tarnish crossed the letters and its foot was half as light as its top. They stay near its edges.
 		float v = (at.y + ph.y) / (2.0 * ph.y);                       // 0 at the plate's top, 1 at its foot
 		float field = smoothstep(3.0, 15.0, -db);                      // 1 where the words are

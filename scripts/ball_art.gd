@@ -44,12 +44,12 @@ const SINK_TIME: float = 0.60
 # distance rolled over the radius -- instead of rocking, so the balls ROLL on the felt rather than glide.
 # Unused in the game (-1).
 var roll_angle: float = -1.0
-# HOW FAR UP THE TABLE THE PAIR IS (2026-12-26, the user: "the balls should start smaller when far ... according to geometry"): its size there
+# HOW FAR UP THE TABLE THE PAIR IS (2026-12-26, the author: "the balls should start smaller when far ... according to geometry"): its size there
 # as a share of its size at the near end. The balls' feet keep their place. (The poster's camera scales the whole control instead.)
 var near: float = 1.0
-# REAL ROLLING (2026-12-26, the user: "if we drew the contents of the balls on two sides of it, we could roll the balls properly"): the label
+# REAL ROLLING (2026-12-26, the author: "if we drew the contents of the balls on two sides of it, we could roll the balls properly"): the label
 # printed on two opposite sides of the ball, and the ball turned by just the distance it covers on the table (scripts/ball_roll.gdshader).
-# THE GAME'S PAIR ROLLS ONLY ONCE IT IS SENT (the user, after seeing it roll all the way: "impossible to really see what's on the ball"): while it
+# THE GAME'S PAIR ROLLS ONLY ONCE IT IS SENT (the author, after seeing it roll all the way: "impossible to really see what's on the ball"): while it
 # is being read its labels rock (`_rock`); the menu's poster, where nothing is read, rolls it all along (roll_to).
 # ROLLS false: no rolling anywhere. `lens` > 0 (from the game) says this pair rolls: the table's depth for a step down the
 # screen, both at its near end; the eye looks down on a ball by atan(near / lens).
@@ -219,7 +219,7 @@ func _draw() -> void:
 			continue
 		var roll: float = clampf(tk / 0.72, 0.0, 1.0)
 		# it arrives ROLLING: full speed at the start, easing only as it reaches the hole (a smoothstep started it from
-		# rest, which read as a pause before the pocket -- the user, 2026-11-18)
+		# rest, which read as a pause before the pocket -- the author, 2026-11-18)
 		var e: float = 1.0 - (1.0 - roll) * (1.0 - roll)
 		var rr: float = lerpf(r, minf(r0, _hole * 0.96), e)             # (from far up the table it grows on its way)
 		var fall: float = clampf((tk - 0.72) / 0.28, 0.0, 1.0)

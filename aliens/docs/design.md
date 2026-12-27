@@ -612,7 +612,7 @@ never leaks whether the alien matches the rule.
 
 ## The flick
 
-The game is a judgment, not a test of the hand (2026-11-02, the user's call), so an alien taken
+The game is a judgment, not a test of the hand (2026-11-02, the author's call), so an alien taken
 from its outer ring need not be carried all the way. Let go of it while it is **still in its own
 outer ring** after moving it at least `FLICK_MIN` (0.6) alien radii, and its direction from where it
 was grabbed (`drag_origin`) decides (`_flick_intent`):
@@ -996,7 +996,7 @@ sized to `screen_size` it stopped there and left a band of the clear color (2026
 
 ## The main menu's poster
 
-**Options on show (2026-11-19):** the menu shows this game's extra option beside the level row, with no settings cog (`main_menu.show_all_options(false)` in `main.gd`); the scene STAYS where it was -- moved up to clear the near pods, the saucer went under the title, and the user would rather see the saucer (the pads' foot may stand behind the rows); on a phone there is no switch.
+**Options on show (2026-11-19):** the menu shows this game's extra option beside the level row, with no settings cog (`main_menu.show_all_options(false)` in `main.gd`); the scene STAYS where it was -- moved up to clear the near pods, the saucer went under the title, and the author would rather see the saucer (the pads' foot may stand behind the rows); on a phone there is no switch.
 **The saucer's dome and beam (2026-11-19, "the dome and the light below it don't connect to it well"):** the DOME is glass
 with depth (a shader: the cabin lit teal from below darkening into the crown, bright where the glass is seen edge-on, two
 highlights) seated in a metal COLLAR with twelve small lights -- it was a half-see-through sphere with a flat glow, a
@@ -1008,7 +1008,7 @@ saucer, riding its bob, centered in the beam, fading in) -- they started at its 
 figure drawn over the hull seemed to come out of its edge; and the RIM LIGHTS breathe together -- a chase running round
 them looked like a second rotation, out of step with the hull and the collar's lights.
 **The departure shuttles (2026-11-19):** the matching aliens used to hop to their gate's pad and rise up its column into
-empty sky -- boarding nothing. Now a SHUTTLE in each gate's color hovers LOW over it, well under the saucer's line, just above the pass sign (`HOVER_Y` 265: at 400 they rivaled the saucer -- the user) (`_build_shuttle`: the saucer's hull
+empty sky -- boarding nothing. Now a SHUTTLE in each gate's color hovers LOW over it, well under the saucer's line, just above the pass sign (`HOVER_Y` 265: at 400 they rivaled the saucer -- the author) (`_build_shuttle`: the saucer's hull
 metal, a colored band with window lights, a small glass canopy on the dome's shader with a `rad` uniform, and under it a
 HATCH -- a ring, a lens, an iris door), its column of light running from the pad up into the hatch (`HOVER_Y`,
 `HATCH_DROP`; the column shader is whole to the top now, it faded upward). A boarding alien rises into the hatch, which
@@ -1018,10 +1018,10 @@ followed by the gate's longest quiet stretch (`_depart_at`, from the riders' `_b
 **The deck's hex tile is exact** (`_hex_tex`, `HEX_A` 4 hexes across, `HEX_B` 2 row pairs down, 256 x 222, its UV scale taller to keep the hexes regular): laid at n/4 pixels a unit in a square, which a hex row's period divides neither way, every repeat of the texture broke the hexes along a line (2026-11-19).
 
 `scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: THE SPACEPORT AT
-NIGHT, AT WORK (2026-11-18; the user: "one of the most important games ... make this much more engaging"; the gate arch
+NIGHT, AT WORK (2026-11-18; the author: "one of the most important games ... make this much more engaging"; the gate arch
 did not work). A big SAUCER (paneled hull, a band of chasing rim lights, the engine ring glowing under it, a lit dome)
 hangs over a landing deck of HEX PLATES with glowing seams (`_hex_tex`; the emission texture MULTIPLIES -- added, it lit
-every plate white) and lets its passengers down its RAY onto the ARRIVALS PAD (the user liked the ray; it had faded to a
+every plate white) and lets its passengers down its RAY onto the ARRIVALS PAD (the author liked the ray; it had faded to a
 ghost: now a shader cone and an inner cone, brightest along the rim and the core, strongest at the saucer, a shimmer
 running down it, a pool of its light on the pad): the game's own aliens (alien.gd, 2-D,
 placed by the 3-D camera). Each hops across the deck to the BOARDING PAD whose pass it fits -- a hologram over each
@@ -1038,4 +1038,4 @@ its menu was SILENT -- the loop is registered as "hall", which `globals.gd` now 
 
 ## Menu poster frame rate (2026-11-19)
 
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the sky is three layers under the scene: the gradient (drawn once), the 170 stars with their glows and flares as ONE MultiMesh whose shader (`STARS`) computes each star's twinkle, disc, four-ring glow and flare lines from the same formulas, and the ringed planet with the moons (drawn once, `_draw_planet`); `_paint` draws nothing.
+To hold 60 fps on a mid-range phone: the sky is three layers under the scene: the gradient (drawn once), the 170 stars with their glows and flares as ONE MultiMesh whose shader (`STARS`) computes each star's twinkle, disc, four-ring glow and flare lines from the same formulas, and the ringed planet with the moons (drawn once, `_draw_planet`); `_paint` draws nothing.

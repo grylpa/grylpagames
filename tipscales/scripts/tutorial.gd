@@ -87,7 +87,7 @@ static func steps(level: Node, _game) -> Array:
 		},
 		{
 			# the workbench is put away first: the Hint button shows only without a crate on it, and the
-			# spot used to land on the bench's small x with nothing saying so (the user: unclear how to go on)
+			# spot used to land on the bench's small x with nothing saying so (the author: unclear how to go on)
 			"setup": func() -> void: level.tutorial_close_bench(),
 			"text": "When a crate is down to one weight, it gets a brass plate, and that weight is gone from the rest of its color.\n\nStuck? Tap Hint: it shows you one step and says why, and you make it. If you rubbed off a weight by mistake, it points that out first.",
 			"spot": hint_spot,

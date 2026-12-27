@@ -1,7 +1,7 @@
 extends "res://scripts/menu_poster3d.gd"
 
 # POLKA DOTS' OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A RAILWAY
-# STATION AT DUSK AND ITS FLIP-DOT BOARD (2026-11-18; the user liked the dressmaker's dotted dress but worried its
+# STATION AT DUSK AND ITS FLIP-DOT BOARD (2026-11-18; the author liked the dressmaker's dotted dress but worried its
 # femininity would put people off, and found its spools too simple). Under the iron-and-glass shed, hung from a lattice
 # girder between cast-iron columns, a black steel cabinet holds a grid of round discs, yellow on one face and black on
 # the other: every couple of seconds a wave runs across them, each disc turning over with a snap, and a new LETTER (or
@@ -23,7 +23,7 @@ const GLYPHS: Dictionary = {
 const ORDER: Array = ["A", "7", "K", "4", "R", "E", "Z"]
 const CLOUD_S: float = 0.9               # a random cloud of polka dots, its wave crossing the board
 const GLYPH_S: float = 1.8               # the character: a slower wave turns it in from the cloud, left to right
-const CYCLE: float = CLOUD_S + GLYPH_S   # (no pauses at all, the user: each wave fills its phase, never a still board)
+const CYCLE: float = CLOUD_S + GLYPH_S   # (no pauses at all, the author: each wave fills its phase, never a still board)
 const CLOUD_FILL: float = 0.30
 const COLS: int = 14
 const ROWS: int = 18
@@ -51,7 +51,7 @@ void fragment() {
 	ALBEDO = c;
 }
 """
-const STRAYS: int = 0                    # no strays: the character shows clean (the user, 2026-11-18)
+const STRAYS: int = 0                    # no strays: the character shows clean (the author, 2026-11-18)
 
 var _lit: Dictionary = {}                # character -> {cell index: true}
 var _live_cells: Array = []              # the cells that ever turn
@@ -334,7 +334,7 @@ func _build_still() -> void:
 		box(Vector3(8.0, 8.0, 2000.0), iron, Vector3(-cos(pa) * col_x, col_h + sin(pa) * 360.0, -820.0))
 	# THE GLASS: a barrel vault of panes over the ribs -- each pane its own shade of the twilight seen through it,
 	# soot gathered toward its edges, the putty lines dark -- with IRON GLAZING BARS following the arch every pane's
-	# width, and a louvered LANTERN along the ridge (the glass was one blue shell, the user: "improve the canopy")
+	# width, and a louvered LANTERN along the ridge (the glass was one blue shell, the author: "improve the canopy")
 	put(_vault(col_x, col_h, 360.0, -1950.0, 260.0), _vault_mat(), Vector3.ZERO)
 	var z_bar: float = -1950.0
 	while z_bar <= 260.0:
@@ -412,7 +412,7 @@ func _build_still() -> void:
 		box(Vector3(14.0, 10.0, 14.0), black_steel, Vector3(hr, top_y + 4.0, -17.0))
 	# GLOBE LAMPS hung from the girder either side: OPAL GLASS lit from within -- a hot core where the lamp shows
 	# through, warm cream round it, deepening to amber at the rim where the glass is seen edge-on, faint molded ribs --
-	# under a brass fitter and gallery, a small brass finial below (they were flat white discs: the user, 2026-11-19)
+	# under a brass fitter and gallery, a small brass finial below (they were flat white discs: the author, 2026-11-19)
 	var opal: ShaderMaterial = ShaderMaterial.new()
 	opal.shader = Shader.new()
 	opal.shader.code = OPAL
@@ -515,7 +515,7 @@ func _animate(_delta: float) -> void:
 		var a1: float = 0.0 if now.has(i) else PI
 		var ang: float = a1
 		# THE WAVE: left to right, a touch down the rows, each disc turning over in a fifth of a second and snapping
-		# home with a small overshoot, as the magnet catches it. NEVER STILL (the user, 2026-11-19: "no pauses. at
+		# home with a small overshoot, as the magnet catches it. NEVER STILL (the author, 2026-11-19: "no pauses. at
 		# all"): each wave is spread over its whole phase, so the next sets off from the left as this one reaches the
 		# right; and the magnets' pulse ROCKS the discs it does not turn, a small nod as the front passes, so the sweep
 		# shows even across a stretch where little changes

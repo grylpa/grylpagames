@@ -308,7 +308,7 @@ func _build_board() -> void:
 		hit.gui_input.connect(_on_card_gui_input.bind(idx))
 		add_child(hit)
 		_cards.append({"node": card, "hit": hit, "img_idx": img_idx, "cell": cell, "pos": Vector2.ZERO, "rect": Rect2()})
-	# THE COUPLE NEVER SHARE A FRAME (the user: the same frame -- "especially the burn marks" -- would give them away):
+	# THE COUPLE NEVER SHARE A FRAME (the author: the same frame -- "especially the burn marks" -- would give them away):
 	# every print's wear is its own random draw already; the two copies' scorches also go on OPPOSITE edges
 	var first_of: Dictionary = {}
 	for c in _cards:

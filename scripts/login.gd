@@ -137,7 +137,7 @@ func _is_name_only_layout() -> bool:
 func _apply_guest_panel_texts() -> void:
 	if _is_local_name_mode() or _standalone_name_editor:
 		%GuestTitleLabel.visible = true
-		# plain words (2026-12-05, the user: don't write "player name" when asking for the name). The why is a NOTE
+		# plain words (2026-12-05, the author: don't write "player name" when asking for the name). The why is a NOTE
 		# UNDER the field: over it, it read as the field's own title.
 		%GuestTitleLabel.text = "What's your name?"
 		%GuestPromptLabel.text = ""

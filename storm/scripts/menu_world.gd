@@ -319,7 +319,7 @@ func _shadow_figure(d: Control) -> void:
 	var ax: Vector2 = _seen(wc + Vector3(hw, 0.0, 0.0)) - o
 	var ay: Vector2 = _seen(wc + Vector3(0.0, -hh, 0.0)) - o
 	# the four PANES between the cross bars (2.5 wide): the shadow is on the curtain BEHIND the glass, so the bars and
-	# the frame stay in front of it (clipped to the whole opening, it walked in front of the window, the user)
+	# the frame stay in front of it (clipped to the whole opening, it walked in front of the window, the author)
 	var bar: float = 0.012 / hw
 	var panes: Array = []
 	for qx in [[-1.0, -bar], [bar, 1.0]]:

@@ -1,7 +1,7 @@
 extends Node2D
 
 # A CARD FOR THE MENU POSTER ONLY (menu_world.gd): a playful glazed tile, like a children's memory game --
-# the user wanted the cards pretty, but not like poker cards (gilt, corner indices and filigree looked like a
+# the author wanted the cards pretty, but not like poker cards (gilt, corner indices and filigree looked like a
 # gambling game). A rounded square with a visible edge (its thickness), in a soft pastel of its own; the FACE
 # warm white with the number in white inside a big colored disc ringed with dots; the BACK the pastel itself,
 # soft white arcs across it and a five-petal flower at its heart; a glaze highlight over both. Centered on its

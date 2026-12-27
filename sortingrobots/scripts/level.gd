@@ -132,7 +132,7 @@ var wrong_audio = preload("res://art/sounds/sortingrobots_wrong.ogg")
 signal sig_level_is_done(didwin: bool)
 signal started_playing
 
-# THE BOARD IS THE POSTER'S HALL (2026-12-25, the user: play was "quite dull compared to its poster"): hall.gd's picture of the floor, the
+# THE BOARD IS THE POSTER'S HALL (2026-12-25, the author: play was "quite dull compared to its poster"): hall.gd's picture of the floor, the
 # conveyors, the tunnels with their displays and the scanners under the parcels, its strips that stand over them above, and the two robots
 # in real 3-D over everything (robots.gd). The belts and the labels are put where the picture has them.
 var _hall: Control = null
@@ -789,7 +789,7 @@ func _update_scanner() -> void:
 			elif game.tutorial_mode and tutorial_hold_at_scanner and tutorial_want_truth >= 0 \
 					and _truth_on(b, entry) != (tutorial_want_truth == 1):
 				# NOT THE ONE THE COACH WANTS (2026-12-09): a parcel already on the belt when the step began was made at
-				# random, so it may be the wrong kind -- the user was told "doesn't match" about a digit on the digit belt.
+				# random, so it may be the wrong kind -- the author was told "doesn't match" about a digit on the digit belt.
 				# It rides through unjudged (no stamp, no X); the belts stop for the next one of the wanted kind.
 				entry["done"] = true
 				entry["live"] = false

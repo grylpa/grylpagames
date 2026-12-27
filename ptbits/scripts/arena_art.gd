@@ -1,7 +1,7 @@
 extends RefCounted
 class_name PtbitsArt
 
-# THE LOOK OF NUDGE: INSIDE THE POSTER'S CABINET (2026-12-11; the user: "make the game as pretty as its poster").
+# THE LOOK OF NUDGE: INSIDE THE POSTER'S CABINET (2026-12-11; the author: "make the game as pretty as its poster").
 # The menu poster shows the game played inside an old arcade cabinet -- a varnished wooden case, brass fittings, a deep
 # violet playfield printed with gold stars inside a cream pinstripe, a brass funnel dropping glass marbles, glazed cups on
 # wooden shelves, chamfered steel bumpers with red rubber rings round chrome posts and an amber lamp, colored paddles with

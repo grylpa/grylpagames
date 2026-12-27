@@ -4,7 +4,7 @@
 the gate of its own color, and the player routes them there by turning **doors** at the junctions. Two capsules that run
 into each other are both lost.
 
-**The name** (2026-12-07): it was "Pneumo", which sounded medical and said nothing of the game; the user wanted the name
+**The name** (2026-12-07): it was "Pneumo", which sounded medical and said nothing of the game; the author wanted the name
 to carry the pneumatic tubes. Only the shown name and pitch changed (`MainCfg.games`, `globals.gd`, the poster, the
 instructions, the tutorial): the folder, `PneumoG` and the save key stay `pneumo`, as with Pockets and Night Wire, so no
 scores are lost. The site's link page is `games/nomizo/air-tubes/`; the old `pneumo/` one still opens it
@@ -38,7 +38,7 @@ pneumo/
 (`num_more_packets`). A chain lies across several cells while only its leading end reads the doors, so a door changed
 under it -- by a tap, or opening again after use -- left the rest of the chain going round a corner the door no longer
 showed, and after a bounce (when the last tube leads) it came back round turns a single capsule would never take. Fix
-after fix moved the trouble elsewhere (the user: "something is horribly wrong here"); the user chose single capsules.
+after fix moved the trouble elsewhere (the author: "something is horribly wrong here"); the author chose single capsules.
 The levels now get harder by sending capsules faster and more often (see Difficulty). The chain code in `agent.gd` (the
 parts, the elastic chain's springs) still works and is simply given no tubes: `add_agent_at` sets `body_ids = []`.
 
@@ -77,7 +77,7 @@ whenever they parted, a capsule crossed a door against its setting, backed the w
 depending on the setting and the side it comes in by (`level._door_turn`). **A door turns whenever it is tapped**
 (2026-11-12; it used to refuse while anything was in its cell, which could keep the one door that mattered locked).
 
-**Doors open again after use** (2026-12-07, the user's idea; `"doors_reset": true`, on at every level in
+**Doors open again after use** (2026-12-07, the author's idea; `"doors_reset": true`, on at every level in
 `level_config.gd`): once the capsule has LEFT a cell it turned in, the level opens that door (`door_used`) -- only a
 turn counts (straight through an open door uses nothing), and a door the player has turned again meanwhile is left as it
 is. A tap costs a door action; an opening does not. It suits single capsules: nothing is still lying across the door
@@ -91,16 +91,16 @@ sender, and a receiver carrying the same id is its destination.
 - **It waits, or is sent at once**: a new capsule waits `time_to_auto_start_moving_ms` (5 s, `GenericGameUtil`) in its
   dispatcher's mouth, then sets off. A TAP on its sender, its receiver or the capsule itself sends it at once (level
   `on_clicked_target` / `on_agent_pressed` -> `activate_transaction`: a swoosh, both gates flash, the sender dims as
-  spent). It was in no text until 2026-12-07 (the user); the instructions, the tutorial's capsule step and the games
+  spent). It was in no text until 2026-12-07 (the author); the instructions, the tutorial's capsule step and the games
   document now say it.
 - **It starts coiled inside its dispatcher** (`start_at(cell, dir)`: a COIL node, the track laid straight back through
   the gate) and comes out on its own; under the gate (`Z_IN_GATE` 90, under the gates' 100) until its nose is clear of
   the mouth, then above (`Z_ON_BOARD` 110), so it never pops in.
 - **Delivered**: its LEADING END -- either end of a single capsule, so also when it is backing up after a bounce (2026-12-08: only the head could, and a capsule backing toward its own receiver "refused to enter" it, bouncing off it as off a wall) -- crosses the middle of its own receiver's lobby running straight in -> `on_capsule_delivered`
   (counted at once), then it drives into the gate at `DOCK_SPEED_K` (2x), UNDER the gate (it went in over the gate's pad
-  and never read as going inside, the user), fading as it passes the mouth (`_fade_into_dock`), and is removed. An
+  and never read as going inside, the author), fading as it passes the mouth (`_fade_into_dock`), and is removed. An
   arrived capsule is never in a crash. Passing BESIDE its receiver does nothing.
-- **Crashed**: two capsules whose drawn outlines overlap by MORE THAN HALF the smaller one's area (2026-12-07, the user;
+- **Crashed**: two capsules whose drawn outlines overlap by MORE THAN HALF the smaller one's area (2026-12-07, the author;
   `agent.outline()`, level `_overlap_frac` with `Geometry2D.intersect_polygons`) -- it was their centers within a
   quarter tile, and two could lie half over each other and pass. `check_agent_collisions()` marks both hit, plays the
   explosion, and two seconds later resets both transactions so they are sent again.
@@ -146,7 +146,7 @@ itself -- a block at the mouth that sat there long after the capsule had gone. I
 opaque `Color(0.5, 0.5, 0.5)`. **The GATE runs the dimming** (`target.gd` `dim_spent`, 2026-12-07) and stops it,
 back to full brightness, whenever it takes a new role (`set_receiver` / `set_sender`) or is reset: the level ran it
 as a loose 1.7 s tween, restarted by every tap on the capsule, so a gate freed by a quick delivery and handed out at
-once as a NEW receiver faded to the spent sender's gray ("the target gets the after-dispatch color", the user).
+once as a NEW receiver faded to the spent sender's gray ("the target gets the after-dispatch color", the author).
 Reproduced by forcing that order (brightness 1.0 falling to 0.50 within 1.5 s); with the fix it stays at 1.0. A tap
 while it is already dimming no longer starts it over.
 
@@ -302,7 +302,7 @@ file is 32x32, which is exactly the size the shared HUD lays the icon out at).
 A collision costs one point (`score_for_collision` `[-1, 0]`) and a delivery pays ten (`score_for_deliver_one`
 `[10, 0]`) -- POINTS ONLY, NO SECONDS (2026-12-08, `main.gd`). The shared defaults also added 10 s a delivery and took
 10 s a crash; the level's clock is its length, and a player landing a capsule every 10 s kept level 1 from ever ending
-("it just never ends that way", the user).
+("it just never ends that way", the author).
 
 **A crash during the TUTORIAL spends nothing.** The tutorial's own text names a collision as
 something that happens there ("Both capsules were destroyed"), so without the exemption a fumbled
@@ -492,7 +492,7 @@ first had pipework that read wrong (on the lawn, zig-zagging, concentric bends) 
 for three carriers alone on slate, which at chooser size read as crayons (2026-10-30). The game now
 draws glass tubes on steel, so the tile does too, with one tube, not a network. Its capsules are drawn as the game draws them (`make_thumbs.py` `_canister`, after `capsule_art.gd`: a canister seen
 from above, steel caps, seal rings, the label band, two lamps in front, a soft shadow); until 2026-12-07 they were
-side-view bullets with rubber rings, which the user found wrong. The tube (same day, "less boring", then "that line in the middle doesn't belong ... not pretty enough") is a clear
+side-view bullets with rubber rings, which the author found wrong. The tube (same day, "less boring", then "that line in the middle doesn't belong ... not pretty enough") is a clear
 plastic duct lit from the top left, laid in from the right and bending down on the LEFT so its lit wall is the outer one
 all the way round: the floor seen through it, darkened toward the walls; over the capsules a faint film, a lighter body
 on the lit half, a broad shine along the lit wall and a glint where the bend faces the light, a bright rim on that side
@@ -506,7 +506,7 @@ soft warm light from the top left that falls off to a cool shade.
 - **The ground is a PLANT-ROOM FLOOR, not a lawn** (`level.gd` `_fit_ground_to_board` / `_draw_plant_floor`): drawn on
   the shared `GrassField` node (its draw replaced, its grass blades hidden), so the sizing, its place behind the board and
   `probe_lawn` all still hold. A lawn under the tubes was "not the most appropriate background for a pneumatic system"
-  (user, 2026-10-25). **Since 2026-12-07 it is POURED CONCRETE, one shader** (`plant_floor.gdshader`; the user: "maybe a
+  (the author, 2026-10-25). **Since 2026-12-07 it is POURED CONCRETE, one shader** (`plant_floor.gdshader`; the author: "maybe a
   totally different background? a concrete floor with rivets and some texture?"): big slabs (150 units -- NOT a
   multiple of the 40-unit cell -- laid at 27 degrees to the board) split by quiet saw-cut joints (square slabs of
   exactly four cells put a joint along a duct every fourth row: "the grid lines match the ducts too much"; at 45
@@ -545,9 +545,9 @@ soft warm light from the top left that falls off to a cool shade.
 
 ## The tube network (2026-12-07)
 
-The user: the clear glass ("a faint tint, a thin bright wall") was the same in every cell -- "not something without
+The author: the clear glass ("a faint tint, a thin bright wall") was the same in every cell -- "not something without
 variations"; it could be plastic, with scratches. Then, with all of it under the capsules, "it looks like a big metal map
-with dents, and the capsules travel on it instead of in it"; then the user's idea: plastic DUCTS only between the
+with dents, and the capsules travel on it instead of in it"; then the author's idea: plastic DUCTS only between the
 junctions, the junctions open, so a capsule is seen in full color crossing a junction and inside plastic in a duct.
 
 - **One shader for the whole network** (`tube_net.gdshader`): each tube cell hands it its outline as one texel

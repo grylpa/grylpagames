@@ -1,6 +1,6 @@
 extends Control
 
-# THE BOARD OF SORTING ROBOTS (2026-12-25; the user: the gameplay was "quite dull compared to its poster"): the poster's hall seen from above
+# THE BOARD OF SORTING ROBOTS (2026-12-25; the author: the gameplay was "quite dull compared to its poster"): the poster's hall seen from above
 # at the parcels' own 50 degrees. Everything that stands still is ONE picture per layout (devtools/make_sorting_hall.py), its alpha saying
 # what stands over the parcels -- those strips are drawn again above them. What moves is laid over it: the rollers' turn, the scanner's
 # passing light (shaders on one quad each) and the two robots (robots.gd). It replaced flat belts, housings and gates drawn in code.

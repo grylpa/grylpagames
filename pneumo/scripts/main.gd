@@ -15,7 +15,7 @@ func _ready() -> void:
 	# The clock belongs to the LEVEL here, not to the session: running it out is how a level is
 	# passed, so it must not be the end of the game (see Level.on_time_over).
 	game.game_over_on_time_out = false
-	# A DELIVERY PAYS POINTS ONLY, A CRASH COSTS A POINT ONLY -- NO SECONDS EITHER WAY (2026-12-08, the user: level 1 "just
+	# A DELIVERY PAYS POINTS ONLY, A CRASH COSTS A POINT ONLY -- NO SECONDS EITHER WAY (2026-12-08, the author: level 1 "just
 	# never ends that way"). The shared default adds 10 s a delivery: the level's clock is its length, and a player landing
 	# a capsule every 10 s kept it from ever running down. (A crash already costs one of the allowed crashes.)
 	game.score_for_deliver_one = [10, 0]

@@ -64,7 +64,7 @@ var _level_in_strip: bool = false
 # THE LEVEL LABEL FADES AWAY, in EVERY game (2026-11-11; first only where it lay on the play area):
 # shown in full as a level starts, held for LEVEL_HOLD_S, then slowly gone over LEVEL_FADE_S. Not
 # when a game has moved it up into the strip (move_level_label_to_strip), where it stays.
-const LEVEL_HOLD_S: float = 4.5      # was 2.5; the user found it went too soon (2026-11-11)
+const LEVEL_HOLD_S: float = 4.5      # was 2.5; the author found it went too soon (2026-11-11)
 const LEVEL_FADE_S: float = 2.5
 var _level_fades: bool = true
 # A game may hold its label longer or shorter: hud.set_level_label_hold(seconds) (playing time).
@@ -233,7 +233,7 @@ var _dispatch_default_col = null
 # `at_y` (screen units, optional): where the line's TOP goes -- a game showing a small board in the middle of the screen
 # puts its order just above the board (Headlights, 2026-12-09: at the screen's top it was too far from the board to be
 # noticed); never above the counters' strip. A list too long for one row at full size goes on TWO ROWS, broken at a
-# comma (the user: long delivery strings "look funny" stepped down to a small type); only if two rows still do not
+# comma (the author: long delivery strings "look funny" stepped down to a small type); only if two rows still do not
 # fit does the type shrink.
 var _dispatch_y: float = -1.0
 var _dispatch_rows: int = 1

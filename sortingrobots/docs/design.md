@@ -92,7 +92,7 @@ and letting a parcel ride is an answer too. So the belts STOP with a parcel at t
 that come matches) and once with one to let ride (0), the coach naming the belt and reading its rule
 (`tutorial_held_belt`, `tutorial_rule_text`); then the labels fade on cue (`tutorial_hide_labels_now`).
 **Only a parcel of the wanted kind is held** (2026-12-09): `tutorial_want_truth` shapes only parcels made after it is
-set, and the ones already on the belt were random -- the user was told "doesn't match" about a digit on the digit belt,
+set, and the ones already on the belt were random -- the author was told "doesn't match" about a digit on the digit belt,
 let it ride, and got an X. While the coach waits for a hold, a parcel of the other kind rides through UNJUDGED (no
 stamp), and the coach words its verdict from the held parcel's own truth (`tutorial_held_truth`). No speed staircase and no swaps in the tutorial; `rounds_before_hide` is out of reach. The let-ride step
 waits on `qc_rode` (a let-ride), not `judged`, because the answer there is NOT tapping. Events:
@@ -109,7 +109,7 @@ night" in warm wood -- and the items were the problem, not the room. Now:
 ### The items are parcels (`scripts/parcel_art.gd`, `ParcelArt`)
 
 Each pair is ONE real 3-D cardboard box with the pair's two items on **two equal cards** on its lid.
-**The pair stays two equal things** (the user's point, and the game's: the player must first work out
+**The pair stays two equal things** (the author's point, and the game's: the player must first work out
 which of the two the rule is about) -- same size, side by side with a gap, each card turned its own
 way; a wide card (a stroop word) only gets wider. Drawn 2-D boxes were tried first, several times,
 and read as cartoons; this is a mesh with a CC0 cardboard material (`art/cardboard/`, ambientCG
@@ -130,7 +130,7 @@ every color must still come from `Sleek.PALETTE`; the cards draw them unlit for 
 The belt starts EMPTY and parcels only enter from the top (`_init_belts` spawns above the belt only):
 filling it at once made them pop in one by one at random places as their pictures finished rendering.
 
-### The hall (2026-12-25; the user: play was "quite dull compared to its poster")
+### The hall (2026-12-25; the author: play was "quite dull compared to its poster")
 
 **One picture per layout holds everything that stands still** (`art/hall_m.webp`, `hall_d.webp`): the floor, the wall with its doors and
 the board for the average time, both conveyors, the tunnel each comes out of with the rule's display on it, the scanners, the housings at
@@ -142,7 +142,7 @@ camera without perspective at the parcels' own 50 degrees, so a belt is an uprig
 - **The rollers' turn** is one quad a belt (`rollers.gdshader`): a glint and scuffs over the still steel. Each roller is `GLINT_STEP` behind the
   one above, so a RIPPLE runs down the belt at the parcels' own pace (a physically true turn puts each nearly half a turn behind the next,
   and the eye cannot tell which way it runs).
-- **Stripes mean "look here"**: only the scanners have them. The user once found the screen "quite a bit of yellow".
+- **Stripes mean "look here"**: only the scanners have them. The author once found the screen "quite a bit of yellow".
 - The displays go dark when the rules hide (`_light_signs`, eased); they stay in place, so the hall is never empty. The board on the wall
   shows the level's name first (the HUD's own label, `level_name`), then the average time.
 - Belts, labels and displays are PLACED by hall.gd's numbers (`_place`), taken out of the scene's columns. On a phone the belt comes out at
@@ -169,7 +169,7 @@ camera without perspective at the parcels' own 50 degrees, so a belt is an uprig
   box. Thin ink outlines were lost on both the cards and the cardboard.
 - **One active item at a time**: flagging a new item clears the last one's seal (`clear_stamp`).
 - **No belt wash**: `_flash_belt` (the whole belt flooding with the verdict color) is removed -- the
-  user disliked it, and the seal is the answer. A miss still shows: the main timeout path stamps a red
+  author disliked it, and the seal is the answer. A miss still shows: the main timeout path stamps a red
   ✗ on the box before it leaves the belt.
 
 ### The robots (`robots.gd`, 2026-12-25)
@@ -189,8 +189,8 @@ Rule labels wrap ("Shape is / blue or red?"), and they used `get_system_sans_fon
 is **2.09x** the font size because a Font's line height is the MAX over its fallbacks and the Noto
 Symbols fallback is very tall. That nearly doubled the gap between the wrapped lines.
 
-They now take `MainGlobals.get_text_font()` (1.41x); only the ✓/✗ keeps the symbol face. See the
-Fonts section in the project `CLAUDE.md` — the same trap applies to every wrapped label in the app.
+They now take `MainGlobals.get_text_font()` (1.41x); only the ✓/✗ keeps the symbol face.
+The same trap applies to every wrapped label in the app.
 
 ### Passing a level
 
@@ -316,7 +316,7 @@ game does not keep; both halves need `MIN_PER_BUCKET` rounds or the comparison i
 ## The chooser tile
 
 `art/game_screen_200.png` is drawn in Godot by `devtools/probe_sort_tiles.gd` (it needs a display): a
-single cute robot with six arms (the user's idea) -- a glass-dome head on a metal neck, a narrow tapered torso (a plain pill read as a bean) floating on a glowing hover base -- each arm holding a shape in `Sleek.PALETTE`, on a deep
+single cute robot with six arms (the author's idea) -- a glass-dome head on a metal neck, a narrow tapered torso (a plain pill read as a bean) floating on a glowing hover base -- each arm holding a shape in `Sleek.PALETTE`, on a deep
 navy ground. The arms are straight steel limbs with one orange elbow joint each and a two-finger
 gripper, dark-outlined so they stand out, and NOT mirrored -- each its own reach and bend (a
 symmetric ring of curved arms read as a spider). Each held shape has a fixed spot more than 100 apart from the others and the arm is worked back from it; no square (a big green one read as a slab). Two earlier tries -- a crop of the game screen, then a scene from it (a parcel and the

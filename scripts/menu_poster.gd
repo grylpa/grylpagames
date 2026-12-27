@@ -6,7 +6,7 @@ extends Control
 # (`extends "res://scripts/menu_poster.gd"`) and draws its scene in `_paint(full, bottom)`; the name and
 # the pitch go on top with `title()`.
 #
-# The user: the first screen "needs to create interest and elicit the player to continue and play the
+# The author: the first screen "needs to create interest and elicit the player to continue and play the
 # game. it needs to be beautiful, with something that is personal for each game" -- each game's poster
 # is a little living scene of what the game is about, its name set in its own style.
 # MADE UP, NEVER THE BOARD: the menu also opens mid-game, so a poster must show nothing of the game in play.
@@ -19,7 +19,7 @@ var bake_mode: bool = false
 # menu_still_<i>_<m|d>.webp, with menu_still.tres recording the layout it was made for (the panel's top on a phone,
 # `bottom_m`, and on a desktop, `bottom_d`). While the layout is the baked one, the layer draws its picture at once;
 # otherwise (the settings open, the card taller) it draws itself. Slow posters held the menu up: Wolves took a long
-# time to show on a phone (the user).
+# time to show on a phone (the author).
 var _stills: Array = []          # [Control, Callable]
 var _still_info: Resource = null
 var _still_tex: Dictionary = {}
@@ -55,7 +55,7 @@ func _ready() -> void:
 		cv = self)
 	add_child(_top)
 
-# SHOWN AT ONCE (the user: "dont allow the initial menu screen to hold up before showing it" -- Wolves,
+# SHOWN AT ONCE (the author: "dont allow the initial menu screen to hold up before showing it" -- Wolves,
 # hidden until its animals' pictures were rendered, took a noticeable time to appear): the poster is on
 # screen from its first frame. A PART whose art is rendered after it appears (baked pictures, atlases) is
 # held back and fades in on its own when ready -- drawn half-made it popped or was swapped in front of the
@@ -67,7 +67,7 @@ static func fade_in(part_ready: bool, current: float, delta: float) -> float:
 
 # SHOWN OR HIDDEN: the menu is hidden, not freed, while the game is played, and its poster with it. A poster's
 # drawing stops by itself then (`_process` below), but anything that runs on its own -- a 3-D view rendering every
-# frame -- must be stopped by the poster: it is told here (the user: "everything is slower now ... can it be that the
+# frame -- must be stopped by the poster: it is told here (the author: "everything is slower now ... can it be that the
 # main menu animation never stops but keeps running in the bk?" -- it was: the 3-D views kept rendering)
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED:

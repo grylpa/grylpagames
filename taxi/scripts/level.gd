@@ -1125,7 +1125,7 @@ func on_time_over():
 
 var agent_cam = null
 
-# THE LAWN IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# THE LAWN IS ONE PICTURE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on intels"):
 # the lawn (GrassField: a quarter of a million blades and more, and what lies on it) with the sidewalk and the shop lights round the square never changes while a board is
 # played, but was drawn again every frame -- 9.3 ms of 19 of GPU time a frame on a laptop's Intel graphics. scripts/still_ground.gd
 # draws it once per board, after the camera is set, and shows the picture; everything else stays live, above it.

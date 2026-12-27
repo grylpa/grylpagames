@@ -7,7 +7,7 @@ extends Area2D
 #              eight panels, foreshortened a little -- so its PRINT (`texture_idx`, one of PRINTS) and
 #              colors read whole, as in the top view; below its front edge the person: an open coat with a
 #              belt, one arm hanging, trousers, shoes. (Until 2026-12-26 a dark smudge 20 units tall: "is there
-#              a person there???" -- the user.) The coat is random and means nothing: always a MUTED color, so it
+#              a person there???" -- the author.) The coat is random and means nothing: always a MUTED color, so it
 #              is never taken for an umbrella's.
 #   LOOKOUT    the one glimpsed at a spot in the lightning: a yellow raincoat under a SEE-THROUGH
 #              umbrella -- the same size and drawing as every umbrella, the only clear one. (Tried and
@@ -136,7 +136,7 @@ func _draw() -> void:
 		elif mark == 3:
 			mc = Color(1.0, 0.85, 0.30)
 		# round the UMBRELLA's middle, which is what the eye centers it on (round the whole person's, the umbrella sat too
-		# high in it: the user, 2026-12-26); the person stands out of it in front
+		# high in it: the author, 2026-12-26); the person stands out of it in front
 		h.draw_arc(CANOPY_C, 60.0, 0.0, TAU, 65, mc, 7.0, true)
 	match kind:
 		Kind.UMBRELLA:

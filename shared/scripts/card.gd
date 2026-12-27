@@ -23,7 +23,7 @@ extends Node2D
 # edge, a nick or two out of it, a scorched stretch along one edge, a soft shadow, and the print itself
 # faintly warmed and darkened at its corners; the name in dark ink on the bottom margin rather than on
 # a yellow bar. Each card's wear is its own (_paper_seed). It was a plain warm-white frame, which the
-# user asked to look like a real card's edge, "cuts, burns etc.". The cuts and the scorch stay inside
+# author asked to look like a real card's edge, "cuts, burns etc.". The cuts and the scorch stay inside
 # the frame's margin, so no face is ever covered.
 
 signal card_pressed(meta)

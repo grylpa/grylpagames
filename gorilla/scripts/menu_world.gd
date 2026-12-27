@@ -17,7 +17,7 @@ const SPEED: float = 26.0              # units a second: slow and heavy
 const GAIT_T: float = 2.0              # one full cycle of the four limbs (s)
 const DUTY: float = 0.68               # the share of the cycle a limb stands on the ground
 # (the walk runs from just out of sight at the left to just out of sight at the right and starts again at once -- no
-# pause with an empty forest, the user, 2026-11-20: `_walk_span`)
+# pause with an empty forest, the author, 2026-11-20: `_walk_span`)
 const REACH_FRONT: float = 125.0       # how far the body reaches ahead of its origin (the head) and behind (the rump)
 const REACH_BACK: float = 95.0
 # the limbs, in the gorilla's own frame (x forward, y up, z to its left): root, the foot's neutral contact, bone
@@ -70,7 +70,7 @@ func _frame_frac() -> float:
 
 func _environment(env: Environment) -> void:
 	env.background_color = Color(0.42, 0.52, 0.26)
-	# A RICHER GRADE for the forest (the user, 2026-11-20: "colors are still very dull and washed out"): the filmic tone
+	# A RICHER GRADE for the forest (the author, 2026-11-20: "colors are still very dull and washed out"): the filmic tone
 	# mapping and the haze flattened every green. The bake only: in the live view it turned the gorillas red and orange
 	if bake_mode:
 		env.adjustment_enabled = true
@@ -419,7 +419,7 @@ func _tree(tr_: Array, k: int) -> void:
 			var off: Vector3 = Vector3((h01(k * 977 + cl * 31 + lf) - 0.5) * 70.0, (h01(k * 911 + cl * 29 + lf) - 0.5) * 50.0, (h01(k * 863 + cl * 37 + lf) - 0.5) * 70.0)
 			put(tlm, tl_m, cc + off, Vector3(-30.0 + 60.0 * h01(k * 5 + cl * 7 + lf), 360.0 * h01(k * 7 + cl + lf * 3), -40.0 + 70.0 * h01(k * 11 + cl * 5 + lf)))
 	# A CLIMBER wound up the trunk, leafy all the way; FERNS growing out of the bark (the trees were bare poles: "why
-	# are the trees so empty", the user, 2026-11-20)
+	# are the trees so empty", the author, 2026-11-20)
 	if r > 28.0:
 		var vine_m: StandardMaterial3D = mat(Color(0.22, 0.20, 0.12), 0.9)
 		var leaf_m: StandardMaterial3D = mat(Color.WHITE, 0.6, 0.0, _leaf_tex(32, Color(0.16, 0.34, 0.10).lerp(Color(0.22, 0.38, 0.08), h01(k))))
@@ -591,7 +591,7 @@ func _log() -> void:
 	var banana_m: StandardMaterial3D = mat(Color.WHITE, 0.45)
 	banana_m.vertex_color_use_as_albedo = true
 	# A HAND OF BANANAS: five separate fingers fanning out of their crown, each curving up at its tip (they were laid side
-	# by side and merged into one flat yellow wedge -- "what is that yellow triangle flag?", the user)
+	# by side and merged into one flat yellow wedge -- "what is that yellow triangle flag?", the author)
 	var bm: ArrayMesh = _banana_mesh(32.0, 4.2)
 	var crown: Vector3 = Vector3(BABY_S + 30.0, LOG_R + 3.0, -10.0)
 	for bk in 5:

@@ -21,7 +21,7 @@ class_name ParcelArt
 #     their colors are exactly the game's -- the rules compare item colors, and a lit, tone-mapped
 #     card would shift them.
 #
-# THE PAIR STAYS TWO EQUAL THINGS (the user's point, and the game's: the player must first work out
+# THE PAIR STAYS TWO EQUAL THINGS (the author's point, and the game's: the player must first work out
 # which of the two the rule is about). One box, two cards of the same height, side by side with a
 # gap, each turned its own way; a wide card (a stroop word) only gets wider, never taller.
 #

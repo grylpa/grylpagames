@@ -4,8 +4,8 @@ extends Node
 #
 # The first time a 3-D menu poster opened after an install, its shaders were compiled on the spot: 1.2-3.6 s of frozen
 # screen on a mid-range phone (Aliens 1.5 s, Whack 3.6 s), 2-4 s on a desktop. Godot keeps compiled shaders in its cache
-# (user://shader_cache), so later openings were fast -- the cost was the first one. Warming EVERY game up front, behind
-# a screen of its own, was tried and turned down the same day (the user: "it's not logical to wait so long for games I
+# (the author://shader_cache), so later openings were fast -- the cost was the first one. Warming EVERY game up front, behind
+# a screen of its own, was tried and turned down the same day (the author: "it's not logical to wait so long for games I
 # will never even play"); so a game is warmed when it is first tapped, behind PrepCard (prep_card.gd), and only then.
 #
 # The poster is built OFF SCREEN (a SubViewport no one sees) -- its own materials, lights and environment, so exactly the

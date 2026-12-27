@@ -41,7 +41,7 @@ func _ready() -> void:
 
 # NO CURB: the lot meets the lawn with only a soft shadow (3.0 px) falling onto the asphalt along
 # each closed side. A 4 px stone curb with a lit edge used to run round the lot; it served no purpose
-# in a parking lot and read as walls (user, 2026-10-25). The shadows still JOIN at every corner: on a
+# in a parking lot and read as walls (the author, 2026-10-25). The shadows still JOIN at every corner: on a
 # bend each ends on the 45-degree diagonal (mitered), and at an inside corner (two open sides, no
 # road across the corner) this tile draws the small corner piece that carries the shadow round.
 func _draw_fillets() -> void:

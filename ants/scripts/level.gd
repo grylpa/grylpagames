@@ -504,7 +504,7 @@ func screen_units_h() -> float:
 # world's bottom edge under the buttons, by 30 units on a phone and 4 on a desktop.
 #
 # couples/scripts/level.gd and change/scripts/level.gd each carry this same pair of numbers for the
-# same reason. Three copies is enough to want it somewhere shared; that is the user's call, not one
+# same reason. Three copies is enough to want it somewhere shared; that is the author's call, not one
 # to make while passing through.
 func bottom_bar_units() -> float:
 	return 70.0 if MainGlobals.is_mobile() else 44.0
@@ -1454,7 +1454,7 @@ func _redraw_all() -> void:
 		_sync_lying()
 		_bake_ground()
 
-# THE GROUND IS DRAWN ONCE, IN WORLD TILES (2026-12-06; the user: "all games need to be fast on phones, too, and
+# THE GROUND IS DRAWN ONCE, IN WORLD TILES (2026-12-06; the author: "all games need to be fast on phones, too, and
 # certainly on intels"): the soil shader ran over every overlapping ground patch every frame -- 17 ms of GPU time a
 # frame on a laptop's Intel graphics, half the frames over 25 ms. scripts/still_ground.gd draws it once, a tile at a
 # time as the view pans near (bake_world: the world is up to 3x3 screens). Baked again only when what it draws from

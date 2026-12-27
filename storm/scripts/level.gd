@@ -344,7 +344,7 @@ func _process(delta: float) -> void:
 		_rain_mat.set_shader_parameter("flash", _lightning_flash())
 	# The next step is taken the frame the player arrives, not at the next 50 ms game tick: at a run, waiting for the
 	# tick was a third of every step, and running came out only 1.3x as fast as walking. Rooms kept the tick's pace
-	# until 2026-12-06 (the user: the actors' motion "not very responsive"): there a step that ended between two ticks
+	# until 2026-12-06 (the author: the actors' motion "not very responsive"): there a step that ended between two ticks
 	# stood still until the next (1.6% of the moving frames held); now rooms step on any frame too, a little quicker.
 	if player != null and game.playing and not game.paused() and game.level_is_ready \
 			and not game.level_is_done:

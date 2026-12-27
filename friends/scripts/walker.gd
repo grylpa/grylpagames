@@ -1,6 +1,6 @@
 extends RefCounted
 
-# A PERSON WALKING, SEEN SIDE-ON, AT SUNSET (Friends' poster, menu_world.gd; 2026-12-11). The user: "a park, a path, a
+# A PERSON WALKING, SEEN SIDE-ON, AT SUNSET (Friends' poster, menu_world.gd; 2026-12-11). The author: "a park, a path, a
 # person walking and people coming at him. he waves at some and they wave back, he ignores some ... be extra good with
 # drawing people. you've been lazy with this in the past and it never works."
 #
@@ -24,7 +24,7 @@ const UPPER: float = 1.38
 const FORE: float = 1.16
 const TORSO: float = 2.52            # the hip joint to the base of the neck
 const HIP_TOP: float = 4.12          # the hip at mid-stance: the planted leg STRAIGHT over the foot (thigh + shin + ankle;
-                                     # lower, every walker went on bent knees with the feet out in front -- the user)
+                                     # lower, every walker went on bent knees with the feet out in front -- the author)
 const BOB: float = 0.11              # half the hip's rise and fall: low enough at the heel strike for the leg to reach
 const STANCE: float = 0.60           # the share of a stride a foot is on the ground
 const ROLL_IN: float = 0.10          # heel strike to foot flat
@@ -122,7 +122,7 @@ func pose() -> Dictionary:
 		p[side + "knee"] = knee
 	# the torso, leaning a little into the walk (an old man more), rising and falling with the hip
 	# upright: a young walker's trunk is all but vertical (0.07 rad, with the head set forward of the neck, read as an
-	# old person's stoop -- the user); only a stoop (the old man) bends it
+	# old person's stoop -- the author); only a stoop (the old man) bends it
 	var lean: float = 0.015 + stoop
 	var up: Vector2 = Vector2(0.0, -1.0).rotated(lean)
 	p["up"] = up

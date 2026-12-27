@@ -45,7 +45,7 @@ a register bell) and `wrong` (a soft low wooden knock). They replaced an arcade 
 shaker, a vibraphone tune now and then -- at -6 dB while the board is up (`main.gd` `show_level`),
 stopped at the menu. Nothing in it falls on the beat in a way that could pass for a coin.
 
-**The chooser tile** is a ray-marched picture (`devtools/scenes/tiles/change_c.glsl`, `devtools/make_tiles.py`; the user chose it 2026-12-26): an old red and brass CASH REGISTER, its drawer open on
+**The chooser tile** is a ray-marched picture (`devtools/scenes/tiles/change_c.glsl`, `devtools/make_tiles.py`; the author chose it 2026-12-26): an old red and brass CASH REGISTER, its drawer open on
 copper, silver and gold coins. They wear a STAR instead of a value: a tile carries no numbers. Before it: a drawn pile of coins.
 
 ## Autoloads
@@ -110,7 +110,7 @@ and 14 small, heavily overlapping coins, and failed both levels every time; now 
   correct if `abs(paid − target) < PAY_EPSILON` (0.005 — never plain `==`, avoids float error).
 - **Phases** (`_process`, driven by `game.game_time`): IDLE → SHOW (pile up, timeout bar counts
   `board_time`) → FEEDBACK (the verdict card) → GAP → next board. Board timeout = miss.
-  **The verdict is a drawn card** (`round_card.gd`, 2026-12-09; the user: "improve the round message"; it was a
+  **The verdict is a drawn card** (`round_card.gd`, 2026-12-09; the author: "improve the round message"; it was a
   bare label on a half-black box), centered in the play area: a lit disc with a check (green), a cross (red) or a
   clock (amber), "Correct!" / "Not quite" / "Too slow" in the display face, a line in plain words in the text face
   ("You paid exactly 35¢", "You paid 40¢: 5¢ too much", "... 5¢ short", "Time ran out. It was 35¢"), and the points
@@ -256,7 +256,7 @@ sharp in front), each turning as it falls (never edge-on), past a large shop PRI
 manila, cut to a point at a brass-ringed eyelet, a twisted red-and-white string running on up from the knot and
 fading into the dark, shaded paper with a ruled border, "PAY EXACTLY" over $2.85 in deep red ink -- a touch askew
 and barely stirring. The name is drawn after the tag, so the string passes behind it. A tray with coins dropping
-into it was "too much like something that is playable" (the user); a plain cream card swinging on a white thread
+into it was "too much like something that is playable" (the author); a plain cream card swinging on a white thread
 was "a bit ugly". Made up, never the board: the menu also opens mid-game.
 
 ## Audio (2026-11-19)

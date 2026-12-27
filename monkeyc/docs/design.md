@@ -247,8 +247,8 @@ Rule labels wrap ("Shape is / blue or red?"), and they used `get_system_sans_fon
 is **2.09x** the font size because a Font's line height is the MAX over its fallbacks and the Noto
 Symbols fallback is very tall. That nearly doubled the gap between the wrapped lines.
 
-They now take `MainGlobals.get_text_font()` (1.41x); only the ✓/✗ keeps the symbol face. See the
-Fonts section in the project `CLAUDE.md` — the same trap applies to every wrapped label in the app.
+They now take `MainGlobals.get_text_font()` (1.41x); only the ✓/✗ keeps the symbol face.
+The same trap applies to every wrapped label in the app.
 
 ## Name
 

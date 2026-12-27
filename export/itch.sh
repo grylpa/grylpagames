@@ -33,7 +33,7 @@ for F in index.html nomizo.js nomizo.wasm nomizo.pck; do
 	fi
 done
 if [ ! -d "$WEB_SRC/packs" ] || [ -z "$(ls -A "$WEB_SRC/packs")" ]; then
-	echo "Missing: $WEB_SRC/packs/ -- this web export was not split (see CLAUDE.md, \"The web build\")"
+	echo "Missing: $WEB_SRC/packs/ -- this web export was not split"
 	exit 1
 fi
 if [ "$WEB_SRC/nomizo.html" -nt "$WEB_SRC/index.html" ]; then

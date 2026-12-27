@@ -46,7 +46,7 @@ there says "This is the top level: the next one is a step harder." The level tab
 
 ## Moves every frame, steps on time (2026-12-06)
 
-The user: the actors' motion was "not very responsive". The level's `tick()` runs from `main._process` every frame, not from the 50 ms `GameTick` (which keeps the clock, the buy button and the saves). The next step is due a step's time after the last was DUE (`last_major_tick += step`), not after the tick that noticed it -- with the old strict `>` on a 50 ms tick that was a whole tick late, the taxis standing still at every cell; a step that starts a little late is that much shorter (`agent.set_board_pos(q, late_ms)`). Held frames (BOT_HELD with `devtools/bot_players/taxi.gd`, which sends the taxis to random cells): 6.8% -> 0.9%.
+The author: the actors' motion was "not very responsive". The level's `tick()` runs from `main._process` every frame, not from the 50 ms `GameTick` (which keeps the clock, the buy button and the saves). The next step is due a step's time after the last was DUE (`last_major_tick += step`), not after the tick that noticed it -- with the old strict `>` on a 50 ms tick that was a whole tick late, the taxis standing still at every cell; a step that starts a little late is that much shorter (`agent.set_board_pos(q, late_ms)`). Held frames (BOT_HELD with `devtools/bot_players/taxi.gd`, which sends the taxis to random cells): 6.8% -> 0.9%.
 
 ## The loop
 
@@ -60,7 +60,7 @@ The user: the actors' motion was "not very responsive". The level's `tick()` run
   trip to the pump (`going_to_fill_gas` cleared). **Re-planning never drops the selection** (2026-12-08,
   `taxi_recalc_path` -> `send_taxi_to(..., false)`): a blocked cab re-plans every step, and that used to deselect it,
   so a cab queued for a busy pump lost its selection before the player's second tap. With a stranded cab in the pump
-  lobby's other way out, the filled cab and the queued one were jammed for good (the user, at the top-right pump).
+  lobby's other way out, the filled cab and the queued one were jammed for good (the author, at the top-right pump).
 - **Customers.** `_on_agent_dispatch_timer_timeout()` fires while `start_dispatch` is on, picks a
   free start tile at least 4 away from the last one, and `add_mission()` pairs a sender building
   with a random receiver, colors both, and spawns the customer.
@@ -79,7 +79,7 @@ The user: the actors' motion was "not very responsive". The level's `tick()` run
 - **No curbs**: `pipe.gd` draws only a soft 3 px shadow on the asphalt along each side of a road tile
   that has no road beyond it (`_open`, filled in by `set_rot` from the neighbors it already checks).
   A pale concrete curb with a lit edge used to run round the lot; in a parking lot it served no
-  purpose and read as thick walls (user, 2026-10-25).
+  purpose and read as thick walls (the author, 2026-10-25).
 - **Cabs cast a soft shadow** down and to the right, turning with the cab (`agent.gd` `_draw`, a
   rounded rectangle along the cab's length, two faint layers). The cab sprite's long axis runs along
   its local X.
@@ -293,7 +293,7 @@ its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now
 
 ## The city round the square (2026-11-19)
 
-`city_surround.gd` draws the blocks round the sidewalk IN PERSPECTIVE from a camera over the square's center (`_proj`, `eye_h` 30 tiles): rows of lots out to the view's edge (`_lay_lots`), far rows first and the lower first in a row; each building shows the walls facing the camera (from the top of whatever stands against it) with floors of windows, a shop front with a striped awning on a street front and neon on some (`_wall`), and a roof with a lit parapet cap, gravel / tar / ribbed metal, moonlight, stains, a drain, and 3-D fixtures with moon shadows -- AC units, stair bulkheads, water tanks on legs, skylights, vents (`_roof`). It was flat colored slabs ("strange big panels", the user) and stopped at the lawn's edge, so with the camera zoomed out on a big board the lawn showed above and below. It is ONE DrawnOnce (`cover_view`): drawn once per level, covering whatever the camera shows.
+`city_surround.gd` draws the blocks round the sidewalk IN PERSPECTIVE from a camera over the square's center (`_proj`, `eye_h` 30 tiles): rows of lots out to the view's edge (`_lay_lots`), far rows first and the lower first in a row; each building shows the walls facing the camera (from the top of whatever stands against it) with floors of windows, a shop front with a striped awning on a street front and neon on some (`_wall`), and a roof with a lit parapet cap, gravel / tar / ribbed metal, moonlight, stains, a drain, and 3-D fixtures with moon shadows -- AC units, stair bulkheads, water tanks on legs, skylights, vents (`_roof`). It was flat colored slabs ("strange big panels", the author) and stopped at the lawn's edge, so with the camera zoomed out on a big board the lawn showed above and below. It is ONE DrawnOnce (`cover_view`): drawn once per level, covering whatever the camera shows.
 
 ## Animations bound to their node (2026-12-06)
 
@@ -304,7 +304,7 @@ Nothing visible changed; the game was played after the change by the level bots 
 
 ## The still ground is one picture (2026-12-06)
 
-The user: "all games need to be fast on phones, too, and certainly on intels". The lawn with the sidewalk and shop lights round the square (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (9.3 of ~19 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 30% -> 0.8%.
+The author: "all games need to be fast on phones, too, and certainly on intels". The lawn with the sidewalk and shop lights round the square (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (9.3 of ~19 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 30% -> 0.8%.
 
 **One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
 right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other

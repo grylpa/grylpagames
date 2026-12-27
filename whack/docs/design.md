@@ -195,30 +195,30 @@ One slider entry:
 `scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: a
 WHACK-A-MOLE STALL at a fair at night -- the game's own board is a fairground whack-a-mole box, so the poster is
 the stall it stands in (a shooting gallery came first: "why display a shooting range when whack is actually a
-whack-a-mole?", the user). A booth with red-and-white striped sides and posts, a HEADER (2026-11-18; the bulbs had
+whack-a-mole?", the author). A booth with red-and-white striped sides and posts, a HEADER (2026-11-18; the bulbs had
 hung in the air in front of the stall, "what is that string of circles"): a lacquered fascia across the posts' tops
 in gilt beading, its bulbs chasing in brass sockets set into it; an arched CREST over its middle painted with a
 sunburst, bulbs round its arch; a pitched striped roof behind; a cloth VALANCE cut in scallops, red and cream, a gold
 braid along their edges and a tassel at each join (`_build_header`, built into the live view too, in front of the
 live sides); a back
 wall of navy VELVET with painted gold-leaf stars (a weave, darker toward the foot, the leaf worn at the edges) and a
-shelf of plush prizes. No header board (the user: "remove the win a prize area to make all else bigger"). In it
+shelf of plush prizes. No header board (the author: "remove the win a prize area to make all else bigger"). In it
 THE TABLE: a turf top inside a striped rail, six burrows ringed with soil, its CABINET a piece of furniture standing on
 the boards (2026-11-18, round 3: "what does that scoreboard stand on? ... it has the exact same color as the floor" --
 the red lacquer front read as more boardwalk): CREAM ENAMEL over grained wood, clear-coated, a black plinth set back
 under it (a dark line at the floor), on ONE BOARDWALK (`_deck_tex`, 2026-11-19: weathered silver-brown planks running
 away from us, dark gaps, staggered butt joints, nail heads over the joists, a normal map from its height, on a single
-`PlaneMesh` -- it had been two overlapping dark boxes with differently scaled grain, which the user saw as "two brown
+`PlaneMesh` -- it had been two overlapping dark boxes with differently scaled grain, which the author saw as "two brown
 surfaces ... at orthogonal angles"). The STRIPED SIDES are live only ABOVE THE TABLE (`SIDE_CUT`: they hide the live turf
 and mallet there) and baked below it: whole in the live view, their inner faces -- hidden by the cabinet, but live meshes
-draw over the picture -- lay over the cabinet front as two maroon wedges connected to nothing (the user's "brown stuff
+draw over the picture -- lay over the cabinet front as two maroon wedges connected to nothing (the author's "brown stuff
 below the table", 2026-11-19). For the same reason the BUTTONS (dome, rim, target dot) are drawn through `_button_mat` (the
 `BUTTON` shader: lit plastic with clearcoat and a faint glow, DISCARDED below the turf's top): a button rising in a front
 hole showed through the cabinet front, red lacquered fielded panels in gilt beading either side, gilt rails along its top
 and foot, washed by its own spot from the front -- with the SCOREBOARD set in it between the panels -- black glass
 recessed in a steel bezel with brass screws, its amber figures live,
 counting up ten a hit (2026-11-18; the striped panels read as an empty basket, the lit strip on bare wood as "a brown
-rect with a yellow line", the user). The game's own DOMED BUTTONS (their plastic glowing a little in its color, a low key light on the table: they read
+rect with a yellow line", the author). The game's own DOMED BUTTONS (their plastic glowing a little in its color, a low key light on the table: they read
 dark) pop out of the burrows throwing clods of soil -- the real
 ones red with the white center dot, the decoys blue without it -- and a big wooden MALLET (brass-banded head, dark
 grip) swings down on each real one (a burst of stars, the button knocked down), lifts and travels to the next --
@@ -243,11 +243,11 @@ panel hid the table. Made up, never the board.
 
 ## The chooser tile
 
-**The tile is drawn in real 3-D since 2026-12-11** (the user: the old one was "unimaginative ... one ball and a hammer both
+**The tile is drawn in real 3-D since 2026-12-11** (the author: the old one was "unimaginative ... one ball and a hammer both
 big enough so visible in small"; approved that day): `devtools/probe_whack_tile.gd` renders it in real 3-D, SEEN FROM THE SIDE (a view from above was "wrong ... the hammer
 looks like its not going to hit"): TWO domed buttons with white dots risen from their burrows -- the red one under the mallet, a blue one at the right -- well forward on
 turf that runs back to a soft horizon, fading into the night sky there (depth fog; the striped rail that ended it looked
-bad small, the user); the big wooden mallet with brass bands (1.8x: "make the hammer bigger", twice) RAISED and on its way down -- the
+bad small, the author); the big wooden mallet with brass bands (1.8x: "make the hammer bigger", twice) RAISED and on its way down -- the
 hand low at the right, the handle rising to the head at the top, its face toward the button along the arc it will come
 down, tapered trails over the top where it came from; behind, against open sky, the fair at night (2-D under the 3-D: a
 BIG Ferris wheel of bulbs, faint and partly off the left edge (small, it was lost behind the mallet, then beside it

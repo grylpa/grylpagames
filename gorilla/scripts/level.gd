@@ -660,7 +660,7 @@ const MIN_ESCAPE_DIST: int = 4  # cells required if monster spawns facing the pl
 var next_agent_id: int = 1
 # NEVER A MONSTER NEXT TO THE PLAYER (2026-12-08): an eaten monster is replaced a second later on the border, and the
 # spot was kept clear only of other monsters -- a player on the border could get one beside it, or on its own cell, and
-# with the sword's power just run out that was a death that seemed to come from the kill (the user).
+# with the sword's power just run out that was a death that seemed to come from the kill (the author).
 const SPAWN_CLEAR_OF_PLAYER: int = MIN_ESCAPE_DIST
 
 func _near_player(bp: Vector2i) -> bool:
@@ -1302,7 +1302,7 @@ func _process(_delta: float) -> void:
 # The player walks a tile in `major_tick_time_ms / speed_scale` = 400ms, and crossing a 7x7 room
 # is a dozen steps. Nine seconds plus four times the walking time means anyone heading for food
 # will reach it, even round a monster; standing still for ten seconds will not. (2026-12-06: it was
-# 5 s plus 3x -- the user and the bot player both starved on nearly every play.)
+# 5 s plus 3x -- the author and the bot player both starved on nearly every play.)
 const HUNGER_BASE_MS: int = 9000
 # A BANANA fills the ring right up and buys at least this long, so the player can afford a trip far
 # from the apples -- to a lost baby, or to its mother and her sword. (2026-11-09: the bananas were a
@@ -1719,7 +1719,7 @@ func _apply_level() -> void:
 	game.set_reset_time_left(round_sec)
 	game.set_time_left(0, 0, round_sec)
 
-# THE STILL GROUND IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on
+# THE STILL GROUND IS ONE PICTURE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on
 # intels"): the forest floor and its ferns, every cell's flagstone, the wall shade, the walls, their shadows and the rim
 # never change while a board is played, but were drawn again every frame -- ~1,500 draw calls, most of 15 ms of GPU
 # time a frame on a laptop's Intel graphics, the "something heavy running in the background". scripts/still_ground.gd

@@ -289,7 +289,7 @@ func create_board() -> void:
 	_bake_ground.call_deferred()
 	game.level_is_ready = true
 
-# THE BOARD IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels").
+# THE BOARD IS ONE PICTURE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on intels").
 # The lawn, the glass tubes and the empty cells never change while a board is played, but were drawn again every frame:
 # with the doors, ~14,000 draws a frame at level 6, the game at ~32 fps on a laptop's Intel graphics, and a capsule's
 # bounce (a few frames of squash) fell between frames. scripts/still_ground.gd draws them once per board and shows the
@@ -486,7 +486,7 @@ func decide(c: Vector2i, din: int, by_head: bool, agent) -> Dictionary:
 	var q: Vector2i = c + Vector2i(game.DirArray[ex])
 	if can_go_to(q):
 		return {"exit": ex, "kind": agent.KIND_GO, "dtype": dtype}
-	# A SINGLE capsule goes in whichever end leads (2026-12-08, the user: a red capsule backing up after a bounce "refused
+	# A SINGLE capsule goes in whichever end leads (2026-12-08, the author: a red capsule backing up after a bounce "refused
 	# to enter its red target" -- only the head could deliver, so its own receiver was a wall to it). A chain still needs
 	# its head first.
 	if (by_head or agent.bodies.is_empty()) and ex == din and _is_receiver_of(q, agent):
@@ -520,7 +520,7 @@ func on_capsule_delivered(agent, _gate: Vector2i) -> void:
 	game.tutorial_notify("delivered")
 	delivered_one.emit()
 
-# DOORS THAT OPEN AFTER USE (2026-12-07, the user's idea; a level's `doors_reset` in level_config.gd). A door that has
+# DOORS THAT OPEN AFTER USE (2026-12-07, the author's idea; a level's `doors_reset` in level_config.gd). A door that has
 # turned a capsule's LEADING part -- its head, or its last tube when it backs up after a bounce (with no tubes, they are
 # one) -- opens again as soon as that part has left its cell (agent._check_door_use); the rest of the capsule follows the
 # track the leading part laid, so it still goes round the turn. Only a turn counts: straight through an open door uses
@@ -594,7 +594,7 @@ func level_is_done(didwin: bool):
 		# The two numbers the level was played against. The crash row is the count ALONE — the
 		# allowance is not a bar the player has to reach, it is one they have to stay under, and it
 		# is already on screen the whole level.
-		# A count and, in brackets, its bar: "Delivered: 16 (3 required)", "Crashes: 2 (5 allowed)" (2026-12-08, the user:
+		# A count and, in brackets, its bar: "Delivered: 16 (3 required)", "Crashes: 2 (5 allowed)" (2026-12-08, the author:
 		# "Delivered: 16 of 3" read as a fraction, and the two rows must say it the same way)
 		var textadd: String = "\n\nDelivered: %d (%d required)\nCrashes: %d (%d allowed)\n\n%s" % [
 			_deliveries, need, allowed - game.packets_left, allowed, _progress_line(passed, need)]
@@ -735,7 +735,7 @@ func check_agent_collisions():
 				if i != j:
 					var a2 = agents[j]
 					if !a2.was_hit and !a2.arrived:
-						# A CRASH IS AN OVERLAP OF MORE THAN HALF A CAPSULE (2026-12-07, the user): the two outlines'
+						# A CRASH IS AN OVERLAP OF MORE THAN HALF A CAPSULE (2026-12-07, the author): the two outlines'
 						# common area against the smaller one's. (It was the centers within a quarter tile: capsules could
 						# lie half over each other and pass.)
 						if a1.position.distance_to(a2.position) < game.tile_size and _overlap_frac(a1, a2) > 0.5:
@@ -958,7 +958,7 @@ func _fit_ground_to_board() -> void:
 	# NOT A LAWN: the field is the shared ground node (so its sizing, its place behind the board and
 	# probe_lawn all hold), sown bare, and it draws a PLANT-ROOM FLOOR (_draw_plant_floor) -- the ground a pneumatic
 	# system is bolted to. A lawn under glass tubes was "not the most appropriate background for a pneumatic system"
-	# (user, 2026-10-25).
+	# (the author, 2026-10-25).
 	for c in f.draw.get_connections():
 		f.draw.disconnect(c["callable"])
 	var blades: Node = f.get_node_or_null("Blades")      # the grass blades, a MultiMesh child

@@ -1,13 +1,13 @@
 extends "res://scripts/scene_poster.gd"
 
 # DISPATCH'S OPENING POSTER (main.gd menu_backdrop()): A VALLEY TOWN AT DUSK (2026-12-25; a brick warehouse front by day before, plain
-# beside Mind Palace's palace: "surely you can do similar improvements for other posters ... dispatch comes to mind", the user). A road winds
+# beside Mind Palace's palace: "surely you can do similar improvements for other posters ... dispatch comes to mind", the author). A road winds
 # up the valley to the pass, lamps along it, windows lit; by it three depots, 1, 2 and 3, each in its color. The game's delivery truck
 # drives up it, three carts behind, a parcel in a depot's color on each: at depot 1 the last cart peels off, up the driveway and in, and
 # the depot's lamps come up bright; then 2, then 3; the truck goes on over the pass into the sunset and the next one comes.
 # THE WORLD IS A RAY-MARCHED PICTURE with its lamps apart (devtools/scenes/deliverem.glsl; scripts/scene_poster.gd); the trucks and
 # carts are real 3-D bodies (scripts/scene_body.gd), gone behind trees and houses as they pass. TWO TRAINS, half a round apart: with one, the road lay empty
-# from the pass until it came up from below again ("there's a pause after the car goes to the top", the user). Made up, never the board.
+# from the pass until it came up from below again ("there's a pause after the car goes to the top", the author). Made up, never the board.
 
 const TINTS: Array = [Color(0.95, 0.20, 0.14), Color(0.22, 0.46, 1.0), Color(1.0, 0.72, 0.10)]      # depots 1, 2, 3 (near to far)
 const DEPOTS: Array = [Vector3(-2.75, 0.30, -1.3), Vector3(2.85, -0.30, -7.0), Vector3(-2.75, 0.30, -12.7)]     # x, turn, z, as in the scene

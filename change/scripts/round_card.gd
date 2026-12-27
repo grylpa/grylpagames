@@ -1,6 +1,6 @@
 extends Control
 
-# THE ROUND'S VERDICT (2026-12-09; the user: "improve the round message (correct or wrong)"). It was a bare label on a
+# THE ROUND'S VERDICT (2026-12-09; the author: "improve the round message (correct or wrong)"). It was a bare label on a
 # half-black box -- "Correct!" over the amount, or "You paid 40¢ / needed 35¢" in red. Now a card: a lit disc with a
 # check, a cross or a clock, the verdict in the display face, a line in plain words saying what happened ("You paid
 # 40¢: 5¢ too much"), and the points. It pops in with a small overshoot and fades out; everything is drawn once per

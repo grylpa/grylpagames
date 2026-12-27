@@ -5,7 +5,7 @@ extends "res://scripts/menu_poster3d.gd"
 # deep doorway and two upper windows (one lit, curtained), the HOTEL beside it -- its lobby lit behind tall glass (a warm
 # back wall, a chandelier, the desk, a palm), a striped awning, the neon HOTEL sign -- stone pavement, the curb, the wet
 # road, a lamp post pouring light. Live in it, in the same 3-D: PEOPLE UNDER UMBRELLAS going by (street_person.gd: sculpted bodies on planted feet;
-# they were the game's own flat drawings, and walked "like egyptian glyphs", the user, 2026-12-27). In 2-D over it: the lamp and the sign mirrored
+# they were the game's own flat drawings, and walked "like egyptian glyphs", the author, 2026-12-27). In 2-D over it: the lamp and the sign mirrored
 # in the wet road, fine rain falling, and through
 # the glass streaming with rain (the window's dark frame round the view) -- every few seconds lightning, and in its flash
 # the LOOKOUT in the doorway, the yellow raincoat under the clear umbrella, gone into the dark again a moment later. The
@@ -193,7 +193,7 @@ func _build_live() -> void:
 	root.add_child(_lookout)
 	_lookout.call("dress", LOOKOUT)
 	_lookout.call("give", Color(0.85, 0.92, 1.0), Color.WHITE, 0, true, 2.12)
-	# INSIDE the doorway, behind its step: with the shoes on the step's lit stone they were still to be seen as the flash died (the user), and a
+	# INSIDE the doorway, behind its step: with the shoes on the step's lit stone they were still to be seen as the flash died (the author), and a
 	# little smaller, so that the umbrella's tip stays under the lintel. All of them is before the dark
 	_lookout.position = DOOR + Vector3(0.0, 8.0, -5.0)
 	_lookout.scale = Vector3.ONE * HEAD_H * 0.93
@@ -205,7 +205,7 @@ func _build_live() -> void:
 	root.add_child(_bolt)
 	_bolt.rotation_degrees = Vector3(-38.0, -22.0, 0.0)
 
-# A lightning long enough to LOOK at (the user, 2026-12-27: over in a third of a second, the lookout was "almost impossible to see on the phone"): the
+# A lightning long enough to LOOK at (the author, 2026-12-27: over in a third of a second, the lookout was "almost impossible to see on the phone"): the
 # strike, a short dip, the second strike, a glow that holds for about a second while the lookout stands there in full, and a soft end.
 const FLASH_LONG: float = 1.75
 # THE STREET IN THE LIGHTNING: the picture itself brighter and cooler, dark brick most, what is lit already little (a white veil over it was fog)
@@ -321,7 +321,7 @@ func _build_still() -> void:
 		leaf.scale = Vector3(1.4, 0.4, 0.6)
 	# the glass: ONE PLATE in its outer frame, faintly reflecting, a pair of brass push bars where the doors are (it had
 	# glazing bars across it, and the people walking in front of the lobby -- drawn over it, rightly, as they are
-	# nearer -- read as umbrellas passing IN FRONT OF THE WINDOW BARS, a draw-order error: the user, three times)
+	# nearer -- read as umbrellas passing IN FRONT OF THE WINDOW BARS, a draw-order error: the author, three times)
 	var glass_m: StandardMaterial3D = mat(Color(0.55, 0.60, 0.75, 0.14), 0.05, 0.3)
 	box(Vector3(290.0, 160.0, 1.0), glass_m, Vector3(lobby_x, 80.0, FACADE_Z + 0.5))
 	for mx in [-145.0, 145.0]:
@@ -382,7 +382,7 @@ void fragment() {
 
 # THE LAMP POST at the curb: a fluted post, a lantern head, its glass lit. In the picture and live too: the people pass behind it.
 func _lamp_post() -> void:
-	# (painted a deep green with a gilt band, so it never reads as one of the window's dark bars -- the user)
+	# (painted a deep green with a gilt band, so it never reads as one of the window's dark bars -- the author)
 	var lamp_paint: StandardMaterial3D = mat(Color(0.14, 0.42, 0.30), 0.35, 0.5)
 	lamp_paint.clearcoat_enabled = true
 	cyl(5.0, 8.0, LAMP.y, lamp_paint, Vector3(LAMP.x, LAMP.y * 0.5, LAMP.z))
@@ -407,7 +407,7 @@ func _wall_with_holes(m: Material, x0: float, x1: float, y0: float, y1: float, h
 		if b > a:
 			box(Vector3(b - a, hy1 - hy0, 20.0), m, Vector3((a + b) * 0.5, (hy0 + hy1) * 0.5, FACADE_Z - 10.0))
 
-# A WINDOW IN 3-D (the lit one was a flat yellow box between two red ones -- the user: it "needs some lighting and
+# A WINDOW IN 3-D (the lit one was a flat yellow box between two red ones -- the author: it "needs some lighting and
 # texture improvement"): a reveal cut into the wall, a stone sill and lintel, a painted sash with its glazing bars,
 # and behind the glass either the dark (a faint sky caught on it) or a LIT ROOM: a warm back wall and ceiling falling
 # off from a lamp inside, curtains of heavy cloth hung in folds (a run of rounded pleats) drawn back to the sides,
@@ -604,7 +604,7 @@ func _glass(d: Control, fl: float) -> void:
 	title("Pinpoint", "Catch the courier and the lookout in a flash of lightning", Color(0.86, 0.92, 1.0),
 		Color(0.02, 0.03, 0.06), Color(0.5, 0.6, 1.0, 0.15))
 
-# RAIN ON THE GLASS (2026-11-18; the user: the drops "keep falling inside our apartment" -- they fell down the view
+# RAIN ON THE GLASS (2026-11-18; the author: the drops "keep falling inside our apartment" -- they fell down the view
 # like snow): BEADS clinging to the pane, each a little lens -- darker rim at its foot, a bright point of light at
 # its top -- most of them still; now and then one grows too heavy and RUNS, in short jerks, leaving a wet trail.
 # `running`: only the ones that run (live), or only the still ones (drawn once)
@@ -675,12 +675,12 @@ func _beads(view: Rect2, fl: float, running: bool) -> void:
 
 # THE ROOM AND THE WINDOW FRAME, in the dark (they were flat black bands): the wall's plaster round the opening, the
 # opening's REVEAL showing the wall's thickness (its faces lit faintly by the street, brighter in the flash), and the
-# (THE LIGHTNING IS OUTSIDE: the user, 2026-12-27, saw it light our room as much as the street. The wall and the wood's faces look into the room, away
+# (THE LIGHTNING IS OUTSIDE: the author, 2026-12-27, saw it light our room as much as the street. The wall and the wood's faces look into the room, away
 # from it, and hardly change; only what the light falls on through the glass does: the sill most, the sides less, the top least, all fading into the room.)
 # frame and its cross bars of old painted wood -- grain, a bevel catching the light on the upper and outer edges, a
 # shadow under -- and at the foot a deep SILL coming toward us
 func _wood(r: Rect2, vertical: bool, fl: float, seed_i: int) -> void:
-	# OLD CREAM PAINT on the wood, dimmed by the night (dark, it read as the same thing as the dark lamp post -- the user)
+	# OLD CREAM PAINT on the wood, dimmed by the night (dark, it read as the same thing as the dark lamp post -- the author)
 	var base: Color = Color(0.50, 0.47, 0.41).lerp(Color(0.80, 0.82, 0.90), 0.05 * fl)
 	cv.draw_rect(r, base)
 	var n: int = int((r.size.x if vertical else r.size.y) / 2.5)

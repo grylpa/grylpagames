@@ -18,7 +18,7 @@ varying vec4 tint;      // the node's tint (modulate): the room's color. In frag
 // THE TILE'S BOARD CELL, given by pipe.gd (each tile has its own material). The pattern is laid from it,
 // NOT from MODEL_MATRIX: in this game that matrix moves with the camera, so as it glided between rooms or
 // followed the player down a corridor, every tile kept changing which square of the checker it was, and
-// the floor flashed between the two tones (user, 2026-11-12; measured: all tiles at once, ratio 0.86).
+// the floor flashed between the two tones (the author, 2026-11-12; measured: all tiles at once, ratio 0.86).
 uniform vec2 cell = vec2(0.0);
 
 float hash(vec2 p) {
@@ -62,7 +62,7 @@ void fragment() {
 	vec4 tex = texture(TEXTURE, UV);
 	vec3 base = use_cols ? col_a : tint.rgb;      // a room kind's own color, or the tint
 	// ONE SLAB PER BOARD CELL: movement is tile by tile, so the player must see the cells to judge a
-	// step (slabs a tile and a half long, laid in offset courses, hid them -- user, 2026-11-12). The
+	// step (slabs a tile and a half long, laid in offset courses, hid them -- the author, 2026-11-12). The
 	// sprite IS one cell, so its UV gives the place in it; the slab's shade is picked by the cell.
 	vec2 id = cell;
 	float fx = UV.x * 40.0;

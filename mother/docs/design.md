@@ -66,7 +66,7 @@ ages. The gradient now only fades the tail (`_tail_gradient`, white, alpha to 0 
 the texture is multiplied by it. The dorsal sheen line is no longer drawn (its points are left empty).
 
 History, briefly: crossband RINGS -- a gradient alternating two colors along the body, `BAND_PX`
-apart -- which snakes do not have ("why are we using those cross-section rings anyway?", user
+apart -- which snakes do not have ("why are we using those cross-section rings anyway?", the author
 2026-10-25), and which fanned into wedges on every tight turn. A texture was tried long before and
 dropped because, at the path's real corners, a round joint's texture coordinates did not match the
 segments'. That held only while the path had corners: the corners are now rounded wider than the
@@ -118,7 +118,7 @@ thick body folds round a turn tighter than its half-width.
 
 **No body segment is longer than `BODY_MAX_SEG_PX` (2 px)** (`_densify`, after the slither). A Line2D
 interpolates per vertex, and on a steep diagonal the 2 px x-sampling put vertices 6-10 px apart, so
-the pattern there shimmered ("flicker/jitter, but only on the diagonal parts", user 2026-10-25).
+the pattern there shimmered ("flicker/jitter, but only on the diagonal parts", the author 2026-10-25).
 
 ### Width, taper and the breathing pulse
 
@@ -167,7 +167,7 @@ Note the amplitude scales **both** ways: at a body width of 80, `0.32` is a 26 p
 
 **It fades out where the path is steep** (by the square of the path's horizontal share over ±3
 samples). On a steep diagonal a Y shift slides a point ALONG the body rather than across it, so the
-body stretched and squeezed under its own bands and the diagonal parts jittered (user, 2026-10-25).
+body stretched and squeezed under its own bands and the diagonal parts jittered (the author, 2026-10-25).
 Fading the amplitude keeps the Y-only proof intact; an attempt to fix it by displacing along the
 normal again was backed out for the reason above.
 
@@ -240,7 +240,7 @@ is what makes it a snake.
   a whole-number u term) and drifts at `DUNE_PARALLAX` of the world's speed, one repeat per
   `DUNE_SPAN_W` screen widths. It is the chooser tile's desert, and it replaced a pale flat gradient
   with faint sand patches and barchan crescents that barely read ("make the game background as
-  interesting as the icon", user 2026-10-25). Contrast is held moderate so the snakes stay the subject.
+  interesting as the icon", the author 2026-10-25). Contrast is held moderate so the snakes stay the subject.
 - **Drifting dust** (`DUST_COUNT`): size, speed and opacity all derive from the **same** depth
   value as the mote's y, so a nearer mote is bigger, faster and brighter together. Rolling them
   independently just looks like noise. Dust also drifts faster than the fastest pebble, so the

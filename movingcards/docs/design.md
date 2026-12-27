@@ -176,7 +176,7 @@ it. This game still has no losing state; nothing ends it.
 
 ## The cards are the poster's tiles (2026-12-11)
 
-The user: "improve the cards' movement; make the cards look like the poster's cards". A card (`card.gd`) is now the
+The author: "improve the cards' movement; make the cards look like the poster's cards". A card (`card.gd`) is now the
 poster's GLAZED TILE, drawn as a real 3-D tile seen a little from the front: its two pictures (`card_art.gd`, baked
 once into textures with mipmaps when the level starts, `CardArt.prepare`) on the two sides of a body `CARD_T` thick,
 whose edge shows below the top, each part lit by the way it faces; a soft shadow on the wood. The FACE is warm white
@@ -190,7 +190,7 @@ The scene's old sprites, label and border are hidden.
 **Turning over** is a TURN about the upright axis (`FLIP_S` 0.26 s, eased, lifting `FLIP_LIFT` at its middle: the face
 narrows, the edge swings round, the other side comes up) -- it was a squash to a line.
 
-**It is MOVED BY A HAND** (2026-12-11; the user: "something that felt like a person is moving the cards" -- a first
+**It is MOVED BY A HAND** (2026-12-11; the author: "something that felt like a person is moving the cards" -- a first
 version lifted the tile and eased a steady run at both ends, which still read as a machine): before each card a short
 REACH (`_reach`, 0.07-0.17 s at level 1's pace, shorter as the pace rises), then the card is pressed by a fingertip at a
 random point OFF ITS CENTER (`_grab`) and SLID along (`MOVE_LIFT` 2.5: barely off it) with the bell-shaped
@@ -257,7 +257,7 @@ answer cells elsewhere.
 
 ## The chooser tile
 
-`art/game_screen_200.png` (200 x 200) is a ray-marched picture (`devtools/scenes/tiles/movingcards_c.glsl`, `devtools/make_tiles.py`; the user chose it 2026-12-26): three cards RUNNING on legs of their
+`art/game_screen_200.png` (200 x 200) is a ray-marched picture (`devtools/scenes/tiles/movingcards_c.glsl`, `devtools/make_tiles.py`; the author chose it 2026-12-26): three cards RUNNING on legs of their
 own, in red sneakers, the front one showing a gold star. Turned down: the drawn cards with dotted trails, cards sliding, a mobile, a whirl of cards.
 
 ## Sounds
@@ -275,7 +275,7 @@ direction on purpose: the card backs are patterns and part of the stimulus. Whol
 (`art/sunlight.png`, `devtools/make_dapple.py`) read twice and MULTIPLIED in -- it only takes light away (light added on the pale stone burned
 out in blotches). Cheap on a phone, and never on a card, so the cards look alike wherever they lie.
 Turned down before it: a slate-teal baize in a wooden rail (a card table), walnut boards with a brass line (dark and empty), a knitted rug, a
-terrace, and a POOL -- the user liked its blue tiles and moving light "but the idea of a pool doesn't make sense": cards lie on a table.
+terrace, and a POOL -- the author liked its blue tiles and moving light "but the idea of a pool doesn't make sense": cards lie on a table.
 
 **The instruction line** (`main.gd` `_dress_line`, `LINE_Y` 64) lies on the table's stone edge under the counters, on a small dark plate, in the
 reading face: "Remember where they are", then "Tap in this order: 5, 6, 9, 3". The cards keep clear of it (`level.gd` `TOP_MARGIN` 154).
@@ -305,7 +305,7 @@ pixel as a card moved and the moving card FLICKERED.
 ## The main menu's poster
 
 `scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd` (the
-shared `main_menu.gd` keeps only a slim panel at the foot): A CAROUSEL IN A ROOM (the user: "make sure to do
+shared `main_menu.gd` keeps only a slim panel at the foot): A CAROUSEL IN A ROOM (the author: "make sure to do
 everything in correct 3d"). The cards are glazed memory tiles (`scripts/menu_card.gd`: a pastel each; the face a
 number in a colored disc ringed with dots, the back the pastel with soft arcs and a five-petal flower; playing cards
 with gilt and indices looked like a gambling game), each face and back baked ONCE into a texture (all in one frame,
@@ -324,7 +324,7 @@ window or two beyond; velvet curtains hanging in folds from a brass rod with fin
 molding (2026-11-18; a dusk sky over three lumps of hill read as a window or "a bit empty"): a summer landscape painted
 in dabs (`_painting`) -- soft clouds, blue hills, a river winding down between meadows, stands of trees, a farmhouse
 with a red roof, a path with a little figure -- under yellowed varnish with a craquelure, on a flat canvas (a box
-spread the texture over six faces and showed a strip of sky), lit by a brass picture light; a FLOOR LAMP (2026-11-18; the user: "the standing lamp is bad") -- turned aged brass (`_lathe`: a heavy stepped
+spread the texture over six faces and showed a strip of sky), lit by a brass picture light; a FLOOR LAMP (2026-11-18; the author: "the standing lamp is bad") -- turned aged brass (`_lathe`: a heavy stepped
 base, a stem with knuckles and collars), a harp to a finial, a LINEN DRUM SHADE lit from within (brightest at the bulb,
 the weave showing, trim bands at its rims), its light thrown up and down the wall in two scallops, its cord on the
 floor; a round patterned rug on oak boards; and the table -- a round oak

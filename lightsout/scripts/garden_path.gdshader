@@ -49,7 +49,7 @@ varying vec4 tint;      // the node's own tint (modulate), taken in vertex(): se
 uniform vec4 round_corners = vec4(0.0);
 uniform float round_r = 8.0;
 uniform vec4 open_sides = vec4(1.0);     // which sides the path runs on through (r, d, l, u); the mine uses it
-// WHERE THE WALLS REALLY ARE, for the mine's shade (2026-12-06; the user: "junction shadows are incorrect"): the
+// WHERE THE WALLS REALLY ARE, for the mine's shade (2026-12-06; the author: "junction shadows are incorrect"): the
 // shade fell off from each CLOSED SIDE only, so along a pillar it stopped square at the junction tile's edge and the
 // junction had none at the pillar's rounded corner -- a light notch at every pillar corner. Now, from pipe.gd:
 // fillet_corners, the junction's corners with a rounded pillar corner across them (RoadCorners.corners; corner i

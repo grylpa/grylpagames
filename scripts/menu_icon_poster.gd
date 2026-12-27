@@ -2,7 +2,7 @@ extends Control
 
 # THE FALLBACK POSTER (main_menu.gd, for a game whose main scene has no `menu_backdrop()`): the game's
 # chooser icon made into the whole screen -- its own colors as a soft wash from edge to edge, the icon
-# itself large, crisp and floating gently in the middle, and the game's name and pitch above it. The user
+# itself large, crisp and floating gently in the middle, and the game's name and pitch above it. The author
 # (2026-11-17): "when no poster, we can draw the game icon over the entire screen instead of the poster".
 # The icons are 200 px, so the full-screen layer is the icon shrunk to a few pixels and spread smooth (a
 # color field, never a blurry enlargement of the picture); only the middle copy shows the picture, at
@@ -59,7 +59,7 @@ func _draw() -> void:
 		draw_texture_rect(_wash, Rect2(Vector2.ZERO, full), false, Color(0.62, 0.62, 0.66))
 	# darker at the top and the foot, where the words and the panel are
 	var top_c: Color = Color(0.02, 0.02, 0.04, 0.78)
-	var mid_c: Color = Color(0.02, 0.02, 0.04, 0.0)    # fades to NOTHING: ending at 0.1 left a hard line (the user)
+	var mid_c: Color = Color(0.02, 0.02, 0.04, 0.0)    # fades to NOTHING: ending at 0.1 left a hard line (the author)
 	var h: float = full.y
 	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(full.x, 0), Vector2(full.x, h * 0.42), Vector2(0, h * 0.42)]),
 		PackedColorArray([top_c, top_c, mid_c, mid_c]))

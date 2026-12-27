@@ -9,7 +9,7 @@ var board_pos: Vector2i
 
 # THE DOOR IS DRAWN (scripts/door_art.gd), not the two sprites: shut, an oak beam bound in iron across the cell's diagonal, so it reads as
 # the solid thing a creature turns away from; open, the iron stud it turns on. (A 2 px pale line and a hollow ring did not look like
-# anything a creature could bump into: "where are the walls?", the user, 2026-10-25.)
+# anything a creature could bump into: "where are the walls?", the author, 2026-10-25.)
 var _gate: DoorArt = null
 var _stud: DoorArt = null
 

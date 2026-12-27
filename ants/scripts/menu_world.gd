@@ -648,7 +648,7 @@ func _sphere(d: CanvasItem, c: Vector3, r: float, body: Color, dark: Color) -> v
 	d.draw_circle(sp + Vector2(-pr * 0.32, -pr * 0.34), pr * 0.42, body.lightened(0.28))
 	d.draw_circle(sp + Vector2(-pr * 0.40, -pr * 0.42), pr * 0.14, Color(1, 1, 1, 0.55))
 
-# THE STONE the trail swings round (a smooth ellipsoid read as "a big egg", the user): a real pebble -- a
+# THE STONE the trail swings round (a smooth ellipsoid read as "a big egg", the author): a real pebble -- a
 # LOW, LUMPY DOME, its outline irregular, its crown squashed, built as a mesh of patches in 3-D and each patch
 # shaded by how it faces the sun, blended corner to corner; mottled with darker and lighter flecks of mineral;
 # bedded in the soil, a rim of grains against its foot, its shadow beside it

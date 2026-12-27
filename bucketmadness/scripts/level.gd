@@ -121,7 +121,7 @@ func _add_backdrop_depth() -> void:
 	move_child(fb, 0)
 	if bg != null:
 		bg.visible = false
-	# THE ROOM IS DRAWN ONCE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on
+	# THE ROOM IS DRAWN ONCE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on
 	# intels"): wall, floor, rug, props, lamp and vignette never change while a ball rolls, but were drawn again every
 	# frame -- with the table, ~1,150 draw calls and 14 ms of GPU time a frame on a laptop's Intel graphics.
 	# scripts/still_ground.gd shows a picture of it, baked again whenever the room redraws (it follows the table).
@@ -173,7 +173,7 @@ func _apply_sleek_chrome() -> void:
 			Sleek.header(lbl as Label)
 			_brass_plaque(lbl as Label)
 
-# THE RULE UNDER EACH POCKET IS A BRASS PLAQUE ON A MAHOGANY BOARD, as on a billiard table (2026-12-06; the user: the
+# THE RULE UNDER EACH POCKET IS A BRASS PLAQUE ON A MAHOGANY BOARD, as on a billiard table (2026-12-06; the author: the
 # rule boxes were "too plain" and should match the game's theme -- it was a flat brass-colored box): varnished grain
 # round a brushed brass plate with a sheen, an engraved border and a slotted screw at each end (rule_plaque.gdshader),
 # drawn behind the label as one quad; the lettering ENGRAVED -- dark, with a light lower lip.
@@ -224,7 +224,7 @@ func _ready() -> void:
 		item_w = 230.0
 		item_h = 104.0
 		%AvgTimeLabel.add_theme_font_size_override("font_size", 36)
-	# the plaques' lettering (2026-12-06, the user: "too narrow vertically and very hard to read" at 16 / 26)
+	# the plaques' lettering (2026-12-06, the author: "too narrow vertically and very hard to read" at 16 / 26)
 	for lbl: Label in [%LeftRuleLabel, %RightRuleLabel, %DumpsterLabel]:
 		MainGlobals.set_font_size(lbl, 22)
 	# Prose labels take the NO-FALLBACK face. The symbol font's line box is 2.09x the font size
@@ -872,7 +872,7 @@ func _evaluate_answer(bucket: int) -> void:
 			landing = target.global_position + target.size * 0.5
 		var keep: Vector2 = item.global_position
 		# (into the stage's lane, which begins at the table's far rail: answered very early, the balls are still up behind it,
-		# and on the bare stage they stood in the air over the table's top -- the user, 2026-12-24)
+		# and on the bare stage they stood in the air over the table's top -- the author, 2026-12-24)
 		var lane: Control = _stage.ball_lane()
 		item.reparent(lane, true)
 		item.position = keep - lane.global_position
@@ -945,7 +945,7 @@ func _show_labels() -> void:
 	_letter(1.0, 0.0)
 	_even_plaques()
 
-# All three plaques are as tall as the tallest (the user, 2026-12-26); blank, a taller one also told which side had the longer rule.
+# All three plaques are as tall as the tallest (the author, 2026-12-26); blank, a taller one also told which side had the longer rule.
 func _even_plaques() -> void:
 	var all: Array[Label] = [%LeftRuleLabel, %RightRuleLabel, %DumpsterLabel]
 	for lbl: Label in all:

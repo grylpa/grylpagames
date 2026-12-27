@@ -1,5 +1,5 @@
 extends RefCounted
-# A PICTURE THAT ANOTHER DRAWING STANDS IN FOR IS NOT DRAWN (2026-12-25, the user: "some games still use backgrounds that are never
+# A PICTURE THAT ANOTHER DRAWING STANDS IN FOR IS NOT DRAWN (2026-12-25, the author: "some games still use backgrounds that are never
 # seen ... thus taking unnecessary cpu and mem"). The game's old sprites are kept -- their code turns, shows and tints them -- with
 # their pixels hidden by a self_modulate alpha of 0; the engine still sent every one to the screen, fully clear. `mute(sprite)` takes
 # back what it drew whenever its own alpha is 0; its children are untouched. Load by path. devtools/probe_unseen.gd finds such things.

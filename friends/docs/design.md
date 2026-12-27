@@ -79,11 +79,11 @@ Two modes, `modes.DISPLAY_ALL_FRIENDS` and `modes.DISPLAY_SOMEONE`.
    the player presses Ready or after `dtime_to_show_all_friends_ms` (60 s).
 2. **Recognition.** The friend cards hide, the answer buttons appear, and `display_new_person()`
    shows one person — sometimes a friend, sometimes a stranger — at `scale` 0, growing to 1.
-   **Who walks up** (`get_rand_person_id`, 2026-12-11; the user: on level 1 there were the two friends and only one
+   **Who walks up** (`get_rand_person_id`, 2026-12-11; the author: on level 1 there were the two friends and only one
    stranger): a friend half the time (`FriendsLevelConfig.FRIEND_PCT`, every level); otherwise a stranger -- a FRESH
    face from the rest of the shuffled deck (~45 of the 50 photos), never shown twice, except a level's `lure_pct`
    share of strangers who are ones ALREADY SEEN this level, coming back as a trap ("I have seen this face" is not
-   "this is my friend": 0 on level 1, an intro; 25% on levels 2-4, 30% on 5, 35% on 6 (2026-12-12, the user: from level 2 strangers should come back too), +3% a step above the top to 50%). Never the same
+   "this is my friend": 0 on level 1, an intro; 25% on levels 2-4, 30% on 5, 35% on 6 (2026-12-12, the author: from level 2 strangers should come back too), +3% a step above the top to 50%). Never the same
    person twice running. It used to draw evenly from the deck's first 2N-1 people: the N friends and the same N-1
    strangers met over and over (level 1: 67% friends, one stranger, learned within a few arrivals).
 3. The player presses **Say Hi** or **Ignore**, presses the right or left arrow key, or swipes
@@ -256,7 +256,7 @@ returns for good when the mode has changed or the level is over.
 
 ## The look
 
-`_apply_look()`, called from `_ready()`. Everything was redone on the user's request ("better visuals,
+`_apply_look()`, called from `_ready()`. Everything was redone on the author's request ("better visuals,
 background, buttons, messages, everything"):
 
 - **The evening** (`scripts/dusk.gdshader`, on a `ColorRect` rendered at 0.45 of the screen's size and shown enlarged in the Level's `TextureRect` -- there is nothing sharp in it, and at full size it was 7 of a laptop's 8 ms a frame, 2026-12-24): dusk,
@@ -320,13 +320,13 @@ Made for this game by `devtools/make_answer_sounds.py` (synthesized, seeded; it 
 for Witness, Pinpoint, Lineup, Glimpse, Friends and Moving Cards, each in its own key and with its own
 "shown" sound). Names in code kept: `dispatch` = the target appearing (a soft step and a small chime), `delivery` = a right
 answer (a rising two-note chime), `swoosh` = a wrong one (a soft low note), and `ambient_audios` holds
-one STEADY loop (`friends_ambient.ogg`: an EVENING STROLL -- a far town murmur, cars passing now and then, a mellow horn far off, blackbirds answering across the street, a breeze in the leaves; made by `devtools/make_ambient_sounds.py`. It was a pad on hiss, which the user found bad). They replaced a heavy bell, an
+one STEADY loop (`friends_ambient.ogg`: an EVENING STROLL -- a far town murmur, cars passing now and then, a mellow horn far off, blackbirds answering across the street, a breeze in the leaves; made by `devtools/make_ambient_sounds.py`. It was a pad on hiss, which the author found bad). They replaced a heavy bell, an
 arcade coin, a swoosh and three stock ocean-wave loops picked at random.
 
 ## The main menu's poster
 
 `scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), a 2-D poster on `scripts/menu_poster.gd`: A WALK IN THE PARK AT
-SUNSET -- the game's own story (2026-12-11, the user: "a park, a path, a person walking and people coming at him. he
+SUNSET -- the game's own story (2026-12-11, the author: "a park, a path, a person walking and people coming at him. he
 waves at some and they wave back, he ignores some. a warm scene, at sunset. but be extra good with drawing people. you've
 been lazy with this in the past and it never works"). Before it: a townhouse street with women at the lit windows
 ("weird and creepy, below the other posters; the building with windows is OK"), photos on a string ("a memorial wall"),
@@ -339,7 +339,7 @@ the sun, lamp posts just lit, a bench; the gravel PATH, its glare a soft pool in
 along its front edge. The trees (`_tree`): a trunk, limbs into the crown, the crown as a few big LOBES with leafy
 scalloped edges (`_lobe`), one dark mass with the sun's gold rim round its OUTLINE only (every lobe's rim drawn first,
 then every lobe over it), darker clumps under each lobe, warm light through the top ones, single lit leaves on the sun's
-side. EVERY SHADOW FOLLOWS EVERY LIGHT (2026-12-13, the user: the trees cast none on the path -- a wedge drawn before the path covered it -- and the bench's and trees' shadows must follow all the lights): the trees, the bench and the lamp posts each cast one from the SUN (toward us and away from it, the people's projection) and one from EVERY LAMP but their own (away from the lantern, `LAMP_H` 7.15 _hs up: what stands above 0.85 of it casts nothing; fading with the ground distance from the lamp, `LAMP_REACH`, under a faint warm pool of its light), each the object's real parts projected and merged into one shape per light, its edge softened by grown copies (`_cast`, `_tree_parts` / `_bench_parts` / `_lamp_parts`; a tree's form is `_tree_form`, shared by its picture and its shadow); a few flecks of sun come through the crowns. Clouds and glows are drawn with a soft round
+side. EVERY SHADOW FOLLOWS EVERY LIGHT (2026-12-13, the author: the trees cast none on the path -- a wedge drawn before the path covered it -- and the bench's and trees' shadows must follow all the lights): the trees, the bench and the lamp posts each cast one from the SUN (toward us and away from it, the people's projection) and one from EVERY LAMP but their own (away from the lantern, `LAMP_H` 7.15 _hs up: what stands above 0.85 of it casts nothing; fading with the ground distance from the lamp, `LAMP_REACH`, under a faint warm pool of its light), each the object's real parts projected and merged into one shape per light, its edge softened by grown copies (`_cast`, `_tree_parts` / `_bench_parts` / `_lamp_parts`; a tree's form is `_tree_form`, shared by its picture and its shadow); a few flecks of sun come through the crowns. Clouds and glows are drawn with a soft round
 texture (`soft()`), never hard polygons. All of that is two STILL LAYERS (`add_still`: the sky; everything below it),
 baked by `devtools/make_menu_stills.gd` into `art/menu_still_<0|1>_<m|d>.webp` (re-run it when a still part or the
 menu's panel changes); the glints and the birds live between the two.
@@ -347,8 +347,8 @@ menu's panel changes); the glints and the birds live between the two.
 THE PEOPLE (`scripts/walker.gd`, live, redrawn every frame): a young man (`HIM`, a blue jacket and a red scarf) strolls
 along the NEAR side of the path, left to right; people (`PEOPLE`, six, in turn) come the other way along its FAR side,
 a little smaller (`_far_k`), and pass behind him. ONE comes by on each of his walks across, met near the middle (`MEET_AT` 0.47), walk n bringing `PEOPLE[n]` -- the
-first a FRIEND, so the poster always opens on a greeting (the user), and out at the right he comes
-straight back in at the left (the user: "dont wait"; there was a pause between walks). For that, the people walk a little
+first a FRIEND, so the poster always opens on a greeting (the author), and out at the right he comes
+straight back in at the left (the author: "dont wait"; there was a pause between walks). For that, the people walk a little
 faster than he strolls (`PACE_THEM` 1.3 times his cadence): only then does every one of them come on screen after his
 last walk and leave it before his next -- slower, he passed the next walk's person before meeting them, or met the last
 walk's person a second time. A simulation of two minutes, phone and desktop, found no one he passes twice on screen. A FRIEND (`"friend": true`): as they come within 10.5 heads
@@ -361,7 +361,7 @@ and rolling heel -> flat -> toe about the point on the ground (it never slides),
 highest as the ankle passes under it, the planted leg STRAIGHT there (`HIP_TOP` 4.12 = thigh + shin + ankle; lower, "all
 of them walk as if bending their knees a bit so all their feet are too much to the front"), dropping `2 * BOB` (0.22) by the
 heel strike so the leg still reaches; the trunk
-UPRIGHT and the head over the neck (`pose` `lean` 0.015: at 0.07 with the head set forward everyone looked old, the user;
+UPRIGHT and the head over the neck (`pose` `lean` 0.015: at 0.07 with the head set forward everyone looked old, the author;
 nobody stoops now -- the man in the cap had a `stoop` and "didn't look like an old man"); the FEET UNDER THE BODY, the
 heel landing only a little ahead of the hip (`a_heel` 0.21 of the stride: at 0.29 "all of them walk with their feet in
 front of their bodies"); NO STALL in the step: the foot leaves the ground already moving and slows only to land (its
@@ -372,7 +372,7 @@ relaxed arms, the elbow a little bent; his cadence ~0.92 strides a second, their
 from their own stride and size); EVERYONE THEIR OWN HEIGHT (`tall` in `PEOPLE`, 0.90-1.08: they were all the same); the arms
 swinging against the legs, the elbow bending more forward. EVERYONE SWINGS THEIR ARMS (two had their hands in pockets: "some
 people don't move their hands at all. strange").
-THE BODIES ARE REAL 3-D since 2026-12-24 (the user, of Pickpocket's new people: "these people look fantastic as does their walk.
+THE BODIES ARE REAL 3-D since 2026-12-24 (the author, of Pickpocket's new people: "these people look fantastic as does their walk.
 maybe you can apply this to the friends poster?"; they were side-on shapes with a rim of light): `walker.gd` stays the one that knows
 how a person walks, and `walker_body.gd` lays SCULPTED parts (`devtools/make_passersby.py`, the `friends` set, in the shared `res://art/walkers/`:
 heads, hair, hats, coats, skirts, sleeves, hands, trousers, shoes, a scarf, a bag) along that skeleton, turned a little toward us
@@ -385,7 +385,7 @@ one `CanvasGroup` so overlapping parts and people are no darker. A walker's shap
 the body share them). Every shape is checked to triangulate in every pose (a scarf's end looped and would not fill: it is
 its convex hull). Made up, never the board.
 
-THE SCENERY LIVES A LITTLE (2026-12-11, the user: fireflies round the lamps, the bushes swaying, the clouds moving). Five
+THE SCENERY LIVES A LITTLE (2026-12-11, the author: fireflies round the lamps, the bushes swaying, the clouds moving). Five
 still layers, baked (`menu_still_0..4_{m,d}.webp`): the sky and the town; the lake; the lawns and the path; the trees; the
 bench, the lamps and the flowers in front. Between them, live:
 - the CLOUDS (`_paint_clouds`), drawn once over two screens' width with each cloud repeated a screen apart, the layer
@@ -398,7 +398,7 @@ bench, the lamps and the flowers in front. Between them, live:
 - INSECTS round each lantern (`_build_flies`), one MultiMesh: a dozen a lamp, centered a little above the lantern, each
   circling it fast on its own tilted loop (either way round), darting in and out, jittering, and flickering as it
   catches the light -- all on the GPU (`FLIES_SHADER`). (First they were fireflies drifting slowly over the lawn and
-  blinking; the user: "closer, higher and much more energetic".)
+  blinking; the author: "closer, higher and much more energetic".)
 The LAMPS stand on the near side of the trees and are now drawn over them (under the crowns every lantern was hidden), the
 lantern's glow a soft spot (stacked circles showed as rings). Re-run `make_menu_stills.gd` for friends (phone and
 desktop) after changing any still layer.

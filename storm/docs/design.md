@@ -183,7 +183,7 @@ There was no weather: a storm game on a sunny lawn. Three things, none of them t
 - **The blackout is a hard cut** (`main.gd`, `on_show_blackout`): thunder, then the house lights
   cut out -- dark 0.03 s, a flash of light 0.06 s, dark 0.16 s, back. Alarming on purpose. A gentle
   fade-and-flicker version (for photosensitivity: this is about eight changes a second, for a quarter
-  second) replaced it for a while; the user found it no longer alarming and it was restored. The dark
+  second) replaced it for a while; the author found it no longer alarming and it was restored. The dark
   is 88% black (`blackout.tscn`); it was 65%, which was enough over the old sunny lawn, but the storm
   overlay (`storm_rain.gdshader`) now darkens the scene itself, and the same overlay over an already
   dim picture no longer read as the lights failing.
@@ -472,7 +472,7 @@ Drain tiles are special pipes (`is_drain = true`). When a filled tool is placed 
   at the next 50 ms game tick, and the level processes after the player (`process_priority = 1`), so it
   sees the arrival that frame. At 2x and on the tick, running measured only 1.3x as fast as walking
   (175 against 234 ms a tile): the tick's wait was a third of every step. Now 110 against 235 ms, at
-  60 fps. Since 2026-12-06 rooms step on any frame too (the user: the actors' motion "not very responsive"; a step that ended between two ticks stood still until the next, 1.6% of the moving frames, now 0%). The ladder in "Tuning with a bot" was measured before this,
+  60 fps. Since 2026-12-06 rooms step on any frame too (the author: the actors' motion "not very responsive"; a step that ended between two ticks stood still until the next, 1.6% of the moving frames, now 0%). The ladder in "Tuning with a bot" was measured before this,
   walking; running only makes a level easier.
 - **A corridor's tiles are listed in walking order** (`_try_corridor_L()`). A straight run going up
   or left used to be listed low to high whatever its direction, so its path jumped from its start to
@@ -1014,7 +1014,7 @@ off the porch, rings in the puddles, smoke torn off the chimney, leaves, thunder
 
 ## Menu poster frame rate (2026-11-19)
 
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): `live_title = true`: its name brightens with the lightning and the rain is drawn over it, so it is not drawn once like the other posters' titles.
+To hold 60 fps on a mid-range phone: `live_title = true`: its name brightens with the lightning and the rain is drawn over it, so it is not drawn once like the other posters' titles.
 
 ## Animations bound to their node (2026-12-06)
 
@@ -1029,7 +1029,7 @@ The lawn under the house was 12 of Storm's 22 ms of GPU time a frame on a laptop
 
 ## The player's feet walk (2026-12-06; removed 2026-12-11)
 
-The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
+The author: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
 two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
 the ground. The player is the shared round creature (`scripts/monster_art.gd` `_draw_player`), so the fix is there, for
 every game that shows it: two feet UNDER the body, side by side, stepping STRAIGHT along the way it goes (`_step`, from
@@ -1039,7 +1039,7 @@ under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, 
 its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
 stops.
 
-**The feet are GONE (2026-12-11), in every game that shows the player.** The user, playing Lights Out: the legs "look
+**The feet are GONE (2026-12-11), in every game that shows the player.** The author, playing Lights Out: the legs "look
 like strange blue flashes" -- the quick forward swing of each foot read as a flicker. `MonsterArt._draw_player` no
 longer draws them (`_draw_foot` removed); the feet are still worked out for the waddle (the body leans toward the foot
 that would be ahead), and the eyes and the blink stay.

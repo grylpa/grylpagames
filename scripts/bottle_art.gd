@@ -7,7 +7,7 @@ class_name BottleArt
 #
 #   0  brown longneck, cream label with a red band, gold cap
 #   1  dark brown bottle, white label with a red band and gold foil round the neck, gold cap (no green
-#      bottles: the user's call)
+#      bottles: the author's call)
 #   2  amber stubby, blue label, silver cap
 #   3  clear bottle with the beer showing in it, black-and-gold label, red cap
 #

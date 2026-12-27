@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-// THE TUBE NETWORK: WORN CLEAR PLASTIC (2026-12-07; the user: "it doesn't have to be glass. it can be plastic, with
+// THE TUBE NETWORK: WORN CLEAR PLASTIC (2026-12-07; the author: "it doesn't have to be glass. it can be plastic, with
 // scratches etc. in any case, not something without variations"). One rect over the whole board, BAKED with the floor
 // (level._bake_ground, StillGround): it runs once per board, never per frame, so it can afford to be rich.
 //
@@ -26,7 +26,7 @@ uniform vec2 origin = vec2(0.0);             // where the board's corner is in t
 // 0: THE TUBE'S BOTTOM, under the capsules (baked with the floor): the floor seen through the plastic, darker than the
 // plates outside, the shadows, the grime settled on the bottom. 1: ITS TOP, OVER the capsules and doors (drawn once into
 // a picture, level._build_tube_net): the plastic's body, its walls, scratches, smudges and shine -- the capsules ride
-// UNDER all that, inside the tube. All under the capsules, the network read as a metal plate they slid on (the user).
+// UNDER all that, inside the tube. All under the capsules, the network read as a metal plate they slid on (the author).
 uniform int layer = 0;
 
 varying vec2 local_p;
@@ -236,7 +236,7 @@ void fragment() {
 			float grain = vnoise(p * 0.9 + sd) - 0.5;
 			if (layer == 0) {
 			// the inside: the floor seen through two layers of clear plastic, only a little cooler and darker than outside
-			// (2026-12-07, the user: "i want to see more stuff through the transparent ducts"); a junction is open, no tint
+			// (2026-12-07, the author: "i want to see more stuff through the transparent ducts"); a junction is open, no tint
 			// THE NETWORK IS LIGHTER THAN THE FLOOR (contrast, 2026-12-07): the clear plastic gathers the room's light, a cool
 			// lift over the floor it shows; an open junction a fainter one, so the route reads as one continuous path
 			if (!junction) {

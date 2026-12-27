@@ -2,7 +2,7 @@ shader_type canvas_item;
 
 // THE WORKBENCH, rendered once (level.gd _bake): a desk's inset of green leather, its grain pebbled and
 // worn paler where hands rest, a gold-tooled double rule round it. No walnut frame any more (it was 9 wide
-// all round): the room went to the crates (the user); the leather's edge just darkens a little.
+// all round): the room went to the crates (the author); the leather's edge just darkens a little.
 
 uniform vec2 size = vec2(650.0, 110.0);
 

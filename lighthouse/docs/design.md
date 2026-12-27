@@ -52,7 +52,7 @@ faster the crossings got is what is measured and charted, not a condition. (An e
 capped the last round's crashes; it is gone -- the decreasing crash limit does that job round by
 round.)
 
-**A route to learn, crossed faster each time** (2026-12-09; the user: level 1 was too easy -- "the idea is to have the
+**A route to learn, crossed faster each time** (2026-12-09; the author: level 1 was too easy -- "the idea is to have the
 player, slowly, develop a mental map of the world until they can, from memory, draw a clean and fast path to the dock").
 Scattered at random the rocks left wide open water and the way up was round the lighthouse and nothing else. Now some of
 each sea's obstacles (`on_route`) are placed on the current shortest route (`route_path`, an A* with diagonals at a
@@ -295,7 +295,7 @@ wave loop.
 | name in code | file | when |
 |---|---|---|
 | `waves` | `lighthouse_ambient.ogg`, 48 s loop, -6 dB | from the first round on: MUSIC, a night barcarolle in 6/8 (`devtools/make_ambient_sounds.py` `lighthouse`: rocking harp arpeggios, a low cello-like line, a clarinet-like tune, a buoy bell far off). It replaced `lighthouse_sea.ogg` (surf and foam, a noise bed) (2026-11-09: players heard the old loop as noise); the outboard and the foghorn stay |
-| `sea` | `lighthouse_sea.ogg`, 24 s seamless loop, `SEA_DB` -18 dB | with `waves`, started and stopped with it: the old surf loop kept as SOFT WAVES under the music (the user asked for them back, 2026-11-09). Well below the tune on purpose -- alone, at -6 dB, it was the noise players complained of |
+| `sea` | `lighthouse_sea.ogg`, 24 s seamless loop, `SEA_DB` -18 dB | with `waves`, started and stopped with it: the old surf loop kept as SOFT WAVES under the music (the author asked for them back, 2026-11-09). Well below the tune on purpose -- alone, at -6 dB, it was the noise players complained of |
 | `crash` | `lighthouse_crash.ogg` | a collision: a thump, the wood's knock, a scrape, a splash |
 | `dock` | `lighthouse_dock.ogg`, -3 dB | reaching the pier: a knock on the planks and a small, bright ship's bell, with no low hum partial (its long low tail was heard as a horn) |
 | `motor` | `lighthouse_motor.wav`, 1 s loop | while the boat is under way (`_engine_sound`): -30 to -13 dB and pitch 0.80-1.15 with `_pace`; stopped at a standstill and whenever play stops (the top of `_process`), so it never runs under a card |
@@ -394,7 +394,7 @@ light sweeping the water. A small sailing boat crosses behind the island, its la
 
 the MENU has its own loop (`art/sounds/lighthouse_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `lighthouse_menu`): the game's music with the poster's world in front -- gulls (rough, not glides: they were heard as sirens), the rigging, a foghorn far off; the GAME loop carries its world too, gentler (`GAME_WORLDS`): gulls, the rigging (no foghorn: the game's "horn").
 
-THE LIGHTHOUSE ON A PLATFORM (2026-11-20, the user: the headland, the keeper's cottage and the boat never came right --
+THE LIGHTHOUSE ON A PLATFORM (2026-11-20, the author: the headland, the keeper's cottage and the boat never came right --
 "let's just lose the boat, the keeper cottage and the wall"): the tower stands in the CENTER (`_geom`) on a CONCRETE
 PLATFORM out in the sea, seen from the front and a little from above (`_platform`: its half widths, front and back
 edges, waterline): its top receding to the back edge with converging joints and a worn path to the door, its front face
@@ -403,7 +403,7 @@ short front sections either side of the walkway (`_deck_rails`); a WALKWAY comes
 with the distance -- slabs, shaded side faces, a railing each side, piles under it (hidden by its deck from here). Both lie on ONE GROUND PLANE (`_platform`, `_walk_at`): a width is in proportion to
 the distance below the horizon, so the platform's back is narrower by that ratio, the walkway's sides run to the same
 vanishing point, its slabs and posts come at equal steps in distance and the railings shorten with it (they did not share
-a plane: the platform's back was nearly as wide as its front, the user, 2026-11-20). Live:
+a plane: the platform's back was nearly as wide as its front, the author, 2026-11-20). Live:
 the sea lapping at the platform's face either side of the walkway. Two or three DISTANT SHIPS drift on the horizon with
 their lights (`_ships`). The moon, the stars, the clouds, the beams, the glare, the swell and the glints are as before.
 The tower is unchanged above its plinth; its foot has no turf (a contact shadow on the concrete). Three stone STEPS go down the plinth's front from the door to the platform, each wider than the one above (a flat gray

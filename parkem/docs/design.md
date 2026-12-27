@@ -126,7 +126,7 @@ assumes they are doing it wrong.
   line on the floor.
 - **A shut door is a solid thing**: an oak beam bound in iron between two posts (`scripts/door_art.gd`); open, only the posts are left. As a thin pale
   line it did not look like anything a creature could bump into: "where are the walls? it's very strange to see the monsters turn with no
-  reason" (user, 2026-10-25). The floor never had inner walls -- bricks and doors are the only obstacles, and a creature also turns
+  reason" (the author, 2026-10-25). The floor never had inner walls -- bricks and doors are the only obstacles, and a creature also turns
   where its shortest route turns.
 - **Sounds** (`devtools/make_parkem_sounds.py`; names in code kept): `motor` = MUSIC since 2026-11-09
   (`parkem_ambient.ogg`, `make_ambient_sounds.py` `detour`: a playful monster march -- pizzicato bass, celesta with a chromatic sting, a bassoon-like tune, a frame drum; -6 dB; the evening garden before it, a breeze and crickets, was heard as noise), `dispatch` = a creature appearing, `swoosh` = a creature setting off (a patter of
@@ -207,7 +207,7 @@ It now wears the creature's own head, taken from frame 0 of the `Enemy` animatio
 drift apart. Stopping a creature still pays (`delivered_one` → +10 score) but no longer
 touches the counter.
 
-**Points only, never seconds** (2026-12-08, the user: where only the clock ends a level, adding time with the score
+**Points only, never seconds** (2026-12-08, the author: where only the clock ends a level, adding time with the score
 makes good play stretch the level without end). A stopped creature paid +10 score AND +10 s, and one that parked cost
 5 points AND 10 s; now +10 and -5 points, and the clock is the level's length (`main.gd` `score_for_deliver_one`
 `[10, 0]`, `level.gd`). Air Tubes, the other game whose level only the clock ends, got the same change.
@@ -392,9 +392,9 @@ into its mouth. The world is a ray-marched picture (`devtools/scenes/parkem.glsl
 The MONSTERS are real 3-D (`scene_body.gd` `Biped`, `devtools/make_bodies.py` `monster`: fur in layers, planted feet, eyelids, arms): one comes every 5.6 s, from the arch and
 from the left in turn, heads for the beast, and just before it gets there the oak BEAM swings across. Its eyes follow the beam, it is PUZZLED -- head to one side, then the other,
 one brow up, a hand up to scratch -- then it has it: a small hop, a grin, and it trots off the other way (`_mood`; it threw up its arms, scowled and shook its head at first:
-the user, "not amazing"). Its eyelids are sculpted slanting (a scowl), so each has its own bone to roll (`brows`), and two more turn the sulky mouth into a grin (`smile`). It goes to the left, or down the steps in the front lane, under the menu's rows (walking on toward us it filled the screen).
+the author, "not amazing"). Its eyelids are sculpted slanting (a scowl), so each has its own bone to roll (`brows`), and two more turn the sulky mouth into a grin (`smile`). It goes to the left, or down the steps in the front lane, under the menu's rows (walking on toward us it filled the screen).
 The game in one picture: never stop them, turn them aside. It was a dungeon corridor drawn by hand, which the game no longer looked like.
-Made up, never the board: the menu also opens mid-game. `devtools/probe_motion.gd` must pass for it. 60 frames a second on the Motorola, up in ~0.75 s.
+Made up, never the board: the menu also opens mid-game. `devtools/probe_motion.gd` must pass for it. 60 frames a second on a mid-range phone, up in ~0.75 s.
 
 ## Audio (2026-11-19)
 
@@ -409,7 +409,7 @@ Nothing visible changed; the game was played after the change by the level bots 
 
 ## The still ground is one picture (2026-12-06)
 
-The user: "all games need to be fast on phones, too, and certainly on intels". The lawn (or the dungeon's walls) and every floor tile with its kerb (`_bake_ground`; `pipe.gd` `still_parts()`) never changes while a board is played but was drawn every frame (~2,000 draws a frame of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 7.6% -> 0.2%.
+The author: "all games need to be fast on phones, too, and certainly on intels". The lawn (or the dungeon's walls) and every floor tile with its kerb (`_bake_ground`; `pipe.gd` `still_parts()`) never changes while a board is played but was drawn every frame (~2,000 draws a frame of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 7.6% -> 0.2%.
 
 **One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
 right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other

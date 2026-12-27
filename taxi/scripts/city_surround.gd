@@ -8,7 +8,7 @@ extends RefCounted
 # with an awning on the ground floor facing the square, neon on some. Far rows first, a side wall only above a
 # shorter neighbor. The roofs: a parapet with a lit cap and its shadow inside, gravel, tar or ribbed metal, and on
 # them AC units, stair bulkheads, water tanks on legs, skylights and vents, each in 3-D with its moon shadow.
-# (They were flat colored slabs -- "strange big panels", the user, 2026-11-19 -- and stopped where the lawn did, so
+# (They were flat colored slabs -- "strange big panels", the author, 2026-11-19 -- and stopped where the lawn did, so
 # on a big board, with the camera zoomed out, the lawn showed above and below.)
 # Shop-light pools and the streetlights' pools are ADDED light drawn under the street (build_night).
 # The whole surround is DRAWN ONCE (DrawnOnce, following the camera's view): it never changes during a level.

@@ -384,7 +384,7 @@ func create_board() -> void:
 	_bake_ground.call_deferred()
 	game.level_is_ready = true
 
-# THE GROUND IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# THE GROUND IS ONE PICTURE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on intels"):
 # the floor, its walls and what lies round them (scripts/road_ground.gd, inside the bare GrassField) never change while a board is
 # played. scripts/still_ground.gd draws them once per board, after the camera is set (and again if the view changes), and shows the picture;
 # everything else stays live, above it.

@@ -200,7 +200,7 @@ func _ready():
 	# Was 80/40, which fitted three buttons of desktop type and nothing else. With the mobile type
 	# scale the three of them plus the D/# switch wanted more than the 680-unit canvas has, and the
 	# row ran off the screen.
-	# FOLDER TABS HANGING FROM THE CHART'S PANEL (2026-12-04, the user: the choice must be physically joined to
+	# FOLDER TABS HANGING FROM THE CHART'S PANEL (2026-12-04, the author: the choice must be physically joined to
 	# the chart). The row starts right under the panel's bottom border; the chosen tab, in the panel's own fill
 	# with no top edge, reaches up over that border (expand_margin_top) and runs on out of the panel; the others
 	# hang beside it, darker, all at the same depth. Inset past the panel's rounded corners.
@@ -1069,7 +1069,7 @@ func fit_tab_fonts() -> void:
 	for b: Button in tabs:
 		b.add_theme_font_size_override("font_size", fs)
 
-# THE TWO ROWS LOOK DIFFERENT ON PURPOSE (2026-12-04, the user: the tabs on top and the chart's buttons under it
+# THE TWO ROWS LOOK DIFFERENT ON PURPOSE (2026-12-04, the author: the tabs on top and the chart's buttons under it
 # were the same control twice, and neither was pretty). The TABS are words on the screen with a gold bar under the
 # open one, resting on the panel's top edge; the CHART'S CHOICE is a row of folder tabs hanging from the chart
 # panel's foot (_apply_metric_style).

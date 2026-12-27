@@ -176,7 +176,7 @@ static func stats_row_cells(row_name: String, values: Array, state: int) -> Arra
 	MainGlobals.set_font_size(state_lbl, 15)
 	match state:
 		StatsBaseline.State.WATCH:
-			state_lbl.text = "lower than usual"     # never "getting worse" (the user, 2026-12)
+			state_lbl.text = "lower than usual"     # never "getting worse" (the author, 2026-12)
 			state_lbl.add_theme_color_override("font_color", STATS_MARK)
 		StatsBaseline.State.STEADY:
 			state_lbl.text = "steady"

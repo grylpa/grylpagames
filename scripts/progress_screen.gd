@@ -9,7 +9,7 @@ extends CanvasLayer
 #   - IT IS QUIET BY DEFAULT. A kind of game is called "lower than usual" only when several recent plays
 #     agree, and the screen says so in its own row -- never as an alarm.
 #
-# THE LOOK (2026-12-05, the user: "quite ugly now" -- a flat dark box with a gold border, plain lines of text and a
+# THE LOOK (2026-12-05, the author: "quite ugly now" -- a flat dark box with a gold border, plain lines of text and a
 # plain Close button): the stats screens' own look. Their backdrop and gold title, the drawn close X, and every
 # block on the score book's lit cards (`ScoreBook.Plain`). The month is a card of three numbers over a strip of
 # its thirty days, each lit gold where something was played. Each kind of game is a card with the Details tab's
@@ -142,7 +142,7 @@ func _month_card(mo: Dictionary) -> Control:
 		var ng: int = int(mo["games"])
 		stats.add_child(_stat(str(ng), "game" if ng == 1 else "different games"))
 		v.add_child(stats)
-	# the strip says what it is: a square a day (the user asked "days i played something?" -- unlabeled, it read as a ruler)
+	# the strip says what it is: a square a day (the author asked "days i played something?" -- unlabeled, it read as a ruler)
 	var strip_head: Label = _cell("Days you played: a square for each day, gold if you played", _DIM, 13)
 	strip_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_spacer(2))
@@ -443,7 +443,7 @@ class Ladder extends Control:
 
 
 # The game's chooser picture, small, rounded, on a soft shadow. The shadow is drawn here, BEHIND the clipping
-# panel: a panel that clips its children masks with its own shadow too (CLAUDE.md).
+# panel: a panel that clips its children masks with its own shadow too.
 class Thumb extends Control:
 	func _init(folder: String) -> void:
 		var s: float = MainGlobals.ui_font_size(44)

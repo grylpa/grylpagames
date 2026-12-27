@@ -14,7 +14,7 @@ extends "res://scripts/menu_poster3d.gd"
 
 const CARD: GDScript = preload("res://shared/scripts/card.gd")
 const N_BACK: int = 2
-const STEP: float = 1.1          # a card every 1.1 s (2.6 and then 1.6 were "too long" a pause, the user)
+const STEP: float = 1.1          # a card every 1.1 s (2.6 and then 1.6 were "too long" a pause, the author)
 const SHOWN: int = 8              # enough to fill the route to the map's far edge
 # the stream of pictures; where a card repeats the one two before it, the thread shows
 const STREAM: Array = [3, 14, 3, 21, 8, 21, 11, 27, 11, 19, 5, 19]
@@ -188,7 +188,7 @@ func _draw_link(d: Control) -> void:
 				d.draw_circle(ctr, rad * (1.0 - 0.16 * float(g)), Color(1.0, 0.78, 0.25, 0.10 * a))
 
 # how strongly the cord shows: from as the new card settles, through the beat, fading as the line moves on -- held
-# until then, so it is seen (a brief faint glow under the cards went unnoticed, the user)
+# until then, so it is seen (a brief faint glow under the cards went unnoticed, the author)
 func _match_a() -> float:
 	var n: int = int(t / STEP)
 	var u: float = fmod(t, STEP) / STEP

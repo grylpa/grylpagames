@@ -65,10 +65,10 @@ color -- a picture of the crate and its name in words were too much): TAP one to
 - **The papers that name the crate are MARKED.** While a crate is on the workbench, every paper naming it
   has its browned EDGE in the workbench leather's green instead (`RELEVANT`, its hue raised to
   read on the dark counter; the papers are baked twice, `paper.gdshader` `edge_col`, `_tex_paper_rel`) --
-  frames drawn round it, thin or thick, were tried and did not look good (the user); the crate's stamp inside is not marked (the user); the rest are left as they are -- NOT dimmed,
-  since dimmed is what a paper set aside looks like and the two read the same (the user). Nothing is
+  frames drawn round it, thin or thick, were tried and did not look good (the author); the crate's stamp inside is not marked (the author); the rest are left as they are -- NOT dimmed,
+  since dimmed is what a paper set aside looks like and the two read the same (the author). Nothing is
   reordered, and if none of the marked papers is in view the first is scrolled to ("SCALES 12 · 4
-  RELEVANT"). They used to be the only papers LISTED: the list jumping away and back was confusing (the user). Tapping a ticket FOCUSES it: its crates are framed
+  RELEVANT"). They used to be the only papers LISTED: the list jumping away and back was confusing (the author). Tapping a ticket FOCUSES it: its crates are framed
   on the board in their own colors (Mor's hover frames). Its brass button sets it aside, to the end of the list
   (Mor's order); a ticket whose crates are all settled is SETTLED and moves down by itself.
 - **Crossing out is FREE** (2026-11-16; it was the Einstein game's rule, the true weight protected and a
@@ -79,8 +79,8 @@ color -- a picture of the crate and its name in words were too much): TAP one to
   MISTAKE is counted only when one SHOWS (the counter cannot be used as a probe): a crate left with NO weight
   (a red "?" on its slate: two plates in its color took its last ones), every crate plated but the scales
   NOT BALANCING (said without saying where), or Hint having to point out a weight rubbed off wrongly. Considered and turned down
-  by the user: a verdict the moment a crate is plated. The crates' points come when the puzzle balances.
-- **The explained hint** (Mor's) SHOWS a step, it does not make it (2026-11-17, the user: pressing Hint
+  by the author: a verdict the moment a crate is plated. The crates' points come when the puzzle balances.
+- **The explained hint** (Mor's) SHOWS a step, it does not make it (2026-11-17, the author: pressing Hint
   over and over solved a puzzle at a profit). FIRST, if a weight a crate really has was rubbed off, Hint
   points it out ("Red C can still weigh 3 kg -- nothing rules that out. It was rubbed off by mistake: tap it
   back."), a mistake as well as a hint. Otherwise `puzzle.next_step` finds the simplest deduction from the
@@ -116,7 +116,7 @@ you stayed too close to the original grab"; the second builds a place:
 - THE WORKBENCH (`leather.gdshader`): green pebbled leather with a gold-tooled double rule, laid on
   the counter -- NO walnut frame round it any more, and the crates start right under the top strip (`top`
   50, just under the strip's counters, `head` 6, bench 94 / 64 tall) with only 6 of rack over the top row (it was 30) and the rack clear
-  of the strip: both were room the crates needed, most on the big boards (the user:
+  of the strip: both were room the crates needed, most on the big boards (the author:
   "a lot of wasted space above the crates"); the weights on it are CAST-IRON BELLS lit from above (brass for the
   crate's own once settled), a weight crossed out chalked through.
 - THE COUNTER below (the same shader): dark oak boards with a rounded lip, and on it THE CLUE PAPERS
@@ -125,8 +125,8 @@ you stayed too close to the original grab"; the second builds a place:
   `devtools/make_balance.py`: turned brass in parts -- base, shaft, head, beam, pan -- which `scales_art.gd` `_part` puts together at the clue's tilt),
   with little painted WOODEN CRATES in its pans, the same crates as on the rack (`minis`, baked with the other materials). Everything stays on
   the paper and clear of its button. It was an ink engraving with colored ink stamps, hard to tell apart and running off the slip. A paper in focus glows; one whose
-  crates are all known gets a red rubber stamp, DONE (it said WEIGHED until 2026-12-11; the user: "a crate can be
-  weighed, but not a rule"). **OFF BALANCE** (2026-12-11, the user: with every crate
+  crates are all known gets a red rubber stamp, DONE (it said WEIGHED until 2026-12-11; the author: "a crate can be
+  weighed, but not a rule"). **OFF BALANCE** (2026-12-11, the author: with every crate
   plated but wrong, every paper wore the stamp and nothing said what was wrong -- the red message also ran down under the
   rules' header): once a full board fails (the mistake "Every crate has a weight, but N scales are off balance"), every
   settled scale whose plated weights do not balance (`_is_broken_clue`, `PUZZLE.holds`) is shown -- at full strength
@@ -145,7 +145,7 @@ you stayed too close to the original grab"; the second builds a place:
   (2026-11-20: it had a serif of its own, Noto Serif Bold -- "why does the tip the scales poster use its own font? and a
   serif font!"; the display font, Orbitron by default, is only for the poster's name). A solved
   puzzle swings every scale on its pivot and settles them ("Balanced!"), and `SOLVED_CARD_DELAY_S` (0.9 s) later THE
-  SOLVED CARD comes up (2026-12-09, `_show_solved_card`; the user: the small "puzzle solved" line and an instant new
+  SOLVED CARD comes up (2026-12-09, `_show_solved_card`; the author: the small "puzzle solved" line and an instant new
   puzzle went unnoticed and left no moment to get ready): the shared result card with confetti, "Balanced!", the
   puzzle's Time, "Mistakes: 2 (1 allowed)", "Hints: 0 (none allowed)", "Solved cleanly: 1 of 3 (2 required)", a line
   saying whether it was a clean solve, and a button the player presses when ready -- "Next puzzle: 2 of 3", or "See the
@@ -165,12 +165,12 @@ you stayed too close to the original grab"; the second builds a place:
   crates' plate brass; it was a plain inked square box): up, a domed button with a double chevron DOWN ("to
   the bottom"); set aside, pushed in (sunk, but full brass -- NOT dimmed with
   its paper, since it still works), a double chevron UP ("back up"). Not a check (it reads as
-  "correct", and nothing is checked there) nor an arrow onto a line (the download sign) -- the user. Its touch area is 58 on a phone, 44 on desktop.
+  "correct", and nothing is checked there) nor an arrow onto a line (the download sign) -- the author. Its touch area is 58 on a phone, 44 on desktop.
 - The papers' header ("SCALES 11 · 1 SET ASIDE") is one size, one case (capitals) and one color (the word's gold) for the words and the numbers, 27 on a phone.
-- READABLE ON A PHONE (the user: everything under the crates was unreadable): the papers stay TWO TO A ROW
+- READABLE ON A PHONE (the author: everything under the crates was unreadable): the papers stay TWO TO A ROW
   but are TALLER on a phone (`_card_h`): larger crates and brass weights, and the rule (when written
   out) in large signs. One to a row, the rule beside the
-  engraving, was tried first; the user preferred the grid. The Hint button's word (29), the workbench's
+  engraving, was tried first; the author preferred the grid. The Hint button's word (29), the workbench's
   two lines and the message are larger there too. The crate letters and the
   stamps' letters have a dark outline (cream alone vanished on the gold crates); the workbench's text,
   the message line (22) and the papers' header are larger and brighter on a phone.
@@ -188,10 +188,10 @@ ITSELF, no tune -- the market's voices through the wall as the continuous layer 
 it a handcart on the cobbles, pigeons on the sill, the boards creaking, a scale's chains nudged, a crate
 set down in another room, footsteps on the boards. Nothing melodic or rhythmic, nothing like the game's own
 chalk, knocks or brass. A first version was music (slow harp arpeggios): "not really appropriate"; of a
-soundscape, a piano trio, chamber music or silence, the user chose the soundscape. Started with the level,
+soundscape, a piano trio, chamber music or silence, the author chose the soundscape. Started with the level,
 stopped at the menu (`main.gd`).
 
-**One highlight at a time** (2026-11-17, the user): a picked crate marks the papers naming it, and a tapped
+**One highlight at a time** (2026-11-17, the author): a picked crate marks the papers naming it, and a tapped
 paper marks its crates, but never both at once. Picking a crate lets a focused paper go; tapping a paper puts a
 picked crate down (`_on_view_input`, `_tap_ticket`). Both used to stay up together, so the board's highlight
 frames contradicted each other.
@@ -210,7 +210,7 @@ tipscales` drives it through (`_act_tipscales`).
 
 ## The main menu's poster
 
-**Options on show (2026-11-19):** the menu shows this game's extra option beside the level row, with no settings cog (`main_menu.show_all_options(true)` in `main.gd`); the scene MOVES up to clear them -- the level list covered the weights under the right pan on a desktop. The COUNTER the balance stands on is just above the panel (`_counter_y`: 18 / 10 above it, was 70 / 34 -- an empty band the user asked to use), so the balance is taller.
+**Options on show (2026-11-19):** the menu shows this game's extra option beside the level row, with no settings cog (`main_menu.show_all_options(true)` in `main.gd`); the scene MOVES up to clear them -- the level list covered the weights under the right pan on a desktop. The COUNTER the balance stands on is just above the panel (`_counter_y`: 18 / 10 above it, was 70 / 34 -- an empty band the author asked to use), so the balance is taller.
 
 The shared menu (`main_menu.gd`, "THE POSTER") gives the screen to `scripts/menu_world.gd` (`main.gd`
 `menu_backdrop()`), with only a slim panel at the foot: "Tip the Scales" in cast brass at the top, the pitch
@@ -236,7 +236,7 @@ two engravings (a steelyard, a pair of scales: hatched sky, horizon, the subject
 frames with a cream mat, hung a touch askew by a cord on two screw eyes from hooks on the picture rail,
 casting shadows. The house's brass standard weights stand on the counter, largest to smallest. (Earlier:
 the game's rack of crates behind it -- "we don't do that"; then a plain window and flat curtains, a
-moonlight slab across the glass, flat frames -- "strange and plain", the user.) Made up, never the board.
+moonlight slab across the glass, flat frames -- "strange and plain", the author.) Made up, never the board.
 
 ## Scoring and levels
 
@@ -304,19 +304,19 @@ the MENU has its own loop (`art/sounds/tipscales_menu_ambient.ogg`, `devtools/ma
 ## Layout: room for the rules (2026-11-20)
 
 On the big boards the rack took so much height that "it's almost impossible to see a single row of rules after scrolling
-without it being cut" (the user, level 7) -- worst on the short desktop canvas. Now: the CRATES ARE FLAT from five columns
+without it being cut" (the author, level 7) -- worst on the short desktop canvas. Now: the CRATES ARE FLAT from five columns
 up (0.58 of their width, was 0.80: a crate is its letter and its slate, the rest was planks), and a flat crate gives its
 slate most of its height and its letter more of it (`scales_art.gd` `draw_crate`, `flat`), and every slate is fixed
 to the planks (it hung on a string from a nail, which on the flat crates read as a stray wire); the message band holds just
 its two lines and the "SCALES" header is lower; a DESKTOP shows THREE rules to a row (`_ticket_cols`), a little shorter
-(`_card_h`), and THREE WHOLE ROWS of them on every level (`tick_min`; the user: "always try to fit 3 rule rows at the
+(`_card_h`), and THREE WHOLE ROWS of them on every level (`tick_min`; the author: "always try to fit 3 rule rows at the
 bottom for desktop, even for level 2") -- its rack packed tighter for it (gaps 4, the message band 28, crates down
 to 30 tall; the bench stays 64: its type is sized to its height, and at 56 its second line was too small); a phone shows at least 2.2 rows. The crates give way below that. The list scrolls
 freely (snapping to rows was tried the same day and turned down: "very confusing").
 
 ## Menu poster frame rate (2026-11-19)
 
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the weighhouse backdrop shader (no TIME) is rendered once (a DrawnOnce with `inner_material`); the papered wall and the window dressing with the pictures are drawn once; the foreground is three layers -- the standard weights (once), the balance (live, `_cv = _fg`), the name (once). Only the view through the window and the balance are drawn every frame.
+To hold 60 fps on a mid-range phone: the weighhouse backdrop shader (no TIME) is rendered once (a DrawnOnce with `inner_material`); the papered wall and the window dressing with the pictures are drawn once; the foreground is three layers -- the standard weights (once), the balance (live, `_cv = _fg`), the name (once). Only the view through the window and the balance are drawn every frame.
 The balance's shadow, plinth, column and dial face are drawn once with the weights (`_draw_balance(full, true)` in `_fg_back`); only the needle is live (`_balance_live`, antialiased); the BEAM is drawn once, level, and turned as a picture about the pivot (`_beam_hold` / `_beam_draw`, 2026-11-20: drawn live its long edges stepped as it rocked), the round cap a still picture over it (`_cap`).
 The pans are drawn once each AT REST (`_pan_draw`: a DrawnOnce per pan in a holder NODE2D -- a Control holder is
 snapped to whole pixels while unturned, so at the slow end of a swing the pans stepped a pixel at a time against the
@@ -324,7 +324,7 @@ smoothly turning beam (2026-11-22); under a Node2D a Control's anchors give it n
 to the screen (a zero-sized picture never shows) -- in two parts round its weights: the middle chain behind (`_pan_draw`), the two outer chains and the bowl in front, over
 the weight (`_pan_front`); each pair's weight is its own DrawnOnce (`_weights`, `render_scale` 1), faded by `_morph` and
 scaled about its foot by a Node2D around it (a Control's scaling is snapped too) -- ALWAYS visible, a weight not in use fully transparent: hidden and shown again, a picture is drawn again, and
-re-rendered at its scaled size it flickered for a frame at each change of pair, the "jitter" the user saw) and carried
+re-rendered at its scaled size it flickered for a frame at each change of pair, the "jitter" the author saw) and carried
 each frame to where the beam's ends hang (`_place_pans()` from `_process`, `_pan_rest` / `_pan_hang` set in `_layout`, `_balance_geom(full)` -> pivot, half length, hang). They are redrawn on a layout change (no crate pictures are baked for the poster any more). Up close they are a hair softer than drawn live.
 
 ## What the screen shows is drawn once (2026-12-24)

@@ -107,7 +107,7 @@ var last_level_was_a_win := true
 # SOUNDS made for this game (devtools/make_mmm_sounds.py). The names in code are the old ones:
 # `motor` is the castle's music -- a harp ostinato, a recorder-like tune, a soft drone, a frame drum
 # (devtools/make_ambient_sounds.py; it was a car engine, then a noise bed, then a soundscape of wind
-# and drips the user called "a mess"). It starts with the first round and plays on between rounds until the main menu. `feet` footsteps on stone (they were on grass), `delivery` a coin
+# and drips the author called "a mess"). It starts with the first round and plays on between rounds until the main menu. `feet` footsteps on stone (they were on grass), `delivery` a coin
 # picked up, `right` a room named right (it shared the coin's sound), `gaveup` a room named wrong,
 # `swoosh` the shimmer as the floor plan opens out, `explosion` an explosion when a hazard catches
 # you (it was a car crash, then a muffled boom), `start` a heavy door closing behind you. `dispatch` is never played.
@@ -1039,7 +1039,7 @@ func create_board() -> void:
 	# NO CELL NODES OFF THE FLOOR (2026-12-06): every cell that was not floor got an `empty_space` node -- an Area2D
 	# with ten sprites, all hidden (the walls are drawn by _draw_castle_walls, the ground by the lawn), nothing reading
 	# it. ~2,600 of them on level 1, and with them in the tree one frame in six took ~45 ms on any GPU (the engine's
-	# deferred work between the physics step and _process): the user's "pretty bad" motion. add_empty() is kept, unused.
+	# deferred work between the physics step and _process): the author's "pretty bad" motion. add_empty() is kept, unused.
 				
 	for pipe in pipes:
 		await _breathe()
@@ -1287,7 +1287,7 @@ func zoom_camera(zoom_in: bool):
 			map_top = maxf(HUD_TOP, _hud.banner_rect().end.y + 12.0)
 		_set_cam(_frame_for(_castle_rect(), -1.0, map_top))
 
-# THE CAMERA MOVES AFTER THE PLAYER, LOCKED TO IT IN A CORRIDOR (2026-12-09; the user: on the first exit of a room
+# THE CAMERA MOVES AFTER THE PLAYER, LOCKED TO IT IN A CORRIDOR (2026-12-09; the author: on the first exit of a room
 # "the entire view moves in a jittery way", settling after a few seconds). It eased toward the player by `delta * 6`, a
 # share that changed with every frame's length (uneven for the first seconds of a run), after a player whose own steps
 # were uneven (player.gd "EVEN STEPS"). Now it runs last of all (`LateFollow`, after the chained tick too) and in a
@@ -1660,7 +1660,7 @@ func _draw_castle_walls(shadow: bool, node: Node2D) -> void:
 	heap.send(node)
 
 # THE GREAT HALL'S FURNISHINGS (2026-11-12, hall_decor.gd), LAID OUT, not scattered: scattered at
-# random, small and many, they read as clutter when the whole castle is in view (user). So, few and
+# random, small and many, they read as clutter when the whole castle is in view (the author). So, few and
 # composed:
 #   PLAZAS   -- a fountain in each of the largest open spaces (farthest from any floor), a topiary on
 #              either side of it;
@@ -2408,7 +2408,7 @@ var _round_token: int = 0                 # bumped by reset(): a sequence still 
 
 # THE WALK IS OVER: the recap of what was found, over a CUT to the map -- not a glide. A short dip to dark,
 # the view put on the whole castle with every floor already gray behind it, and the map fades in while the
-# ALL FOUND card is still up (not a dark screen behind the card: "bleak", the user). A glide out from
+# ALL FOUND card is still up (not a dark screen behind the card: "bleak", the author). A glide out from
 # where the player stood, over the furnished floors, showed the player how the rooms they walked lie
 # together: the very map the round asks them to have built in their head.
 func _finish_exploring() -> void:

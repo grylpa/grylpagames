@@ -762,7 +762,7 @@ func tutorial_hide_dispatch() -> void:
 	if lbl != null:
 		lbl.hide()
 
-# WHERE THE ORDER LINE GOES (2026-12-09; the user: on a small board the order, at the screen's top, was too far from
+# WHERE THE ORDER LINE GOES (2026-12-09; the author: on a small board the order, at the screen's top, was too far from
 # the board to be noticed): just above the board's top edge as the whole board is shown at a dispatch (no camera yet),
 # in screen units; the HUD keeps it under the counters. -1 while zoomed onto the truck (the board's edge is off screen).
 func dispatch_line_y() -> float:

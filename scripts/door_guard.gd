@@ -3,7 +3,7 @@ extends RefCounted
 
 # A DOOR MAY NOT TURN WHILE AN ACTOR IS IN ITS CELL (every door game: Valet, Dispatch, pneumo,
 # Lights Out, taxi, Detour). Turning it under an actor re-routed that actor mid-cell -- it would
-# suddenly turn back or jump onto the other branch (user, 2026-10-29).
+# suddenly turn back or jump onto the other branch (the author, 2026-10-29).
 #
 # "In its cell" is generous on purpose: the actor's logical cell, the cell it is moving into, or ANY
 # drawn part of it (a train's carts and tail, a creature's body) inside the door's square.

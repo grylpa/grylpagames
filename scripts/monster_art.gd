@@ -106,7 +106,7 @@ func _active() -> bool:
 # the sprite first, and _attach leaves such a sprite alone.)
 func _is_player() -> bool:
 	# not taxi's passengers (their heads carry overlays): they keep their own faces, the player's
-	# creature does not fit them (user, 2026-10-29)
+	# creature does not fit them (the author, 2026-10-29)
 	return not is_body and not _in_head and sprite.animation in PLAYER_ANIMS
 
 
@@ -306,7 +306,7 @@ func _draw_body(hue: Color, _light: Vector2, ofs: Vector2, t: float) -> void:
 	_stamp(SEGMENT, step, Vector2.ZERO, hue)
 
 
-# A FOOT THAT IS PLANTED (2026-12-06; the user: the feet looked "like those circling feet of games that children pull").
+# A FOOT THAT IS PLANTED (2026-12-06; the author: the feet looked "like those circling feet of games that children pull").
 # Each foot stands on the ground for the `stance` share of its cycle -- moving back under the body exactly as fast as the
 # body goes forward, so it stays put on the board -- then is lifted and brought forward quickly to plant again. `d` is
 # the distance traveled in the units the foot is drawn in, `phase` the foot's place in the cycle (0-1), `a` half its
@@ -327,10 +327,10 @@ const FOOT_STRIDE: float = 9.5     # half a stride: the planted foot shows ahead
 # in its color, big eyes looking the way it is heading (the head faces +x), a blink now and then,
 # and little feet that paddle with the distance it travels.
 func _draw_player(hue: Color, ofs: Vector2, t: float) -> void:
-	# drawn 1.3x: at 12 units it came out smaller than the old player (user, 2026-10-29)
+	# drawn 1.3x: at 12 units it came out smaller than the old player (the author, 2026-10-29)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.3, 1.3))
 	_cast(BALL, 0, ofs * 1.5, 0.45)
-	# NO FEET (2026-12-11, the user: playing Lights Out, the stepping feet "look like strange blue flashes"; taken off in
+	# NO FEET (2026-12-11, the author: playing Lights Out, the stepping feet "look like strange blue flashes"; taken off in
 	# every game that shows the player). The feet are still worked out (_step) for the waddle: the body leans a little
 	# toward the foot that would be ahead. (2026-12-06 they were drawn -- planted soles stepping straight along the way
 	# it goes, _draw_foot -- after nubs sliding round the rim read as a pull toy's wheel-feet.)

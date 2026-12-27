@@ -34,7 +34,7 @@ const BRASS_DARK: Color = Color(0.55, 0.40, 0.16)
 const GLOW: Color = Color(1.0, 0.80, 0.40)
 # THE RELEVANT PAPERS' MARK: the workbench leather's green (leather.gdshader 0.10, 0.24, 0.17), same hue,
 # a little lighter -- baked into a relevant paper's browned EDGE (level.gd _tex_paper_rel). Drawn frames
-# needed it light to show and still looked poor; on the paper's own edge it can be this deep (the user).
+# needed it light to show and still looked poor; on the paper's own edge it can be this deep (the author).
 const RELEVANT: Color = Color(0.20, 0.46, 0.32)
 const CHALK: Color = Color(0.95, 0.94, 0.89)
 const SLATE: Color = Color(0.15, 0.17, 0.18)
@@ -111,7 +111,7 @@ static func draw_crate(ci: CanvasItem, r: Rect2, tex: Texture2D, row: int, col: 
 		ci.draw_string(face, base + Vector2(w + 2.0, 0), "kg", HORIZONTAL_ALIGNMENT_LEFT, -1, kfs, Color(0.24, 0.15, 0.05, 0.8))
 		return
 	# the slate, fixed to the planks (it hung on a string from a nail: on the flat crates the string read as a stray wire
-	# across each crate -- the user, 2026-11-20)
+	# across each crate -- the author, 2026-11-20)
 	_soft_shadow(ci, b, Vector2(1.5, 2.5), 3.0, 0.5)
 	ci.draw_rect(b, Color(0.55, 0.40, 0.24))                  # its wooden frame
 	var sb: Rect2 = b.grow(-maxf(1.5, s * 0.025))
@@ -230,7 +230,7 @@ static func caption(cl: Dictionary, cols: int) -> String:
 			return "%s + %s = %s + %s" % [n[0], n[1], n[2], n[3]]
 		PUZZLE.T.BETWEEN:
 			# EITHER ORDER, said on the paper: read one way only, "D between C and E" lets a player rule out
-			# a weight it does not (the user, 2026-11-16; Mor's owner asked the same)
+			# a weight it does not (the author, 2026-11-16; Mor's owner asked the same)
 			return "%s is between %s and %s%s" % [n[0], n[1], n[2], EITHER]
 		PUZZLE.T.HEAVIER:
 			return "%s > %s" % [n[0], n[1]]
@@ -239,8 +239,8 @@ static func caption(cl: Dictionary, cols: int) -> String:
 	return ""
 
 # THE CRATE ON THE WORKBENCH: the papers that name it are MARKED (level.gd sets this before drawing them),
-# the paper itself only -- the crate's stamp inside is left plain (the user). They used to be the only
-# papers listed, and the list jumping away and back when a crate was picked was confusing (the user).
+# the paper itself only -- the crate's stamp inside is left plain (the author). They used to be the only
+# papers listed, and the list jumping away and back when a crate was picked was confusing (the author).
 static var hl_crate: int = -1
 
 static func set_marked_crate(i: int) -> void:
@@ -295,9 +295,9 @@ static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, sta
 	ci.draw_set_transform(ctr, deg_to_rad(tilt_deg), Vector2.ONE)
 	var lr: Rect2 = Rect2(-r.size * 0.5, r.size)
 	var marked: bool = hl_crate >= 0 and (cl["c"] as Array).has(hl_crate)
-	# the other papers are NOT dimmed: dimmed is what a paper set aside looks like (the user: the two read
+	# the other papers are NOT dimmed: dimmed is what a paper set aside looks like (the author: the two read
 	# the same). A relevant one is drawn on a paper baked with a GREEN browned edge (level.gd passes it) --
-	# frames drawn round it, thin or thick, did not look good (the user)
+	# frames drawn round it, thin or thick, did not look good (the author)
 	if state == 1 and not marked:
 		for k in 5:
 			ci.draw_rect(lr.grow(4.0 + 3.0 * float(k)), Color(GLOW, 0.13 - 0.02 * float(k)))
@@ -333,7 +333,7 @@ static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, sta
 		_stamp(ci, Vector2(xs[1], sy - s * 1.20), s, c[0], cols, face, true, a)
 		ci.draw_dashed_line(Vector2(xs[1], sy - s * 0.70), Vector2(xs[1], sy), Color(INK, 0.5 * a), 1.2, 3.0)
 		# EITHER ORDER, drawn: a swap under the shelf, from one outer crate to the other and back (a row of
-		# three alone reads as a ruler, lightest on the left: the user, 2026-11-16)
+		# three alone reads as a ruler, lightest on the left: the author, 2026-11-16)
 		var ah: float = s * 0.20
 		var y1: float = sy + s * 0.50
 		var y2: float = sy + s * 0.80
@@ -391,7 +391,7 @@ static func draw_ticket(ci: CanvasItem, r: Rect2, cl: Dictionary, cols: int, sta
 	if show_rule:
 		draw_rule(ci, Rect2(lr.position.x + 8.0, pic.end.y + 2.0, lr.size.x - 16.0, rule_h), cl, cols, face, a)
 	# DONE: a rubber stamp across a clue whose crates all have their weights -- nothing more to learn from it (it said
-	# WEIGHED until 2026-12-11; the user: a crate can be weighed, not a rule); OFF BALANCE, bolder, where they do not balance
+	# WEIGHED until 2026-12-11; the author: a crate can be weighed, not a rule); OFF BALANCE, bolder, where they do not balance
 	# (OFF BALANCE is smaller and up at the paper's top edge, over the pivot only: across the middle it hid the very
 	# crates the player has to look at)
 	if state == 3 or state == 4:
@@ -439,7 +439,7 @@ static func _pan_weight(ci: CanvasItem, c: Vector2, s: float, v: int, face: Font
 
 # THE SET-ASIDE BUTTON: a round brass push-button, the brass of the crates' plates (it was a plain inked
 # square box). Its sign says what it DOES, not a check -- a check reads as "correct", and nothing is checked
-# here (the user): up, a double chevron down, "to the bottom"; pushed in (set aside) -- sunk, the light on
+# here (the author): up, a double chevron down, "to the bottom"; pushed in (set aside) -- sunk, the light on
 # its lower rim, but full brass, not dimmed with its paper since it still works -- a double chevron up.
 static func _aside_button(ci: CanvasItem, c: Vector2, rad: float, down: bool) -> void:
 	if not down:
@@ -454,7 +454,7 @@ static func _aside_button(ci: CanvasItem, c: Vector2, rad: float, down: bool) ->
 		_file_sign(ci, c, rad, true, Color(INK, 0.80))
 	else:
 		# pushed in: a dark ring of the hole round it, the face lower and in shade, lit from below
-		# NOT dimmed with its paper: it still works (the user) -- full brass, only sunk
+		# NOT dimmed with its paper: it still works (the author) -- full brass, only sunk
 		ci.draw_circle(c, rad + 1.5, Color(INK, 0.45))
 		ci.draw_circle(c, rad, BRASS_DARK)
 		ci.draw_circle(c + Vector2(0.0, rad * 0.06), rad * 0.84, BRASS)
@@ -463,7 +463,7 @@ static func _aside_button(ci: CanvasItem, c: Vector2, rad: float, down: bool) ->
 		_file_sign(ci, c, rad, false, Color(INK, 0.85))
 
 # a double chevron, down ("to the bottom") or up ("back up"); no line under it -- an arrow onto a line is
-# the download sign (the user)
+# the download sign (the author)
 static func _file_sign(ci: CanvasItem, c: Vector2, rad: float, into: bool, col: Color) -> void:
 	var w: float = maxf(1.8, rad * 0.17)
 	var hw: float = rad * 0.40
@@ -547,7 +547,7 @@ static func draw_rule(ci: CanvasItem, area: Rect2, cl: Dictionary, cols: int, fa
 		x += w2 + b * 0.22
 
 # THE CRATE ON THE WORKBENCH, as a weight: a bell in the crate's own color with its letter cast on it (the
-# full crate drawn there, and its name in words, were too much -- the user).
+# full crate drawn there, and its name in words, were too much -- the author).
 static func draw_letter_weight(ci: CanvasItem, r: Rect2, row: int, letter: String, face: Font) -> void:
 	var c: Color = set_color(row)
 	var ctr: Vector2 = r.get_center()

@@ -4,7 +4,7 @@ extends CanvasLayer
 # It holds one choice: the theme's default font -- the lettering of titles, numbers, buttons and the HUD (reading text
 # keeps the text face, `MainGlobals.get_text_font()`).
 #
-# THE LOOK (2026-12-05, the user: its X was "the old x", and "why is that screen called settings when it's actually a
+# THE LOOK (2026-12-05, the author: its X was "the old x", and "why is that screen called settings when it's actually a
 # game font screen?"): titled "Game font", in the stats / progress / About screens' own look -- their backdrop, a
 # centered gold title, the drawn close X, one lit card per font. Each card is set IN ITS OWN FONT: its name and a
 # sample of the characters a display face most often blurs, so a font can be judged without trying it; the chosen one

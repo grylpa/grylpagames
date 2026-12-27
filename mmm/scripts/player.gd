@@ -75,7 +75,7 @@ var last_time_moved := MainGlobals.timems()
 var time_to_turn_feet_off := 0
 # EVEN STEPS (2026-12-09): the walk moved by the WALL CLOCK in whole milliseconds, read at a slightly different moment
 # each frame (3.6-6.6 px a frame at a steady 16.7 ms), and threw away what was left of a frame on reaching a cell, so
-# every cell had a short frame. With the camera following, the whole view shook (the user, on leaving a room). Now it
+# every cell had a short frame. With the camera following, the whole view shook (the author, on leaving a room). Now it
 # moves by the frame's own time, and a frame's leftover goes on into the next cell (`_carry_ms`) if one follows at once.
 var _carry_ms: float = 0.0
 var _carry_frame: int = -10

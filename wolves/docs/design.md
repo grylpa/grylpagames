@@ -502,7 +502,7 @@ out toward the flock, slows and stares; when the dog comes round, it is gone beh
 WORLD IS A RAY-MARCHED PICTURE (devtools/scenes/wolves.glsl; scripts/scene_poster.gd); the animals are real 3-D (scripts/scene_body.gd),
 every foot standing still on the ground until it is lifted. **THEIR ROUNDS ARE LAID SO THAT NOTHING MEETS**: they share one clock (ROUND),
 so the wolf and the dog are always on opposite sides; devtools/probe_motion.gd measures it. (Pictures from 24 directions before: "the dogs
-and wolves turn sharply, and they pass through trees and sheep", the user.) Made up, never the board.
+and wolves turn sharply, and they pass through trees and sheep", the author.) Made up, never the board.
 
 ## Audio (2026-11-19)
 
@@ -510,11 +510,11 @@ the MENU has its own loop (`art/sounds/wolves_menu_ambient.ogg`, `devtools/make_
 
 ## The still ground is one picture (2026-12-06)
 
-The user: "all games need to be fast on phones, too, and certainly on intels". The lawn, the woods round the farm and (2026-12-24: tile by tile they were 640 draws a frame) the field and the pen (`_bake_ground`, after the camera is set, with each `pipe.gd` `still_parts`) never change while a board is played but were drawn every frame (8.4 of ~19 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 32.5% -> 0.3%.
+The author: "all games need to be fast on phones, too, and certainly on intels". The lawn, the woods round the farm and (2026-12-24: tile by tile they were 640 draws a frame) the field and the pen (`_bake_ground`, after the camera is set, with each `pipe.gd` `still_parts`) never change while a board is played but were drawn every frame (8.4 of ~19 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 32.5% -> 0.3%.
 
 ## The player's feet walk (2026-12-06; removed 2026-12-11)
 
-The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
+The author: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
 two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
 the ground. The player is the shared round creature (`scripts/monster_art.gd` `_draw_player`), so the fix is there, for
 every game that shows it: two feet UNDER the body, side by side, stepping STRAIGHT along the way it goes (`_step`, from
@@ -524,7 +524,7 @@ under the body (`_draw_foot`: a sole in the body's darker tone, three toe pads, 
 its shadow apart). The body leans a little toward the foot that is ahead. A foot in the air comes down when the player
 stops.
 
-**The feet are GONE (2026-12-11), in every game that shows the player.** The user, playing Lights Out: the legs "look
+**The feet are GONE (2026-12-11), in every game that shows the player.** The author, playing Lights Out: the legs "look
 like strange blue flashes" -- the quick forward swing of each foot read as a flicker. `MonsterArt._draw_player` no
 longer draws them (`_draw_foot` removed); the feet are still worked out for the waddle (the body leans toward the foot
 that would be ahead), and the eyes and the blink stay.

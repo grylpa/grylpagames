@@ -19,7 +19,7 @@ extends RefCounted
 # soil -- differing from it in hue alone, which is exactly what a colour-blind player, or a phone in
 # sunlight, cannot use. Every one of them was re-picked for a LUMINANCE difference instead.
 # WARM garden earth at the same lightness as before (the ants' contrast is untouched): it was a gray
-# beige, which with everything else made the world "dull and boring" (user, 2026-10-25).
+# beige, which with everything else made the world "dull and boring" (the author, 2026-10-25).
 const SOIL: Color = Color(0.660, 0.505, 0.360)
 const SOIL_DARK: Color = Color(0.585, 0.430, 0.300)
 const SOIL_LIGHT: Color = Color(0.740, 0.590, 0.445)

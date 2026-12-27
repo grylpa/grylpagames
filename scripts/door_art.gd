@@ -3,7 +3,7 @@ extends Node2D
 const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
 # The look of the route games' DOORS: any Sprite2D showing a door_diag.png or door_open.png, and Detour's own (its door.gd makes these itself).
-# EACH GAME HAS ITS OWN (2026-12-25; the user: "maybe we can improve the look of all road-based games? roads, doors ..."; until then one pale
+# EACH GAME HAS ITS OWN (2026-12-25; the author: "maybe we can improve the look of all road-based games? roads, doors ..."; until then one pale
 # green bar served them all):
 #   Valet     a red velvet rope between brass posts          Dispatch   a red and white road barrier with a lamp at each end
 #   Detour    an oak beam bound in iron                      Air Tubes  a steel flap on a brass hub

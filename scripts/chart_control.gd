@@ -397,7 +397,7 @@ func _draw() -> void:
 		var sp1: PackedVector2Array = screen_series[fi][0]
 		var raw1: Array = screen_series[fi][1]
 		if sp1.size() > 1:
-			# NO WASH UNDER IT: a filled area read as a quantity ("what is that bright area?", the user)
+			# NO WASH UNDER IT: a filled area read as a quantity ("what is that bright area?", the author)
 			draw_polyline(sp1, Color(col.r, col.g, col.b, 0.16), 7.0, true)
 			draw_polyline(sp1, col, 2.4, true)
 		# the best of the lit line in gold
@@ -411,7 +411,7 @@ func _draw() -> void:
 		for k3: int in sp1.size():
 			draw_circle(sp1[k3], 4.2, col)
 			draw_circle(sp1[k3], 1.9, ground)
-		# THE TWO MARKS SAY WHAT THEY ARE (2026-12-04, the user asked what the number and the gold point were): the
+		# THE TWO MARKS SAY WHAT THEY ARE (2026-12-04, the author asked what the number and the gold point were): the
 		# best play in gold with a gold "best 214" flag, the latest play ringed with a "last 195" flag in the line's
 		# color. When the latest IS the best, one gold flag says both.
 		var gold: Color = ScreenBackdrop.ACCENT

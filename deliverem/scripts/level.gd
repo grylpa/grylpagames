@@ -326,7 +326,7 @@ func create_board() -> void:
 # AN ORDER ERROR (2026-12-03): the truck came to a stop it carries a packet for, but not the one due
 # next. Nothing comes off -- the game's one rule -- and nothing used to be recorded either. Counted
 # once per truck and stop (it stands beside the dock for a tick or two).
-# THE LAWN IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# THE LAWN IS ONE PICTURE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on intels"):
 # the lawn (GrassField: a quarter of a million blades and more, and what lies on it) never changes while a board is
 # played, but was drawn again every frame -- 8.3 ms of 18 of GPU time a frame on a laptop's Intel graphics. scripts/still_ground.gd
 # draws it once per board, after the camera is set, and shows the picture; everything else stays live, above it.

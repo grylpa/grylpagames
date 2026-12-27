@@ -1,7 +1,7 @@
 extends RefCounted
 class_name GameButton
 
-# The app's button: a LIT PILL (2026-12-11, the user: the same as the cards' buttons, ResultCard.draw_lit_pill) -- a
+# The app's button: a LIT PILL (2026-12-11, the author: the same as the cards' buttons, ResultCard.draw_lit_pill) -- a
 # dark rim, the face lighter toward its top, a sheen, a shadow under it; brighter under the pointer, darker held; the
 # ghost a dark pill ringed in its color. It was a flat filled rounded rectangle, the same as the old dialog buttons.
 # The face is a child drawn BEHIND the button (LitFace, from the button's own draw mode) and NEVER MOVES; the words are
@@ -187,7 +187,7 @@ static func _draw_glow(halo: Control, btn: Button, face: Color) -> void:
 # (`font_size`, 0 keeps them), a warm glow breathing round it, every BECKON_PERIOD a soft band of light SWEEPING across
 # its face (a canvas shader on the button, so it follows the rounded corners and crosses the words) with one ripple
 # leaving, and a few small sparkles twinkling round its edges, each at its own pace. The button never moves.
-# (Tuned with the user: a cartoon-phone RATTLE, fast or slow, with or without rests, was "way too nervous"; they asked
+# (Tuned with the author: a cartoon-phone RATTLE, fast or slow, with or without rests, was "way too nervous"; they asked
 # for something "very very noticeable but also nice to see".) `stop_beckon` puts the button back exactly as it was.
 const BECKON_PERIOD: float = 2.6
 const _SHINE_TIME: float = 0.95         # the sweep's crossing, at the start of each period

@@ -109,7 +109,7 @@ static func steps(level: Node, _game) -> Array:
 				return a
 		return null)
 
-	# THE CAPTION NEVER COVERS WHAT MATTERS (2026-12-09, the user: the captions sat on the player and the big gorilla).
+	# THE CAPTION NEVER COVERS WHAT MATTERS (2026-12-09, the author: the captions sat on the player and the big gorilla).
 	# Every step keeps clear of everyone on the board -- the player, the baby, the mother, a banana, the monsters -- and
 	# the shared coach moves the caption when one walks under it (scripts/tutorial.gd `_follow_keep_clear`).
 	var actors: Array = [player_spot, baby_spot, mother_spot, banana_spot]

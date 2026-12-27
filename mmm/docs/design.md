@@ -45,7 +45,7 @@ mmm/scripts/
 
 ## Moves every frame, steps chained (2026-12-06)
 
-The user: the actors' motion was "not very responsive". Now the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. Held frames between steps (BOT_HELD, idle level 1): 5.6% -> 0.1%.
+The author: the actors' motion was "not very responsive". Now the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. Held frames between steps (BOT_HELD, idle level 1): 5.6% -> 0.1%.
 
 ## A round
 
@@ -75,7 +75,7 @@ The user: the actors' motion was "not very responsive". Now the level's `tick()`
    banner) behind it, held fully dark a few frames, and the gray map fades in while the card is still up
    (`CURTAIN_OPEN_S` 0.9 s). Then `_start_map()` (`map_shown`). Until 2026-11-16 the camera GLIDED out from
    the player's room over floors still furnished: it showed how the walked rooms lie together, the very
-   map the round asks the player to have built in their head (the user). A dark screen behind the card
+   map the round asks the player to have built in their head (the author). A dark screen behind the card
    until the questions was "bleak"; hence the fade-in under the card. A sequence still running when the
    round is reset stops (`_round_token`).
    **There is no session clock** (`main.gd`: `game.uses_session_clock = false`; the HUD shows none, the
@@ -87,7 +87,7 @@ The user: the actors' motion was "not very responsive". Now the level's `tick()`
    - the right room: +5, plus up to +5 for speed (one less every 2 s), `right`; the object pops up
      LARGE, about 2x2 cells, centered on its safe (`pedestal.gd` `big`) -- also where it shows only for a
      moment (keep_found off); the room takes its floor back where the level allows (`room_answered`);
-   - a wrong room: -1, `gaveup`, "✗ Not there" (on every level since 2026-12-09, the user: "don't tell me what's
+   - a wrong room: -1, `gaveup`, "✗ Not there" (on every level since 2026-12-09, the author: "don't tell me what's
      actually in the place i clicked"; `reveal_wrong` is off throughout), and the question stays open. Sets `_round_had_wrong_answer`. A room already
      found ignores taps while something marks it.
    - **the time bar runs out**: every question has its own time, a bar draining along the banner's foot
@@ -95,7 +95,7 @@ The user: the actors' motion was "not very responsive". Now the level's `tick()`
      the player over the session, a staircase (`ANSWER_*` in level.gd): from 12 s, an answer in under
      60% of the time tightens it by 10%, a run-out loosens it by 25%, within 4..20 s -- the pressure kept
      near the edge of what this player can do, the way adaptive speed training works, not a clock's
-     random cut (the user, 2026-11-16: "add a per question time bar that adapts"). Counted only while the
+     random cut (the author, 2026-11-16: "add a per question time bar that adapts"). Counted only while the
      game runs (paused time is not), none in the tutorial. A run-out is a miss: -1, a mistake
      (`answer_timeouts` counted), `gaveup`, and the right room flashes amber with its object shown large
      for a moment ("Time's up: it was here"); then the next question. The time an answer took (for the
@@ -135,7 +135,7 @@ red until the safe is first opened, green after. 1.12 tiles a side. Open: the do
 hinges (a steel slab seen nearly edge-on) and the object's badge in the dark compartment, drawn above
 everything round it (`z_index` 30) since the player stands beside it.
 
-**It stands out on every floor** (the user's rule): a soft light halo behind it, a thick BLACK outline
+**It stands out on every floor** (the author's rule): a soft light halo behind it, a thick BLACK outline
 and a bright GOLD frame inside that, and a deep shadow -- the black carries it on light floors, the gold
 and the halo on dark ones. The beacon (rings round a safe not opened yet) is a child that redraws every
 frame; the door is drawn only when its state changes.
@@ -147,7 +147,7 @@ fitting each room (offered, turned down for one recognizable thing).
 
 ## In your face (2026-11-15)
 
-The first version said everything in one small gold line. The user: "everything should be much much
+The first version said everything in one small gold line. The author: "everything should be much much
 more in-your-face". Now (`fetch_hud.gd`, `object_badge.gd`, `pedestal.gd`):
 
 - **Every object is a BADGE** -- a disc in the object's own color with a white ring and its symbol --
@@ -172,7 +172,7 @@ more in-your-face". Now (`fetch_hud.gd`, `object_badge.gd`, `pedestal.gd`):
 ## The palace's look (2026-11-12)
 
 It had the oldest look in the app -- a tinted PHOTO of marble tiles for the floors, the same photo
-for the corridors, and the road games' lawn outside -- and was redrawn over several rounds with the user:
+for the corridors, and the road games' lawn outside -- and was redrawn over several rounds with the author:
 - **Floors: each room a KIND** (since 2026-11-16, `room_kinds.gd`): living room (oak parquet), kitchen
   (cream and slate checker tiles, four a cell), bathroom (aqua mosaic, sixteen a cell), library and study
   (walnut / cherry planks, three a cell), bedroom and nursery (carpet with a diamond in each carpet tile),
@@ -374,7 +374,7 @@ The same mechanism as Storm's, copied into `level.gd` (games do not share script
   (`_brief_text()`: "Rooms" -- the count the board actually got -- and "Rounds"; what to do is the
   instructions screen's, and was repeated here until 2026-11-12) and shows Start. The round -- its clock, `level_is_ready`, the start sound -- begins when
   the card closes (`_begin_round()`). The tutorial has no card and starts as soon as its board is built.
-- **The background stays opaque while held** (the user, 2026-12-25: here the castle is not to be seen beforehand), unlike Storm's, where the build is watched (kept from
+- **The background stays opaque while held** (the author, 2026-12-25: here the castle is not to be seen beforehand), unlike Storm's, where the build is watched (kept from
   the color quiz, when the whole castle behind a dim card showed every answer; harmless now).
 - It replaced a yellow "Building board" label (`BuildingLabel`, now removed with its style) after
   which the round started at once.
@@ -471,7 +471,7 @@ too much: with rooms of 5 to 11 tiles the zoom changed by up to 2x between rooms
 corridor it follows the player at the zoom it had (`_follow_player_room()`, run LAST each frame by a `LateFollow` child
 at `process_priority` 1000). **In a corridor the camera is locked to the player** plus an offset that fades away
 (`_corridor_off`, `CORRIDOR_CATCH_UP`) -- it eased by `delta * 6`, a share that changed with each frame's length, and
-the user saw "the entire view moves in a jittery way" on leaving the first room (2026-12-09). **The player walks by the
+the author saw "the entire view moves in a jittery way" on leaving the first room (2026-12-09). **The player walks by the
 frame's own time** (`player.gd` "EVEN STEPS"): it walked by the wall clock in whole milliseconds and dropped a frame's
 leftover at each cell (3.6-6.6 px a frame at a steady 60 fps); now every frame is the same step, the leftover carried
 into the next cell (`_carry_ms`). Stepping into a corridor clears the framed room, so the next room
@@ -614,7 +614,7 @@ its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now
 
 ## Menu poster frame rate (2026-11-19)
 
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the 110 faint stars are one batched draw (`sprinkle`); the 14 flaring stars stay live (`_draw_back`); the moon and the violet glow are drawn once (`_moon_glow`, `_draw_moon`).
+To hold 60 fps on a mid-range phone: the 110 faint stars are one batched draw (`sprinkle`); the 14 flaring stars stay live (`_draw_back`); the moon and the violet glow are drawn once (`_moon_glow`, `_draw_moon`).
 
 ## Animations bound to their node (2026-12-06)
 
@@ -625,7 +625,7 @@ Nothing visible changed; the game was played after the change by the level bots 
 
 ## The player's feet walk (2026-12-06)
 
-The user: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
+The author: the player's feet looked "like those circling feet of games that children pull". They were nubs at the body's
 two sides, peeking past its rim and sliding to and fro along it -- read as wheels, and still so once each was planted on
 the ground. The player is the shared round creature (`scripts/monster_art.gd` `_draw_player`), so the fix is there, for
 every game that shows it: two feet UNDER the body, side by side, stepping STRAIGHT along the way it goes (`_step`, from

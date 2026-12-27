@@ -2,7 +2,7 @@ extends "res://scripts/menu_poster3d.gd"
 
 # PICKPOCKET'S OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): THE
 # PICKPOCKET'S HAUL, BY CANDLELIGHT (2026-11-18; a new concept -- the shell game at the table, tried several ways, kept
-# failing, the user: "think of another concept completely"). A night's takings tipped out on an old oak table: a
+# failing, the author: "think of another concept completely"). A night's takings tipped out on an old oak table: a
 # leather purse on its side spilling gold and silver coins, wallets of different leathers -- one open on its banknotes
 # --, pocket watches in gold and silver with their chains, a string of pearls, a lady's ring; a tallow candle in a
 # brass stick lights it all from the back, its flame alive, and over the table's front edge ONE WATCH HANGS BY ITS
@@ -392,7 +392,7 @@ func _build_still() -> void:
 	pearl.clearcoat_enabled = true
 	pearl.rim_enabled = true
 	pearl.rim = 0.4
-	# (lying on a clear patch of the table, each pearl resting on the wood -- across the wallet they hovered, the user;
+	# (lying on a clear patch of the table, each pearl resting on the wood -- across the wallet they hovered, the author;
 	# then a perfect ring of them with no shadow still looked afloat): a strand DROPPED -- an open, slack loop folding back
 	# on itself, one end trailing to the clasp, the pearls touching along a silk thread, each sitting ON the wood, and a
 	# soft contact shadow under the whole strand (the lamp's own shadow of pearls this small is lost in the bias)
@@ -477,7 +477,7 @@ func _build_still() -> void:
 	hook.outer_radius = 5.0
 	put(hook, stand_m, HANG + Vector3(0.0, -2.0, 0.0), Vector3(0.0, 90.0, 90.0))
 	# THE NEWSPAPER the haul lies on, folded: its masthead and the headline that says what this is -- and the thief's
-	# own flat cap beside it (the user: "what does it represent? things stolen?")
+	# own flat cap beside it (the author: "what does it represent? things stolen?")
 	var paper_c: Vector3 = Vector3(110.0, 0.6, 30.0)
 	var npm: PlaneMesh = PlaneMesh.new()
 	npm.size = Vector2(300.0, 210.0)
@@ -581,7 +581,7 @@ func _animate(_delta: float) -> void:
 	if _flame == null:
 		return
 	# the flame breathing and leaning in the draft, never jumping
-	# ALIVE (the user: "much more active"): it stretches and squats quickly, dances side to side, and every few
+	# ALIVE (the author: "much more active"): it stretches and squats quickly, dances side to side, and every few
 	# seconds a draft bends it hard over and lets it spring back; the halo and the light breathe with it
 	var fl: float = 0.45 * sin(t * 9.3) + 0.30 * sin(t * 15.1 + 1.0) + 0.25 * sin(t * 4.7 + 2.0)
 	var gust: float = pow(maxf(0.0, sin(t * 0.9) * sin(t * 0.37 + 1.0)), 3.0)

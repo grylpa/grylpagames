@@ -6,7 +6,7 @@ const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 # (ddooo) and Glimpse (pop): any Sprite2D showing art/box.png, which was a flat gray square with a
 # hard black edge. Now a slate tile: rounded, a soft shadow, a beveled rim and a faint inset well.
 #
-# KEPT NEUTRAL ON PURPOSE (see StudyBackdrop in CLAUDE.md): one even mid-gray, no color, no pattern,
+# KEPT NEUTRAL ON PURPOSE (see scripts/study_backdrop.gd): one even mid-gray, no color, no pattern,
 # and the same on every plate, so a plate never draws the eye to one position over another. The
 # bevel is the only light, and it is identical on all of them.
 #

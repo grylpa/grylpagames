@@ -8,7 +8,7 @@ round** (swipe RIGHT / "Seen" button) or whether it is **new this round** (swipe
 runs for a fixed duration and then completes, advancing to the next level.
 
 The cards are photographs drawn from one or more image folders (`dinos`, `people`).
-Every card has the shared card's OLD-PRINT frame (`set_photo(true)`: aged card stock with a deckled, nicked edge and a scorched stretch, each card's wear its own random draw; it was a zigzag border until 2026-11-18, the user), as Weris and Friends.
+Every card has the shared card's OLD-PRINT frame (`set_photo(true)`: aged card stock with a deckled, nicked edge and a scorched stretch, each card's wear its own random draw; it was a zigzag border until 2026-11-18, the author), as Weris and Friends.
 
 ## File structure
 ```

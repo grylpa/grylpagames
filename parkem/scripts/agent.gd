@@ -174,7 +174,7 @@ func _place_bodies() -> void:
 var time_set_target_pos = MainGlobals.timems()
 
 func set_target_pos(p):
-	# CHAINED STEPS (2026-12-06, the user: actors "not very responsive" -- Gorilla's and Wolves' fix): a step that
+	# CHAINED STEPS (2026-12-06, the author: actors "not very responsive" -- Gorilla's and Wolves' fix): a step that
 	# follows on from the last one starts at that one's end point and END TIME, and the next is due a step after that
 	# (last_major_tick_ms); it started when the level got round to it, a frame or more late -- a held frame at every cell.
 	var now_ms: int = MainGlobals.timems()

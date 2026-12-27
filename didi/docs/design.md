@@ -236,10 +236,10 @@ is a pattern that fits the story and stays gentle.
 **The figures** (`agent.gd`, origin at the feet): UMBRELLA -- the canopy seen almost from above (eight
 panels drawn round, then foreshortened by `SQUASH`), carrying one of seven PRINTS (`plain`, `stripes`,
 `dots`, `rim`, `cap`, `half`, `ribs`), and below its front edge THE PERSON: a belted coat, one arm hanging, trousers, shoes.
-(2026-12-26: they were a dark smudge -- "is there a person there???", the user; now twice as much of them shows, lit, in
+(2026-12-26: they were a dark smudge -- "is there a person there???", the author; now twice as much of them shows, lit, in
 muted coats that cannot be taken for an umbrella's color. The umbrellas kept their size and place.) LOOKOUT --
 a yellow raincoat under a clear umbrella; PASSERBY -- a plain black umbrella.
-THE UMBRELLA MUST STAND OUT FROM THE GROUND (the user): a soft dark halo round it, a dark edge -- and on a canopy darker than the
+THE UMBRELLA MUST STAND OUT FROM THE GROUND (the author): a soft dark halo round it, a dark edge -- and on a canopy darker than the
 stones (`_is_dark`) a light edge and no halo. A figure is one draw (`scripts/shape_heap.gd`). `screen_frame()` is what the tutorial frames. The print
 is DARK on a light canopy and light on a dark one (a pale tint made every umbrella read the same).
 `spin` turns the canopy; the spots' umbrellas copy the courier's unless the level has `rotate`. The person
@@ -348,7 +348,7 @@ painted sash with glazing bars, a stone sill and keystoned lintel, and behind th
 pelmet, the light spilling onto the brick (2026-11-18; it was a flat yellow box between two red ones), the HOTEL beside it -- its lobby lit behind tall glass with mullions and brass handles (a warm back wall,
 a chandelier, the desk, a palm), a striped awning with puffed scallops, the neon HOTEL sign -- stone pavement, the
 curb, the wet road, a lamp post pouring light (painted deep green with gilt bands: in black it read as one of the window's
-bars, the user). Live in it, in the same 3-D: PEOPLE UNDER UMBRELLAS going by (below). In 2-D over it: the
+bars, the author). Live in it, in the same 3-D: PEOPLE UNDER UMBRELLAS going by (below). In 2-D over it: the
 lamp and the sign mirrored in the wet road; the RAIN outside, fine streaks falling past behind the glass; BEADS of rain on the pane, each a little lens,
 most still, now and then one running down in jerks with a wet trail (2026-11-18; the drops fell down the view "inside
 our apartment"); the window's frame and cross bars of old CREAM-painted wood with grain and bevels (dark, they read as the same thing
@@ -359,7 +359,7 @@ its flash the LOOKOUT stands out in the doorway, yellow coat under the clear umb
 the game's square. Made up, never the board: the menu also opens mid-game.
 
 **The people of the street are REAL 3-D (2026-12-27).** They were the game's own drawing (agent.gd), made to be seen standing and from above; walked
-along the pavement, the coat faced us and the feet went sideways: "like egyptian glyphs" (the user).
+along the pavement, the coat faced us and the feet went sideways: "like egyptian glyphs" (the author).
 - `street_person.gd`: sculpted parts (`res://art/walkers/`, shared with Friends and Pickpocket) on a skeleton worked out from the feet -- each planted while
   the body passes over it, knees and elbows solved, one arm swinging, the other hand on the umbrella (the FAR hand, or the shaft crosses the face), the
   body turned a little to us. `stand()` is the lookout. Cloth: `street_cloth.gdshader`.
@@ -369,13 +369,13 @@ along the pavement, the coat faced us and the feet went sideways: "like egyptian
   clear of the awning on the screen. The pavement was made deeper for it (`CURB_Z` 48) and the LAMP POST stands at the curb, in front of both: it is built
   live as well as in the picture (`_lamp_post`), so they pass behind it. Anything live must walk where nothing that is only baked stands before it.
 - The FLASH (`_flash`) is 1.75 s: strike, dip, second strike, a glow held for about a second, a soft end (a third of a second was "almost impossible to
-  see on the phone": the user, 2026-12-27). The poster's only: the game's own flash adapts to the player and is another matter.
-- THE LIGHTNING IS OUTSIDE (the user, 2026-12-27: it lit our room as much as the street). The street's picture itself brightens, dark brick most
+  see on the phone": the author, 2026-12-27). The poster's only: the game's own flash adapts to the player and is another matter.
+- THE LIGHTNING IS OUTSIDE (the author, 2026-12-27: it lit our room as much as the street). The street's picture itself brightens, dark brick most
   (`STREET_LIT` on the picture's layer; it was a white veil, which was fog), and the live people by `_bolt`. Of the room only what the light falls on
   through the glass: the sill most, the sides of the opening less, the top least, fading toward us (`_reveal`); the wall, the frame's face and the name stay.
 - `PACE` and `START`: each lane's people are at the same three places at every flash and stay clear of the doorway for as long as it lasts, so nobody
   walks before the lookout. Change the flash's length, the pace or the door, and film three flashes in a row again.
-- The lookout stands INSIDE the doorway, behind its step (shoes on the lit step lingered after the flash: the user, 2026-12-27). Between flashes the
+- The lookout stands INSIDE the doorway, behind its step (shoes on the lit step lingered after the flash: the author, 2026-12-27). Between flashes the
   lookout is not there; as a flash dies they go as dark as the doorway (`seen`), not black, which showed as a shape.
 - Each has a shade on the ground away from the lamp (`street_shade.gdshader`). No shadow map in the live view.
 - **After changing the street, the lamp or the curb, bake both pictures again** (`devtools/make_menu_bake.gd`).
@@ -386,7 +386,7 @@ the MENU has its own loop (`art/sounds/didi_menu_ambient.ogg`, `devtools/make_am
 
 ## Menu poster frame rate (2026-11-19)
 
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): the beads that do not run, the flash's whitening, the room and window frame and the name are drawn twice (`_glass0` dark, `_glass1` at full flash, both DrawnOnce children of the top layer) and the second faded in by the flash (every color there is linear in it); `_paint_top` draws only the street's glow; the rain outside is a MultiMesh on the GPU (`RAIN`). The RUNNING BEADS are one too (`_runners`, `BEADS` shader, 2026-11-20; they were five shapes each, every frame): a square per bead, the shader layering the trail, the shadow ring, the body, the dark rim and the glint as `_beads` drew them; `_place_runners` works out each run's distance on the CPU and passes it (not the bead's y: the instance data is half precision). `_beads(view, fl, true)` remains only for the frames before the layers exist.
+To hold 60 fps on a mid-range phone: the beads that do not run, the flash's whitening, the room and window frame and the name are drawn twice (`_glass0` dark, `_glass1` at full flash, both DrawnOnce children of the top layer) and the second faded in by the flash (every color there is linear in it); `_paint_top` draws only the street's glow; the rain outside is a MultiMesh on the GPU (`RAIN`). The RUNNING BEADS are one too (`_runners`, `BEADS` shader, 2026-11-20; they were five shapes each, every frame): a square per bead, the shader layering the trail, the shadow ring, the body, the dark rim and the glint as `_beads` drew them; `_place_runners` works out each run's distance on the CPU and passes it (not the bead's y: the instance data is half precision). `_beads(view, fl, true)` remains only for the frames before the layers exist.
 
 **A play lost to the clock (2026-12-24)** is saved the moment it ends, once, as not passed. It was not saved until the player went back to
 the menu, and then as a level they had left.

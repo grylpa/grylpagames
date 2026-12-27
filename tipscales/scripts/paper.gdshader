@@ -7,7 +7,7 @@ shader_type canvas_item;
 uniform vec2 size = vec2(320.0, 150.0);
 uniform float seed = 3.0;
 // the browned edge; a RELEVANT paper (naming the crate on the workbench) is baked with a green one instead
-// (level.gd _tex_paper_rel): its edge is the mark, no frame drawn round it (the user)
+// (level.gd _tex_paper_rel): its edge is the mark, no frame drawn round it (the author)
 uniform vec3 edge_col = vec3(0.70, 0.52, 0.32);
 
 float hash(vec2 p) {

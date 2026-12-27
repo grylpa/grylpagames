@@ -3,7 +3,7 @@ extends "res://scripts/menu_poster3d.gd"
 # WHACK'S OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A WHACK-A-MOLE
 # STALL AT A FAIRGROUND AT NIGHT -- the game's own board is a fairground whack-a-mole box (board_backdrop.gd), so the
 # poster is the stall it stands in (a shooting gallery was tried first: "why display a shooting range when whack is
-# actually a whack-a-mole?", the user). A booth with red-and-white striped sides and posts, a striped awning with its
+# actually a whack-a-mole?", the author). A booth with red-and-white striped sides and posts, a striped awning with its
 # scalloped valance, a valance of puffed scallops with chasing bulbs, a back wall of deep blue with gold stars,
 # plush bears hung on the sides' fronts. In it the GAME TABLE: a turf top inside a striped rail, six burrows ringed
 # with soil, a varnished body with striped panels. Out of the burrows pop the game's own DOMED BUTTONS (draw_area.gd),
@@ -206,7 +206,7 @@ func _build_still() -> void:
 	var brass: StandardMaterial3D = mat(Color(0.88, 0.68, 0.32), 0.3, 0.4)
 	var stripe: StandardMaterial3D = mat(Color.WHITE, 0.6, 0.0, _stripes(256, RED, Color(0.96, 0.93, 0.86), 8))
 	# THE BOARDWALK: ONE deck of weathered planks running AWAY from us, gaps between them, butt joints and nail heads
-	# (the user, 2026-11-19: "what is all the brown at the bottom ... two brown surfaces ... with the exact same color"
+	# (the author, 2026-11-19: "what is all the brown at the bottom ... two brown surfaces ... with the exact same color"
 	# -- two overlapping dark boxes of differently scaled grain, plainer than the planks they stood for)
 	var deck: Array = _deck_tex()
 	var deck_m: StandardMaterial3D = mat(Color.WHITE, 0.62, 0.0, deck[0], Vector3(14.0, 7.0, 1.0))
@@ -244,12 +244,12 @@ func _build_still() -> void:
 		sphere(10.0, pm, Vector3(px, 299.0, -42.0))
 		for e in [-1.0, 1.0]:
 			sphere(4.0, pm, Vector3(px + e * 7.0, 307.0, -44.0))
-	# (no header board: the user -- "remove the win a prize area to make all else bigger")
+	# (no header board: the author -- "remove the win a prize area to make all else bigger")
 	_build_header(false)
 	# THE TABLE's body: a cabinet front in red lacquer framed in gilt beading, a lit SCOREBOARD set in it -- black glass
 	# in a steel bezel, its figures live (the striped panels read as an empty basket, the lit strip on bare
-	# wood as "a brown rect with a yellow line" -- the user)
-	# (2026-11-18, the user: "what does that scoreboard stand on? ... it has the exact same color as the floor" -- the
+	# wood as "a brown rect with a yellow line" -- the author)
+	# (2026-11-18, the author: "what does that scoreboard stand on? ... it has the exact same color as the floor" -- the
 	# dark red front read as more boardwalk): a CREAM-ENAMELED cabinet, plainly a piece of furniture standing on the
 	# boards -- a black plinth set back under it (a dark shadow line at the floor), red fielded panels in gilt beading
 	# either side of the scoreboard, a gilt rail along its top and foot
@@ -276,7 +276,7 @@ func _build_still() -> void:
 	# the striped sides' feet, beside the cabinet (their upper part is live)
 	for side_s in [-1.0, 1.0]:
 		box(Vector3(30.0, SIDE_CUT, 170.0), stripe, Vector3(side_s * 238.0, SIDE_CUT * 0.5, 30.0))
-	# the scoreboard SET INTO the cabinet front, higher up (the user: no word, a little higher, and "what does it stand
+	# the scoreboard SET INTO the cabinet front, higher up (the author: no word, a little higher, and "what does it stand
 	# on?"): a dark steel bezel standing proud of the lacquer, its brass frame, the black glass recessed in it, a brass
 	# screw at each corner
 	var sb_y: float = 84.0
@@ -377,7 +377,7 @@ func _build_fair() -> void:
 		box(Vector3(120.0, 40.0, 2.0), glow(Color(1.0, 0.70, 0.38).darkened(0.3 * h01(fs + 61))), Vector3(fx, fh * 0.55, -1759.0))
 		cyl(10.0, 130.0, 60.0, mat(Color.WHITE, 0.6, 0.0, _stripes(64, [Color(0.18, 0.36, 0.62), Color(0.62, 0.20, 0.30), Color(0.20, 0.50, 0.30)][fs % 3], Color(0.90, 0.86, 0.74), 8)), Vector3(fx, fh + 30.0, -1800.0), Vector3.ZERO, null, 16)
 
-# THE HEADER (2026-11-18; the user: "what is that string of circles floating in the air ... all other things about the
+# THE HEADER (2026-11-18; the author: "what is that string of circles floating in the air ... all other things about the
 # booth's top are not good enough"): a solid lacquered FASCIA across the posts' tops, framed in gilt beading, its row
 # of bulbs set in brass sockets in it (they hung in the air in front of the stall); an ARCHED CREST over its middle,
 # painted with a sunburst, bulbs round its arch; a pitched striped canvas ROOF behind; and under the fascia a cloth
@@ -519,7 +519,7 @@ func _build_header(live: bool) -> void:
 
 # --- live ---------------------------------------------------------------------------------------------------------
 
-# THE FAIR IS ITS OWN LIVE VIEW, BEHIND THE BOOTH (the user: "can the big wheel turn?"): the booth is baked with a
+# THE FAIR IS ITS OWN LIVE VIEW, BEHIND THE BOOTH (the author: "can the big wheel turn?"): the booth is baked with a
 # clear sky, and under that picture a second 3-D view with the same camera holds the sky, the stars, the carousel,
 # the far stalls and the FERRIS WHEEL, turning slowly, its gondolas hanging plumb -- so the wheel turns behind
 # everything that stands in front of it
@@ -636,7 +636,7 @@ func _build_live() -> void:
 	var brass: StandardMaterial3D = mat(Color(0.88, 0.68, 0.32), 0.3, 0.4)
 	# the striped sides, ABOVE THE TABLE ONLY (they hide the live turf and mallet there). Below, they are baked
 	# (`_build_still`): live meshes always draw over the picture, and the sides' inner faces, which the cabinet hides,
-	# were drawn over its front -- two maroon wedges connected to nothing (the user, 2026-11-19, twice)
+	# were drawn over its front -- two maroon wedges connected to nothing (the author, 2026-11-19, twice)
 	var stripe: StandardMaterial3D = mat(Color.WHITE, 0.6, 0.0, _stripes(128, RED, Color(0.96, 0.93, 0.86), 8))
 	for side in [-1.0, 1.0]:
 		box(Vector3(30.0, 380.0 - SIDE_CUT, 170.0), stripe, Vector3(side * 238.0, (380.0 + SIDE_CUT) * 0.5, 30.0))
@@ -799,7 +799,7 @@ func _animate(_delta: float) -> void:
 	var travel: float = smoothstep(0.30, HIT_EVERY - 0.30, u2)
 	var over: Vector3 = here.lerp(nxt, travel)
 	# raised no higher than LIFT_MAX: the head's top stays under the valance's scallops (at 38 degrees it rose into the
-	# fabric over the front row and passed through it -- the user, 2026-11-20)
+	# fabric over the front row and passed through it -- the author, 2026-11-20)
 	var lift: float
 	if u2 < 0.30:
 		lift = smoothstep(0.04, 0.30, u2) * LIFT_MAX                 # up after the strike

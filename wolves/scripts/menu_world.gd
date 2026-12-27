@@ -7,7 +7,7 @@ extends "res://scripts/scene_poster.gd"
 # THE WORLD IS A RAY-MARCHED PICTURE (devtools/scenes/wolves.glsl; scripts/scene_poster.gd); the animals are real 3-D (scripts/scene_body.gd), every foot
 # standing still on the ground until it is lifted. **THEIR ROUNDS ARE LAID SO THAT NOTHING MEETS**: they share one clock (ROUND), so the wolf and the dog are
 # always on opposite sides; devtools/probe_motion.gd measures it. (Pictures from 24 directions before: "the dogs and wolves turn sharply, and they pass
-# through trees and sheep", the user.) Made up, never the board.
+# through trees and sheep", the author.) Made up, never the board.
 
 const ROUND: float = 11.0                       # seconds: once round for the dog, and for the wolf
 const FLOCK: Array = [[-0.55, -0.95, 0.35], [0.95, -1.25, 2.75], [2.00, -0.55, 3.75], [0.55, 0.00, 0.15], [-0.45, 0.85, 5.55], [0.85, 1.15, 2.60], [2.00, 0.85, 0.75]]      # x, z, which way it stands

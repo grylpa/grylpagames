@@ -1,7 +1,7 @@
 extends Control
 
 # THE THINGS THAT MOVE IN A RAY-MARCHED WORLD (scene_poster.gd), IN REAL 3-D (2026-12-25). They were pictures seen from 36 directions, and it
-# showed: they turned in jerks and the light on them jumped with each ("the cars in the circle turn unsmoothly and have lighting problems", the user).
+# showed: they turned in jerks and the light on them jumped with each ("the cars in the circle turn unsmoothly and have lighting problems", the author).
 # Now they are sculpted bodies (devtools/make_bodies.py) seen by a camera that is the picture's own, so a point of the world is the same spot in
 # both; gone behind what stands nearer in the picture (`scene_near`), lit by the light that reaches where they stand (`scene_probe`, a small map of
 # every lamp's light over the ground, devtools/make_plan.py), their paint giving back the place all round (`scene_round`), their shade on the ground.

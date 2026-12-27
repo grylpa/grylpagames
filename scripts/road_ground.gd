@@ -1,17 +1,17 @@
 extends Control
-# THE GROUND OF A ROAD GAME, IN ONE PICTURE (2026-12-25; the user: "since we improved the look of the Lights Out board, maybe we can
+# THE GROUND OF A ROAD GAME, IN ONE PICTURE (2026-12-25; the author: "since we improved the look of the Lights Out board, maybe we can
 # improve the look of all road-based games? roads, doors, senders/receivers, backgrounds etc"). Valet, Dispatch, Headlights and Detour. The roads, their
 # curbs, what lies beside them and the land round the board are worked out by one shader (road_ground.gdshader) from a small map of the
 # board's cells; the trees, bushes, lamps and the rest stand on it as ray-marched pictures (devtools/docks.gdshader, style 9, make_dock_houses.py).
 # IT IS PAINTED ONCE, A FEW BANDS AT A TIME (`_paint`): the shader works hard for every pixel, and all at once it froze the game for two seconds
-# on a weak graphics chip. THE BOARD IS THERE FROM ITS FIRST FRAME (`_sketch`; the user saw "the background then after a noticeable time, the board"):
+# on a weak graphics chip. THE BOARD IS THERE FROM ITS FIRST FRAME (`_sketch`; the author saw "the background then after a noticeable time, the board"):
 # the whole ground at a few hundred thousand pixels, a little soft, in the very frame the board is laid. Over the next half second each frame paints as
 # much of the full picture as that machine can without a hitch; it sharpens over the first one, and `sig_done` tells the level it may bake it with the
 # rest of its still ground. The shader is compiled for the one world it draws, never for all of them.
 # It is laid inside the game's GrassField node (which is sown bare), so it moves with it. Load by path:
 #   const ROAD_GROUND: GDScript = preload("res://scripts/road_ground.gd")
 #   ROAD_GROUND.lay(field, board, game, ROAD_GROUND.TOWN, look, seed)      # after the board's cells are known
-# THE WOODS ARE FOR THE LAND ROUND THE BOARD, never between two roads (the user turned down scenery cell by cell): a tree stands only where its
+# THE WOODS ARE FOR THE LAND ROUND THE BOARD, never between two roads (the author turned down scenery cell by cell): a tree stands only where its
 # crown, which rises up the screen, covers no road and no dock.
 const GROUND: Shader = preload("res://scripts/road_ground.gdshader")
 const HOUSE: Shader = preload("res://scripts/dock_house.gdshader")

@@ -1,7 +1,7 @@
 extends "res://scripts/menu_poster3d.gd"
 
 # ALIENS' OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): THE SPACEPORT AT
-# NIGHT, AT WORK -- the game acted out (2026-11-18; the user: "one of the most important games, so try to make this
+# NIGHT, AT WORK -- the game acted out (2026-11-18; the author: "one of the most important games, so try to make this
 # much more engaging ... the action area takes a very small area of the screen ... i also dont think that gate thing
 # works"). A big SAUCER hangs over a landing deck of hex plates with glowing seams and lets its passengers down its
 # beam -- the game's own aliens (alien.gd), each different -- onto the ARRIVALS PAD; each then hops across the deck to
@@ -17,11 +17,11 @@ const EMIT_R: float = 46.0                                  # the emitter lens u
 const PAD: Vector3 = Vector3(0.0, 6.0, -120.0)            # the arrivals pad under the beam
 const GATES: Array = [Vector3(-250.0, 6.0, 150.0), Vector3(250.0, 6.0, 150.0)]   # the boarding pads: BLUE, 3 EYES
 const PERIOD: float = 7.0
-# THE SHUTTLES (the user, 2026-11-19: the matching aliens rose up their columns into empty sky -- boarding WHAT?): over
+# THE SHUTTLES (the author, 2026-11-19: the matching aliens rose up their columns into empty sky -- boarding WHAT?): over
 # each gate a departure shuttle in the gate's color hovers; its column of light runs up into its hatch, a boarding
 # alien rises into it and the hatch closes; once a cycle, after the gate's last boarding, it lifts off and a fresh one
 # comes down into its place
-const HOVER_Y: float = 265.0               # the shuttles' hull center: low, under the saucer's line (at 400 they rivaled it -- the user)
+const HOVER_Y: float = 265.0               # the shuttles' hull center: low, under the saucer's line (at 400 they rivaled it -- the author)
 const HATCH_DROP: float = 26.0             # the hatch, under the hull's center
 const HATCH_R: float = 20.0
 const SHUTTLE_SCALE: float = 1.15
@@ -180,7 +180,7 @@ func _build_lights() -> void:
 # THE DECK: hexagonal plates of dark alloy, each its own tone, worn, the seams between them a glowing cyan. The tile
 # holds EXACTLY 4 hexes across and 4 rows down (a hex row repeats every sqrt(3) units across, every 3 units down two
 # rows): the grid was laid at n/4 pixels a unit in a square, which does not divide either, and every repeat of the
-# texture broke the hexes along a line (the user, 2026-11-19: "a vertical line breaking it")
+# texture broke the hexes along a line (the author, 2026-11-19: "a vertical line breaking it")
 const HEX_A: int = 4                      # hexes across the tile
 const HEX_B: int = 2                      # pairs of rows down it
 func _hex_tex(n: int, glow_seams: bool) -> ImageTexture:
@@ -283,7 +283,7 @@ func _build_still() -> void:
 			var lp: Vector3 = PAD.lerp(gp, f)
 			cyl(5.0, 5.0, 1.0, glow([Color(0.45, 0.65, 1.0), Color(1.0, 0.50, 0.85)][g]), lp + Vector3(0.0, 4.6, 0.0), Vector3.ZERO, null, 12)
 	# THE PLAIN round it: boulders, rock arches and mesas far off (the crystal clusters read as paper flowers and the
-	# beacon masts as gray poles -- the user; both gone)
+	# beacon masts as gray poles -- the author; both gone)
 	for bd in 12:
 		var bp: Vector3 = Vector3((h01(bd + 1) - 0.5) * 2600.0, 0.0, -560.0 - h01(bd + 2) * 1600.0)
 		var bm: MeshInstance3D = sphere(30.0 + 50.0 * h01(bd + 3), rock, bp)
@@ -319,7 +319,7 @@ func _pad(c: Vector3, r: float, col: Color, metal: StandardMaterial3D) -> void:
 # --- live: the saucer and its beam, the boarding columns -------------------------------------------------------------
 
 func _build_live() -> void:
-	# THE RAY from the saucer to the arrivals pad (the user liked it; it had faded to a ghost): a cone of light,
+	# THE RAY from the saucer to the arrivals pad (the author liked it; it had faded to a ghost): a cone of light,
 	# brightest along its rim and its core, strongest at the saucer and softening as it reaches the pad, a slow
 	# shimmer running down it; and a pool of its light on the pad
 	var rsh: Shader = Shader.new()
@@ -340,7 +340,7 @@ void fragment() {
 	_ray.shader = rsh
 	# (the beam POURS OUT OF THE SAUCER: it starts inside the engine ring, as wide as the emitter, brightest there, and
 	# rides with the saucer's bob -- it stopped short under it, faded in, narrower, and stood still while the saucer
-	# moved: the user, 2026-11-19, "the light below it doesn't connect to it")
+	# moved: the author, 2026-11-19, "the light below it doesn't connect to it")
 	var cone: CylinderMesh = CylinderMesh.new()
 	cone.top_radius = EMIT_R
 	cone.bottom_radius = 118.0
@@ -418,7 +418,7 @@ void fragment() {
 	var lens: MeshInstance3D = sphere(EMIT_R, glow(Color(0.88, 1.0, 0.97)), Vector3(0.0, -34.0, 0.0), _saucer)
 	lens.scale = Vector3(1.0, 0.22, 1.0)
 	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# THE DOME (it was a half-see-through sphere with a flat glow: a pasted teal disc -- the user): GLASS with depth --
+	# THE DOME (it was a half-see-through sphere with a flat glow: a pasted teal disc -- the author): GLASS with depth --
 	# the cabin inside lit warm-teal from below, darkening up into the crown, the glass bright where it is seen
 	# edge-on, a highlight of the key light -- seated in a metal COLLAR with small lights round the hull's top
 	var dsh: Shader = Shader.new()
@@ -607,7 +607,7 @@ func _animate(_delta: float) -> void:
 		_beam.position = _saucer.position
 	_saucer.rotation = Vector3(deg_to_rad(3.0), t * 0.35, 0.0)
 	# the rim lights BREATHE TOGETHER (a chase running round them looked like a second rotation, out of step with the
-	# hull and the collar's lights -- the user)
+	# hull and the collar's lights -- the author)
 	for k in _rim.size():
 		var on: float = 0.55 + 0.45 * sin(t * 2.2)
 		(_rim[k] as StandardMaterial3D).albedo_color = Color(0.55, 0.42, 0.18).lerp(Color(1.0, 0.92, 0.55), on)

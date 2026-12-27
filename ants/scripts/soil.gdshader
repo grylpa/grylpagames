@@ -9,8 +9,8 @@ shader_type canvas_item;
 // It replaced about 20,000 drawn grain squares, which read as square speckle.
 //
 // The light also has a COLOR now (warm sun, cool shade), the dry ground fine cracks, and the pebbles a
-// faint color of their own (user: the world was "still so ugly ... dull and boring", 2026-10-25).
-// TWO THINGS LIVE ON IT, both brightness only (the world was "a bit boring", user,
+// faint color of their own (the author: the world was "still so ugly ... dull and boring", 2026-10-25).
+// TWO THINGS LIVE ON IT, both brightness only (the world was "a bit boring", the author,
 // 2026-10-25): DAPPLED LIGHT -- the soft shadows of a canopy overhead, large, about 7% either way,
 // and STILL (nothing on the ground may move: it would compete with the ants) -- and FALLEN DRY LEAVES, flat pale leaf shapes with a darker midrib, a few to a screen,
 // clearly leaves and nothing that is food, a stone or a twig.

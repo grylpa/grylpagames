@@ -9,7 +9,7 @@ class_name MenuSwitch
 signal toggled(is_on: bool)
 
 const SLIDE_TIME: float = 0.14
-# THE STATS SCREEN'S "by date" SWITCH, live (2026-12-04, the user: "much nicer than the switches in the main menu"):
+# THE STATS SCREEN'S "by date" SWITCH, live (2026-12-04, the author: "much nicer than the switches in the main menu"):
 # a grooved track with a rim and a shaded BALL for a knob -- ON a gold track with a deep navy ball, OFF a dark track
 # with a dimmed gold ball. OFF must still read on a phone over a poster (2026-11-17: the menu's contrast was too
 # low), so its rim is brighter than the stats screen's.

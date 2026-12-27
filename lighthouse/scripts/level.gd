@@ -220,7 +220,7 @@ const CRASH_SEC: float = 0.5
 var crash_audio = preload("res://art/sounds/lighthouse_crash.ogg")
 var dock_audio = preload("res://art/sounds/lighthouse_dock.ogg")
 var waves_audio = preload("res://art/sounds/lighthouse_ambient.ogg")
-# SOFT WAVES under the music (the user's call, 2026-11-09): the old sea loop, kept well below the tune
+# SOFT WAVES under the music (the author's call, 2026-11-09): the old sea loop, kept well below the tune
 # so it is a texture and not the noise bed it was on its own.
 var sea_audio = preload("res://art/sounds/lighthouse_sea.ogg")
 const SEA_DB: float = -18.0
@@ -648,7 +648,7 @@ func _build_fixtures() -> void:
 # A fresh layout. Kept clear of the start, the pier and the lighthouse, apart from each other by
 # more than a boat's width, and checked to leave a way through; a layout that blocks the way is
 # drawn again (up to 40 times, then with one obstacle fewer).
-# A REAL ROUTE TO LEARN (2026-12-09; the user: level 1 was too easy -- "the idea is to have the player, slowly, develop
+# A REAL ROUTE TO LEARN (2026-12-09; the author: level 1 was too easy -- "the idea is to have the player, slowly, develop
 # a mental map of the world until they can, from memory, draw a clean and fast path to the dock"). Scattered at random
 # the rocks left wide open water: the shortest way was within a few percent of the straight run round the lighthouse,
 # nothing to remember. So `on_route` of a sea's obstacles are PLACED ON THE WAY, one after another: each on the current
@@ -1667,7 +1667,7 @@ func passed() -> bool:
 # to crashes showed exactly where the rocks are, and a limit tied to success would make a failure
 # the way to an easier round. On a new-sea level every round is unseen water,
 # so every round allows the same.
-# A SAME SEA IS CROSSED FASTER EACH TIME (2026-12-09; the user: the idea is to build a map of the sea in your head
+# A SAME SEA IS CROSSED FASTER EACH TIME (2026-12-09; the author: the idea is to build a map of the sea in your head
 # "until they can, from memory, draw a clean and fast path to the dock"). As the crash allowance shrinks round by round,
 # so does the time: `time_shrink` of the first round's time off each later round, never under TIME_FLOOR of it.
 const TIME_FLOOR: float = 0.4

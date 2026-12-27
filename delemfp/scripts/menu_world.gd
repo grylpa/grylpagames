@@ -4,7 +4,7 @@ extends "res://scripts/scene_poster.gd"
 # three hairpin bends, a cabin by it with its windows lit, and the only light that counts is the delivery trucks' own. THE ROAD RUNS ACROSS THE PICTURE:
 # coming straight down toward us, as it did first, the truck was most of its time behind the menu's buttons. Two trucks, half a round apart, three parcels each.
 # Their headlamps are worked out LIVE on the road, the trunks and the needles they fall on, trees throwing their shadows (scene_poster.gdshader
-# `headlamps`): baked at nine places and faded from one to the next, patches of road lit up "unrelated to anything" (the user).
+# `headlamps`): baked at nine places and faded from one to the next, patches of road lit up "unrelated to anything" (the author).
 # THE WORLD IS A RAY-MARCHED PICTURE (devtools/scenes/delemfp.glsl; scripts/scene_poster.gd); trucks and carts are real 3-D (scripts/scene_body.gd). Made
 # up, never the board.
 

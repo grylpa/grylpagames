@@ -1,7 +1,7 @@
 extends "res://scripts/menu_poster.gd"
 
 # A MENU POSTER IN REAL 3-D (over the shared scripts/menu_poster.gd). Hand-drawn polygon "3-D" kept coming out
-# "cartoon", "flat", "so bad" (the user, 2026-11-17); a poster built on this is a small 3-D world the engine renders:
+# "cartoon", "flat", "so bad" (the author, 2026-11-17); a poster built on this is a small 3-D world the engine renders:
 #  - THE WORLD STANDS AT 1:100 under `root` (scaled 0.01; the camera at eye * 0.01): the engine's lights fall off
 #    with the square of the distance in METRES, and at the posters' scale of hundreds of units a light lit nothing.
 #    Light ranges are in metres -- `light()` takes them in units and converts.

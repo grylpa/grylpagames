@@ -72,7 +72,7 @@ func set_target_pos(p):
 	if reached_target_pos and _pending_speed_scale_to_use > 0:
 		game.time_scale = _pending_speed_scale_to_use
 		_pending_speed_scale_to_use = -1.0
-	# CHAINED STEPS (2026-12-06, Gorilla's fix; the user: actors "not very responsive"): a step that follows on from
+	# CHAINED STEPS (2026-12-06, Gorilla's fix; the author: actors "not very responsive"): a step that follows on from
 	# the last one starts where and WHEN that one ended -- its cell's center, its end time -- so a run is one even
 	# glide. It started when the level got round to it, from wherever the player then was: a pause at every cell.
 	var now_ms: int = MainGlobals.timems()

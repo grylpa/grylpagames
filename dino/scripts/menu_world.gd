@@ -6,12 +6,12 @@ extends "res://scripts/menu_poster3d.gd"
 # glinting with the low sun's path, a smoking volcano with lava running down its flank, hazy ranges, a long-necked
 # dinosaur wading in the shallows, palms leaning over the banks, ferns framing the foot. The lagoon is baked, one
 # picture per platform (`menu_lagoon.webp`, `menu_lagoon_d.webp`); the cards are live. Staged as a picture, not a
-# deal (the user: one card dealt at a time in the middle looked "too much like it's playable"). Made up, never the
+# deal (the author: one card dealt at a time in the middle looked "too much like it's playable"). Made up, never the
 # board.
 
 const CARD: GDScript = preload("res://shared/scripts/card.gd")
 const CARDS: Array = [3, 14, 21, 8, 27, 11, 19, 5, 24, 16, 9, 30, 12, 26, 7]
-# A TURNING WHEEL (the user: the rising card made "disturbing jumps", and the poster was "too slow and
+# A TURNING WHEEL (the author: the rising card made "disturbing jumps", and the poster was "too slow and
 # boring"): the cards ride round a great wheel whose hub is below the screen, its upper arc showing, turning
 # steadily; the card passing the top grows, lifts and brightens as it goes by. They are spaced so that no
 # two ever overlap, so their stacking never has to change -- nothing can pop.

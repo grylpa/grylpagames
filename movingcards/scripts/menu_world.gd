@@ -10,7 +10,7 @@ extends "res://scripts/menu_poster3d.gd"
 # round to the front its FACE turns to us and going round the back we see its BACK -- they turn over because they
 # are turning, not by a trick. They are projected by the same 3-D camera as the room (`screen_of`). The faces are
 # glazed memory tiles (menu_card.gd, rendered once into pictures and laid on the projected card); their shadows lie
-# on the tabletop. Not a card table (the user: playing cards "looks like a gambling game"). Made up, never the board.
+# on the tabletop. Not a card table (the author: playing cards "looks like a gambling game"). Made up, never the board.
 
 const TILE: Script = preload("res://movingcards/scripts/menu_card.gd")
 const N: int = 7
@@ -293,7 +293,7 @@ func _build_still() -> void:
 		var bc: Vector3 = pic_c + (Vector3(0.0, sgn * 70.0, 0.0) if horiz else Vector3(sgn * 92.0, 0.0, 0.0))
 		cyl(8.0, 8.0, bar_len, gilt, bc + Vector3(0.0, 0.0, 6.0), Vector3(0.0, 0.0, 90.0) if horiz else Vector3.ZERO, null, 12)
 		box(Vector3(bar_len, 4.0, 4.0) if horiz else Vector3(4.0, bar_len, 4.0), gilt, bc * Vector3(1, 1, 1) + (Vector3(0.0, -sgn * 9.0, 10.0) if horiz else Vector3(-sgn * 9.0, 0.0, 10.0)))
-	# THE CANVAS: an OIL PAINTING of a summer landscape (2026-11-18; the user: a dusk sky with three lumps of hill read as a
+	# THE CANVAS: an OIL PAINTING of a summer landscape (2026-11-18; the author: a dusk sky with three lumps of hill read as a
 	# window, "a bit empty"): a sky of soft clouds, blue hills, a river winding down between meadows, a stand of trees,
 	# a farmhouse with a red roof, a path, a little figure; brushwork in the strokes, the varnish yellowed with age
 	var oil: StandardMaterial3D = mat(Color.WHITE, 0.55, 0.0, _painting(256, 200))
@@ -305,7 +305,7 @@ func _build_still() -> void:
 	put(canvas, oil, pic_c + Vector3(0.0, 0.0, 2.2))
 	light(pic_c + Vector3(0.0, 95.0, 50.0), Color(1.0, 0.86, 0.62), 0.9, 180.0)
 	box(Vector3(60.0, 5.0, 10.0), brass, pic_c + Vector3(0.0, 82.0, 14.0))
-	# THE FLOOR LAMP (the user: "the standing lamp is bad" -- a thin rod under a small flat shade): a turned brass lamp
+	# THE FLOOR LAMP (the author: "the standing lamp is bad" -- a thin rod under a small flat shade): a turned brass lamp
 	# -- a heavy stepped base, the stem turned with knuckles and collars, a harp up round the bulb and a finial -- under
 	# a LINEN DRUM SHADE lit from within (brightest at the bulb's height, the weave showing, darker trim bands at its
 	# rims), throwing its light up and down the wall in two soft scallops
@@ -409,7 +409,7 @@ func _draw_cards(d: Control) -> void:
 		_card_box(d, int(it[1]), float(it[2]), it[3])
 
 # THE CARD AS A ROUNDED TILE IN 3-D (a square box behind the rounded face showed its corners, "like it's
-# printed on a square glass box", the user): the face and the back are the tile's rounded outline, the edge
+# printed on a square glass box", the author): the face and the back are the tile's rounded outline, the edge
 # runs all round that outline, each piece of it lit by the way it faces
 func _outline(hw: float) -> Array:
 	var pts: Array = []

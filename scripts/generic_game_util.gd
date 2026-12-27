@@ -885,7 +885,7 @@ func color_by_index(i):
 # colors is too close to its own background to be read as a distinct thing, or to its idle docks.
 var skip_color_idxs: Array = []
 # Orange and brown: next to the idle docks (scripts/dock_art.gd draws them orange), a live sender or
-# receiver in either did not stand out from them (user, 2026-10-28). The games with idle docks
+# receiver in either did not stand out from them (the author, 2026-10-28). The games with idle docks
 # beside live ones skip these.
 const DOCK_LOOKALIKE_COLOR_IDXS: Array = [4, 11]
 
@@ -1774,7 +1774,7 @@ func set_instructions(title, text, _font_size := 0):
 	instructions_title = title
 	instructions_font_size = _font_size
 
-# PLAY -> "First time?" -> "Show me how" goes ON INTO THE GAME (2026-12-24, the user: it ended back at the menu, PLAY
+# PLAY -> "First time?" -> "Show me how" goes ON INTO THE GAME (2026-12-24, the author: it ended back at the menu, PLAY
 # to be pressed again). The menu sets this to what starts the game, for that one way in; the tutorial calls it when it
 # is finished or skipped, the text when it is closed. Leaving for the menu (M, Esc) drops it. Never set by "How to play".
 var after_learning: Callable = Callable()
@@ -1789,7 +1789,7 @@ func show_instructions(parent, automatic: bool = true):
 	# `automatic` = the first-run popup a game fires from its _ready. Pressing I or using the help
 	# menu passes false and always gets the text.
 	#
-	# NOTHING IS SHOWN AUTOMATICALLY ANY MORE, in any game (2026-12-24, the user: with these posters it is a waste). The
+	# NOTHING IS SHOWN AUTOMATICALLY ANY MORE, in any game (2026-12-24, the author: with these posters it is a waste). The
 	# games with a tutorial stopped on 2026-11-22; the ones with only a text still opened it over their poster. The menu
 	# calls for "How to play" instead, and PLAY asks "First time?" (main_menu.gd `_ask_first_time`).
 	if tutorial_mode or automatic:
@@ -1979,19 +1979,19 @@ func stop_sound(_name: String):
 			_stopped_at[_name] = s.get_playback_position()
 		s.stop()
 
-# THE GAME'S AMBIENT UNDER ITS MENU (2026-11-18; the user: "maybe we should hear the ambient, too, in the main menus
+# THE GAME'S AMBIENT UNDER ITS MENU (2026-11-18; the author: "maybe we should hear the ambient, too, in the main menus
 # while seeing the posters?"). The poster is the game's front door and its music half the mood, so the menu plays it
-# -- as loud as in play (MENU_AMBIENT_DUCK_DB 0: the user), from where it last stopped. The game's own code still stops it on
+# -- as loud as in play (MENU_AMBIENT_DUCK_DB 0: the author), from where it last stopped. The game's own code still stops it on
 # its way to the menu and starts it at a level; the menu (main_menu.gd `_menu_sound`) brings it back a frame later
 # and gives the volume back when it closes, leaving it playing, so a level that starts it with
 # play_sound(name, false) carries straight on. A game whose loop is not called "ambient" names its own
 # (`menu_ambient_names`: Storm's rain, the lighthouse's sea); engines and footsteps are never played under a menu.
-const MENU_AMBIENT_DUCK_DB: float = 0.0          # (none: the user wants it as loud as in play)
+const MENU_AMBIENT_DUCK_DB: float = 0.0          # (none: the author wants it as loud as in play)
 var menu_ambient_names: Array = ["ambient"]
 var _menu_ducked: Dictionary = {}       # name -> its volume before the menu turned it down
 var _stopped_at: Dictionary = {}        # name -> where it was when it was last stopped
 
-# A POSTER'S OWN LOOP (2026-11-19, the user: the menus and the games may have different ambients): a game with
+# A POSTER'S OWN LOOP (2026-11-19, the author: the menus and the games may have different ambients): a game with
 # art/sounds/<prefix>_menu_ambient.ogg plays THAT under its menu -- the poster's world (Polka Dots' station, Typit's
 # desk...) -- registered here on the menu's first showing (`host`: the menu), as loud as the game's own loop, and the
 # game's loops are stopped meanwhile (each remembering its place); the menu's loop stops, remembering its own, when

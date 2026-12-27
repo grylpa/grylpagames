@@ -2,7 +2,7 @@ extends "res://scripts/menu_poster3d.gd"
 
 # SORTING ROBOTS' OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A ROBOT
 # SORTING STATION (2026-11-18, a new concept -- the crane swinging one parcel over a pile was "a bit boring", the
-# user). In a lit depot -- pendant lamps, a corrugated wall with windows, floor markings, safety rails -- parcels come
+# author). In a lit depot -- pendant lamps, a corrugated wall with windows, floor markings, safety rails -- parcels come
 # out through a strip curtain on a running belt, each carrying two of the game's shapes on its lid (Sleek's palette),
 # pass under a SCANNER ARCH whose red laser sweeps them, and at the belt's end a ROBOT ARM (a turning base, two links
 # solved to their fixed lengths, a wrist and a suction gripper) picks each one up, swings it round and sets it on

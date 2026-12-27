@@ -8,9 +8,9 @@ var board_pos = Vector2i.ZERO
 # 2026-12-07): scratches, scuffs, smudges and grime that change along the tubes, so no stretch repeats. A tile only works
 # out its own outline (set_rot) and hands it over (`net_bits`); it draws nothing itself. Until then each tile drew clear
 # glass -- a faint tint, a thin bright wall, a sheen -- the same in every cell ("not something without variations", the
-# user). The shared road art underneath is kept for its shape only and made invisible. History: asphalt with a dashed
+# author). The shared road art underneath is kept for its shape only and made invisible. History: asphalt with a dashed
 # line and thick stone walls; flat gray with thin walls ("just blocks of gray"); shaded opaque tubes with couplings and
-# junction boxes ("way too distracting -- we need to remember the game", user 2026-10-25).
+# junction boxes ("way too distracting -- we need to remember the game", the author 2026-10-25).
 #
 # EVERY INSIDE CORNER IS ROUNDED, outward: where two tubes meet and the cell between them is empty,
 # the corner is cut by an arc of FILLET_R into that empty cell (`fillet_corners`), so the tube
@@ -72,7 +72,7 @@ func _ready() -> void:
 # b the wall ends that stop short for a neighbor's rounded corner (bit 2i: side i's end a, toward side i+1; bit 2i+1:
 # end b), a the rounded inside corners (bit i: corner i, between side i and i+1) and, in bits 4-7, the corner POSTS --
 # the tube runs both ways from the corner but the cell across it is no tube and the corner is not rounded. Bit 4 of g:
-# a JUNCTION (three or four ways out) -- open, no plastic over it (2026-12-07, the user: capsules pass the junctions in
+# a JUNCTION (three or four ways out) -- open, no plastic over it (2026-12-07, the author: capsules pass the junctions in
 # full color, and are inside plastic only in the ducts between them).
 func net_bits() -> Color:
 	var walls: int = 0

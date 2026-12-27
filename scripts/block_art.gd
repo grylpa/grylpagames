@@ -6,7 +6,7 @@ const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 # Mind Palace draw props of their own instead. A PIER OF BRICK SEEN FROM ABOVE (2026-12-24): its top -- a ring of
 # bricks on edge round a mortar bed -- raised over the floor, its south face in courses below that, and its shadow on
 # the floor, down and to the right. It was three courses of a wall's FACE lying flat on the floor.
-# The three textures stay three distinct TYPES, as the old images were (user, 2026-10-29): deep red
+# The three textures stay three distinct TYPES, as the old images were (the author, 2026-10-29): deep red
 # long bricks; pale pink narrow bricks; red bricks with sandy ones mixed in (`STYLES`), all in one
 # mortar.
 #
@@ -23,7 +23,7 @@ const HALF: float = 16.0
 const KINDS: int = 3
 # SCULPTED since 2026-12-24 (devtools/make_bricks.py, scripts/relief.gd): two of each kind in one picture, so every pier on a
 # board is drawn in the one call (drawn brick by brick it was 54 each). All in one mortar: with a pale mortar on one and a dark
-# one on another, the pale one read as a framed block and the others did not (user, 2026-10-29).
+# one on another, the pale one read as a framed block and the others did not (the author, 2026-10-29).
 const RELIEF: GDScript = preload("res://scripts/relief.gd")
 const PIC: Texture2D = preload("res://art/actors/bricks.png")
 const PIERS: Array = [Vector2(0, 0), 160.0, 3, 21]

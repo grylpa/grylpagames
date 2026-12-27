@@ -15,7 +15,7 @@ extends RefCounted
 #   inhaling.
 #
 # So: keep this text in step with udbr/scripts/main.gd's set_instructions() — with ONE known
-# exception, confirmed by the user against the running game:
+# exception, confirmed by the author against the running game:
 #
 #   The instructions screen says "Keep touching while holding your breath between inhaling and
 #   exhaling." You do NOT have to. The finger only needs to be down while you are actually
@@ -24,7 +24,7 @@ extends RefCounted
 #   hold should look like in the trace. Keeping the finger down instead leaves the last direction
 #   latched and the ball drifting until it clamps at the end of the lane.
 #
-# The instructions screen has not been changed — that is the user's copy to decide on.
+# The instructions screen has not been changed — that is the author's copy to decide on.
 #
 # Captions are short on purpose. They are rendered in a narrow right-hand column
 # (runner.caption_side = "right" in main.gd), because the lane is vertical and centered and a

@@ -22,7 +22,7 @@ class_name PneumoLevelConfig
 # can be watched (level.gd, _on_agent_dispatch_timer_timeout). Leave false for the real game.
 const ONE_CAPSULE_AT_A_TIME: bool = false
 
-# ONE CAPSULE, NO CHAINS (2026-12-07, the user's choice). Levels 3-9 used to send longer capsules (num_more_packets: a head
+# ONE CAPSULE, NO CHAINS (2026-12-07, the author's choice). Levels 3-9 used to send longer capsules (num_more_packets: a head
 # and up to six tubes following it). A chain lies across several cells while only its leading end reads the doors, so a
 # door changed under it -- by a tap, or opening after use -- left the chain going round a corner the door no longer
 # showed, and after a bounce it came back round turns a single capsule would not take. A pneumatic capsule is one

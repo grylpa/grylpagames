@@ -12,7 +12,7 @@ extends "res://scripts/menu_poster3d.gd"
 const LINES: Array = ["ARRIVE TUESDAY STOP", "LATE TRAIN STOP MEET", "ME AT THE STATION"]
 const CPS: float = 9.0                    # characters a second
 const RETURN_S: float = 0.5               # the carriage's return and the line feed
-const HOLD_S: float = 0.0                 # the finished page, before it fades (none: the user, 2026-11-20, "remove the
+const HOLD_S: float = 0.0                 # the finished page, before it fades (none: the author, 2026-11-20, "remove the
                                           # pause at the end" -- it fades as the carriage goes home, and the next starts)
 const FADE_S: float = 0.5
 const ROWS_KEYS: Array = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
@@ -221,7 +221,7 @@ func _build_still() -> void:
 	cyl(5.0, 5.0, 8.0, brass, lamp_c + Vector3(0.0, 108.0, 0.0))
 	var arm2: PackedVector3Array = PackedVector3Array([lamp_c + Vector3(0.0, 110.0, 0.0), lamp_c + Vector3(0.0, 120.0, 14.0), lamp_c + Vector3(0.0, 116.0, 30.0)])
 	put(tube_mesh(arm2, 2.4, 8), brass, Vector3.ZERO)
-	# THE SHADE: CASED GLASS (the user: "a very good lamp but needs improvement") -- deep green glass outside, glossy,
+	# THE SHADE: CASED GLASS (the author: "a very good lamp but needs improvement") -- deep green glass outside, glossy,
 	# a little of the light coming through it; inside a layer of warm OPAL, glowing; rolled brass caps at its ends, a
 	# brass ridge along its crown, the bulb under it, a pull chain of beads hanging from it
 	var shade_m: StandardMaterial3D = mat(Color(0.03, 0.26, 0.12), 0.08, 0.05)

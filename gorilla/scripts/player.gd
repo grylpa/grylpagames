@@ -132,7 +132,7 @@ func _ready() -> void:
 const PULSE_HZ_START: float = 1.0
 const PULSE_HZ_END: float = 2.2
 # The powered head keeps its OWN color, only brighter (2026-12-08): a tint over 1 (1.3, 1.9, 1.0) washed the blue to a
-# white blob, and the user read it as "the player is gone, only the ring is left". The sword in its hand says "armed".
+# white blob, and the author read it as "the player is gone, only the ring is left". The sword in its hand says "armed".
 const POWER_LIGHTEN: float = 0.45
 const POWER_SCALE: float = 1.2
 # ON the head's contour, not around it: the head is a 128px frame at scale 0.25, so 32 units across
@@ -523,7 +523,7 @@ func _ease_head_angle(delta: float) -> void:
 
 # THE SWORD IN ITS HAND (2026-12-08): while the mother's sword's power is on, the player holds it -- the same sword she
 # held out (mother_gorilla.gd), upright at its side with a glint running up the blade, fading over the power's last
-# second. Without it nothing on the player said "armed" (the user: after taking the sword the player seemed gone, and
+# second. Without it nothing on the player said "armed" (the author: after taking the sword the player seemed gone, and
 # a monster met after the power ran out killed it).
 var _sword: PlayerSword = null
 

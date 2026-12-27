@@ -80,7 +80,7 @@ func _on_margin_container_gui_input(event: InputEvent) -> void:
 		button_node.pressed.emit()
 
 
-# THE X IS DRAWN, not the 32-px icon (2026-12-04, the user: "not very nice" -- a blocky bitmap X, a little soft
+# THE X IS DRAWN, not the 32-px icon (2026-12-04, the author: "not very nice" -- a blocky bitmap X, a little soft
 # when scaled up): a round button, a faint disc with a hairline ring in the accent, and two strokes with round
 # ends, crisp at any size. It brightens under the pointer and sinks a little while pressed.
 var _glyph: Control = null

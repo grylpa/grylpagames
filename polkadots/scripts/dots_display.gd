@@ -1,6 +1,6 @@
 extends Control
 # THE DOTS, painted in glaze on the tray's floor wherever the round puts them (2026-12-25: a board of discs in rows, tried for a day, had lost the polka
-# dots; the user wants them free). They come in within a tenth of a second and go the same way; the letter they lie on shows under them at the end.
+# dots; the author wants them free). They come in within a tenth of a second and go the same way; the letter they lie on shows under them at the end.
 
 signal reveal_finished
 

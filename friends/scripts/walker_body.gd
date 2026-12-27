@@ -1,6 +1,6 @@
 extends Node3D
 
-# A STROLLER'S BODY IN REAL 3-D (2026-12-24, the user of Pickpocket's new people: "these people look fantastic as does their
+# A STROLLER'S BODY IN REAL 3-D (2026-12-24, the author of Pickpocket's new people: "these people look fantastic as does their
 # walk. maybe you can apply this to the friends poster?"). walker.gd stays the one that knows how a person WALKS -- the feet
 # planted, the knees solved, the arms' swing, the wave -- and this lays sculpted parts (devtools/make_passersby.py, the
 # `friends` set) along that skeleton, turned a little toward us so a face is seen and not an edge.

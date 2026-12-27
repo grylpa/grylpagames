@@ -73,7 +73,7 @@ func _ready() -> void:
 	game.add_sound(self, "dispatch", dispatch_audio)
 	game.add_sound(self, "delivery", delivery_audio)
 	game.add_sound(self, "swoosh", swoosh_audio)
-	# THE STRANGER'S STEPS ARE A LOOP (2026-12-13, the user: "keep the steps all the while the card is growing"): it
+	# THE STRANGER'S STEPS ARE A LOOP (2026-12-13, the author: "keep the steps all the while the card is growing"): it
 	# walks exactly while the card grows toward the player and stops the moment it is answered (`_walk_sound`)
 	game.add_sound(self, "steps", preload("res://art/sounds/friends_steps.ogg"), true)   # devtools/make_game_sounds.py
 	game.add_sound(self, "deal", preload("res://art/sounds/card_deal.ogg"))

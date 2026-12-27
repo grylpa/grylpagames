@@ -2,7 +2,7 @@ extends Control
 
 # MIND PALACE'S STORE-AND-FETCH OVERLAY (2026-11-15). The first version said everything in one small
 # gold line ("Carrying teacup   Bring umbrella") and the player was handed the next object without
-# noticing; the user: "everything should be much much more in-your-face". So:
+# noticing; the author: "everything should be much much more in-your-face". So:
 #   CARDS        two big cards at the top: CARRYING (the object in hand) and WHERE IS (the map's
 #                question, its border pulsing while it is open). Each with the object's badge.
 #   ANNOUNCE     a new object in hand or a new question first pops up LARGE in the upper third
@@ -136,7 +136,7 @@ func _col(o: int) -> Color:
 # THE CURTAIN between the walk and the map (0 open .. 1 closed): the castle goes dark behind the recap, the
 # view jumps to the whole castle, and the gray map comes up out of the dark. A glide out from where the
 # player stood, over floors still furnished, handed the player the map they were meant to build in their
-# head (the user, 2026-11-16).
+# head (the author, 2026-11-16).
 const CURTAIN_COLOR: Color = Color(0.035, 0.04, 0.055)
 var curtain: float = 0.0
 

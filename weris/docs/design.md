@@ -122,7 +122,7 @@ When `NameLabel.visible=false` (find mode): TextureRect fills full inner area â€
 
 ## Gameplay Design
 
-### One person, several rounds (2026-12-26, the user)
+### One person, several rounds (2026-12-26, the author)
 
 A level shows `people` persons, one after another. Each is shown ONCE and then looked for `rounds_per_person` times, every
 time in a new crowd and never in the cell they stood in the round before; both numbers are per level (`level_config.gd`). The level
@@ -167,7 +167,7 @@ Grid sizing:
 - Card Node2D positioned at center-x of each cell: `start_x = (screen_w - total_grid_w)/2 + card_w/2`
 
 #### FEEDBACK Phase
-1. **The player's own pick answers** (`_show_pick`, 2026-12-26, the user): the photo tapped always grows a little (`PICKED_SCALE` 1.10,
+1. **The player's own pick answers** (`_show_pick`, 2026-12-26, the author): the photo tapped always grows a little (`PICKED_SCALE` 1.10,
    about its middle, kept on the screen and under the words), with a GREEN light round it when it is the right person and a RED one when it
    is not. **The right person is never pointed out after a miss**: the same face is looked for again in the next round. Out of time,
    nothing is lit. The crowd stays up and nobody is dimmed (it "defeats the purpose"). The answer in words stands at the top for
@@ -411,7 +411,7 @@ card pinned at the corner (FIND, the photo-style card with their first name); th
 changes (faded out between searches) and the search goes on (`CYCLE` 7 s). The wall is a still layer (baked); the
 lens and card are live, their photos loaded on threads (the lens fades in when they are). Made up, never the board.
 
-**The portraits end above the controls** (2026-12-24, the user: the bar and what is below it were hard to see): whole rows
+**The portraits end above the controls** (2026-12-24, the author: the bar and what is below it were hard to see): whole rows
 share the wall down to a molded rail, and below it is quiet dark walnut paneling (`_draw_paneling`, part of the baked wall)
 that the level bar, PLAY and the buttons stand on. The glass stops only on faces where all of it is on the screen and clear
 of the pinned card.

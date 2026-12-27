@@ -15,9 +15,9 @@ class_name FriendsLevelConfig
 # answer_ms     how long one face waits for an answer before it counts as a miss
 # lure_pct      of the STRANGERS who walk up, the share who are a stranger ALREADY SEEN this level (a deliberate trap:
 #               "I have seen this face" is not "this is my friend"); the rest are new faces. 0 on level 1, an intro; from level 2 strangers come back (the
-#               user, 2026-12-12).
+#               author, 2026-12-12).
 #
-# WHO WALKS UP (2026-12-11, the user: on level 1 there were the two friends and only ONE stranger): half the time a
+# WHO WALKS UP (2026-12-11, the author: on level 1 there were the two friends and only ONE stranger): half the time a
 # friend, half the time a stranger (FRIEND_PCT, every level); a stranger is a FRESH face from the rest of the deck
 # (~45 photos), never repeated -- except the lure_pct share, who come back. It drew every arrival evenly from the first
 # 2N-1 people of the deck: N friends and N-1 strangers met again and again (level 1: 67% friends, one stranger).

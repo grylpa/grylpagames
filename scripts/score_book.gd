@@ -2,7 +2,7 @@ extends RefCounted
 class_name ScoreBook
 # THE SCORE TABLES (2026-12-04). The Scores tab and the per-level tab (Speed, Levels, ...) were a list
 # of identical pills -- a date and a gold number, in UTC, every row the same weight, nothing saying
-# which was a best, which level it was or whether it was passed. The user: "outdated and boring".
+# which was a best, which level it was or whether it was passed. The author: "outdated and boring".
 #
 # Both are now one book, built here from plain entries so the scores window only collects them:
 #   * a TOP CARD: the best (with a medal), and beside it the last, the typical and the count;
@@ -652,7 +652,7 @@ class Plain extends PanelContainer:
 
 
 # A verdict as a badge: a lit disc in its color with a sign drawn on it -- a rising arrow (up), an arrow
-# straight on (steady; a level line read as the minus the user disliked), a gentle dip (lower than usual), three dots (not yet).
+# straight on (steady; a level line read as the minus the author disliked), a gentle dip (lower than usual), three dots (not yet).
 class StateMark extends Control:
 	# 0 not yet, 1 steady, 2 up, 3 lower than usual
 	var kind: int = 0

@@ -58,7 +58,7 @@ const LEVELS: Array = [
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
 # harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
-# NO LONGER THAN A PERSON CAN HOLD (2026-12-09; the user: "dont use lists of numbers too long for a person to remember.
+# NO LONGER THAN A PERSON CAN HOLD (2026-12-09; the author: "dont use lists of numbers too long for a person to remember.
 # i think 8 is already above STM capabilities"). A truck's order -- the setting's packets (3) plus the level's extra --
 # was 11 at level 9 and 14 at the endless top. Digit span is about 7, and held while steering it is less, so an order
 # is at most MAX_ORDER; the levels reach it gently (3, 4, 4, 5, 5, 6, 6, 7, 7) and from there the board and its docks grow.

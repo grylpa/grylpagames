@@ -232,7 +232,7 @@ func _start_study_phase():
 	person_no += 1
 	round_no = 0
 
-	# NEVER A PERSON SHOWN LATELY (the user, 2026-11-19: not the one of the turn before; since 2026-12-26 none of the last
+	# NEVER A PERSON SHOWN LATELY (the author, 2026-11-19: not the one of the turn before; since 2026-12-26 none of the last
 	# WerisG.KEEP_SHOWN, so a person's first round is their first): compared by WHO, not by index -- a new game reshuffles which
 	# person an index is (WerisG.shuffle_people). WerisG.shown_lately outlives the game
 	var num_people: int = WerisG.get_num_people()
@@ -354,7 +354,7 @@ func _arrive(card: Node2D, wait: float) -> void:
 	card.set_meta("arriving", tw)
 	card.set_meta("stands", to_pos)
 
-# THE PLAYER'S OWN PICK ANSWERS (the user, 2026-12-26): it grows a little, with a green light round it when it is the right person and
+# THE PLAYER'S OWN PICK ANSWERS (the author, 2026-12-26): it grows a little, with a green light round it when it is the right person and
 # a red one when it is not. The right person is NEVER pointed out after a miss -- the same face is looked for again in the next round,
 # and showing it would be a second look. The crowd stays up, nobody is dimmed. Out of time: nothing was picked, nothing is lit.
 const PICKED_SCALE: float = 1.10

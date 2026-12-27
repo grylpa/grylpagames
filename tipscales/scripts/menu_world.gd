@@ -1,15 +1,15 @@
 extends Control
 
 # THE OPENING POSTER (main.gd menu_backdrop(); the shared main_menu.gd puts it behind a slim panel at the
-# foot -- level, PLAY, the links -- and leaves the rest of the screen to it). The user, 2026-11-17: the
+# foot -- level, PLAY, the links -- and leaves the rest of the screen to it). The author, 2026-11-17: the
 # first screen "needs to create interest and elicit the player to continue and play the game. it needs to
 # be beautiful, with something that is personal for each game". So: the game's name in brass type at the
 # top, its one-line pitch under it, and THE BALANCE -- a big brass weigh-house scale on the counter, ONE colorful
-# cast weight with a single letter on each pan (2026-11-22, the user: like the chooser tile), never at rest: it tips to
+# cast weight with a single letter on each pan (2026-11-22, the author: like the chooser tile), never at rest: it tips to
 # the heavier side, and as it settles the two weights MORPH into another pair, heavier on the other side, and it swings
 # over -- no pause anywhere in the loop (_beam_angle, _morph) -- its needle swinging over a dial -- against the weigh-house wall: a tall arched window with the night outside, and a shelf of the
 # house's brass standard weights, largest to smallest. (It stood in front of the game's rack of crates
-# first; the user: no game scene behind a poster -- "put some interesting and relevant background".)
+# first; the author: no game scene behind a poster -- "put some interesting and relevant background".)
 #
 # MADE UP, NEVER THE BOARD: the menu also opens mid-game, so nothing here comes from the puzzle in play.
 # Drawn with the game's own art (scales_art.gd, the shaders level.gd uses), its textures baked once.
@@ -38,7 +38,7 @@ var _fg_title: DrawnOnce = null      # the name and its pitch (still)
 var _white: ImageTexture = null
 # [Node2D, Node2D]: moved to the hooks each frame. NODE2Ds, NOT Controls: an unturned Control is snapped to whole pixels
 # (gui/common/snap_controls_to_pixels), so near the end of a swing, moving under a pixel a frame, the pans stepped a pixel
-# at a time against the smoothly turning beam -- "not smooth when it reaches the end of the tip" (the user, 2026-11-22)
+# at a time against the smoothly turning beam -- "not smooth when it reaches the end of the tip" (the author, 2026-11-22)
 var _pan_hold: Array = []
 var _pan_draw: Array = []        # [DrawnOnce, DrawnOnce]: each pan's chains drawn once, at rest (behind its weight)
 var _pan_front: Array = []       # [DrawnOnce, DrawnOnce]: each pan's bowl, over its weight's foot
@@ -46,7 +46,7 @@ var _weights: Array = []         # per pan, one DrawnOnce per pair: the weight i
 var _pan_rest: Array = []        # the hooks at rest (the beam level)
 var _pan_hang: float = 0.0
 # THE BEAM: drawn once, level, and TURNED as a picture about the pivot each frame (drawn live as it rocked, its long
-# polygon edges stepped and crawled -- "severe antialiasing issues", the user, 2026-11-20; a picture turned is filtered,
+# polygon edges stepped and crawled -- "severe antialiasing issues", the author, 2026-11-20; a picture turned is filtered,
 # its edges stay smooth). The knife-edge's cap, round, stays put over it
 var _beam_hold: Control = null
 var _beam_draw: DrawnOnce = null
@@ -98,7 +98,7 @@ func _ready() -> void:
 			var live_c: Control = layer_c
 			layer_c.draw.connect(func() -> void: _draw_wall_layer(live_c, which))
 			# the clouds, CLIPPED to the sky in the glass (unclipped they drifted out over the wallpaper, and the lowest
-			# crossed the roofs like smoke -- the user, 2026-11-22)
+			# crossed the roofs like smoke -- the author, 2026-11-22)
 			_clouds = Control.new()
 			_clouds.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_clouds.clip_contents = true
@@ -118,7 +118,7 @@ func _ready() -> void:
 	# THE PANS: each hangs upright from its end of the beam, so the whole of it -- chains, bowl, crates, weight -- only
 	# MOVES as the beam rocks: drawn once at rest (DrawnOnce) and carried to its hook each frame. Drawn every frame, its
 	# ninety small chain links and the crates cost a phone several ms; carried, the picture may soften a hair as it
-	# slides between pixels (the user, 2026-11-20: simplify only what is small and unnoticed). Under the beam, which
+	# slides between pixels (the author, 2026-11-20: simplify only what is small and unnoticed). Under the beam, which
 	# lies over the chains' hooks.
 	for k in 2:
 		var hold: Node2D = Node2D.new()
@@ -218,7 +218,7 @@ func _morph() -> void:
 		var foot: Vector2 = _weight_foot(k)
 		var ws: Array = _weights[k]
 		# EVERY weight stays visible (one not in use is fully transparent): shown again, a picture is drawn again, and
-		# re-rendered for a frame it flickered -- the jitter the user saw as each cycle ended
+		# re-rendered for a frame it flickered -- the jitter the author saw as each cycle ended
 		for i in ws.size():
 			var wd: DrawnOnce = ws[i]
 			var a: float = 0.0
@@ -268,7 +268,7 @@ func _layout() -> void:
 	_cell = Vector2(cw, cw * 0.80)
 	var rack_top: float = _title_y + float(_pitch_fs) * 2.4 + (26.0 if mobile else 14.0)
 	_board = Rect2(side, rack_top, full.x - side * 2.0, float(ROWS) * _cell.y + float(ROWS - 1) * _gap)
-	# the counter the balance stands on: just above the panel (it stood 70 / 34 above, an empty band the user asked to use,
+	# the counter the balance stands on: just above the panel (it stood 70 / 34 above, an empty band the author asked to use,
 	# 2026-11-19), so the balance grows down into the room
 	_counter_y = maxf(_board.end.y + 20.0, bottom - (18.0 if mobile else 10.0))
 	var m: ShaderMaterial = _bg.inner_material as ShaderMaterial
@@ -351,7 +351,7 @@ func _draw_wall(full: Vector2) -> void:
 		_cv.draw_arc(c + Vector2(0.0, -ws * 0.36), ws * 0.13, PI, TAU, 10, ART.BRASS_DARK, maxf(2.0, ws * 0.06))
 		x += ws + 6.0
 
-# --- THE WALL (2026-11-17; the user: the window "somewhat strange and plain as are the curtains", a moon
+# --- THE WALL (2026-11-17; the author: the window "somewhat strange and plain as are the curtains", a moon
 # "too plain", the pictures to be improved "both inside, their frame and how they are hanged", "what about the
 # wall?") ----------------------------------------------------------------------------------------------------
 
@@ -766,7 +766,7 @@ func _draw_balance(full: Vector2, still: bool) -> void:
 		_cv.draw_circle(Vector2.ZERO, 150.0 - float(k) * 22.0, Color(0, 0, 0, 0.10 + 0.04 * float(k)))
 	_cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the plinth and the column
-	# HEAVIER THAN IT WAS (the user: hard to see on a phone over the paintings and the paneling): a broader plinth,
+	# HEAVIER THAN IT WAS (the author: hard to see on a phone over the paintings and the paneling): a broader plinth,
 	# a thicker column and beam, bigger chain links -- and a dark edge round each, so it stands off the wall
 	var pw: float = 230.0 if mobile else 170.0
 	var ph: float = 36.0 if mobile else 26.0
@@ -785,7 +785,7 @@ func _draw_balance(full: Vector2, still: bool) -> void:
 	_cv.draw_rect(col, ART.BRASS_DARK)
 	_cv.draw_rect(Rect2(col.position.x + cw * 0.18, col.position.y, cw * 0.28, col.size.y), ART.BRASS)
 	_cv.draw_rect(Rect2(col.position.x + cw * 0.24, col.position.y, cw * 0.10, col.size.y), Color(BRASS_LIGHT, 0.7))
-	# THE DIAL, part of the stand (2026-11-22, the user: a bare arc over the needle read as nothing): a cream enamel scale
+	# THE DIAL, part of the stand (2026-11-22, the author: a bare arc over the needle read as nothing): a cream enamel scale
 	# plate in a brass rim, held over the pivot on two brass arms; the needle (live, on the beam) sweeps its ticks
 	var ri: float = dr * 0.60
 	var ro: float = dr + 6.0
@@ -981,7 +981,7 @@ func _glint(p: Vector2, r: float) -> void:
 	_cv.draw_line(p - Vector2(0, r * 0.7), p + Vector2(0, r * 0.7), Color(1.0, 0.97, 0.88, 0.65), r * 0.06, true)
 
 # the app's DISPLAY font -- the one the player picked (MainGlobals.GAME_FONTS) -- for the poster's NAME only, as every
-# poster's (this game had a serif of its own, Noto Serif Bold: the user, 2026-11-20 -- never a font of a game's own;
+# poster's (this game had a serif of its own, Noto Serif Bold: the author, 2026-11-20 -- never a font of a game's own;
 # whatever must read clearly is in the text font)
 func _display_font() -> Font:
 	return ThemeDB.get_default_theme().default_font

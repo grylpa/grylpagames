@@ -301,7 +301,7 @@ func _build() -> void:
 	_skip_btn.text = "Skip tutorial"
 	# 18, not 15: this is the one control on the coach's screen a player hunts for, and at the app's
 	# mobile scale a 15 came out at 24 against captions of 30 and 35. 21 and in the app's GOLD since 2026-11-22 (the
-	# user: more noticeable; it was white on a faint gray rim): gold words and rim on a dark backing, filled gold under
+	# author: more noticeable; it was white on a faint gray rim): gold words and rim on a dark backing, filled gold under
 	# the pointer or a press.
 	MainGlobals.set_font_size(_skip_btn, 21)
 	var gold: Color = ScreenBackdrop.ACCENT

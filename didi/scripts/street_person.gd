@@ -1,7 +1,7 @@
 extends Node3D
 
 # SOMEBODY IN THE POSTER'S STREET, IN REAL 3-D (menu_world.gd; 2026-12-27). They were the game's own drawing (agent.gd), which is made to be seen
-# from above and standing: walked along the pavement it had its coat to us and its feet to the side -- "like egyptian glyphs" (the user).
+# from above and standing: walked along the pavement it had its coat to us and its feet to the side -- "like egyptian glyphs" (the author).
 # Here sculpted parts (res://art/walkers/, devtools/make_passersby.py) are laid along a skeleton worked out from the FEET: each is planted and
 # does not slide while the body passes over it, the knee and the elbow are solved, never placed; one arm swings against the legs, the other hand
 # holds the umbrella's shaft. The lookout stands.

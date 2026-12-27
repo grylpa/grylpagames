@@ -5,7 +5,7 @@ extends RefCounted
 #   tick(dt) every frame, catch_pair(balls) when a pair is sent into the pocket (BallArt.sink_into), draw(ci, c, r) with the
 #   net's top center and its radius on the screen.
 
-# A sleeve of knotted cord under the middle pocket. It LIVES (2026-12-24, the user: "too static when the balls are thrown
+# A sleeve of knotted cord under the middle pocket. It LIVES (2026-12-24, the author: "too static when the balls are thrown
 # there"): a ball drops in fast, the cords take hold of it and bulge round it, its weight pulls the net down and sets it
 # swinging, it squeezes through behind the NEITHER plaque, and the net springs back up and swings itself still. All of
 # it is springs, so two balls close together pile on.
@@ -51,7 +51,7 @@ func tick(dt: float) -> void:
 		var b: Dictionary = _net_balls[i]
 		b["wait"] = float(b["wait"]) - dt
 		# it comes in only when the one before it has made room: let in early it was pushed up by that one, out over the table for a frame
-		# (2026-12-26, the user: "some strange effect at the moment the balls enter the basket")
+		# (2026-12-26, the author: "some strange effect at the moment the balls enter the basket")
 		if float(b["wait"]) <= 0.0 and not bool(b["in"]) and (i == 0 or bool(_net_balls[i - 1]["in"]) and float(_net_balls[i - 1]["y"]) > TOP + NET_BALL * 1.9):
 			b["in"] = true
 		if not bool(b["in"]):

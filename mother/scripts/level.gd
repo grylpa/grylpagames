@@ -1106,7 +1106,7 @@ func _make_body_line(w: float, col: Color, z: int, shadow: bool) -> Line2D:
 	ln.antialiased = true
 	ln.z_index = z
 	# NOT ONE WIDTH: a slimmer neck behind the head, swelling to the belly about a third of the way
-	# back, then narrowing steadily to the tail ("not so constant in width", user 2026-10-25). The
+	# back, then narrowing steadily to the tail ("not so constant in width", the author 2026-10-25). The
 	# head's neck (HEAD_WIDE_W * HEAD_NECK_W) meets the body at its own width here.
 	var cur: Curve = Curve.new()
 	cur.add_point(Vector2(0.0, 0.70))
@@ -1120,7 +1120,7 @@ func _make_body_line(w: float, col: Color, z: int, shadow: bool) -> Line2D:
 	return ln
 
 # THE SKIN IS SCALES, with a DIAMONDBACK pattern -- the bodies were crossband rings, which snakes do
-# not have (user, 2026-10-25). One tile, repeated along the body (Line2D TEXTURE_TILE: across the
+# not have (the author, 2026-10-25). One tile, repeated along the body (Line2D TEXTURE_TILE: across the
 # tile is across the body, along it two body widths): overlapping scales, each with a darker edge and
 # a faint sheen; down the back a dark diamond with a pale rim and a lighter heart, tip to tip with the
 # next; small dark blotches on the flanks between them; the whole shaded darker toward the flanks, so
@@ -1197,7 +1197,7 @@ func _openness(y: float, drop: float) -> float:
 # self-intersect, and displacing along the normal tangled the body at the turns), with its phase from
 # the horizontal distance to the head. It FADES OUT where the path is steep: on a steep diagonal an
 # up-down shift slides a point ALONG the body instead of across it, so the body stretched and squeezed
-# under its own bands and the diagonal parts jittered (user, 2026-10-25). The fade is the square of
+# under its own bands and the diagonal parts jittered (the author, 2026-10-25). The fade is the square of
 # the path's horizontal share there, taken over a few points either side so the 2 px sampling does not
 # make it twitch.
 func _slither_y(pts: PackedVector2Array, w: float, now_s: float) -> PackedVector2Array:
@@ -1248,7 +1248,7 @@ func _smooth_body(pts: PackedVector2Array, w: float) -> PackedVector2Array:
 # vertices, so a crisp band edge that falls inside a long segment is smeared across it, differently
 # every frame as the body moves. The bodies are sampled every 2 px of x, so on a steep diagonal the
 # vertices were 6-10 px apart along the body and the bands there shimmered -- "flicker/jitter, but only
-# on the diagonal parts" (user, 2026-10-25), which survived every fix to the slither. Splitting the long
+# on the diagonal parts" (the author, 2026-10-25), which survived every fix to the slither. Splitting the long
 # segments evenly changes nothing about the shape.
 const BODY_MAX_SEG_PX: float = 2.0
 

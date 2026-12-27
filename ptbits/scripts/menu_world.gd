@@ -269,7 +269,7 @@ func _build_still() -> void:
 	var dark_wood: StandardMaterial3D = mat(Color.WHITE, 0.4, 0.0, tex_wood(256, Color(0.22, 0.10, 0.05), 3), Vector3(1, 2, 1))
 	var brass: StandardMaterial3D = mat(Color(0.90, 0.70, 0.34), 0.28, 0.6)
 	var steel: StandardMaterial3D = mat(Color(0.30, 0.34, 0.44), 0.4, 0.5)
-	# THE ARCADE ROUND IT (the user: the machine "occupies too little of the screen so the whole feeling is somewhat
+	# THE ARCADE ROUND IT (the author: the machine "occupies too little of the screen so the whole feeling is somewhat
 	# empty"): a carpet of the arcade kind, a wall papered dark with a pattern and neon signs on brackets, and at each
 	# side a NEIGHBOR lit up -- a claw machine full of plush toys at the left, an upright with its glowing backglass at
 	# the right
@@ -296,7 +296,7 @@ func _build_still() -> void:
 		sphere(7.0, brass, Vector3(side * 170.0, 4.0, 55.0))
 	box(Vector3(388.0, 440.0, 10.0), dark_wood, Vector3(0.0, 290.0, -72.0))
 	box(Vector3(396.0, 14.0, 160.0), case_wood, Vector3(0.0, 77.0, 0.0))
-	# (no marquee -- the user: remove it "so the game screen itself can be moved up and enlarged"): a molded top
+	# (no marquee -- the author: remove it "so the game screen itself can be moved up and enlarged"): a molded top
 	# just over the glass, a brass lamp hood inside it lighting the field
 	box(Vector3(396.0, 26.0, 160.0), case_wood, Vector3(0.0, 503.0, 0.0))
 	box(Vector3(404.0, 8.0, 166.0), dark_wood, Vector3(0.0, 520.0, 0.0))
@@ -316,7 +316,7 @@ func _build_still() -> void:
 		box(Vector3(4.0, 330.0, 110.0), steel, Vector3(side * 164.0, 317.0, 5.0))
 		# A BUMPER in each lower corner, as the game's (steel wedges): a chamfered steel wedge filling the corner, a red
 		# rubber ring stretched round two chrome posts along its sloping face, a little amber lamp (it was a flat red box
-		# turned 45 degrees -- "what are those flat red things?", the user)
+		# turned 45 degrees -- "what are those flat red things?", the author)
 		_bumper(Vector3(side * 162.0, 157.0, -10.0), side)
 	box(Vector3(330.0, 6.0, 110.0), steel, Vector3(0.0, 154.0, 5.0))
 	box(Vector3(250.0, 6.5, 8.0), mat(Color(0.02, 0.02, 0.03), 0.8), Vector3(0.0, 154.5, 10.0))
@@ -410,7 +410,7 @@ func _build_live() -> void:
 	var brass: StandardMaterial3D = mat(Color(0.90, 0.70, 0.34), 0.28, 0.6)
 	# the funnel (a marble starts inside it), open at both ends
 	# (its spout wider than a marble and open at its foot: a marble starts INSIDE it, hidden by its walls, and drops out
-	# of its bottom -- narrower than the marble, the marble showed through the spout in front of it, the user)
+	# of its bottom -- narrower than the marble, the marble showed through the spout in front of it, the author)
 	var fm: CylinderMesh = _cup_mesh(38.0, 18.0, 34.0)
 	fm.cap_bottom = false
 	put(fm, brass, Vector3(0.0, FUNNEL_Y + 8.0, -6.0))

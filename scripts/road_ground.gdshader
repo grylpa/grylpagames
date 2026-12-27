@@ -1,6 +1,6 @@
 shader_type canvas_item;
 render_mode blend_disabled, unshaded;
-// THE GROUND OF THE ROAD GAMES IN ONE PICTURE (scripts/road_ground.gd, 2026-12-25; the user: "since we improved the look of the Lights Out
+// THE GROUND OF THE ROAD GAMES IN ONE PICTURE (scripts/road_ground.gd, 2026-12-25; the author: "since we improved the look of the Lights Out
 // board, maybe we can improve the look of all road-based games"). The roads used to be put together tile by tile, sprite by sprite,
 // with a curb drawn as strips over a lawn of blades. Here one rectangle works out the whole board from a small map of its cells (`cells`):
 // how far each point is from the road's edge, rounded corners and all, and from that what lies there, how high it is, how the light

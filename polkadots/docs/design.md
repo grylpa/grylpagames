@@ -350,7 +350,7 @@ It is **what polka dots are**, not the game's own card: a dotted enamel mug full
 Made for this game by `devtools/make_answer_sounds.py` (synthesized, seeded; one timbre per family of
 games): a bell chime for right, a soft low bell note for wrong. They replaced an arcade coin and a swoosh shared by nearly every game in the app.
 
-## The board: an enameled tray (2026-12-25, accepted by the user 2026-12-26)
+## The board: an enameled tray (2026-12-25, accepted by the author 2026-12-26)
 
 - **The tray** (`enamel_dish.gd`, `enamel.gdshader`): one large dish of old enamelware on a blue cloth -- a rolled white rim with a few chips, a
   wall going down, an all but level floor in the LEVEL'S PANEL COLOR (part of the stimulus: never change it). The floor is where the dots
@@ -382,14 +382,14 @@ the game puts them.
 
 `scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: A RAILWAY
 STATION AT DUSK AND ITS FLIP-DOT BOARD (2026-11-18; before it a dressmaker's atelier with a polka-dot dress, which the
-user liked but worried was too feminine, and fireflies before that). Under an iron-and-glass shed -- cast-iron columns
+author liked but worried was too feminine, and fireflies before that). Under an iron-and-glass shed -- cast-iron columns
 (`_column`), arched ribs, purlins and glass, a lattice girder -- hangs a black steel cabinet, riveted, a DEPARTURES
 header in enamel, holding a 14 x 18 grid of discs, yellow on one face and black on the other (`_disc_material`: a
-shader colors each face by the mesh's normal). The board never rests (the user, twice: "no pauses. at all"): a wave runs across it left
+shader colors each face by the mesh's normal). The board never rests (the author, twice: "no pauses. at all"): a wave runs across it left
 to right -- each disc turning over on its axle in a fifth of a second with a small overshoot -- SPREAD OVER ITS WHOLE
 PHASE, so the next wave sets off from the left as this one reaches the right, and the magnets' pulse rocks every disc it
 does not turn (a small nod as the front passes), so the sweep shows even where little changes -- from a random CLOUD of polka dots (`_state`, a new one each time, `CLOUD_FILL` of the discs) into the next
-CHARACTER (`GLYPHS`: A, 7, K, 4, R, E, Z, rasterized onto the cells by `_raster`, clean -- `STRAYS` is 0, the user
+CHARACTER (`GLYPHS`: A, 7, K, 4, R, E, Z, rasterized onto the cells by `_raster`, clean -- `STRAYS` is 0, the author
 wanted no stray dots round it), which the next wave breaks up into the next cloud (`CLOUD_S` 0.9 s, `GLYPH_S` 1.8 s). The
 SHED's roof is a glazed barrel vault (`_vault`, `_vault_mat`: panes of old glass with the dusk through them, soot and
 putty lines), iron glazing bars along the arch, a louvered lantern on the ridge. Behind: the shed's end wall with a great glazed lunette against the dusk, a green train standing at the

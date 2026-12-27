@@ -3,7 +3,7 @@ extends Node2D
 const UNSEEN: GDScript = preload("res://scripts/unseen.gd")
 
 # THE SENDERS AND RECEIVERS -- every dock and depot of the route games -- each game's a THING OF ITS OWN WORLD with a shape of its own
-# (2026-12-25; the user, of small flat-roofed buildings: "still mostly very boring ... the only good ones are the garden's"):
+# (2026-12-25; the author, of small flat-roofed buildings: "still mostly very boring ... the only good ones are the garden's"):
 # Valet's are striped hotel tents between clipped trees, Dispatch's and Headlights' nine little SHOPS, each with its giant goods on the roof
 # (an ice cream, a cupcake, a teapot, a present, a sunflower, an apple, a goldfish, a doughnut, a duck: one a number) and its number on
 # a big sign, their depot a post office, Air Tubes' globes of whirling light in brass cages, Detour's stone beasts' heads with
@@ -57,7 +57,7 @@ const TEXTURES: Dictionary = {
 const REVERSED_NAMES: Array = ["ReceiverImage", "DestinationImage"]
 
 # What a game can show inside a dock: while any of it (or the number) is shown, the dock carries
-# no chevrons -- an arrow under a bomb, say, was clutter (Lights Out; user, 2026-10-28).
+# no chevrons -- an arrow under a bomb, say, was clutter (Lights Out; the author, 2026-10-28).
 const CONTENT_NAMES: Array = ["TargetBomb", "TargetIcon", "GasStation"]
 
 const LABEL_SIZE: int = 28
@@ -131,7 +131,7 @@ func _fit_label() -> void:
 	_label.pivot_offset = box * 0.5
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# large, heavy, plain figures: thin ones of the display face in a small ring were "hard to read" (the user)
+	# large, heavy, plain figures: thin ones of the display face in a small ring were "hard to read" (the author)
 	_label.add_theme_font_override("font", MainGlobals.get_text_font())
 	_label.add_theme_font_size_override("font_size", LABEL_SIZE)
 	_label.add_theme_constant_override("outline_size", 3)

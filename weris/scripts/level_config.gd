@@ -8,7 +8,7 @@ class_name WerisLevelConfig
 #
 # grid_cols/rows  the crowd the target hides in. 2x2 up to 5x4
 # people          how many people the level shows, one after another
-# rounds_per_person   how many times each of them is looked for, in a new crowd every time (the user, 2026-12-26): the person is
+# rounds_per_person   how many times each of them is looked for, in a new crowd every time (the author, 2026-12-26): the person is
 #                 shown ONCE, so finding them faster from round to round is remembering them better. The level is over when the
 #                 last person's last round is: people x rounds_per_person rounds, right or wrong.
 # study_ms        how long the target's face is shown before the crowd appears

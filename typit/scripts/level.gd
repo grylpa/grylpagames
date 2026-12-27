@@ -4,7 +4,7 @@ extends CanvasLayer
 # pasted on a form; the player types it out on the office's keyboard and presses Send before its train leaves (the wall
 # clock). A level is `telegrams` of them at the level's pace; then a result card says whether it was passed.
 #
-# DRAWN IN LAYERS, so a phone draws little each frame (CLAUDE.md "Menu frame rate"):
+# DRAWN IN LAYERS, so a phone draws little each frame:
 #   _bg     DrawnOnce: the wall, the picture rail, the desk's wood, the lamp's pool, the keyboard's deck -- redrawn only
 #           when the layout changes (a new level's keyboard)
 #   _form   the telegram form: its paper is a DrawnOnce, its text a Control redrawn on each key; it SLIDES in from the
@@ -282,7 +282,7 @@ func _send() -> void:
 	_lv_ms += _type_ms
 	game.play_sound("done")
 	_missed = false
-	# EVERY TELEGRAM IS JUDGED AND STAMPED as it goes (2026-12-05, the user: a count of the telegrams that pass, not a
+	# EVERY TELEGRAM IS JUDGED AND STAMPED as it goes (2026-12-05, the author: a count of the telegrams that pass, not a
 	# running %): it PASSES when sent before its train with at most `_allowed_wrong()` letters wrong or left out
 	var bad: int = _target.length() - right
 	var ok: bool = bad <= _allowed_wrong()
@@ -306,7 +306,7 @@ func _send() -> void:
 	_phase = Phase.LEAVE
 	game.level_is_ready = false
 
-# THE TRAIN LEFT (2026-12-05, the user: "when late, shouldn't we move on to the next text, since it's a game now"):
+# THE TRAIN LEFT (2026-12-05, the author: "when late, shouldn't we move on to the next text, since it's a game now"):
 # the telegram goes as it is, a red MISSED THE TRAIN stamp comes down on it, and after a moment it slides off. Only
 # the letters typed count toward "letters right" -- the miss is its own count (`late_ok` of them allowed).
 func _train_left() -> void:
@@ -544,7 +544,7 @@ func _handle_keypress(key: Dictionary, touch_pos: Vector2) -> void:
 	else:
 		_lv_mistakes += 1
 		_tele_mistakes += 1
-		# NOTHING SAYS "WRONG" but the ink blot under the letter (2026-12-05, the user: no red ring, no other sound):
+		# NOTHING SAYS "WRONG" but the ink blot under the letter (2026-12-05, the author: no red ring, no other sound):
 		# the same strike, the letter in the same ink
 		game.play_sound("key")
 	_form_text.queue_redraw()
@@ -696,7 +696,7 @@ func _cols_for(fs: int, w: float) -> int:
 	var adv: float = _mono_font.get_string_size("M", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	return maxi(1, int(w / adv))
 
-# THE FORM'S TEXT IS TWO BLOCKS (2026-12-05, the user: not a typing line under each strip -- "give the whole text and
+# THE FORM'S TEXT IS TWO BLOCKS (2026-12-05, the author: not a typing line under each strip -- "give the whole text and
 # below it the empty input lines"): the telegram as it came, its strips pasted one under another, then a gap, then the
 # ruled lines it is typed on, wrapped the same way, so each typed line sits under the strip it copies only in order.
 const TAPE_PITCH: float = 1.62      # one strip and the space under it, in font sizes
@@ -1076,7 +1076,7 @@ func _draw_form_text() -> void:
 	var x0: float = inner.position.x
 	_caret_at = Rect2()
 	# THE TELEGRAM on ONE STRIP of gummed paper tape, as tall as its lines and as wide as the longest (2026-12-05, the
-	# user: a strip per line left a torn right end mid-sentence), its ends torn, the text printed line under line
+	# author: a strip per line left a torn right end mid-sentence), its ends torn, the text printed line under line
 	var widest: int = 0
 	for rg: Vector2i in lines:
 		widest = maxi(widest, rg.y - rg.x)
@@ -1112,7 +1112,7 @@ func _draw_form_text() -> void:
 					_blot(ci, Vector2(cx + adv * 0.5, typed_y - float(fs) * 0.30), float(fs) * 0.62, gi2)
 					if disp == " ":
 						disp = "_"
-					# the wrong letter stays READABLE over its blot (2026-12-05, the user could not see it): a rim of
+					# the wrong letter stays READABLE over its blot (2026-12-05, the author could not see it): a rim of
 					# paper round it, then the letter in the SAME INK as every other (the blot is the only sign)
 					ci.draw_string_outline(_mono_font, Vector2(cx, typed_y), disp, HORIZONTAL_ALIGNMENT_CENTER, adv, fs,
 						maxi(3, int(float(fs) * 0.16)), Color(PAPER.r, PAPER.g, PAPER.b, 0.92))
@@ -1310,7 +1310,7 @@ func _draw_clock(ci: CanvasItem) -> void:
 		for i: int in n + 1:
 			var ang: float = -PI * 0.5 + TAU * frac * float(i) / float(n)
 			pts.append(cc + Vector2(cos(ang), sin(ang)) * cr * HAND_LEN)     # the wedge reaches exactly as far as the hand
-		# THE TIME LEFT goes from a quiet sage GREEN through amber to brick RED as it runs out (2026-12-05, the user:
+		# THE TIME LEFT goes from a quiet sage GREEN through amber to brick RED as it runs out (2026-12-05, the author:
 		# red from the start was wrong; nothing neon) -- old enamel colors, a little stronger at the end
 		var wc: Color = Color(0.40, 0.60, 0.38).lerp(Color(0.86, 0.62, 0.22), clampf((1.0 - frac) * 2.0, 0.0, 1.0))
 		if frac < 0.5:

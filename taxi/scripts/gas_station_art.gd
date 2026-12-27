@@ -2,7 +2,7 @@ extends Node2D
 
 # TAXI'S FUEL STATION (the refuel dock): a lit canopy whose whole roof is the old icon's sign, which read at a glance -- a bold black pump
 # on yellow -- standing over two pumps, its light on the ground in front (devtools/make_taxi_things.py, 2026-12-25; a flat sign before. A
-# small drawn pump on a slab was tried and was much less readable, the user, 2026-10-29). A child of the GasStation sprite (whose
+# small drawn pump on a slab was tried and was much less readable, the author, 2026-10-29). A child of the GasStation sprite (whose
 # pixels are hidden), at the size the old icon was shown at.
 
 const UNSEEN: GDScript = preload("res://scripts/unseen.gd")

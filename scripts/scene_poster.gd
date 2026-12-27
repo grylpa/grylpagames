@@ -1,6 +1,6 @@
 extends "res://scripts/menu_poster.gd"
 
-# A POSTER WHOSE WORLD IS A RAY-MARCHED PICTURE (2026-12-25, after Mind Palace's palace, which the user loved; devtools/README.md,
+# A POSTER WHOSE WORLD IS A RAY-MARCHED PICTURE (2026-12-25, after Mind Palace's palace, which the author loved; devtools/README.md,
 # "Ray-marched pictures"). devtools/scenes/<game>.glsl is the world, devtools/make_scene.py makes its pictures: the scene by its sun or
 # moon, and every LAMP ALONE, so lamps truly come on and go out here (`lamp(i, how bright)`), their light on all it falls on -- and all
 # it costs a phone is one picture. What MOVES is real 3-D (`body`, scripts/scene_body.gd), seen by the picture's own camera, lit by the picture's

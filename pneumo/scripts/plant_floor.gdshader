@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-// THE PLANT-ROOM FLOOR: POURED CONCRETE (2026-12-07; the user: "maybe a totally different background? a concrete floor
+// THE PLANT-ROOM FLOOR: POURED CONCRETE (2026-12-07; the author: "maybe a totally different background? a concrete floor
 // with rivets and some texture?" -- after brushed steel plates, "still all very gray"). Big slabs split by saw-cut
 // joints, warm grey concrete, mottled, with fine aggregate, pores, faint trowel swirls, oil stains and the odd hairline
 // crack; where the joints cross, a small bevelled steel plate held by four domed rivets; all under a warm light from the
@@ -12,7 +12,7 @@ uniform vec2 area = vec2(680.0, 1200.0);     // the floor's size in units (the l
 uniform float slab = 150.0;                  // the slabs between saw cuts: NOT a multiple of a cell (40)
 uniform float angle_deg = 27.0;              // the slabs are laid at an angle to the board: not 45, the DOORS' angle
                                              // (at 45 the joints through the open junctions read as door bars)
-// (2026-12-07, the user: "the grid lines match the ducts too much": slabs of exactly four cells laid square to the board
+// (2026-12-07, the author: "the grid lines match the ducts too much": slabs of exactly four cells laid square to the board
 // put a joint along a duct every fourth row and column, so the floor read as part of the network)
 uniform float seed = 0.0;
 

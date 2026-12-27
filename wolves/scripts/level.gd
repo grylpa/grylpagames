@@ -928,7 +928,7 @@ func zoom_camera(zoom_in: bool):
 		_bake_ground.call_deferred()
 	
 
-# THE LAWN IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# THE LAWN IS ONE PICTURE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on intels"):
 # the lawn (GrassField: a quarter of a million blades and more, and what lies on it) and the woods round the farm never changes while a board is
 # played, but was drawn again every frame -- 8.4 ms of 19 of GPU time a frame on a laptop's Intel graphics. scripts/still_ground.gd
 # draws it once per board, after the camera is set, and shows the picture; everything else stays live, above it.

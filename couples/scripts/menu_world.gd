@@ -1,7 +1,7 @@
 extends "res://scripts/menu_poster3d.gd"
 
 # COUPLES' OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A NATURALIST'S
-# WORKTABLE AT NIGHT, seen across it (it was a flat top-down view of scattered cards -- the user: "boring"; then a card
+# WORKTABLE AT NIGHT, seen across it (it was a flat top-down view of scattered cards -- the author: "boring"; then a card
 # table in a parlor, green baize and chips -- "stay as far from anything that remotely suggests gambling as possible",
 # 2026-11-20). A long oak table of planks under a lamp, an ammonite, fossil brushes, a brass magnifier and a field
 # notebook at its edges; beyond it the study -- paneled wall, a bookcase of old volumes with a fossil skull and a globe,
@@ -19,13 +19,13 @@ const CW: float = 122.0                 # a card's size on the table (units)
 const CH: float = 172.0
 const PITCH: Vector2 = Vector2(146.0, 198.0)
 const GRID_Z: float = -60.0            # the grid's center
-# the pictures, row by row: THREE COUPLES among them, found one after another (the user: more couples, and hardly a
+# the pictures, row by row: THREE COUPLES among them, found one after another (the author: more couples, and hardly a
 # moment with none picked out) -- cards 5 and 14, 12 and 2, 3 and 8
 const PICS: Array = [3, 14, 8, 27, 11, 21, 19, 5, 27, 30, 33, 9, 8, 36, 21, 40]
 const PAIRS: Array = [[5, 14], [12, 2], [3, 8]]
 const ROUND: float = 4.2                # one couple: the light finds it, it rises and meets, lies back down
 const CYCLE: float = 12.6
-# THE SEARCH, slow enough to follow (it hopped card to card in 0.1 s -- the user: "a brief flash ... too brief and
+# THE SEARCH, slow enough to follow (it hopped card to card in 0.1 s -- the author: "a brief flash ... too brief and
 # minimal to understand", 2026-11-20): the light GLIDES to a card in SEARCH_GLIDE and RESTS on it SEARCH_REST -- a
 # card it glances at, the couple's first (which lights), its second (which lights) -- then the two rise
 const SEARCH_GLIDE: float = 0.45

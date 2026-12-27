@@ -257,7 +257,7 @@ Specific to this game:
 ## Visual style: a billiard room (2026-11-02)
 
 The items were tiles falling down a chute into buckets, in a factory and then a "workshop at night";
-the user found the tiles ugly and, once the items were billiard balls, the buckets and chute did not
+the author found the tiles ugly and, once the items were billiard balls, the buckets and chute did not
 fit at all. Everything is now a pool table in a billiard room:
 
 - **The balls** (`scripts/ball_art.gd`, `BallArt`): glossy ivory, one object on a dark round label in
@@ -278,7 +278,7 @@ fit at all. Everything is now a pool table in a billiard room:
 - **On the table** (`scripts/chute_view.gd`, `ChuteView`): the far rail again, a strip of the same picture OVER the balls (`_mouth`), so they roll out
   from under it; beer bottles on the side rails (real 3-D, four designs, none green: `scripts/bottle_art.gd`); blue chalk.
 - **The near rail and pockets** are REAL 3-D rendered once (`scripts/table_end_art.gd` + `table_end.gdshader`, 2026-12-24; the
-  user: "they look like frontal holes where they should actually be horizontal holes (but seen from an angle)" -- they were
+  author: "they look like frontal holes where they should actually be horizontal holes (but seen from an angle)" -- they were
   ellipses on a flat band with their far half hidden under the felt, so half a disc cut into the front of a board). The rail
   has a flat TOP (diamonds, a chalk cube) and a front board under it; three round holes go down through the top (cloth, slate,
   leather, then black) with a raised rim: stitched leather at the corners (the two rules), brass in the middle (neither
@@ -291,16 +291,16 @@ fit at all. Everything is now a pool table in a billiard room:
   picture is made per size and screen sharpness; headless it is never made (a plain board stands in). The pocket a ball is
   heading for lights up. A separate row of containers under the table read as
   buckets; a net hanging free read as a basketball hoop.
-- **Every pocket has its net** (2026-12-26, the user: "why dont the other two pockets have baskets?"): the corners' plaques hung where their nets
+- **Every pocket has its net** (2026-12-26, the author: "why dont the other two pockets have baskets?"): the corners' plaques hung where their nets
   would; all three plaques now hang in a row under the nets. Each net is a layer of its own (`_draw_net`); a corner's is redrawn only while it
   moves (`busy()`). Words for the player say "the middle pocket", never "the net".
-- **The net lives** (`scripts/pocket_net.gd`, shared with the poster since 2026-12-26; `bucket_stage.gd` `net_catch`; 2026-12-24; the user: "too static when the
+- **The net lives** (`scripts/pocket_net.gd`, shared with the poster since 2026-12-26; `bucket_stage.gd` `net_catch`; 2026-12-24; the author: "too static when the
   balls are thrown there"): each ball shows in its pocket's net once it is under the rim (`BallArt.gone_in`), the
   cords bulge round it, its weight pulls the net down and swings it, it squeezes out behind the plaque and the net
   swings itself still. Springs throughout; one ball rests on the other, never in it. A ball comes into the net only when the one before it has
   made room (let in early it was pushed up over the table for a frame, 2026-12-26), and is gone once it is BEHIND THE PLAQUE
   (`net_ends_behind`, fed the plaque's middle: it used to come out below it and vanish in the air).
-- **The balls are as big as they are near** (2026-12-26, the user: "according to geometry"): `level.gd` `_roll_to` sets `BallArt.near` from the
+- **The balls are as big as they are near** (2026-12-26, the author: "according to geometry"): `level.gd` `_roll_to` sets `BallArt.near` from the
   cloth's width where they stand (38% at the far end on a phone, 30% on a desktop, whole at the near end). Their feet cross the screen at the
   same speed as before, so the time to answer is unchanged. The pockets are as wide as a ball that arrives (0.067 of the felt's width on a
   phone, 0.058 on a desktop): smaller, the balls shrank while coming nearer. Labels are typeset at a few fixed sizes and scaled.
@@ -333,8 +333,8 @@ Rule labels wrap ("Shape is / blue or red?"), and they used `get_system_sans_fon
 is **2.09x** the font size because a Font's line height is the MAX over its fallbacks and the Noto
 Symbols fallback is very tall. That nearly doubled the gap between the wrapped lines.
 
-They now take `MainGlobals.get_text_font()` (1.41x); only the ✓/✗ keeps the symbol face. See the
-Fonts section in the project `CLAUDE.md` — the same trap applies to every wrapped label in the app.
+They now take `MainGlobals.get_text_font()` (1.41x); only the ✓/✗ keeps the symbol face.
+The same trap applies to every wrapped label in the app.
 
 ### Passing a level
 
@@ -460,7 +460,7 @@ game does not keep; both halves need `MIN_PER_BUCKET` rounds or the comparison i
 
 ## The chooser tile
 
-`art/game_screen_200.png` is a ray-marched picture (`devtools/scenes/tiles/bucketmadness_d.glsl`, `devtools/make_tiles.py`; the user chose it 2026-12-26): six ivory balls in their wooden TRIANGLE on
+`art/game_screen_200.png` is a ray-marched picture (`devtools/scenes/tiles/bucketmadness_d.glsl`, `devtools/make_tiles.py`; the author chose it 2026-12-26): six ivory balls in their wooden TRIANGLE on
 the green cloth, a colored shape on each. Before it: two balls on a table from straight above (`devtools/probe_sort_tiles.gd`).
 The published copies: the games-doc build (`--site`) and the site's front-page `thumbnails/`.
 
@@ -484,13 +484,13 @@ games): a soft latch and machine chime for an item sorted right, a low note for 
 `scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd` (the
 shared `main_menu.gd` keeps only a slim panel at the foot): A BILLIARD ROOM AT NIGHT, seen down the length of the
 table (2026-11-18; the drawn table and bare room were "flat"). The camera stands back and above the near end so the WHOLE table shows -- both rails, the near pocket, the body under
-them (2026-11-18; the user could not see the pocket, the table's foot or its sides). The felt (a nap texture) on its
+them (2026-11-18; the author could not see the pocket, the table's foot or its sides). The felt (a nap texture) on its
 slate bed, rubber wedge cushions along the rails, clear-coated rails inlaid with pearl diamond sights, a deep
 mahogany apron with carved panels and a brass bead, the table at a true table's height (`TABLE_Y` 165; at 80 it sat on
-the floor on stubs, the user) on long turned legs -- a block under the apron, a collar, a bulb, a taper to a brass shoe
+the floor on stubs, the author) on long turned legs -- a block under the apron, a collar, a bulb, a taper to a brass shoe
 -- on a hand-knotted PERSIAN RUG (`_rug` / `_rug_motif`, on a plane, 2026-11-18 round 3: the lattice before it "looked
 like floor tiles"): an IVORY field (pale, so the dark mahogany stands out -- a deep red rug and dark floor had swallowed
-it, the user) under an all-over HERATI pattern -- diamonds outlined in madder, a navy rosette with a gold eye in each,
+it, the author) under an all-over HERATI pattern -- diamonds outlined in madder, a navy rosette with a gold eye in each,
 sky-blue lancet leaves curling round it, small palmettes at the crossings -- a lobed navy medallion, a navy border with a
 gold vine and its flowers between trefoil guards. It is drawn KNOT BY KNOT (the design sampled at each 2-texel knot's
 center, with a little wool fuzz, so edges step as a rug's do), every knot its own shade, ABRASH bands of dye lots, the
@@ -499,7 +499,7 @@ it; its edges and fringes in 3-D. The floor and wall panels a lighter honey oak,
 carving, the beads and the turned legs catch highlights. THE POCKET is a REAL HOLE (2026-11-18, round 3: "the balls
 STILL do not fall into the pocket" -- the old mouth was a disc under solid felt and rail): the slate and the
 felt are built as slabs with a round bite out of their edge (`_notched_slab`, its outline triangulated, its walls and the
-bite's curved wall). Since 2026-12-26 (the user: "we have a very nice drop into the net effect in the game. maybe we can have it
+bite's curved wall). Since 2026-12-26 (the author: "we have a very nice drop into the net effect in the game. maybe we can have it
 in the poster, too?") the hole (`POCKET`, `HOLE_R` 45) goes RIGHT THROUGH the near rail, which is two halves (`_rail_half`), and the
 apron has a gap under it: a studded saddle-leather collar, THE GAME'S OWN STRING NET hanging from it (`scripts/pocket_net.gd`, live) and
 an OAK PAIL on the rug (`_pail`) that the balls drop into. The net is hemp, the collar leather: white cord on a bare ring is a
@@ -509,8 +509,8 @@ light down the WHOLE table (unlit, its far end vanished and the balls there seem
 on the far wall, lit by picture lights, a rack of cues, a DARTBOARD (`_dartboard`), a bead scoreboard and a framed print, and a WINDOW
 on the street at night (`_night_street`); TURNED bottles of beer (`_turned`: true lathe shapes; glass, labels, caps) on the far rail; TWO CUES lying on the felt along the left cushion, one a little across the other,
 with their wraps, butt caps, ferrules and chalked tips, and a cube of chalk on the rail (one cue lay half off the table at
-a slant that read as the table standing on the floor, the user).
-THE HALL round it (more going on, the user): a BAR along the back wall at the right -- counter, brass foot rail,
+a slant that read as the table standing on the floor, the author).
+THE HALL round it (more going on, the author): a BAR along the back wall at the right -- counter, brass foot rail,
 backlit shelves of bottles, stools, a BILLIARDS / cold beer neon over it -- a second table under its own lamp at the
 back left, a window with a red neon outside, a jukebox in the corner, a high round table with stools and beer, a cue
 stand, framed prints and sconces down the side walls. The balls are sized by the camera (`ref_px`). The lamp hangs
@@ -520,7 +520,7 @@ platform (`art/menu_room.webp`, `art/menu_room_d.webp`).
 Live: the game's own ball pair (`scripts/ball_art.gd`) ROLLING up the felt from the far end, placed by the 3-D
 camera (`screen_of`: its size is the screen length of 100 units where it is, against the same at the near end),
 losing speed but never stopping (s = p (1.55 - 0.55 p): it reaches the lip still rolling; decelerating to a stop there,
-it paused before the pocket -- the user), its labels turned by the distance rolled over the radius
+it paused before the pocket -- the author), its labels turned by the distance rolled over the radius
 (`ball_art.gd` `roll_angle`, unused in the game; the first version glided) -- and dropping into the pocket
 (`sink_into`, which now starts at full speed and eases only into the hole -- also in the game; the pocket's near side,
 the iron and the collar, is drawn again from the baked picture OVER the balls (`_covers`), so a ball goes down behind it), then showing
@@ -535,13 +535,13 @@ the MENU has its own loop (`art/sounds/bucketmadness_menu_ambient.ogg`, `devtool
 
 ## The rule plaques (2026-12-06)
 
-The user: the rule boxes were "too plain" and should match the game's theme (a flat brass-colored box). Each rule --
+The author: the rule boxes were "too plain" and should match the game's theme (a flat brass-colored box). Each rule --
 both pockets' and the net's "Neither" -- is now a BRASS PLAQUE ON A MAHOGANY BOARD, as on a billiard table
 (`scripts/rule_plaque.gdshader`, `level.gd` `_brass_plaque`): varnished wood grain with a rolled, lit edge round a
 brushed brass plate with a sheen across it, a little tarnish, an engraved border line and a slotted screw in each corner;
-each board its own grain (`seed`). The lettering is ENGRAVED and filled with black enamel, a light lower lip under it (a 1-unit shadow). One ColorRect behind each label, nothing animated; it fades with the label. Then (the user: "too narrow vertically and very hard to read") the lettering went from 16 (26 on a
+each board its own grain (`seed`). The lettering is ENGRAVED and filled with black enamel, a light lower lip under it (a 1-unit shadow). One ColorRect behind each label, nothing animated; it fades with the label. Then (the author: "too narrow vertically and very hard to read") the lettering went from 16 (26 on a
 phone) to 22 through `MainGlobals.set_font_size`, with 15 / 17 above and below it and 14 at the sides: a short rule fits one line, a long one three.
-**Easier to read (2026-12-26**, the user: "very nice but its harder to read the rules"): the brass is PALE AND EVEN where the words are (sheen, brushing
+**Easier to read (2026-12-26**, the author: "very nice but its harder to read the rules"): the brass is PALE AND EVEN where the words are (sheen, brushing
 and tarnish keep to its edges), the letters near black and a little heavier, and a rule is a SENTENCE, not capitals (`_rule_text`; the
 balls' letters are still capitals).
 

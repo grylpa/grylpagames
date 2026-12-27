@@ -145,7 +145,7 @@ func _dress_road() -> void:
 # seen from outside), this tile draws the small corner piece that joins its two neighbors' strips,
 # with the lit edge and the shadow carried round it. Kept THIN and close to the surface's own
 # tone: at 4-8 px with a bright stone and a lit line they read as thick walls and distracted from
-# play (user, 2026-10-25). Drawn first as plain full-length strips, they
+# play (the author, 2026-10-25). Drawn first as plain full-length strips, they
 # overlapped on bends and left a square hole at every inside corner.
 # The mine's floor takes the rock's shadow: where the rock is (level.gd _tell_cells).
 func set_cells(tex: Texture2D, n: Vector2, grid0: Vector2) -> void:

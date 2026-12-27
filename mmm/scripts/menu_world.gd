@@ -151,7 +151,7 @@ func _lay_out(full: Vector2) -> void:
 	_moon.queue_redraw()
 
 
-# EACH ROOM ON ITS OWN: remembered and forgotten by turns, easing over half a second (the user: never all off at once)
+# EACH ROOM ON ITS OWN: remembered and forgotten by turns, easing over half a second (the author: never all off at once)
 func _lit(k: int) -> float:
 	var period: float = 2.6 + 2.8 * h01(k + 300)
 	var tk: float = t + h01(k + 400) * period

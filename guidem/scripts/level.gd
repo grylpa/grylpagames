@@ -580,7 +580,7 @@ func on_time_over():
 
 var agent_cam = null
 
-# THE GROUND IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# THE GROUND IS ONE PICTURE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on intels"):
 # the lawn (GrassField, with what lies on it) never changes while a board is played, but was drawn again every frame -- the lawn alone is a quarter of a
 # million blades and more. scripts/still_ground.gd draws it once per board, after the camera is set (and again if the
 # view or a part of it changes), and shows the picture; everything else stays live, above it.

@@ -22,7 +22,7 @@ var LEVELS: Array = [
 	{"id": 4, "name": "4", "nc": 4, "nr": 3, "show_time_sec": 10.0, "gap_sec": 0.9, "duration_sec": 70, "pass_pct": 70},
 	{"id": 5, "name": "5", "nc": 4, "nr": 4, "show_time_sec": 12.0, "gap_sec": 0.8, "duration_sec": 80, "pass_pct": 70},
 	# 6-9: about 0.75 s a card, as level 5 has (2026-12-05; they were 12, 12, 12, 15 s while the grid grew to 32 cards -- the
-	# user's own record: level 5 passed 5 times in 18, level 6 none in 10)
+	# author's own record: level 5 passed 5 times in 18, level 6 none in 10)
 	{"id": 6, "name": "6", "nc": 5, "nr": 4, "show_time_sec": 15.0, "gap_sec": 0.8, "duration_sec": 80, "pass_pct": 70},
 	{"id": 7, "name": "7", "nc": 6, "nr": 4, "show_time_sec": 18.0, "gap_sec": 0.8, "duration_sec": 80, "pass_pct": 75},
 	{"id": 8, "name": "8", "nc": 7, "nr": 4, "show_time_sec": 21.0, "gap_sec": 0.8, "duration_sec": 80, "pass_pct": 75},

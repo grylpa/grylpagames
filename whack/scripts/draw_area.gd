@@ -21,7 +21,7 @@ static func _pop_font() -> Font:
 # SCULPTED (2026-12-24, devtools/make_whack_things.py; scripts/relief.gd draws them): the burrow, the padded button in the
 # target's color, the white stud, the clods. The button is flat on top with a rounded shoulder, so its shine is a CRESCENT
 # along the upper left, never a pale spot: a round light spot looked like the white stud that marks the real target
-# (the user, 2026-10-29).
+# (the author, 2026-10-29).
 const RELIEF: GDScript = preload("res://scripts/relief.gd")
 const PIC: Texture2D = preload("res://whack/art/things.png")
 const BURROW: Array = [Vector2(0, 0), 176.0, 3, 18.5]        # (a button's radius is 10 of the sculpture's units)

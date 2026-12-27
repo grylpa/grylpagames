@@ -1,7 +1,7 @@
 extends "res://scripts/menu_poster3d.gd"
 
 # MOSAIC'S OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A WALL MOSAIC by
-# candlelight. The hall around it is REAL 3-D now (the flat drawing was "low quality and flat", the user): a wall of
+# candlelight. The hall around it is REAL 3-D now (the flat drawing was "low quality and flat", the author): a wall of
 # dressed stone blocks with real relief; a deep ARCHED NICHE -- side walls, a vault, a ring of wedge stones round its
 # arch, a molded sill; FLUTED COLUMNS either side with bases and carved capitals; heavy BANNERS hanging in folds from
 # brass rods, embroidered, with gold fringes; turned stone URNS on the flagstone floor with 3-D ivy trailing over them;
@@ -70,7 +70,7 @@ func _setup() -> void:
 	if bake_mode:
 		return
 	# THE PICTURE is always the same one (seed 404): made once and shipped small (`art/menu_mosaic.png`, 128 x 128), so
-	# the mosaic is there from the first frame (made on a thread each time, it was slow to appear -- the user)
+	# the mosaic is there from the first frame (made on a thread each time, it was slow to appear -- the author)
 	var tex: Texture2D = load("res://mosaic/art/menu_mosaic.png")
 	if tex != null:
 		_img = tex.get_image()
@@ -408,7 +408,7 @@ func _draw_live(d: Control) -> void:
 	var pr: Rect2 = _pic_rect()
 	if _tiles.is_empty():
 		return
-	# THE FLAMES, alive (the user: they did not move and flicker like a real flame): each a few nested tongues
+	# THE FLAMES, alive (the author: they did not move and flicker like a real flame): each a few nested tongues
 	# whose height, width and tip sway with a mix of quick and slow wavering, the glow on the wall breathing
 	# with them a little
 	for side in [-1.0, 1.0]:

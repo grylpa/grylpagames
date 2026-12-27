@@ -6,7 +6,7 @@ extends RefCounted
 # independent), with the car the strip already shows for the cars to park (`res://art/engine_icon.png`): the counter
 # counts cars crashing, so it shows that car. One keeps its yellow paint, the other is repainted red (only the paint's
 # hue turns: windshield, lights and outline stay), so they read as two cars. Baked once at ICON_PX.
-# A road warning sign drawn from scratch was the first version; the user preferred Pneumo's way.
+# A road warning sign drawn from scratch was the first version; the author preferred Pneumo's way.
 #
 # The arrangement is Pneumo's lesson: laid out as an L the pieces read as a junction; facing each other along one
 # diagonal, the gap between their fronts IS the impact, and the picture fills the frame corner to corner.

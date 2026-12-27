@@ -92,7 +92,7 @@ Specific to this game:
 
 ## The look (`ptbits/scripts/arena_art.gd`)
 
-**Inside the poster's cabinet** (2026-12-11; the user: "make the game as pretty as its poster"). The menu poster shows the
+**Inside the poster's cabinet** (2026-12-11; the author: "make the game as pretty as its poster"). The menu poster shows the
 game played inside an old arcade cabinet; the arena is now that cabinet's own playfield, the same parts in the same
 places. Before it was a cool machined chamber (perforated steel floor, neon wall strips, plastic tubs, gray wedges),
 and before that four flat fills. One light, as before: the funnel at the top center, where the balls come from.
@@ -103,7 +103,7 @@ and before that four flat fills. One light, as before: the funnel at the top cen
 | `fixtures` (still) | steel side rails with brass rivets; the BRASS FUNNEL (a hopper in the rail, panels converging on a spout as wide as the band the balls fall in, a rolled lip, a collar, rivets); the bumpers; the baskets' backs |
 | `bumper` | a chamfered brushed-steel wedge (its collision triangle), a RED RUBBER band along its two sloped faces round three chrome posts (a pinball slingshot), an amber lamp in its middle that blazes when struck (`bumper_glow`, live) |
 | `basket_back` / `basket_front` | a round CUP OF COLORED GLASS seen a little from above (2026-12-24; its front was cut away and it read as a flat U): the back is the far wall through the mouth, a thick glass foot and the round floor exactly where a ball rests (the interior's bottom), standing on the TOP of a wooden shelf; the front, over the balls, is the thin near wall, two bowed gold bands, the foot's near edge and the near half of the rolled rim. Mouth (`MOUTH`) and foot (`FOOT`) are both ellipses -- a straight foot under a round mouth looked wrong |
-| `tool` | THE POSTER'S PADDLE: a thick glazed disc of its color (its edge showing below the face) with a lighter BOSS at its center and a brass rim, on a THIN brass rod through an all-brass loop and on below it -- every part centered on the rod's line; the disc TURNED ~30 degrees about the rod (`TOOL_YAW`) as the poster's are, its thickness a band on the right with the back face's brass rim at its edge, all inside the collision circle (a first version, a thick rod with its shine off to one side and a loop wrapped in color, looked off-center and "nothing like the bats in the poster", the user) |
+| `tool` | THE POSTER'S PADDLE: a thick glazed disc of its color (its edge showing below the face) with a lighter BOSS at its center and a brass rim, on a THIN brass rod through an all-brass loop and on below it -- every part centered on the rod's line; the disc TURNED ~30 degrees about the rod (`TOOL_YAW`) as the poster's are, its thickness a band on the right with the back face's brass rim at its edge, all inside the collision circle (a first version, a thick rod with its shine off to one side and a loop wrapped in color, looked off-center and "nothing like the bats in the poster", the author) |
 | balls (`globals.gd`) | GLASS MARBLES: darker at the rim, a bright caustic inside the lower right, a twisted vane through the middle; the sheen a small curved window of light, a second faint glint and a thin rim |
 | live (`level.gd` `_draw`, `_draw_basket_fronts`) | the lane chevrons' chase, each basket's breathing pool and halo, dust in the light, ball trails; over the balls a struck bumper's light and a basket's score flash |
 
@@ -188,7 +188,7 @@ Response times are handed to the shared session record as a whole distribution, 
 
 `art/game_screen_200.png` (200 x 200) is **drawn** (`devtools/make_thumbs.py`, `nudge()`): two coiled baskets, red
 and blue, and above each a ball of its color with a paddle of that color pushing it up, on a plain blue gradient.
-**The chooser tile** (2026-12-11, installed): a CONCEPT ICON, not the game's look (the user: "concept. try to not think
+**The chooser tile** (2026-12-11, installed): a CONCEPT ICON, not the game's look (the author: "concept. try to not think
 about what we have from the game"). Turned down on the way: the game's cups, paddles and cabinet (drawn in 2-D, built in
 3-D, cut from the poster), a fingertip nudging a marble on a board, a marble run with a switch ("so bad"), a feather
 nudging the marble ("a knife edge", then "a banana" when small). THE FLICK: `devtools/probe_nudge_tile.gd` renders in
@@ -231,7 +231,7 @@ phone they ran into the title, their glow stays). The phone's camera stands clos
 (soft streaks of light), the game in the cabinet's own world: the game's deep violet field with faint seams and
 guide arcs, steel side walls, a BUMPER in each lower corner as in the game (`_bumper`: a chamfered brushed-steel wedge, a red rubber ring round two chrome posts along its slope, an amber lamp; it was a flat red box, "what are those flat red things?"), a brass funnel at the top dropping glass
 marbles one at a time -- each starts INSIDE it, hidden by its walls, and drops out of its open spout's foot (the spout
-is wider than a marble: narrower, the marble showed through it, in front of it and too early, the user) -- four glazed cups in the game's colors on brackets on the side walls, and at the foot the
+is wider than a marble: narrower, the marble showed through it, in front of it and too early, the author) -- four glazed cups in the game's colors on brackets on the side walls, and at the foot the
 four TOOLS -- a colored disc (turned a little so it reads as a disc, with a brass ring) on a neck to its loop and a
 rod into the slot. As each marble falls, the tool of its color rises to meet it, lofts it up and over into its
 cup (the marble goes INTO the cup, which is open at the top), the cup's rim lights, and the tool sinks back

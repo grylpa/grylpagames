@@ -318,7 +318,7 @@ func show_hide_walls():
 
 var agent_cam = null
 
-# THE GROUND IS ONE PICTURE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on intels"):
+# THE GROUND IS ONE PICTURE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on intels"):
 # the garden's lawn (GrassField, with what lies on it) or the mine's rock never changes while a board is played, but was drawn again every frame -- the lawn alone is a quarter of a
 # million blades and more. scripts/still_ground.gd draws it once per board, after the camera is set (and again if the
 # view or a part of it changes), and shows the picture; everything else stays live, above it.
@@ -592,7 +592,7 @@ func find_farthest_target(p:Vector2i):
 				candidates.append(t)
 				if t.board_pos.x > 1 or t.board_pos.x < max_t_p.x - 2:
 					candidates.append(t)
-	# NEVER A STRAIGHT RUN (2026-12-09, the user): the paths are a regular grid, so a goal on the opposite wall IN LINE
+	# NEVER A STRAIGHT RUN (2026-12-09, the author): the paths are a regular grid, so a goal on the opposite wall IN LINE
 	# with the start was reached by walking straight across -- nothing to remember. Such goals are left out (there is
 	# always another on that wall); every other goal takes at least two turns.
 	var off_line: Array = candidates.filter(func(t) -> bool:

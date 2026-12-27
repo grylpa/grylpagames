@@ -23,7 +23,7 @@ const MIX_TIPPING: Array = [1, 1, 2, 2, 2, 3, 4, 2]
 
 const CLEAN_MISTAKES: int = 1
 
-# THE TUTORIAL'S PUZZLE: far smaller and easier than level 1 (the user: "offer a much smaller and easier
+# THE TUTORIAL'S PUZZLE: far smaller and easier than level 1 (the author: "offer a much smaller and easier
 # riddle than level 1") -- 2 colors of 3 crates, strong clues only, one spare. Seeded (level.gd
 # TUTORIAL_SEED): three scales, one of which ("Gold B = Red B + 2") settles two crates on its own.
 const TUTORIAL: Dictionary = {"id": 0, "name": "Tutorial", "colors": 2, "crates": 3, "mix": [4, 4, 3, 1, 0, 1, 1, 0],

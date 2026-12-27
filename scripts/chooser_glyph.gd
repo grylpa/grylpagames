@@ -1,7 +1,7 @@
 extends Control
 # (loaded by path: `const ChooserGlyph = preload(...)` in game_chooser.gd)
 
-# The game chooser's four buttons as ONE FAMILY (2026-12-05, the user agreed they were four styles, none the app's:
+# The game chooser's four buttons as ONE FAMILY (2026-12-05, the author agreed they were four styles, none the app's:
 # a flat cyan stock silhouette, neon-yellow squares, and two outlined pills -- About showing the version number).
 # Each is a lit dark disc with a gold ring and a sign drawn in gold, in the manner of the stats screens' close X:
 #   ACCOUNT  -- the player's initial; with no name yet, an outlined bust with a small "+" (tap to pick a name)

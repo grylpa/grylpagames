@@ -16,14 +16,14 @@ const PAIRS: Array = [
 ]
 const ROLL: float = 3.2          # seconds up the felt
 const DROP: float = 1.0          # then into the pocket
-const TABLE_Y: float = 165.0     # (a table's height off the floor: at 80 it sat on the floor with stubs for legs -- the user)
+const TABLE_Y: float = 165.0     # (a table's height off the floor: at 80 it sat on the floor with stubs for legs -- the author)
 const FAR_Z: float = -1500.0
 const POCKET: Vector3 = Vector3(0.0, TABLE_Y, 34.0)   # the hole's center, on the felt's plane: it goes right through the near rail
 const BALL_R: float = 26.0
 const HOLE_R: float = 45.0
 const RAIL_IN_Z: float = 10.0     # the near rail's inner face: the felt ends here, the rail runs on to RAIL_OUT_Z
 const RAIL_OUT_Z: float = 66.0
-# THE NET AND THE PAIL (2026-12-26, the user: "we have a very nice drop into the net effect in the game. maybe we can have it in the
+# THE NET AND THE PAIL (2026-12-26, the author: "we have a very nice drop into the net effect in the game. maybe we can have it in the
 # poster, too?"): an open pocket as on an old table -- a brass iron, a leather collar under it, the game's own string net
 # (scripts/pocket_net.gd) hanging from that in a gap in the apron -- and an oak pail on the rug, which the balls drop into.
 const POCKET_NET: GDScript = preload("res://scripts/pocket_net.gd")
@@ -99,8 +99,8 @@ func _panels(n: int) -> ImageTexture:
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
-# A HAND-KNOTTED PERSIAN RUG (2026-11-18; the pale lattice before it "looked like floor tiles" -- the user): an IVORY
-# field (pale, so the dark mahogany legs stand out on it -- the user found the contrast poor) with an all-over HERATI pattern -- a lattice of diamonds, a rosette in each, lancet leaves curling round
+# A HAND-KNOTTED PERSIAN RUG (2026-11-18; the pale lattice before it "looked like floor tiles" -- the author): an IVORY
+# field (pale, so the dark mahogany legs stand out on it -- the author found the contrast poor) with an all-over HERATI pattern -- a lattice of diamonds, a rosette in each, lancet leaves curling round
 # it, small palmettes at the crossings -- a navy medallion, a navy border with a running vine of flowers between guard
 # stripes. Drawn KNOT BY KNOT (the color is sampled at each knot's center, so the edges step as a real rug's do), each
 # knot its own shade, ABRASH (each dye lot a slightly different hue, in bands across the rug), the pile worn thin in the
@@ -416,7 +416,7 @@ func _build_still() -> void:
 		box(Vector3(10.0, 1200.0, 4000.0), panels, Vector3(sx * 1150.0, 600.0, -800.0))
 	# THE TABLE: the slate bed under the felt, the cushions along its edges, the rails with their diamonds, the legs
 	# (the bed, the felt and the near rail are cut round the pocket -- `_notched_slab`: the hole was a disc under solid
-	# felt and rail, the balls shrank into the wood -- the user, twice)
+	# felt and rail, the balls shrank into the wood -- the author, twice)
 	_notched_slab(-300.0, 300.0, FAR_Z - 10.0, RAIL_IN_Z, TABLE_Y - 22.0, TABLE_Y - 2.0, true, mat(Color(0.12, 0.10, 0.09), 0.7), 0.0)
 	_notched_slab(-300.0, 300.0, FAR_Z - 10.0, RAIL_IN_Z, TABLE_Y - 2.0, TABLE_Y, true, mat(Color.WHITE, 0.95, 0.0, _felt(128)), 150.0)
 	for sx2 in [-1.0, 1.0]:
@@ -561,7 +561,7 @@ func _build_still() -> void:
 		cyl(5.4, 5.4, 4.0, mat(Color(0.80, 0.70, 0.30), 0.3, 0.8), bp + Vector3(0.0, 112.0, 0.0), Vector3.ZERO, null, 16)
 		cyl(14.4, 14.4, 26.0, mat(Color.WHITE, 0.6, 0.0, _labels(32, Color(0.60, 0.12, 0.10) if b % 2 == 0 else Color(0.85, 0.75, 0.40))), bp + Vector3(0.0, 30.0, 0.0), Vector3.ZERO, null, 20)
 	# TWO CUES lying on the felt along the left cushion, one a little across the other, their tips toward the far end
-	# (one lay half off the table at a slant that read as the table standing on the floor -- the user)
+	# (one lay half off the table at a slant that read as the table standing on the floor -- the author)
 	for cq in 2:
 		var butt: Vector3 = Vector3(-250.0 + float(cq) * 36.0, TABLE_Y + 6.0 + float(cq) * 1.0, -60.0 - float(cq) * 70.0)
 		var tip: Vector3 = Vector3(-200.0 + float(cq) * 70.0, TABLE_Y + 3.6 + float(cq) * 1.0, -620.0 - float(cq) * 50.0)
@@ -581,7 +581,7 @@ func _build_still() -> void:
 	# a cube of blue chalk on the rail
 	box(Vector3(10.0, 10.0, 10.0), mat(Color(0.25, 0.45, 0.80), 0.8), Vector3(300.0, TABLE_Y + 20.0, 20.0), Vector3(0.0, 20.0, 0.0))
 
-# THE HALL ROUND THE TABLE (the user: "there's not a lot going on here concerning background"): a BAR along the back
+# THE HALL ROUND THE TABLE (the author: "there's not a lot going on here concerning background"): a BAR along the back
 # wall at the right -- a counter with a brass foot rail, shelves of bottles lit from behind, stools -- a NEON sign
 # glowing over it; at the left a high round table with two stools and glasses on it; a cue stand on the floor at the
 # right; a jukebox glowing in the far left corner; wall sconces down the side walls
@@ -826,7 +826,7 @@ func _signed_area(poly: PackedVector2Array) -> float:
 # --- live: the pair of balls rolling up the felt into the pocket ---------------------------------------------------
 
 # WHAT STANDS IN FRONT OF A BALL GOING DOWN: the balls and the net are 2-D over the baked table ("they fall into the table wood",
-# the user), so the pocket's near side -- the iron and the collar -- and the pail's front are drawn again from the baked picture OVER them
+# the author), so the pocket's near side -- the iron and the collar -- and the pail's front are drawn again from the baked picture OVER them
 # between two lines of as many points, the upper and the lower, in strips
 func _cover(on: CanvasItem, upper: PackedVector2Array, lower: PackedVector2Array) -> void:
 	var off: Vector2 = Vector2(0.0, _cy3 - BAKE_CY)
@@ -915,7 +915,7 @@ func _tick(delta: float) -> void:
 	# (constant friction), its size and place given by the 3-D camera, its labels turning by the distance rolled
 	var p: float = clampf(u / ROLL, 0.0, 1.0)
 	# losing speed but never stopping: it still rolls as it reaches the pocket and drops straight in (decelerating to a
-	# stop at the lip, it paused there -- the user)
+	# stop at the lip, it paused there -- the author)
 	var dist: float = p * (1.55 - 0.55 * p)
 	var z: float = lerpf(FAR_Z + 125.0, POCKET.z - 50.0, dist)     # struck at the far end, rolling on to the lip
 	var world: Vector3 = Vector3(sin(dist * 2.4) * 60.0 * (1.0 - dist), TABLE_Y + BALL_R, z)

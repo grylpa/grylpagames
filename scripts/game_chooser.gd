@@ -352,7 +352,7 @@ func _create_about_button() -> void:
 	var info: ChooserGlyph = ChooserGlyph.new(ChooserGlyph.Kind.INFO)
 	info.attach_to(_about_btn, _about_icon_d, 5.0)
 
-	# NO BAR BEHIND THE TWO PILLS (2026-12-05, the user did not like a whole bar across the foot): they float over the
+	# NO BAR BEHIND THE TWO PILLS (2026-12-05, the author did not like a whole bar across the foot): they float over the
 	# list on their own shadows, and the list's bottom spacer (create_grid) still lets the last game scroll clear.
 
 	vlabel.get_parent().add_child(_about_btn)
@@ -652,7 +652,7 @@ func abort_active_game():
 	# place" over different games. Deferred: the rows are only laid out on the next frame.
 	_scroll_to_top.call_deferred()
 
-# THE LIST AT ITS EXACT SCROLL (2026-12-13, the user: scrolling the chooser on a phone was jittery). ScrollContainer
+# THE LIST AT ITS EXACT SCROLL (2026-12-13, the author: scrolling the chooser on a phone was jittery). ScrollContainer
 # places its content at a WHOLE number of units (`get_v_scroll()` is an int, and the place is floored), and a unit is
 # 1.6-2 of a phone's pixels: a glide moved in uneven 1- and 2-unit jumps. After it places the list, the fraction it
 # dropped is given back, so the list is where the scroll really is; the screen then snaps it to its own pixels.

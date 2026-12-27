@@ -44,7 +44,7 @@ var _puffs: Array = []          # {"at": Vector2, "age": float}
 var _t: float = 0.0
 
 var _art: RefCounted = TableEndArt.new()
-# A STRING NET UNDER EVERY POCKET (2026-12-26, the user: "why dont the other two pockets have baskets?" -- the corners' plaques hung where
+# A STRING NET UNDER EVERY POCKET (2026-12-26, the author: "why dont the other two pockets have baskets?" -- the corners' plaques hung where
 # their nets would). Each is drawn on a layer of its own behind this control's drawing; a corner's stands still, and costs nothing, until a
 # ball comes.
 var _nets: Array[RefCounted] = [POCKET_NET.new(), POCKET_NET.new(), POCKET_NET.new()]

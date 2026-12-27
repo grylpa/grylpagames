@@ -54,7 +54,7 @@ stays centered). Desktop levels 5-9 are therefore all 17x15; a phone holds 17 co
 
 ## Moves every frame, steps chained (2026-12-06)
 
-The user: the actors' motion was "not very responsive". Now the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. Held frames (BOT_HELD, idle level 1): 2.8% -> 0%.
+The author: the actors' motion was "not very responsive". Now the level's `tick()` runs from `main._process` every frame (`main.process_priority = 100`, so after the actors' own updates), not from the 50 ms `GameTick`, which now keeps only the clock and the saves; and a step that follows on from the last one is CHAINED -- `set_target_pos` starts it at the last one's end point and END TIME (and the next is due a step after that), and the last frame of a step lands exactly on the cell. Before, a step began when the level got round to it, a frame or more late: a held frame at every cell. Held frames (BOT_HELD, idle level 1): 2.8% -> 0%.
 
 ## Driving
 
@@ -64,11 +64,11 @@ elsewhere it goes straight, or turns where the road turns, or turns back at a de
 to a teal dock of its own type parks (`game.dec_packet()`); when `packets_left` reaches 0 the level
 is won. `check_agent_collisions()` crashes any two moving cars closer than a quarter tile.
 
-**The crash allowance** (2026-12-06, the user: "i dont see a penalty when two cars collide"). A level has
+**The crash allowance** (2026-12-06, the author: "i dont see a penalty when two cars collide"). A level has
 `allowed_crashes` (3 to 9, growing with the level); the top strip shows what is left beside the cars-to-park counter, under TWO OF THE
 GAME'S CARS HITTING HEAD-ON (`crash_icon.gd`: the strip's own car, `art/engine_icon.png`, twice on a diagonal, one
 repainted red, a burst between their crumpled fronts -- Pneumo's crash icon, `pneumo/scripts/collision_icon.gd`, adapted
-and copied; a road warning sign drawn from scratch came first and the user preferred Pneumo's; baked once in code at 64 px, shown at 40, the car's size, through
+and copied; a road warning sign drawn from scratch came first and the author preferred Pneumo's; baked once in code at 64 px, shown at 40, the car's size, through
 `hud.set_lives_icon` + `hud.show_tally`, Ants' way; the HUD scene puts both counters at the strip's center, so `main.gd`
 moves the cars left and the crashes right by `STRIP_PAIR_SHIFT` -- until then the crash count was hidden under the cars'). Each crash takes one (`level.gd` `_count_crash`, counted BEFORE
 `collision` is emitted so the strip shows the new number); the crash that brings it to 0 ends the level failed --
@@ -207,7 +207,7 @@ Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; nam
 - **Docks** (`scripts/dock_art.gd`): striped hotel tents between clipped trees, orange where cars come from and teal where they park. Three arrows of lit glass before a live one run the way things flow; an idle one's stand
   still and dim.
 - **Doors** (`scripts/door_art.gd`): a red velvet rope between brass posts; open, only what it hangs on is left.
-- **Board size**: `init_sizes_odd()` and `buttons_height = 0` (see CLAUDE.md, the drawn art layer).
+- **Board size**: `init_sizes_odd()` and `buttons_height = 0`.
 
 ## The main menu's poster
 
@@ -234,7 +234,7 @@ Nothing visible changed; the game was played after the change by the level bots 
 
 ## The still ground is one picture (2026-12-06)
 
-The user: "all games need to be fast on phones, too, and certainly on intels". The lawn and what lies on it (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (most of ~14 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 11% -> 0.1%.
+The author: "all games need to be fast on phones, too, and certainly on intels". The lawn and what lies on it (`_bake_ground`, after `create_camera`) never changes while a board is played but was drawn every frame (most of ~14 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 11% -> 0.1%.
 
 **One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
 right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other

@@ -282,7 +282,7 @@ func on_menu_slider_changed(id, val):
 
 # A BLACKOUT: the thunder, and the house lights cut out hard -- dark, a split-second flash of light,
 # dark again, then back. Alarming on purpose. (A gentler fade-and-flicker version replaced it for a
-# while, for photosensitivity; the user wanted the alarm back, 2026-10-25.) The dark is 88% black: it
+# while, for photosensitivity; the author wanted the alarm back, 2026-10-25.) The dark is 88% black: it
 # was 65%, which was enough over the old sunny lawn, but the storm now darkens the scene itself, and
 # the same overlay over an already dim picture no longer read as the lights failing.
 # The thunder alternates between two players, so a new roll never cuts off one still rumbling.

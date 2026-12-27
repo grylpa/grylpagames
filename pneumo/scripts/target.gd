@@ -24,7 +24,7 @@ func set_id(_id, show_id=true):
 	
 # A SPENT SENDER DIMS (level.activate_transaction). The dimming is an animation, and it is stopped whenever the gate
 # takes a new role or is reset: it used to run on for its 1.7 s (restarted by every tap on the capsule), so a gate freed
-# by a quick delivery and handed out at once as a NEW receiver was dimmed to the spent sender's gray (the user,
+# by a quick delivery and handed out at once as a NEW receiver was dimmed to the spent sender's gray (the author,
 # 2026-12-07: "sometimes, the target gets the after-dispatch color instead of the proper color").
 var _dim_tween: Tween = null
 

@@ -7,7 +7,7 @@ extends "res://scripts/menu_poster3d.gd"
 # all, three depths of them: small and
 # dim far back, mid, and a few big and sharp up front -- each spinning on its edge as it falls (its width
 # following the spin), and a large shop price tag hanging in the foreground, barely stirring: $2.85. A picture, not a counter
-# (the user: a tray with coins dropping into it looked "too much like something that is playable").
+# (the author: a tray with coins dropping into it looked "too much like something that is playable").
 # Made up, never the board.
 
 const COIN = preload("res://change/scripts/coin.gd")
@@ -71,7 +71,7 @@ func _build_lights() -> void:
 		spot(Vector3(sxs * 560.0, 420.0, -370.0), Vector3(sxs * 560.0, 0.0, -420.0), Color(1.0, 0.82, 0.55), 0.4, 500.0, 40.0)
 		light(Vector3(sxs * 560.0, 440.0, -360.0), Color(1.0, 0.82, 0.55), 0.8, 220.0)
 
-# THE WALLPAPER (the user: "make it textured and lighted"): a deep green DAMASK -- a mirrored floral medallion in a
+# THE WALLPAPER (the author: "make it textured and lighted"): a deep green DAMASK -- a mirrored floral medallion in a
 # darker green with a thin gold line round it, repeating -- printed on paper with a fine weave, faded and foxed a
 # little, a darker stain here and there
 func _wallpaper(n: int) -> ImageTexture:
@@ -187,7 +187,7 @@ func _build_still() -> void:
 	# THE PENDANT LAMP: its cord and green enamel shade, the bulb
 	# (the pendant lamp hangs above the picture: only its light is seen)
 
-# THE CASH REGISTER (the user: "very nice idea but very poorly executed -- both the machine and that paper and number
+# THE CASH REGISTER (the author: "very nice idea but very poorly executed -- both the machine and that paper and number
 # above it"): a National-style brass machine -- on a mahogany CASH DRAWER with a brass pull and a keyhole, a BRASS
 # CASE with a beaded edge and scrolled relief panels on its flanks, the KEYBOARD stepped up its sloping front (rows of
 # round keys, white enamel faces in brass bezels, each on its stem, the figures on them), and over it the DISPLAY TOWER:
@@ -314,7 +314,7 @@ func _tick(delta: float) -> void:
 func _paint_top(full: Vector2, bottom: float) -> void:
 	# THE PRICE TAG: a shop's manila tag, cut to a point at its eyelet, a brass-ringed hole, a twisted red-and-white
 	# string up to its pin, the paper shaded and ruled, the price in deep red ink. It hangs a touch askew and barely
-	# stirs (the user: the plain card swinging on a white thread was "a bit ugly")
+	# stirs (the author: the plain card swinging on a white thread was "a bit ugly")
 	var pin: Vector2 = Vector2(full.x * 0.30, (196.0 if mobile else 132.0))
 	var stir: float = deg_to_rad(1.4) * sin(t * 0.7)
 	var tw: float = 260.0 if mobile else 186.0

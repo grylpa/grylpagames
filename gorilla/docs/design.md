@@ -93,7 +93,7 @@ and plays `gift` (a metallic ring). Counted as `gifts_taken` / `gifts_missed`; n
 no super-food apples any more (`powers_in_level` is forced to 0).
 
 
-**Armed, and seen to be** (2026-12-08, the user: after taking the sword "the player is gone and only the surrounding
+**Armed, and seen to be** (2026-12-08, the author: after taking the sword "the player is gone and only the surrounding
 power timer exists, and killing a monster with it still got the player killed"):
 - the powered head keeps its OWN blue, breathing a little brighter (`POWER_LIGHTEN`); `POWER_TINT` (1.3, 1.9, 1.0)
   washed it to a white blob;
@@ -235,7 +235,7 @@ the app. It is now the ruins of a temple in the jungle:
 
 ## Speed
 
-- **The moves run EVERY FRAME** (2026-12-06, the user: "jittery in all levels ... not very responsive"): `main.gd`
+- **The moves run EVERY FRAME** (2026-12-06, the author: "jittery in all levels ... not very responsive"): `main.gd`
   `_process` calls `level.tick()`; the 50 ms `GameTick` only keeps the game clock and the saves. On the timer the
   gorilla and every monster stood at each cell until the next tick (up to 50 ms) before setting off again, and a
   turn waited for it too -- measured, 60 of 79 cell changes had a standstill, 1.1 s in 25 s of play; after, 5 of 72.
@@ -249,7 +249,7 @@ the app. It is now the ruins of a temple in the jungle:
   floor and ferns, every flagstone, the wall shade, the walls, their shadows and the rim are drawn once per board,
   after the camera is set, and shown as a picture; food, bricks, wormholes and animals stay live above it. They were
   ~1,500 draw calls a frame -- on a laptop's Intel graphics 15 ms of GPU time and 14.5% of frames over 25 ms, the
-  jitter the user felt; after, 0.2%, and the ground identical pixel for pixel.
+  jitter the author felt; after, 0.2%, and the ground identical pixel for pixel.
 
 - **Player**: `speed_scale = 1.5` (fixed)
 - **Round timer**: `round_sec` (75-95 s), or the round ends early (see Game Flow)
@@ -556,7 +556,7 @@ any board is built, covers the board and the canvas, retires the tiled ground on
 something in it, and that no cell shows its own grass again.
 
 **Gorilla covers that lawn with a RAINFOREST FLOOR** (2026-10-30, `gorilla/scripts/forest_floor.gd`;
-the user asked for a background that suits gorillas and picked this direction). The GrassField stays
+the author asked for a background that suits gorillas and picked this direction). The GrassField stays
 exactly as above -- node, size, sowing, so the probe still holds -- but its blades are hidden and two
 children are laid over it:
 - `Forest`, a rect with `forest_floor.gdshader`: dark soil, soft patches of rich moss, a litter of small
@@ -587,7 +587,7 @@ so its rig stays. Do not copy this game's `agent.gd` there, or the reverse.
 
 ## The caption keeps off everyone (2026-12-09)
 
-The user: the tutorial's captions covered "the player, the big gorilla etc". No step had a `keep_clear`, so the caption
+The author: the tutorial's captions covered "the player, the big gorilla etc". No step had a `keep_clear`, so the caption
 docked at the bottom over whatever stood there. Now EVERY step keeps clear of everyone on the board -- the player, the
 baby, the mother, a banana, up to four monsters (`tutorial.gd` `actors`) -- and the shared coach places the caption off
 them and moves it when one walks under it. Two more things the check turned up:
@@ -604,7 +604,7 @@ Checked by a throwaway scene stepping the tutorial and measuring the caption aga
 This game passes `$Level` to `game.handle_event(event, parent)`, and the instructions screen used
 to test THAT node for `start_tutorial()` — so the "Interactive tutorial" button never appeared
 here, nor in Lights Out, Mind Palace, Storm or Wolves, which pass the same thing. The offer walks
-up to the main scene now; see the note in the root `CLAUDE.md`.
+up to the main scene now (`instructions_popup.offer_tutorial()`).
 
 **The spotlights are measured, not authored.** `spot_radius` is a number of SCREEN units, and
 everything in this game is drawn through a camera that zooms
@@ -683,7 +683,7 @@ gauge that lies once.
 
 `HUNGER_BASE_MS` is 9000 and `HUNGER_SLACK` is 4.0, against a walking speed of one tile per
 400ms. Anyone heading for food reaches it, even going round a monster; standing still for ten
-seconds does not. (2026-12-06: it was 5000 and 3.0 -- the user and the bot player both starved on
+seconds does not. (2026-12-06: it was 5000 and 3.0 -- the author and the bot player both starved on
 nearly every play, with a monster between them and the food.)
 
 **The floor holds FOOD, not coins.** Coins are treasure: you pick them up because they are worth
@@ -864,7 +864,7 @@ the MENU has its own loop (`art/sounds/gorilla_menu_ambient.ogg`, `devtools/make
 The forest is a baked picture; only the gorillas, butterflies, falling leaves and fronds are live 3-D. In the live view the
 sun casts NO shadow map (`shadow_enabled = bake_mode`: the forest's shadows are baked, the gorillas have blob shadows) and the
 live ellipsoids and capsules are coarser (24 x 12 and 16 x 6: a few dozen pixels across, as round). Measured on the phone
-(Motorola edge 50 neo): 60 fps before and after, the frame's draws 258 -> 158 and triangles 238k -> 54k.
+(a mid-range one): 60 fps before and after, the frame's draws 258 -> 158 and triangles 238k -> 54k.
 
 **One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
 right after the verdict), won or lost. A failed level keeps the points it began with. Leaving to the menu after the end no longer saves

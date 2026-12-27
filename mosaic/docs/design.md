@@ -232,8 +232,8 @@ turned stone URNS on the flagstone floor with 3-D IVY trailing over their lips; 
 on the columns -- real lights, so the stone is lit by them. Live in 2-D over it, in the niche's panel exactly as the
 camera sees it (`_pic_rect`, the camera square to it): the game's own picture -- always the same one (seed 404), so it is
 made once and shipped small, `art/menu_mosaic.png` (128 x 128), and the mosaic is there from the first frame (made on a
-worker thread each time, it was slow to appear on a desktop's GPU, the user); the thread is only a fallback -- laid in
-tesserae inside a gold, lapis and terracotta border; the flames flickering at the candles' wicks (`screen_of`; half again as big since 2026-11-18, the user);
+worker thread each time, it was slow to appear on a desktop's GPU, the author); the thread is only a fallback -- laid in
+tesserae inside a gold, lapis and terracotta border; the flames flickering at the candles' wicks (`screen_of`; half again as big since 2026-11-18, the author);
 a ripple of light; a glint lighting only the tiles it crosses; a few tesserae drifting out, turning and settling back.
 Made up, never the board.
 

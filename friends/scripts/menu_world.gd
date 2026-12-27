@@ -1,7 +1,7 @@
 extends "res://scripts/menu_poster.gd"
 
 # FRIENDS' OPENING POSTER (main.gd menu_backdrop(); a 2-D poster, see scripts/menu_poster.gd): A WALK IN THE PARK AT
-# SUNSET -- the game's own story (2026-12-11, the user: "a park, a path, a person walking and people coming at him. he
+# SUNSET -- the game's own story (2026-12-11, the author: "a park, a path, a person walking and people coming at him. he
 # waves at some and they wave back, he ignores some. a warm scene, at sunset. but be extra good with drawing people").
 # Seen from the side: a gravel path along a lake, the low sun on the far shore behind a town in haze, big trees in its
 # light, lamp posts just lit, a bench. A young man strolls along the near side of the path, left to right; people come
@@ -24,7 +24,7 @@ const SKY: Array = [[0.00, Color(0.17, 0.15, 0.34)], [0.30, Color(0.36, 0.22, 0.
 const SUN_COL: Color = Color(1.0, 0.93, 0.74)
 
 # the people who come by, one a walk, in this order (walk n brings PEOPLE[n]); FRIEND says whether he knows them -- the
-# FIRST is always a friend, so the poster opens on a greeting (the user)
+# FIRST is always a friend, so the poster opens on a greeting (the author)
 const PEOPLE: Array = [
 	{"friend": true, "skin": Color(0.80, 0.58, 0.45), "female": true, "top": "coat", "top_col": Color(0.66, 0.36, 0.22), "bottom_col": Color(0.20, 0.20, 0.25),
 		"hair": "bun", "hair_col": Color(0.30, 0.19, 0.12), "bag": Color(0.46, 0.28, 0.18), "hem": 0.95, "tall": 0.93, "face": "b"},
@@ -297,7 +297,7 @@ func _paint_park(d: Control) -> void:
 		var lg: Vector2 = Vector2(float(lx0), _path.x + _hs * 0.08)
 		_soft_at(d, lg + Vector2(0.0, _hs * 0.3), LAMP_REACH * _hs * 1.1, LAMP_REACH * _hs * DEPTH_K * 1.1, Color(1.0, 0.80, 0.48, 0.16))
 		_soft_at(d, lg + Vector2(0.0, _hs * 0.2), LAMP_REACH * _hs * 0.5, LAMP_REACH * _hs * DEPTH_K * 0.5, Color(1.0, 0.86, 0.58, 0.14))
-	# EVERY SHADOW FROM EVERY LIGHT (2026-12-13, the user: the trees cast none on the path -- a wedge drawn before the path
+	# EVERY SHADOW FROM EVERY LIGHT (2026-12-13, the author: the trees cast none on the path -- a wedge drawn before the path
 	# covered it -- and the bench's and the trees' shadows must follow all the lights): the trees, the bench and the lamp
 	# posts each cast one from the sun and one from every lamp (`_cast`)
 	for tree0 in TREES:
@@ -781,7 +781,7 @@ void vertex() {
 }
 """
 
-# INSECTS ROUND THE LAMPS (the user: "closer, higher and much more energetic"; they were fireflies drifting slowly and
+# INSECTS ROUND THE LAMPS (the author: "closer, higher and much more energetic"; they were fireflies drifting slowly and
 # blinking over the lawn): each circles the lantern fast on its own tilted loop, darting in and out, with a quick jitter
 # over it, and flickers as its wings catch the light -- a soft green-gold glow round a bright core
 const FLIES_SHADER: String = """shader_type canvas_item;
@@ -964,7 +964,7 @@ func _speed_of(idx: int) -> float:
 	var lk: Dictionary = PEOPLE[idx]
 	return _speed() * _far_k * float(lk.get("tall", 1.0)) * float(lk.get("stride", 4.7)) / float(HIM["stride"]) * PACE_THEM
 
-# his walk across; out at the right, he comes straight back in at the left (the user: "dont wait"). So ONE person comes
+# his walk across; out at the right, he comes straight back in at the left (the author: "dont wait"). So ONE person comes
 # by on each walk, met near the middle (MEET_AT), and the people walk a little FASTER than he strolls (`_speed_of`,
 # PACE_THEM): only then is everyone he meets on screen during that walk alone -- the next walk's person comes in at the
 # right only after he has gone out there (else he passed them once, then met them), and the last walk's has gone out at

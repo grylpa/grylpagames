@@ -2,7 +2,7 @@ class_name PrepCard
 extends CanvasLayer
 # THE FIRST OPENING OF A GAME (2026-11-19): the first time a game is tapped on this device (after an install or an update;
 # on the web, once a visit), its menu poster's shaders are compiled before the menu opens (ShaderWarmer). A compile
-# stops the whole screen, so the user asked for a small card for THAT GAME ONLY while it is prepared -- never a wait for
+# stops the whole screen, so the author asked for a small card for THAT GAME ONLY while it is prepared -- never a wait for
 # games not being played -- and nothing that could look like a freeze. So:
 #   - behind the card the chooser is a STILL, dimmed picture of itself (its stars and turning tiles would visibly stop);
 #   - the card is the game's tile in a ring of dots, its name, "Getting it ready";

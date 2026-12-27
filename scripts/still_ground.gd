@@ -1,6 +1,6 @@
 class_name StillGround
 extends Node
-# THE STILL GROUND, DRAWN ONCE (2026-12-06; the user: "all games need to be fast on phones, too, and certainly on
+# THE STILL GROUND, DRAWN ONCE (2026-12-06; the author: "all games need to be fast on phones, too, and certainly on
 # intels"). A board game's ground -- floor shaders, walls drawn shape by shape, lawn, plants -- does not change while a
 # board is played, yet the GPU and the CPU redrew all of it every frame: Gorilla's ground was ~1,500 draw calls and most of
 # 15 ms of GPU time a frame on a laptop's Intel graphics (3.5 ms on its NVIDIA card). This renders the nodes a game MARKS

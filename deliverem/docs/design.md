@@ -165,7 +165,7 @@ Every per-level number lives in `deliverem/scripts/level_config.gd`
 `board_size`, `num_more_packets`, `num_more_agents` and `rounds`. Later levels run several trucks at
 once, each with its own list.
 
-**Never more than 7 stops to remember in all** (2026-12-11, the user: "8 is already above STM capabilities"). Every truck
+**Never more than 7 stops to remember in all** (2026-12-11, the author: "8 is already above STM capabilities"). Every truck
 of a round is on the road at once, so the player holds all their orders in mind together: levels 8 and 9 asked for
 3 x 3 = 9 and 4 x 4 = 16. `MAX_LOAD` (7) caps it -- `add_agent_at` gives each truck at most `MAX_LOAD / trucks` stops --
 and the table now stays under it: 1-5 stops on one truck at levels 1-5, then 2 trucks x 1 and 2 x 2 (6, 7), 2 x 3 (8),
@@ -307,7 +307,7 @@ clears it when each level's record is saved and when a new play starts, and the 
 
 ## The chooser tile
 
-`art/game_screen_200.png` (200 x 200) is a ray-marched picture (`devtools/scenes/tiles/deliverem_c.glsl`, `devtools/make_tiles.py`; the user chose it 2026-12-26): a red delivery SCOOTER with three parcels
+`art/game_screen_200.png` (200 x 200) is a ray-marched picture (`devtools/scenes/tiles/deliverem_c.glsl`, `devtools/make_tiles.py`; the author chose it 2026-12-26): a red delivery SCOOTER with three parcels
 piled high behind its seat. Turned down: the drawn yard with dotted docks, a truck, a junction, a shop, a winged parcel, a clipboard, a front door.
 
 ## Sounds
@@ -333,7 +333,7 @@ Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; nam
 - **Docks** (`scripts/dock_art.gd`): little SHOPS, each with its giant goods on the roof and its number on a big sign, and a post office for the depot. Three arrows of lit glass before a live one run the way things flow; an idle one's stand
   still and dim.
 - **Doors** (`scripts/door_art.gd`): a red and white road barrier with a lamp at each end; open, only what it hangs on is left.
-- **Board size**: `init_sizes_odd()` and `buttons_height = 0` (see CLAUDE.md, the drawn art layer).
+- **Board size**: `init_sizes_odd()` and `buttons_height = 0`.
 
 ## The main menu's poster
 
@@ -342,13 +342,13 @@ Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; nam
 `scripts/menu_world.gd`, on the shared `scripts/scene_poster.gd` (`docs/pictures.md`: how such a poster works).
 
 A VALLEY TOWN AT DUSK (2026-12-25; a brick warehouse front by day before, plain beside Mind Palace's palace: "surely you can do similar
-improvements for other posters ... dispatch comes to mind", the user). A road winds up the valley to the pass, lamps along it, windows
+improvements for other posters ... dispatch comes to mind", the author). A road winds up the valley to the pass, lamps along it, windows
 lit; by it three depots, 1, 2 and 3, each in its color. The game's delivery truck drives up it, three carts behind, a parcel in a depot's
 color on each: at depot 1 the last cart peels off, up the driveway and in, and the depot's lamps come up bright; then 2, then 3; the truck
 goes on over the pass into the sunset and the next one comes. THE WORLD IS A RAY-MARCHED PICTURE with its lamps apart
 (devtools/scenes/deliverem.glsl; scripts/scene_poster.gd); the trucks and carts are real 3-D bodies (scripts/scene_body.gd), gone behind
 trees and houses as they pass. TWO TRAINS, half a round apart: with one, the road lay empty from the pass until it came up from below
-again ("there's a pause after the car goes to the top", the user). Made up, never the board.
+again ("there's a pause after the car goes to the top", the author). Made up, never the board.
 
 ## Audio (2026-11-19)
 
@@ -363,7 +363,7 @@ Nothing visible changed; the game was played after the change by the level bots 
 
 ## The still ground is one picture (2026-12-06)
 
-The user: "all games need to be fast on phones, too, and certainly on intels". The lawn and what lies on it (`_bake_ground`, at the end of `create_board`) never changes while a board is played but was drawn every frame (8.3 of ~18 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 29% -> 0.5%.
+The author: "all games need to be fast on phones, too, and certainly on intels". The lawn and what lies on it (`_bake_ground`, at the end of `create_board`) never changes while a board is played but was drawn every frame (8.3 of ~18 ms of GPU time on a laptop's Intel graphics). `scripts/still_ground.gd` draws it once per board and shows the picture; everything else stays live above it. Slow frames (over 25 ms) on that GPU: 29% -> 0.5%.
 
 **One record for every level (2026-12-24).** The level's record is saved the moment it ends (`game.emit_sig_level_is_done`
 right after the verdict), won or lost. A play that ends because its allowance or its clock ran out is marked NOT PASSED like any other

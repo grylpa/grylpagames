@@ -28,7 +28,7 @@ stretch is identical on both copies of the duplicate, so it's invisible for matc
 its own dino-image loader in `CouplesG` (no cross-*game* refs; the shared card is framework
 code, not another game). Images
 come from `CouplesG.dino_texture(idx)`, loaded from the **shared** `res://art/dinos` set
-(dino1..N). Background is always the shared `res://art/dinos/bk1.jpg`. THE COUPLE NEVER SHARE A FRAME (the user): every card's wear is its own random draw, and the two copies' scorches are
+(dino1..N). Background is always the shared `res://art/dinos/bk1.jpg`. THE COUPLE NEVER SHARE A FRAME (the author): every card's wear is its own random draw, and the two copies' scorches are
 put on opposite edges (`burn_side`), so the frames give nothing away.
 
 ## Autoloads
@@ -214,7 +214,7 @@ the game puts them.
 `scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: A NATURALIST'S
 WORKTABLE AT NIGHT, seen across it (2026-11-20; the top-down scatter of 2026-11-18 was "boring" and ran under the menu,
 and the card table in a parlor that followed -- green baize, chips, a card box, a decanter -- suggested gambling: the
-user's rule, for every game, is to stay as far from anything that remotely suggests gambling as possible). A long oak
+author's rule, for every game, is to stay as far from anything that remotely suggests gambling as possible). A long oak
 table of planks (`_planks`: boards each with its own tone, straight fibres drifting slowly, growth rings, knots, dark
 seams -- on a PlaneMesh of its own, as a box spreads its texture over six faces) under a lamp, its edge rounded; at its
 edges an ammonite (`_ammonite`: the whorls a logarithmic spiral crossed by ribs), two fossil brushes, a brass magnifier
@@ -223,13 +223,13 @@ volumes in worn leather with gilt bands, a fossil skull on a plinth and a globe 
 sconces. On the table the game's own dino
 cards (the shared card as old prints) in a 4 x 4 GRID, each lying flat in the table's perspective (`_card_xform`: an
 affine map taken from the 3-D camera at its center); among them THREE COUPLES (`PAIRS`), found one after another
-(2026-11-18, the user: more couples, and hardly a moment with none picked out): every `ROUND` (4.2 s) a pool of
+(2026-11-18, the author: more couples, and hardly a moment with none picked out): every `ROUND` (4.2 s) a pool of
 light SEARCHES -- it glides (`SEARCH_GLIDE` 0.45 s) and rests (`SEARCH_REST` 0.3 s) on a card it glances at
 (`GLANCE`), then on the couple's first, which lights, then on its second, which lights -- and the two rise and stand up
 toward you side by side for most of the round, and lie back down as the next search begins. The light falls ON the
 cards: the one under it is brightened (`_card_light`, through its modulate), and a found card keeps a soft gold halo
 round its edge (`_halo`). (2026-11-20: the search hopped card to card in 0.1 s and its light lay under the cards, hidden
-by them -- the user: "a brief flash ... too brief and minimal to understand".) A couple's two prints
+by them -- the author: "a brief flash ... too brief and minimal to understand".) A couple's two prints
 are scorched on opposite sides here too. Baked (`menu_table.webp`, `menu_table_d.webp`); the cards load on threads. In the game the two copies' prints
 never share a frame: each card's wear is its own random draw and their scorches go on opposite edges (`burn_side`).
 Made up, never the board.

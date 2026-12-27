@@ -1,6 +1,6 @@
 extends Node2D
 
-# TAXI'S CABS AND CUSTOMERS, RAY-MARCHED (2026-12-25; the user: "everything is fair game for an upgrade, the taxis (though keep the
+# TAXI'S CABS AND CUSTOMERS, RAY-MARCHED (2026-12-25; the author: "everything is fair game for an upgrade, the taxis (though keep the
 # colorings for different states!) ... the customers"): the cab as a solid thing at 32 headings, a customer as one of four people
 # hailing in a coat of their color, and, while riding, their badge on the cab's roof. The pictures are devtools/make_taxi_things.py's.
 #

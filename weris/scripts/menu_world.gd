@@ -207,7 +207,7 @@ func _draw_wall(d: Control, lens_c: Vector2, zoom: float, view: Rect2, in_lens: 
 	if not in_lens:
 		_draw_paneling(d, full, bottom)
 
-# THE PANELING under the portraits (2026-12-24, the user: the poster made the level bar and what is below it hard to see):
+# THE PANELING under the portraits (2026-12-24, the author: the poster made the level bar and what is below it hard to see):
 # dark walnut below a molded rail, raised panels, nothing bright or busy -- the menu's controls stand on it.
 func _draw_paneling(d: Control, full: Vector2, bottom: float) -> void:
 	# (brighter than it looks here: the menu lays its dark fade over it)
@@ -267,7 +267,7 @@ func _draw_paneling(d: Control, full: Vector2, bottom: float) -> void:
 
 # --- the search ---------------------------------------------------------------------------------------------------
 
-# the face searched for in cycle `cyc` -- NEVER THE PERSON OF THE CYCLE BEFORE (the user, 2026-11-19; the wall hangs
+# the face searched for in cycle `cyc` -- NEVER THE PERSON OF THE CYCLE BEFORE (the author, 2026-11-19; the wall hangs
 # some people twice, so two different cells could be the same face): worked out cycle by cycle from the first, kept
 var _targets: Array = []
 var _targets_n: int = -1                 # the wall's cell count they were worked out for (it changes once the menu lays out)

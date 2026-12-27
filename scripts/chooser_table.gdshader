@@ -11,7 +11,7 @@
 // fans, static. (The fans were tried under the list too, faint and large: they fought the rows and the
 // hover patch. And the first living light was too slow and small to be seen at all.) Tried and turned down: a gold inlay round the cloth, and dark walnut planks
 // ("doesn't speak with the game"). `strong_light` is the stronger pool of light from the inlay trial,
-// the one part of it the user liked.
+// the one part of it the author liked.
 shader_type canvas_item;
 
 uniform int style = 0;

@@ -1058,7 +1058,7 @@ the trail read as a string of beads.
 
 **The soil is WARM** (`SOIL` 0.66/0.505/0.36, the damp and dry patches to match) at the same lightness
 as before, so the ants' contrast is untouched; it was a gray beige, and the world read as "dull and
-boring" (user, 2026-10-25). `soil.gdshader` also colors the light (warm sun flecks, a faintly cool
+boring" (the author, 2026-10-25). `soil.gdshader` also colors the light (warm sun flecks, a faintly cool
 shade), draws fine CRACKS on the drier ground (the edges of a jittered cell pattern), and gives the
 pebbles a faint color of their own (pale ones cool gray, dark ones rusty). Still nothing on the ground
 moves.
@@ -1515,7 +1515,7 @@ at the top right -- a mound of dug-out crumbs round a dark entrance -- a worn pa
 pile of green crumbs at the bottom left, and four ants along it, the homeward ones carrying a crumb.
 The path is PALER than the soil, as a real trail is (cleared and trodden), so the dark ants keep their
 legs on it -- the reason an earlier tile had no trail at all (a dark scent band under dark ants hid
-their legs). Before this the tile was five ants on flat gray-brown soil, which the user found dull; an
+their legs). Before this the tile was five ants on flat gray-brown soil, which the author found dull; an
 earlier attempt (a stone across the road with the detour worn round it) could not be read at 200 px.
 
 Nothing in it is invented. The ants come from `AntsArt`'s own constants — the same
@@ -1538,7 +1538,7 @@ its menu was SILENT -- the loop is registered as "garden", which `globals.gd` no
 
 ## Menu poster frame rate (2026-11-19)
 
-To hold 60 fps on a mid-range phone (see CLAUDE.md, "Menu frame rate"): `_proj` reads the camera from plain fields (`_set_cam`), not the dictionary; the sun's warmth (14 screen-wide discs) is drawn once between the ants and the motes (`_warm`); the motes are their own live layer.
+To hold 60 fps on a mid-range phone: `_proj` reads the camera from plain fields (`_set_cam`), not the dictionary; the sun's warmth (14 screen-wide discs) is drawn once between the ants and the motes (`_warm`); the motes are their own live layer.
 THE ANTS ARE DRAWN ON THE GPU (2026-11-20; on the CPU, even with analytic outlines, they were 13 ms of a phone's frame and the poster ran at 30 fps): `_life` is a MultiMeshInstance2D, one instance per ant, its mesh (`_ant_mesh`) a square per part in the drawing's order -- the shadow, six upper then six lower leg segments, three body slots (ellipse, sheen, glint), the waist, the antennae, the crumb's four discs. The `ANT` shader works every part out from the ant's place, heading and stride with the same formulas and the camera as uniforms: the tripod gait with planted feet, the slope's pitch (the mound's height `gh` is in the shader), each body part's outline as the ellipse whose matrix is the sum of its projected half-axes' outer products (Cholesky `L`, the square carried through it), the body slots taking the parts far first, lines and discs with a one-pixel soft edge. `_place_ants` sorts the ants far to near each frame (the instance order) and hands each over: its exact screen place in the transform (full precision; the shader works the shape out relative to it), and in the HALF-precision custom data its ground x, z, heading and distance walked mod STRIDE; in the color its number * 2 + carrying and its fade. Frozen frames match the CPU drawing (edges a touch smoother). A level of detail for far ants was tried earlier and gained nothing.
 
 ## The look since 2026-12-24

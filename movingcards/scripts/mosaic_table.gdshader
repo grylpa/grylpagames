@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // THE TABLE OF MOVING CARDS (2026-12-26): a garden table seen from straight above, its top laid with small blue glass tiles inside an
-// edge of pale stone. (The user liked the blue tiles and the moving light of a POOL tried here, "but the idea of a pool doesn't
+// edge of pale stone. (The author liked the blue tiles and the moving light of a POOL tried here, "but the idea of a pool doesn't
 // make sense": cards lie on a table.) Every tile is cut by hand -- its size, tone and tilt its own -- and catches the light from the
 // upper left. Quiet on purpose: the backs of the cards are patterns to be followed, and nothing here looks like one. It never
 // changes, so it is drawn once (StillGround); the sun drifting over it is a layer of its own (sunlight.gdshader).

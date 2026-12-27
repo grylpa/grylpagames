@@ -90,7 +90,7 @@ emptied, capped to the last 20.
 Every per-level number lives in `delemfp/scripts/level_config.gd` (`DelemfpLevelConfig.LEVELS`),
 read by `increase_difficulty()` through `get_level()`: `board_size`, `num_more_packets` and
 `rounds`. Level 1 carries the settings-chosen `num_packets` (3 by default) and the levels add 0, 1, 1, 2, 2, 3, 3, 4, 4,
-on a board that grows from 9 to 25 tiles. **An order is never longer than `MAX_ORDER` (7)** (2026-12-09; the user:
+on a board that grows from 9 to 25 tiles. **An order is never longer than `MAX_ORDER` (7)** (2026-12-09; the author:
 "dont use lists of numbers too long for a person to remember. i think 8 is already above STM capabilities"): it was
 3 + 8 = 11 at level 9 and 14 at the endless top. Digit span is about 7 and less while steering; past level 8 the board
 and its docks grow, not the order.
@@ -102,7 +102,7 @@ levels 6-9, each with one packet per dock. The tutorial keeps its own 4 (`increa
 tall phone's height grows, and an even size is trimmed back to odd (`init_sizes_odd`). The truck's pace is no knob: the
 player sets it with F / L.
 
-**Where the order is written** (2026-12-09; the user: on a small board the line at the screen's top was too far from
+**Where the order is written** (2026-12-09; the author: on a small board the line at the screen's top was too far from
 the board to be noticed): `level.dispatch_line_y()` puts it just above the board's top edge while the whole board is
 shown at a dispatch (`hud.dispatch(..., at_y)`); a board that fills the screen leaves it in the top strip, where the
 shared HUD keeps it in the gap between the clock and the counters (`_strip_gap`: it ran over the clock), stepping its type
@@ -452,7 +452,7 @@ Made for this game by `devtools/make_action_sounds.py` (synthesized, seeded; nam
   own now (`pipe.gd`).
 - **Docks** (`scripts/dock_art.gd`): the same little SHOPS as Dispatch's, each with its giant goods on the roof and its number on a big sign, and a post office for the depot. Three arrows of lit glass before a live one run the way things flow; an idle one's stand
   still and dim.
-- **Board size**: `init_sizes_odd()` and `buttons_height = 0` (see CLAUDE.md, the drawn art layer).
+- **Board size**: `init_sizes_odd()` and `buttons_height = 0`.
 
 ## The main menu's poster
 
@@ -464,7 +464,7 @@ A MOUNTAIN ROAD AT NIGHT (2026-12-25): it comes down through a pine forest under
 its windows lit, and the only light that counts is the delivery trucks' own. THE ROAD RUNS ACROSS THE PICTURE: coming straight down toward
 us, as it did first, the truck was most of its time behind the menu's buttons. Two trucks, half a round apart, three parcels each. Their
 headlamps are worked out LIVE on the road, the trunks and the needles they fall on, trees throwing their shadows (scene_poster.gdshader
-`headlamps`): baked at nine places and faded from one to the next, patches of road lit up "unrelated to anything" (the user). THE WORLD IS
+`headlamps`): baked at nine places and faded from one to the next, patches of road lit up "unrelated to anything" (the author). THE WORLD IS
 A RAY-MARCHED PICTURE (devtools/scenes/delemfp.glsl; scripts/scene_poster.gd); trucks and carts are real 3-D (scripts/scene_body.gd). Made
 up, never the board.
 

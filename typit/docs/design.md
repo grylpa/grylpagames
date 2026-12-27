@@ -8,7 +8,7 @@ telegram comes in on strips of tape pasted on a form; the player types it out on
 presses **Send** before its train leaves -- the wall clock shows the time left.
 
 **The goal is to type quickly AND cleanly.** Typit's levels only shrank the keys, which trains aiming at small targets,
-not writing; the user asked what the goal was (2026-12-05). Now a LEVEL is a PACE (words a minute) with growing
+not writing; the author asked what the goal was (2026-12-05). Now a LEVEL is a PACE (words a minute) with growing
 texts, and the KEYBOARD'S SIZE is a setting. The instructions give the reason the game is in the collection:
 "Typing on glass takes eyes and fingers working together: small targets, hit fast, without looking away from the
 words."
@@ -51,9 +51,9 @@ typit/
   the verdict -- PASSED in blue-violet ink, NOT PASSED or MISSED THE TRAIN in red -- and under it how it went: "CLEAN",
   "1 MISTAKE FIXED", "2 LETTERS WRONG · 1 ALLOWED", "5 OF 30 LETTERS TYPED". Held `SENT_HOLD_MS` 750 (a miss 900), in
   the form's lower part clear of the words.
-- **The plaque counts the telegrams passed** (the user: a count, not a running %): "Passed 3 of 4" -- green while the
+- **The plaque counts the telegrams passed** (the author: a count, not a running %): "Passed 3 of 4" -- green while the
   level can still pass, amber once it cannot -- and "need 5 of 6".
-- **Wrong keys**: NOTHING SAYS "WRONG" BUT A FAINT INK BLOT under the letter (the user, 2026-12-05: "i dont want the
+- **Wrong keys**: NOTHING SAYS "WRONG" BUT A FAINT INK BLOT under the letter (the author, 2026-12-05: "i dont want the
   person to know, except from maybe the ink blot"): the letter is typed in the same ink as any other, the key gets no
   ring, the sound is the same strike. The verdict comes only with the stamp, once the telegram is sent.
   The back key (⌫) removes the last letter. A wrong letter left in is sent wrong; letters never typed count as wrong.
@@ -138,7 +138,7 @@ the shared `LevelPicker`; sibling tabs are FOUND (`_sibling_tabs()`), never name
 
 ## Look (2026-12-05): a night telegraph office
 
-Drawn in layers under `TypeCanvas` (CLAUDE.md "Menu frame rate"):
+Drawn in layers under `TypeCanvas`:
 - `_bg` (DrawnOnce, per layout): a deep green wall with a picture rail; a WINDOW onto the night (moon behind cloud,
   rooftops with lit windows, rain on the glass, a sash and sill -- all of it clipped to the glass, the moon's halo
   too, and the lamp's sheen on it a soft fade, 2026-12-05); the brass clock's bezel and the plaque's plate;
@@ -146,7 +146,7 @@ Drawn in layers under `TypeCanvas` (CLAUDE.md "Menu frame rate"):
   keyboard's black enamel deck with a brass edge and gold pinstripe.
 - `_form` (moved by its position only): its paper is a DrawnOnce (cream stock, fibers, a red double-ruled border,
   "TELEGRAM / NIGHT SERVICE · RECEIVED BY WIRE", a dotted field line under both, a faded "NIGHT" stamp); its text a Control
-  redrawn on each key, in TWO BLOCKS (2026-12-05, the user: not a typing line under each strip -- "give the whole text
+  redrawn on each key, in TWO BLOCKS (2026-12-05, the author: not a typing line under each strip -- "give the whole text
   and below it the empty input lines"): the whole telegram first on ONE STRIP OF TAPE as tall as its lines and as wide as
   the longest (torn ends, a shadow, the text in JetBrains Mono; a strip per line left a torn end mid-sentence), then a gap (`SECTION_GAP`), then the RULED LINES, wrapped the same way,
   where the typed letters go in ink, wrong ones in the same ink over a faint blot. The text size is the largest that
@@ -169,14 +169,14 @@ faint ring of steel (-11 dB, pitch 0.94-1.06); `back` a lighter, duller strike a
 `missed` a rubber stamp thumped down, the paper rustling. `typit_ambient.ogg` (`make_ambient_sounds.py` `typit` +
 `_world_typit`): A QUIET PIANO NOCTURNE -- slow arpeggios through warm chords in D flat at 60 bpm, a low note under each
 bar, a few celesta notes of tune, a very soft chord bed, no drums -- a train's whistle far off now and then, and
-UNDER IT ALL THE TIME a train rolling far off (`_train_bed`, 2026-12-05, the user: "constant weak train noises"; steam
+UNDER IT ALL THE TIME a train rolling far off (`_train_bed`, 2026-12-05, the author: "constant weak train noises"; steam
 chuffs were "a heavy breathing dog" and too loud): a smooth muffled roar in the low mids (300-900 Hz), swelling as each
 train passes over 26-40 s with the next already coming, a slow lilt in it, and now and then a faint sing of wheels on a
-curve; and THE OFFICE AT WORK (`_office_murmur`, the user: "some chatter ... make it weak"): three or four people talking
+curve; and THE OFFICE AT WORK (`_office_murmur`, the author: "some chatter ... make it weak"): three or four people talking
 quietly through the wall, speech-like but never words (`music.babble`), 250-1100 Hz, swelling and settling slowly. Both
 laid under the finished mix (`_with_trains`: the trains at 11% of its typical loudness, the talk at 7%), after the
 leveling, so these constant sounds do not push the whistle down.
-NOTHING THAT TAPS OR CLICKS (the user, 2026-12-05: a lo-fi beat, a jazz ballad, and an office of Morse sounder, clock
+NOTHING THAT TAPS OR CLICKS (the author, 2026-12-05: a lo-fi beat, a jazz ballad, and an office of Morse sounder, clock
 ticks, rain drips and rail clatter were all "not appropriate and distracting"; tapping sounds fight the typewriter).
 `typit_menu_ambient.ogg`: the same, the poster's typewriter seen but not heard.
 

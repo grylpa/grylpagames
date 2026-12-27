@@ -1,10 +1,10 @@
 extends Control
 
-# VISITORS OF THE CHOOSER (2026-12-26, the user: "some of our best characters transcend it in different angles from time to time without
+# VISITORS OF THE CHOOSER (2026-12-26, the author: "some of our best characters transcend it in different angles from time to time without
 # interfering with the button presses"). The games' characters cross the screen, each time by another way: the mother snake,
 # Detour's monsters, the flying saucer, the small aliens, the ant with her leaf, the robot, the purple beetle after the blue ball (chooser_visit.gd
-# is one such visit). **Only characters the user has picked** (from a numbered sheet of fifteen): ask before adding one.
-# - THERE IS ALWAYS ONE ON THE SCREEN (the user: "start immediately and always have a visitor on screen"): the first comes in as the chooser
+# is one such visit). **Only characters the author has picked** (from a numbered sheet of fifteen): ask before adding one.
+# - THERE IS ALWAYS ONE ON THE SCREEN (the author: "start immediately and always have a visitor on screen"): the first comes in as the chooser
 #   opens, the next while the last is still on its way out.
 # - NOTHING HERE TAKES A TAP: whatever is under a visitor is pressed as if nobody were there.
 # - Over the GRID they walk on the pictures; in the LIST, a night sky, they pass BEHIND the words (whose dark edge keeps them readable:

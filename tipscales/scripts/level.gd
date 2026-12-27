@@ -41,7 +41,7 @@ const POINTS_PUZZLE: int = 10
 const POINTS_CLEAN: int = 5
 const COST_MISTAKE: int = 2
 const COST_HINT: int = 5
-# HINTS ARE FEW, AND THEY SHOW, NOT DO (the user: pressing Hint over and over solved a puzzle at a profit).
+# HINTS ARE FEW, AND THEY SHOW, NOT DO (the author: pressing Hint over and over solved a puzzle at a profit).
 # A level has HINTS_PER_LEVEL of them (the tutorial: as many as it likes, free); a hint marks the crates and
 # the paper and says why -- the player makes the move. A hint this puzzle has given already is
 # shown again at no cost. A weight rubbed off by mistake is pointed out first (a mistake, counted once).
@@ -103,7 +103,7 @@ var _msg: String = ""
 var _msg_col: Color = Color(0.95, 0.90, 0.80)
 var _msg_until: float = 0.0       # ms; the message fades out over its last MSG_FADE_MS
 # A MESSAGE IS FOR NOW: it fades after a few seconds, and the player's next good move clears it at
-# once. One that stayed ("Not so fast...") read as still true after the crate was settled (the user).
+# once. One that stayed ("Not so fast...") read as still true after the crate was settled (the author).
 const MSG_FADE_MS: float = 600.0
 const MSG_INFO_MS: float = 3500.0
 const MSG_MISTAKE_MS: float = 5000.0
@@ -140,7 +140,7 @@ func _ready() -> void:
 func _build() -> void:
 	_font = ThemeDB.fallback_font
 	# the font for CLARITY (the text font) for everything read here -- letters, figures, labels, hints, status (it was a
-	# serif of its own; then the display font, Orbitron by default -- the user, 2026-11-20: anything that needs clarity
+	# serif of its own; then the display font, Orbitron by default -- the author, 2026-11-20: anything that needs clarity
 	# is in the font for such texts)
 	_face = MainGlobals.get_text_font()
 	_text_font = MainGlobals.get_text_font()
@@ -366,7 +366,7 @@ func _puzzle_solved() -> void:
 		return
 	_show_solved_card(secs, clean, lvl_id)
 
-# THE PUZZLE SOLVED CARD (2026-12-09; the user: a small "puzzle solved" line and then a new puzzle went unnoticed, and
+# THE PUZZLE SOLVED CARD (2026-12-09; the author: a small "puzzle solved" line and then a new puzzle went unnoticed, and
 # left no moment to get ready for the next one). The shared result card with confetti: "Balanced!", the puzzle's time,
 # its mistakes and hints said against what a CLEAN solve allows, the level's clean count so far, and a button the player
 # presses when ready -- "Next puzzle" or, after a level's last, "See the results" (the level card). Enter or Space
@@ -491,7 +491,7 @@ func _can_play() -> bool:
 	return puzzle != null and not _solved and game.playing and not game.paused() and game.level_is_ready \
 		and not game.level_is_done
 
-# CROSSING OUT IS FREE (the user, 2026-11-16). It used to be the Einstein game's rule -- the true weight
+# CROSSING OUT IS FREE (the author, 2026-11-16). It used to be the Einstein game's rule -- the true weight
 # could not be crossed out, the refusal counted as a mistake -- and every refusal TOLD the player that
 # weight was the crate's: "a huge hint". Now nothing is checked as it is done. A crate down to one weight
 # gets its plate unchecked (_recompute), and a weight rubbed off can be tapped back, which takes the plate
@@ -531,7 +531,7 @@ func _try_settle(i: int, v: int) -> void:
 
 var _flagged_empty: Dictionary = {}     # crates already counted as left with no weight
 var _wrong_flagged: bool = false        # "the scales don't balance" already counted
-# OFF BALANCE (2026-12-11, the user: with every crate plated but wrong, every paper wore its stamp and nothing said
+# OFF BALANCE (2026-12-11, the author: with every crate plated but wrong, every paper wore its stamp and nothing said
 # what was wrong). Once a full board fails, every settled scale whose plated weights do NOT balance is shown as such --
 # a red "OFF BALANCE" stamp, at full strength, first in the list -- until the puzzle ends.
 var _show_broken: bool = false
@@ -840,7 +840,7 @@ func _layout() -> void:
 	var mobile: bool = MainGlobals.is_mobile()
 	# THE RACK STARTS JUST UNDER THE TOP STRIP'S COUNTERS, with only a thin margin of it over the top row
 	# (weighhouse.gdshader: `head` 6 here, 6 there), and the workbench has no walnut frame: both were room
-	# the crates needed, most on the big boards (the user: "a lot of wasted space above the crates"; the rack
+	# the crates needed, most on the big boards (the author: "a lot of wasted space above the crates"; the rack
 	# lifted whole ran up under the strip, which was ugly)
 	var top: float = 50.0     # the strip's counters end above it
 	var side: float = 14.0
@@ -852,13 +852,13 @@ func _layout() -> void:
 	var cw: float = (_w - side * 2.0 - _gap * float(cols - 1)) / float(cols)
 	cw = minf(cw, 128.0)
 	# THE CRATES ARE FLAT on the big boards: a crate is its letter and its slate of weights, and at 0.80 of its width it
-	# was mostly planks -- room the rules below needed (the user, 2026-11-20: "a lot you can gain from the crates")
+	# was mostly planks -- room the rules below needed (the author, 2026-11-20: "a lot you can gain from the crates")
 	var ch: float = cw * (0.58 if cols >= 5 else 0.80)
 	var bench_h: float = 94.0 if mobile else 64.0       # (its type is sized to it: never smaller)
 	var msg_h: float = 62.0 if mobile else 28.0             # the message's type, no more (two lines on a phone)
 	var head_h: float = 34.0 if mobile else 28.0
 	# at least this much of the rules shows: two rows and a little of a third on a phone, THREE WHOLE ROWS on a desktop, on
-	# every level (the user, 2026-11-20)
+	# every level (the author, 2026-11-20)
 	var tick_min: float = (2.2 * (_card_h() + 10.0) + 20.0) if mobile else (3.0 * (_card_h() + 10.0) + 4.0)
 	var foot: float = float(MainGlobals.full_screen_size.y) - (92.0 if mobile else 50.0)
 	var board_max: float = foot - top - head - 12.0 - bench_h - 4.0 - msg_h - head_h - 2.0 - tick_min
@@ -894,7 +894,7 @@ func _layout() -> void:
 
 # TWO PAPERS TO A ROW, on a phone too, but TALLER there: larger crate stamps, and the rule in large type
 # wrapped under the engraving. (One to a row, the engraving beside the rule, was tried for readability;
-# the user preferred the grid with bigger letters.)
+# the author preferred the grid with bigger letters.)
 func _card_h() -> float:
 	if TipscalesG.show_rules:
 		return 196.0 if MainGlobals.is_mobile() else 106.0
@@ -907,7 +907,7 @@ func _paper_tex(ci: int) -> Texture2D:
 
 func _ticket_cols() -> int:
 	# THREE to a row on a desktop (2026-11-20): its canvas is short (788), and with two to a row the big boards left room
-	# for barely one row of rules ("surely the problem is with desktop", the user)
+	# for barely one row of rules ("surely the problem is with desktop", the author)
 	return 2 if MainGlobals.is_mobile() else 3
 
 func crate_rect(i: int) -> Rect2:
@@ -951,7 +951,7 @@ func _card_list_pos(k: int) -> Vector2:
 	var row: int = k / _ticket_cols()
 	return Vector2(side + float(col) * (_card.x + 10.0), 4.0 + float(row) * (_card.y + 10.0))
 
-# THE PAPERS MOVE, they do not jump (the user: setting one aside was "too immediate ... you can't really
+# THE PAPERS MOVE, they do not jump (the author: setting one aside was "too immediate ... you can't really
 # tell something happened"). Each paper's drawn place eases toward its place in the list; setting one aside
 # first stamps the check and dims it where it lies (ASIDE_HOLD_MS, a small press), and only then does it
 # go to the end of the list, the others sliding up after it. A change of WHICH papers are listed (a crate
@@ -1032,7 +1032,7 @@ func _scroll_to_clue(ci: int) -> void:
 
 # --- per frame ------------------------------------------------------------------------------------------
 
-# THE CRATE ON THE WORKBENCH STANDS A LITTLE LARGER (the user): it grows to LIFT_SCALE when picked and
+# THE CRATE ON THE WORKBENCH STANDS A LITTLE LARGER (the author): it grows to LIFT_SCALE when picked and
 # shrinks back when put down, both eased (LIFT_RATE), and is drawn over its neighbors while it is larger.
 const LIFT_SCALE: float = 1.10
 const LIFT_RATE: float = 14.0
@@ -1259,7 +1259,7 @@ func _draw_message() -> void:
 	var fade: float = 1.0 if _waiting else clampf(left / MSG_FADE_MS, 0.0, 1.0)
 	var fs: int = 22 if MainGlobals.is_mobile() else 15
 	# the message stays in its own band: a long one is set smaller rather than run down over the rules' header
-	# (the user, 2026-12-11: a red message was half hidden under "SCALES 8 • 1 RELEVANT")
+	# (the author, 2026-12-11: a red message was half hidden under "SCALES 8 • 1 RELEVANT")
 	var lines: int = 2 if MainGlobals.is_mobile() else 1
 	while fs > 10 and _text_font.get_multiline_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, _msg_rect.size.x - 8.0, fs).y \
 			> _msg_rect.size.y - 2.0:
@@ -1282,7 +1282,7 @@ func _draw_tickets_head() -> void:
 	var mob: bool = MainGlobals.is_mobile()
 	var fs: int = 27 if mob else 18
 	var base_y: float = _head_rect.size.y - 8.0
-	# one color for the whole header, the word's gold (the user: the numbers were a paler cream)
+	# one color for the whole header, the word's gold (the author: the numbers were a paler cream)
 	var head_col: Color = Color(1.0, 0.88, 0.60)
 	_vd.draw_string(_face, _head_rect.position + Vector2(4.0, base_y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, head_col)
 	var tw: float = _face.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -1378,7 +1378,7 @@ func _on_view_input(ev: InputEvent) -> void:
 	var i: int = _crate_at(p)
 	if i >= 0:
 		selected = -1 if selected == i else i
-		# ONE HIGHLIGHT AT A TIME (the user): a picked crate marks its papers, a tapped paper marks its crates --
+		# ONE HIGHLIGHT AT A TIME (the author): a picked crate marks its papers, a tapped paper marks its crates --
 		# never both. Picking a crate lets a focused paper go
 		if selected >= 0:
 			focus = -1

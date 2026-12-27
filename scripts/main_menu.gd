@@ -74,7 +74,7 @@ func _fit_option_font(btn: OptionButton, mf: FontFile) -> void:
 	if not btn.has_meta("_mono_base_fs"):
 		btn.set_meta("_mono_base_fs", btn.get_theme_font_size("font_size"))
 	var base: int = int(btn.get_meta("_mono_base_fs"))
-	# the room the text really has: the box less its padding AND the dropdown's arrow (the user could not see the
+	# the room the text really has: the box less its padding AND the dropdown's arrow (the author could not see the
 	# "7" of "7 · Weighmaster": measured against the box less 24, the name was too wide, and a right-aligned
 	# clipped text loses its START -- the number)
 	var sb: StyleBox = btn.get_theme_stylebox("normal")
@@ -134,7 +134,7 @@ func _restyle() -> void:
 			ScreenBackdrop.draw(_bg, _bg_t, ScreenBackdrop.MENU_TOP, ScreenBackdrop.MENU_BOT, ACCENT))
 	set_process(true)
 
-	# MORE CONTRAST ON A PHONE (the user, 2026-11-17: "the contrast of the main menu is too low on
+	# MORE CONTRAST ON A PHONE (the author, 2026-11-17: "the contrast of the main menu is too low on
 	# mobile"): the options panel a step lighter than the night behind it, with a visible edge
 	var frame_sb: StyleBoxFlat = ScreenBackdrop.card_style()
 	frame_sb.bg_color = Color(1.0, 1.0, 1.0, 0.085)
@@ -161,7 +161,7 @@ func _restyle() -> void:
 	if _pulse == null or not _pulse.is_valid():
 		_pulse = GameButton.pulse(%StartNewGameButton, ACCENT)
 
-# THE OPENING CARD (2026-11-17; the user: "i kind of hate it that the first screen the player sees, for
+# THE OPENING CARD (2026-11-17; the author: "i kind of hate it that the first screen the player sees, for
 # each game they run, is that same, bland, main menu"). Everything sits on ONE CARD in the middle of the
 # screen: the game's name, its one-line pitch (MainCfg.games), the level, PLAY, and "How to play" and
 # "Settings" as a row of small links -- the other options FOLD under Settings, only a level row stays
@@ -300,7 +300,7 @@ func _to_poster() -> void:
 	center.offset_bottom = -foot
 	center.offset_top = -foot
 	center.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	# NO SLAB (the user: "maybe we don't need that big slab of opaque background and gold frame"): the controls stand
+	# NO SLAB (the author: "maybe we don't need that big slab of opaque background and gold frame"): the controls stand
 	# on the scene itself, over a deep soft gradient rising from the foot (`_foot_fade`), their words outlined
 	var sb: StyleBoxFlat = _card_style()
 	sb.draw_center = false
@@ -326,7 +326,7 @@ func _to_poster() -> void:
 	if not mobile:
 		sb.content_margin_top = 12.0
 		sb.content_margin_bottom = 12.0
-	# THE PANEL HOLDS ONLY THE LEVEL AND PLAY (2026-11-18; the user: the scenes "occupy too little of the screen", their
+	# THE PANEL HOLDS ONLY THE LEVEL AND PLAY (2026-11-18; the author: the scenes "occupy too little of the screen", their
 	# foot hidden behind the panel -- on a desktop it took half the screen; then: "the play button should always be
 	# alone and centered"). PLAY stands alone, centered, a step smaller; a Continue (Taxi, mid-game) stands BESIDE it,
 	# smaller still. "How to play" moves down into the bottom button bar, centered on its icons' line, and "Settings"
@@ -362,7 +362,7 @@ func _to_poster() -> void:
 			_settings_btn.pressed.emit()
 		_cog.queue_redraw())
 	# at the PLAY row's right end, a twin of its size at the left end so PLAY stays centered (at the level row's end it
-	# took room from the level list -- the user)
+	# took room from the level list -- the author)
 	_cog.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var cog_holder: MarginContainer = MarginContainer.new()
 	cog_holder.add_theme_constant_override("margin_top", 14 if mobile else 8)
@@ -409,7 +409,7 @@ func _to_poster() -> void:
 	move_child(foot_fade, $ColorRect.get_index() + 1)
 	# "How to play", down in the bottom bar: a small outlined link centered on the icons' line
 	_bar_howto = _link_button("How to play")
-	# SLIM (the user, 2026-11-19: its frame ran below the screen's foot): little padding above and below the words, the
+	# SLIM (the author, 2026-11-19: its frame ran below the screen's foot): little padding above and below the words, the
 	# height set by the text; it stays centered on the icons' line (`_place_bar_link`: both offsets on that line, growing
 	# both ways)
 	_bar_howto.custom_minimum_size = Vector2(0.0, 0.0)
@@ -553,7 +553,7 @@ func _foldable() -> Array:
 			k += 2
 	return out
 
-# PER GAME: SHOW EVERY OPTION, NO COG (the user, 2026-11-19: with no opaque slab behind the controls, a theme list or a
+# PER GAME: SHOW EVERY OPTION, NO COG (the author, 2026-11-19: with no opaque slab behind the controls, a theme list or a
 # switch can stand on the scene beside the level row). Called by the game after adding its entries. `move_scene`:
 # true -- the poster is told the panel's real top and lays its scene out above the taller panel; false -- it is told
 # the top the panel WOULD have with its options folded away, so the picture stays exactly where it was and the extra
@@ -861,7 +861,7 @@ func add_option_entry(_id: int, _name: String, _options: Array) -> void:
 	_apply_row_rhythm()
 	_setup_fold()
 
-# THE DROPDOWN'S VALUE READS (the user: low contrast on a phone): it was Godot's default -- light grey on a
+# THE DROPDOWN'S VALUE READS (the author: low contrast on a phone): it was Godot's default -- light grey on a
 # near-black box that hardly stood off the panel. Now bright cream on a lighter, gold-edged box.
 const OPTION_TEXT: Color = Color(1.0, 0.97, 0.90)
 
@@ -1021,7 +1021,7 @@ func _play_without_tutorial() -> void:
 	_beckon()
 	sig_start_game.emit(true)
 
-# THE TUTORIAL IS NOT RUN ON A FIRST VISIT ANY MORE (2026-11-22, the user: with the posters this nice, a new player
+# THE TUTORIAL IS NOT RUN ON A FIRST VISIT ANY MORE (2026-11-22, the author: with the posters this nice, a new player
 # never saw them -- the tutorial came up instead). While the game's tutorial is new to the player
 # (`MainGlobals.tutorial_unseen`) its "How to play" CALLS WITH LIGHT (`GameButton.beckon`) and PLAY asks
 # first; PLAY's own soft pulse rests meanwhile, so only one thing calls. It ends when the player starts the tutorial
@@ -1037,7 +1037,7 @@ func _beckon() -> void:
 		if b == null or not is_instance_valid(b):
 			continue
 		if on:
-			# its words larger while it calls (the user, 2026-11-22): the bar link's 26 / 18 -> 34 / 24
+			# its words larger while it calls (the author, 2026-11-22): the bar link's 26 / 18 -> 34 / 24
 			GameButton.beckon(b as Button, ACCENT, INK, 34 if MainGlobals.is_mobile() else 24)
 		else:
 			GameButton.stop_beckon(b as Button)

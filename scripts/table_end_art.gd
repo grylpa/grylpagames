@@ -1,7 +1,7 @@
 extends RefCounted
 # Loaded by path (BucketStage's TableEndArt), so there is no class_name.
 
-# THE NEAR END OF THE POOL TABLE in Pockets (bucketmadness), real 3-D rendered ONCE (2026-12-24; the user: "the pockets are
+# THE NEAR END OF THE POOL TABLE in Pockets (bucketmadness), real 3-D rendered ONCE (2026-12-24; the author: "the pockets are
 # 3d wrong. they look like frontal holes where they should actually be horizontal holes (but seen from an angle)"). They
 # were dark ellipses drawn over a flat band of wood, and the felt, drawn on top, hid their far half: what was left was
 # half a disc cut into the FRONT of a board. Now the rail has a flat TOP you look down on and a front board under it, and

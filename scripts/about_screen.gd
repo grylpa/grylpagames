@@ -4,7 +4,7 @@ extends CanvasLayer
 # version, the way into the app Settings (the game font), the developer's contact links, the privacy note and the
 # credits.
 #
-# THE LOOK (2026-12-05, the user: "the about screen needs to be adapted to latest style"): the stats and progress
+# THE LOOK (2026-12-05, the author: "the about screen needs to be adapted to latest style"): the stats and progress
 # screens' own -- their backdrop, a centered gold title, the drawn close X over the top right corner, every block on
 # the score book's lit cards (`ScoreBook.Plain`) under the book's gold section headers with their fading rule. The
 # things you can TAP are rows like the help screen's (a dark disc with a gold ring and a drawn sign, a name and a
@@ -171,7 +171,7 @@ func _hero() -> Control:
 	h.add_child(v)
 	return _card(h, 14)
 
-# A rounded picture's shadow goes on a separate panel BEHIND the clipping one (CLAUDE.md): a clipping panel masks
+# A rounded picture's shadow goes on a separate panel BEHIND the clipping one: a clipping panel masks
 # with everything it draws, its shadow included.
 func _icon_picture(s: float) -> Control:
 	var holder: Control = Control.new()
@@ -235,7 +235,7 @@ func _process(_delta: float) -> void:
 
 # A tappable row, as on the help screen: an icon, a name and what it does; lit gold under the pointer. At its right
 # (`tail`): "out" -- a small arrow out of a box, for a link that opens OUTSIDE the app (the website, the mail app);
-# "" -- the current game font's name. No right arrow (2026-12-05, the user: "why do things that don't open to the right
+# "" -- the current game font's name. No right arrow (2026-12-05, the author: "why do things that don't open to the right
 # have a right arrow?"). A press that turns into a drag (scrolling on a phone) does not count as a tap.
 func _action_row(kind: String, name_text: String, what: String, action: Callable, tail: String) -> Control:
 	var row: PanelContainer = PanelContainer.new()

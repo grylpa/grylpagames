@@ -1,5 +1,5 @@
 extends RefCounted
-# THE CARD'S TWO FACES, BAKED ONCE (2026-12-11; the user: "make the cards look like the poster's cards"). The poster's
+# THE CARD'S TWO FACES, BAKED ONCE (2026-12-11; the author: "make the cards look like the poster's cards"). The poster's
 # cards are glazed memory tiles (menu_card.gd); the game's are the same tiles: the FACE warm white glaze with the number
 # in white inside a colored disc ringed with dots, the BACK a pastel of its own with soft white arcs from a corner and a
 # flower at its heart, a glaze highlight over both and a fine speckle in the glaze (a fired tile, never a flat fill).

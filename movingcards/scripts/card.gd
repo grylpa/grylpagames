@@ -7,7 +7,7 @@ const CardArt = preload("res://movingcards/scripts/card_art.gd")
 var end_pixel_pos: Vector2 = Vector2.ZERO
 var id: int = 0
 
-# THE CARD IS A GLAZED TILE, LIKE THE POSTER'S (2026-12-11; the user: "improve the cards' movement; make the cards look
+# THE CARD IS A GLAZED TILE, LIKE THE POSTER'S (2026-12-11; the author: "improve the cards' movement; make the cards look
 # like the poster's cards"). It is drawn as a real 3-D tile seen a little from the front: a face and a back (baked
 # pictures, card_art.gd) on the two sides of a body CARD_T thick, the body's edge showing below the top and lit by the
 # way each part of it faces. Flipping TURNS the tile about its upright axis -- the face narrows, the edge swings into
@@ -132,7 +132,7 @@ func begin_move(from: Vector2, to: Vector2, side_bow: float) -> void:
 	_grab = Vector2.from_angle(rng.randf() * TAU) * S * rng.randf_range(0.20, 0.34)
 	_overshoot = minf(3.0 / maxf(1.0, _span), 0.03)
 
-# MOVED BY A HAND (2026-12-11; the user: "something that felt like a person is moving the cards"). Each card is reached for
+# MOVED BY A HAND (2026-12-11; the author: "something that felt like a person is moving the cards"). Each card is reached for
 # (a short pause, `_reach`), pressed by a fingertip at a point off its center (`_grab`) and SLID along the table -- barely
 # lifted -- with the bell-shaped speed of a human reach (the minimum-jerk curve: no steady stretch, no corner in the
 # speed), running a hair past its place and drawn back onto it. Dragged off center, the card TWISTS as it goes, its
