@@ -129,7 +129,7 @@ func _gui_input(event: InputEvent) -> void:
 	if at.x < 0.0:
 		return
 	for cr: Array in _chip_rects:
-		if (cr[0] as Rect2).grow(4.0).has_point(at) and int(cr[1]) >= 0:
+		if (cr[0] as Rect2).grow_individual(3.0, 10.0, 3.0, 10.0).has_point(at) and int(cr[1]) >= 0:
 			focus = int(cr[1])
 			queue_redraw()
 			accept_event()
@@ -165,17 +165,17 @@ func _draw() -> void:
 	var pad: float = 10.0
 
 	# --- the heading: the y title on the left, the key as chips on the right (wrapping under it) ---
-	var y_cursor: float = pad
+	var entries: Array = legend_entries()
+	var y_cursor: float = pad + (9.0 if entries.size() >= 2 and MainGlobals.is_mobile() else 0.0)     # room for a phone's taller chips
 	var title_w: float = 0.0
 	if y_title != "":
 		title_w = font.get_string_size(y_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 		draw_string(font, Vector2(pad, y_cursor + font.get_ascent(title_size)), y_title,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, title_color)
 	var head_h: float = font.get_height(title_size)
-	var entries: Array = legend_entries()
 	var fi: int = _focus_index()
 	if entries.size() >= 2:
-		var ch: float = float(chip_size) * 1.8
+		var ch: float = float(chip_size) * (2.7 if MainGlobals.is_mobile() else 1.8)       # a finger's worth on a phone
 		var gap: float = 6.0
 		var widths: Array = []
 		for e: Dictionary in entries:

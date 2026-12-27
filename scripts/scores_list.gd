@@ -102,6 +102,8 @@ const GOLD: Color = ScreenBackdrop.ACCENT
 const BAR_BG: Color = ResultCard.CARD_BG
 # The gap between neighbouring tabs, in both rows.
 const TAB_GAP: int = 2
+# A phone's tabs, whatever size their words shrink to (a finger's worth: 50 and 47 until 2026-12-27).
+const PHONE_TAB_H: float = 74.0
 const INK: Color = ResultCard.HEADER_INK
 const TEXT: Color = ResultCard.TEXT
 const MUTED: Color = ResultCard.MUTED
@@ -246,10 +248,14 @@ func _ready():
 	# ON, the words brighten with the gold track
 	_x_mode_switch.add_theme_color_override("font_pressed_color", TEXT)
 	_x_mode_switch.add_theme_color_override("font_hover_pressed_color", TEXT)
-	_x_mode_switch.add_theme_icon_override("checked", _make_toggle_texture(true))
-	_x_mode_switch.add_theme_icon_override("unchecked", _make_toggle_texture(false))
-	_x_mode_switch.add_theme_icon_override("checked_mirrored", _make_toggle_texture(true))
-	_x_mode_switch.add_theme_icon_override("unchecked_mirrored", _make_toggle_texture(false))
+	var tex_on: ImageTexture = _make_toggle_texture(true)
+	var tex_off: ImageTexture = _make_toggle_texture(false)
+	_x_mode_switch.add_theme_icon_override("checked", tex_on)
+	_x_mode_switch.add_theme_icon_override("unchecked", tex_off)
+	_x_mode_switch.add_theme_icon_override("checked_mirrored", tex_on)
+	_x_mode_switch.add_theme_icon_override("unchecked_mirrored", tex_off)
+	if MainGlobals.is_mobile():
+		_stack_x_mode_words()
 	var switch_style: StyleBoxEmpty = StyleBoxEmpty.new()
 	_x_mode_switch.add_theme_stylebox_override("normal", switch_style)
 	_x_mode_switch.add_theme_stylebox_override("hover", switch_style)
@@ -340,6 +346,9 @@ func _apply_look() -> void:
 		strip.resized.connect(fit_tab_fonts)
 	ScreenBackdrop.style_close($ScoresWindow/ColorRect/XCloseScene, GOLD)
 	%MonotonicCheckButton.modulate = GOLD
+	if MainGlobals.is_mobile():
+		(%Title.get_parent() as Control).custom_minimum_size.y = 86.0       # the close X's height
+		%MonotonicCheckButton.custom_minimum_size.y = 76.0
 	# A calm practice has no personal best to chase — see GenericGameUtil.show_monotonic_toggle.
 	# Per-tab visibility is decided in _update_tab_visuals.
 	_build_table_panel()
@@ -1074,10 +1083,11 @@ func fit_tab_fonts() -> void:
 # open one, resting on the panel's top edge; the CHART'S CHOICE is a row of folder tabs hanging from the chart
 # panel's foot (_apply_metric_style).
 func _apply_tab_style(btn: Button, is_active: bool) -> void:
+	btn.custom_minimum_size.y = PHONE_TAB_H if MainGlobals.is_mobile() else 0.0
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(0, 0, 0, 0)
-	style.content_margin_top = 6
-	style.content_margin_bottom = 8
+	style.content_margin_top = 18 if MainGlobals.is_mobile() else 6
+	style.content_margin_bottom = 18 if MainGlobals.is_mobile() else 8
 	style.content_margin_left = 4
 	style.content_margin_right = 4
 	btn.add_theme_font_override("font", MainGlobals.get_text_font())
@@ -1110,11 +1120,14 @@ func _apply_tab_style(btn: Button, is_active: bool) -> void:
 # its fill, its frame down the sides and round the foot, no top edge -- with its name in gold; the others hang
 # beside it, darker and just as deep, their tops right under the panel's border.
 func _apply_metric_style(btn: Button, is_active: bool) -> void:
+	btn.custom_minimum_size.y = PHONE_TAB_H if MainGlobals.is_mobile() else 0.0
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.corner_radius_bottom_left = 12
 	style.corner_radius_bottom_right = 12
 	style.content_margin_left = 6
 	style.content_margin_right = 6
+	style.content_margin_top = 17 if MainGlobals.is_mobile() else 5       # the same depth, chosen or not: the fill marks it
+	style.content_margin_bottom = 19 if MainGlobals.is_mobile() else 6
 	style.anti_aliasing = true
 	style.border_width_top = 0
 	style.border_width_left = 1
@@ -1125,8 +1138,6 @@ func _apply_metric_style(btn: Button, is_active: bool) -> void:
 		style.bg_color = CONTENT_BG
 		style.border_color = FRAME
 		style.expand_margin_top = 1      # over the panel's border line exactly, never past it: one surface
-		style.content_margin_top = 5     # the same depth as the others: the fill, not the size, marks it
-		style.content_margin_bottom = 6
 		btn.add_theme_color_override("font_color", GOLD)
 		btn.add_theme_color_override("font_hover_color", GOLD)
 		btn.add_theme_color_override("font_pressed_color", GOLD)
@@ -1134,8 +1145,6 @@ func _apply_metric_style(btn: Button, is_active: bool) -> void:
 	else:
 		style.bg_color = CONTENT_BG.darkened(0.42)
 		style.border_color = Color(FRAME.r, FRAME.g, FRAME.b, FRAME.a * 0.55)
-		style.content_margin_top = 5
-		style.content_margin_bottom = 6
 		btn.add_theme_color_override("font_color", MUTED)
 		btn.add_theme_color_override("font_hover_color", TEXT)
 		btn.add_theme_color_override("font_pressed_color", TEXT)
@@ -1496,7 +1505,7 @@ func _show_level_bar(levels: Array) -> void:
 	var row: HBoxContainer = made["row"]
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(row)
-	sc.custom_minimum_size.y = float(LevelPicker.font_size()) + 18.0
+	sc.custom_minimum_size.y = 76.0 if MainGlobals.is_mobile() else float(LevelPicker.font_size()) + 18.0
 	_level_bar_mc.add_child(sc)
 
 # The level of the newest session among `levels`.
@@ -1614,8 +1623,8 @@ func create_progress_list() -> void:
 # side changed; then a grey knob was "boring" and a cream one on the gold "invisible"). The knob is shaded like a ball
 # (lit from above left, a rim, a soft shadow on the track); every pixel is 4x4 supersampled.
 func _make_toggle_texture(checked: bool) -> ImageTexture:
-	var W: int = 56
-	var H: int = 28
+	var W: int = 80 if MainGlobals.is_mobile() else 56
+	var H: int = 38 if MainGlobals.is_mobile() else 28
 	var img: Image = Image.create(W, H, false, Image.FORMAT_RGBA8)
 	var r: float = float(H) * 0.5
 	var knob_r: float = r - 3.5
@@ -1661,7 +1670,24 @@ func _make_toggle_texture(checked: bool) -> ImageTexture:
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
 			else:
 				img.set_pixel(x, y, Color(acc.r / acc.a, acc.g / acc.a, acc.b / acc.a, cov))
+	if MainGlobals.is_mobile():
+		# room above the track for its words (_stack_x_mode_words): the button is 74 tall
+		var tall: Image = Image.create(W + 8, 74, false, Image.FORMAT_RGBA8)
+		tall.blit_rect(img, Rect2i(0, 0, W, H), Vector2i(4, 34))
+		return ImageTexture.create_from_image(tall)
 	return ImageTexture.create_from_image(img)
+
+# ON A PHONE "by date" stands OVER a bigger switch: beside it there was no room for one a finger can hit.
+func _stack_x_mode_words() -> void:
+	_x_mode_switch.text = ""
+	_x_mode_switch.custom_minimum_size = Vector2(88, 74)
+	_x_mode_switch.add_theme_constant_override("h_separation", 0)
+	_x_mode_switch.draw.connect(func() -> void:
+		var f: Font = MainGlobals.get_text_font()
+		var fs: int = 23
+		var tw: float = f.get_string_size("by date", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		_x_mode_switch.draw_string(f, Vector2((_x_mode_switch.size.x - tw) * 0.5, 24.0), "by date",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, TEXT if _x_mode_switch.button_pressed else ScoreBook.MUTED))
 
 func on_esc_pressed():
 	_on_x_close_scene_button_pressed()

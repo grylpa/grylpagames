@@ -331,6 +331,7 @@ func _build() -> void:
 	_skip_btn.add_theme_stylebox_override("pressed", sb_skip_hi)
 	_skip_btn.add_theme_stylebox_override("focus", sb_skip)
 	_skip_btn.pressed.connect(_on_skip_pressed)
+	load("res://scripts/touch_room.gd").give(_skip_btn)
 	add_child(_skip_btn)
 	_layout_skip()
 

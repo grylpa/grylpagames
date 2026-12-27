@@ -562,9 +562,21 @@ static func _metric_tile(m: Dictionary, folder: String = "") -> Control:
 	var top: HBoxContainer = HBoxContainer.new()
 	top.add_theme_constant_override("separation", 8)
 	var hl: Label = _text_label(head, ScoreBook.TEXT, 16)
+	# A wide pill beside a long name left the name a letter's width on a phone ("Mistak / es"): there it stands under it.
+	# (the pill sizes itself only once it is in the tree: its width is worked out here, as Tag does)
+	var tag_fs: int = MainGlobals.ui_font_size(12)
+	var pill_w: float = MainGlobals.get_text_font().get_string_size(pill.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag_fs).x + float(tag_fs) * 1.3
+	var longest: float = 0.0
+	for word: String in head.split(" "):
+		longest = maxf(longest, MainGlobals.get_text_font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			MainGlobals.ui_font_size(16)).x)
 	top.add_child(hl)
-	top.add_child(pill)
 	v.add_child(top)
+	if longest + 8.0 + pill_w > MainGlobals.full_screen_size.x * 0.5 - 60.0:
+		pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		v.add_child(pill)
+	else:
+		top.add_child(pill)
 	if note != "":
 		v.add_child(_text_label(note, ScoreBook.MUTED, 12))
 	var spacer: Control = Control.new()

@@ -9,6 +9,8 @@ var game:GenericGameUtil
 @export var entry_label_scene: PackedScene = load("res://scenes/main_menu_item_label.tscn")
 @export var entry_slider_scene: PackedScene = load("res://scenes/menu_slider_scene.tscn")
 
+const TouchRoom = preload("res://scripts/touch_room.gd")       # room for a finger round a small control, on a phone
+
 @onready var grid = %GridContainer
 @onready var _option_rows_vbox = %OptionRowsVBox
 
@@ -347,6 +349,7 @@ func _to_poster() -> void:
 	var cont: Button = %ContinueGameButton
 	cont.custom_minimum_size = Vector2(MainGlobals.screen_size.x * (0.26 if mobile else 0.20), 66.0 if mobile else 44.0)
 	cont.add_theme_font_size_override("font_size", 32 if mobile else 24)
+	TouchRoom.give(cont)
 	if _links != null:
 		(_links.get_parent() as Control).hide()
 	# the cog, at the end of the level row
@@ -356,6 +359,7 @@ func _to_poster() -> void:
 	_cog.custom_minimum_size = Vector2.ONE * _cog_size()
 	_cog.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_cog.tooltip_text = "Settings"
+	TouchRoom.give(_cog)
 	_cog.draw.connect(func() -> void: _draw_cog(_cog))
 	_cog.pressed.connect(func() -> void:
 		if _settings_btn != null:
@@ -413,14 +417,15 @@ func _to_poster() -> void:
 	# height set by the text; it stays centered on the icons' line (`_place_bar_link`: both offsets on that line, growing
 	# both ways)
 	_bar_howto.custom_minimum_size = Vector2(0.0, 0.0)
-	_bar_howto.add_theme_font_size_override("font_size", 26 if mobile else 18)
+	_bar_howto.add_theme_font_size_override("font_size", 30 if mobile else 18)
 	# a dark backing so it reads over any scene (over Dispatch's bright lawn it did not): the lit ghost's own dark pill
 	# (GameButton, 2026-12-11); only the padding above and below is slimmed here
 	for st_name in ["normal", "hover", "pressed", "focus"]:
 		var bsb: StyleBox = _bar_howto.get_theme_stylebox(st_name).duplicate() as StyleBox
 		if bsb != null:
-			bsb.content_margin_top = 3.0 if mobile else 2.0
-			bsb.content_margin_bottom = 3.0 if mobile else 2.0
+			# on a phone as tall as the bar's own icons, near enough (72 of 89; it was 42: too small for a finger, 2026-12-27)
+			bsb.content_margin_top = 15.0 if mobile else 2.0
+			bsb.content_margin_bottom = 15.0 if mobile else 2.0
 			_bar_howto.add_theme_stylebox_override(st_name, bsb)
 	_bar_howto.pressed.connect(_on_tutorial_button_pressed)
 	add_child(_bar_howto)
@@ -476,7 +481,7 @@ var _foot_fade: TextureRect = null
 var _bar_howto: Button = null
 
 func _cog_size() -> float:
-	return 52.0 if MainGlobals.is_mobile() else 34.0
+	return 64.0 if MainGlobals.is_mobile() else 34.0
 
 # the poster's cog and bar link follow the hidden links they stand for
 func _sync_poster_links() -> void:
@@ -783,6 +788,7 @@ func add_entry(_id, _name, _min_val, _max_val, _is_bool):
 	grid.add_child(lbl)
 	grid.add_child(slid)
 	slid.init(_id, _min_val, _max_val, _is_bool)
+	TouchRoom.give(slid.get_node("HSlider") as Control)
 	slid.value_changed.connect(on_slider_val_changed)
 	sliders.append(slid)
 	_normalize_slider_widths()
@@ -825,6 +831,7 @@ func add_option_entry(_id: int, _name: String, _options: Array) -> void:
 	var lbl = entry_label_scene.instantiate()
 	lbl.text = _name
 	var btn: OptionButton = OptionButton.new()
+	TouchRoom.give(btn)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.fit_to_longest_item = false
 	btn.clip_text = true

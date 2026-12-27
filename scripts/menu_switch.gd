@@ -40,6 +40,11 @@ func set_on(v: bool) -> void:
 	_k = 1.0 if v else 0.0
 	queue_redraw()
 
+# a finger's width of room round it on a phone (scripts/touch_room.gd)
+const TouchRoom = preload("res://scripts/touch_room.gd")
+func _has_point(at: Vector2) -> bool:
+	return TouchRoom.reaches(self, at)
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		on = not on

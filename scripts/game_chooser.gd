@@ -19,6 +19,7 @@ var _account_btn: Button = null
 var _about_btn: Button = null
 var _about_icon_d: float = 0.0
 var _about_pill_h: float = 0.0
+var _pill_edge: float = 2.0                # the two foot pills' distance from the screen's edges
 var _progress_screen = null
 var _progress_btn: Button = null
 const ChooserGlyph = preload("res://scripts/chooser_glyph.gd")
@@ -232,11 +233,17 @@ func _create_account_button() -> void:
 	vb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_view_glyph = ChooserGlyph.new(ChooserGlyph.Kind.GRID)
 	_view_glyph.attach_to(vb, gd)
+	if MainGlobals.is_mobile():
+		# clear of the screen's edges, in a row as tall as they need
+		var row: MarginContainer = _account_btn.get_parent() as MarginContainer
+		row.add_theme_constant_override("margin_left", 8)
+		row.add_theme_constant_override("margin_right", 8)
+		row.custom_minimum_size.y = gd + 14.0
 	_update_account_button()
 
-# The top bar's two discs: 44 on a desktop, a step larger on a phone (the old icons were a flat 48 on both).
+# The top bar's two discs: 44 on a desktop, 74 (7 mm) on a phone (54 until 2026-12-27: too small for a finger).
 func _top_glyph_d() -> float:
-	return maxf(44.0, float(MainGlobals.ui_font_size(34)))
+	return 74.0 if MainGlobals.is_mobile() else 44.0
 
 func _update_account_button() -> void:
 	if _account_btn == null or _account_glyph == null:
@@ -303,9 +310,10 @@ func _create_about_button() -> void:
 	vlabel.hide()
 
 	var is_mob: bool = MainGlobals.is_mobile()
-	_about_pill_h = 56.0 if is_mob else 40.0
+	_about_pill_h = 80.0 if is_mob else 40.0          # 56 on a phone until 2026-12-27: too small for a finger
 	_about_icon_d = _about_pill_h - 14.0
-	var font_size: int = 32 if is_mob else 24
+	var font_size: int = 37 if is_mob else 24
+	_pill_edge = 8.0 if is_mob else 2.0
 
 	_about_btn = Button.new()
 	_about_btn.name = "AboutButton"
@@ -332,7 +340,7 @@ func _create_about_button() -> void:
 	pill.shadow_offset = Vector2(0, 2)
 	pill.anti_aliasing = true
 	pill.content_margin_left = _about_icon_d + 14.0
-	pill.content_margin_right = 18.0
+	pill.content_margin_right = 24.0 if is_mob else 18.0
 	pill.content_margin_top = 4.0
 	pill.content_margin_bottom = 4.0
 	var pill_hover: StyleBoxFlat = pill.duplicate() as StyleBoxFlat
@@ -350,7 +358,7 @@ func _create_about_button() -> void:
 	# "circle" came out as a rounded rect, and the glyph sat below the version text's center.
 	# Drawing also makes the icon independent of the player's chosen game font.
 	var info: ChooserGlyph = ChooserGlyph.new(ChooserGlyph.Kind.INFO)
-	info.attach_to(_about_btn, _about_icon_d, 5.0)
+	info.attach_to(_about_btn, _about_icon_d, 7.0 if is_mob else 5.0)
 
 	# NO BAR BEHIND THE TWO PILLS (2026-12-05, the author did not like a whole bar across the foot): they float over the
 	# list on their own shadows, and the list's bottom spacer (create_grid) still lets the last game scroll clear.
@@ -379,7 +387,7 @@ func _create_about_button() -> void:
 	_progress_btn.custom_minimum_size = Vector2(0, _about_pill_h)
 	vlabel.get_parent().add_child(_progress_btn)
 	var bars: ChooserGlyph = ChooserGlyph.new(ChooserGlyph.Kind.PROGRESS)
-	bars.attach_to(_progress_btn, _about_icon_d, 5.0)
+	bars.attach_to(_progress_btn, _about_icon_d, 7.0 if is_mob else 5.0)
 
 	call_deferred("_position_about_button")
 
@@ -391,8 +399,8 @@ func _position_about_button() -> void:
 	_about_btn.size = sz
 	# Anchor to the bottom-right corner with small insets so the pill sits close
 	# to the corner (nudged right and down vs. the earlier larger margin).
-	var margin_right: float = 2.0
-	var margin_bottom: float = 2.0
+	var margin_right: float = _pill_edge
+	var margin_bottom: float = _pill_edge
 	_about_btn.anchor_left = 1.0
 	_about_btn.anchor_top = 1.0
 	_about_btn.anchor_right = 1.0
@@ -409,8 +417,8 @@ func _position_about_button() -> void:
 		_progress_btn.anchor_top = 1.0
 		_progress_btn.anchor_right = 0.0
 		_progress_btn.anchor_bottom = 1.0
-		_progress_btn.offset_left = 2.0
-		_progress_btn.offset_bottom = -2.0
+		_progress_btn.offset_left = _pill_edge
+		_progress_btn.offset_bottom = -_pill_edge
 		_progress_btn.offset_right = _progress_btn.offset_left + psz.x
 		_progress_btn.offset_top = _progress_btn.offset_bottom - psz.y
 
@@ -498,7 +506,7 @@ func create_grid():
 	# as tall as those buttons plus a gap, lets the list scroll on until it is clear -- one spacer per
 	# column, so a grid's last row is still a whole row.
 	if n_games > 1:
-		var pad_h: float = maxf(_about_pill_h, 40.0) + 16.0
+		var pad_h: float = maxf(_about_pill_h, 40.0) + 14.0 + _pill_edge
 		for _col in n_columns:
 			var bottom_pad: Control = Control.new()
 			bottom_pad.custom_minimum_size = Vector2(0, pad_h)

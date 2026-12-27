@@ -11,6 +11,8 @@ var level_is_done_audio: AudioStream = preload("res://art/sounds/ui_success.ogg"
 var _stats_migration_outcome: int = StatsMigration.Outcome.ALREADY_DONE
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		add_child(preload("res://scripts/opening_fade.gd").new())
 	var ev := InputEventScreenTouch.new()
 	InputMap.action_add_event("touch", ev)
 

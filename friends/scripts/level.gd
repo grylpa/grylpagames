@@ -127,6 +127,8 @@ func _apply_look() -> void:
 	_style_button(%IgnoreButton, Color(0.46, 0.36, 0.52), fs)
 	_style_button(%SayHiButton, Color(0.24, 0.60, 0.40), fs)
 	_style_button($ReadyButton, Color(0.93, 0.66, 0.26), fs)
+	if MainGlobals.is_mobile():
+		$ReadyButton.custom_minimum_size.y = 80.0
 	ScreenBackdrop.style_caption(%Instructions)
 	%Instructions.add_theme_color_override("font_color", Color(1.0, 0.90, 0.74))
 	%Instructions.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))

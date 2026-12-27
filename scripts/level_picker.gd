@@ -50,7 +50,8 @@ static func build(title: String, labels: Array, on_pick: Callable) -> Dictionary
 		var b: Button = Button.new()
 		b.text = str(labels[i])
 		# Sized from the type, so the row grows with it rather than being clipped by it.
-		b.custom_minimum_size = Vector2(float(fs) * 2.4, float(fs) + 14.0)
+		b.custom_minimum_size = Vector2(maxf(float(fs) * 2.4, 72.0), 72.0) if MainGlobals.is_mobile() \
+			else Vector2(float(fs) * 2.4, float(fs) + 14.0)
 		b.add_theme_font_override("font", face)
 		b.add_theme_font_size_override("font_size", fs)
 		var idx: int = i

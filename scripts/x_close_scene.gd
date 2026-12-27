@@ -54,9 +54,11 @@ func _update_theme():
 		# and it sat in a 48x48 button looking small beside a title that had grown.
 		#
 		# `expand_icon` fills the box it already has — 32 to 48, half again as big — WITHOUT changing
-		# any geometry. Growing custom_minimum_size instead put the button past its anchored 56-unit
-		# slot and off the right edge of the screen.
+		# any geometry. Growing custom_minimum_size alone put the button past its anchored 56-unit
+		# slot and off the right edge of the screen: _fit_phone moves the slot with it.
 		button_node.expand_icon = MainGlobals.is_mobile()
+		if MainGlobals.is_mobile():
+			_fit_phone()
 
 	if close_icon:
 		button_node.icon = close_icon
@@ -68,8 +70,21 @@ func _update_theme():
 	button_node.add_theme_color_override("icon_disabled_color", disabled_icon_color)
 
 
+# ON A PHONE the X is a disc of 68 (it was 42, 4 mm) in a tap area of 88 reaching into the corner (2026-12-27, the
+# author: "all X buttons" too small). The headers beside it are about 88 tall there.
+const PHONE_TAP: float = 88.0
+const PHONE_DISC: float = 68.0
+
 func set_tap_height(h: float) -> void:
-	$MarginContainer.offset_bottom = h
+	$MarginContainer.offset_bottom = maxf(h, PHONE_TAP) if MainGlobals.is_mobile() else h
+
+func _fit_phone() -> void:
+	var mc: MarginContainer = $MarginContainer
+	for side: String in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		mc.add_theme_constant_override(side, 0)
+	button_node.custom_minimum_size = Vector2(PHONE_TAP, PHONE_TAP)
+	mc.offset_left = -PHONE_TAP
+	mc.offset_bottom = PHONE_TAP
 
 func _on_button_x_pressed() -> void:
 	button_pressed.emit()
@@ -110,7 +125,7 @@ class XGlyph extends Control:
 		var hot: bool = btn != null and btn.is_hovered()
 		var down: bool = btn != null and btn.is_pressed()
 		var c: Vector2 = size * 0.5 + (Vector2(0, 1) if down else Vector2.ZERO)
-		var r: float = minf(size.x, size.y) * 0.5 - 3.0
+		var r: float = (PHONE_DISC if MainGlobals.is_mobile() else minf(size.x, size.y) - 6.0) * 0.5
 		if r <= 4.0:
 			return
 		# a soft shadow, the disc, a lighter top half, the ring

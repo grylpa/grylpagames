@@ -305,7 +305,7 @@ func _footer_row() -> Control:
 	margin.add_theme_constant_override("margin_top", top)
 	margin.add_theme_constant_override("margin_bottom", _card_margin("margin_bottom", 10) + top)
 	_footer = Control.new()
-	_footer.custom_minimum_size = Vector2(0, MainGlobals.ui_font_size(FOOTER_H))
+	_footer.custom_minimum_size = Vector2(0, maxf(float(MainGlobals.ui_font_size(FOOTER_H)), 80.0 if MainGlobals.is_mobile() else 0.0))
 	margin.add_child(_footer)
 	%Title.get_parent().get_parent().add_child(margin)
 	# Re-run whenever the row's width changes — rotation, a resized window, a different canvas.
@@ -380,6 +380,8 @@ func _style_footer_button(btn: Button) -> void:
 	normal.content_margin_right = 18.0
 	normal.content_margin_top = 8.0
 	normal.content_margin_bottom = 8.0
+	if MainGlobals.is_mobile():
+		btn.custom_minimum_size = Vector2(0.0, 76.0)          # a finger's worth (51 tall until 2026-12-27)
 	btn.add_theme_stylebox_override("normal", normal)
 	# Pressed and hovered fill faintly with the border's own colour, so the button reacts without
 	# introducing a third palette.
