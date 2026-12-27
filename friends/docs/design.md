@@ -374,12 +374,12 @@ swinging against the legs, the elbow bending more forward. EVERYONE SWINGS THEIR
 people don't move their hands at all. strange").
 THE BODIES ARE REAL 3-D since 2026-12-24 (the user, of Pickpocket's new people: "these people look fantastic as does their walk.
 maybe you can apply this to the friends poster?"; they were side-on shapes with a rim of light): `walker.gd` stays the one that knows
-how a person walks, and `walker_body.gd` lays SCULPTED parts (`devtools/make_passersby.py`, the `friends` set, in `art/people/`:
+how a person walks, and `walker_body.gd` lays SCULPTED parts (`devtools/make_passersby.py`, the `friends` set, in the shared `res://art/walkers/`:
 heads, hair, hats, coats, skirts, sleeves, hands, trousers, shoes, a scarf, a bag) along that skeleton, turned a little toward us
 (`VIEW_YAW`) so a face is seen and not an edge. `walkers_view.gd` renders all of them in one small world with a level, orthographic
 camera, a hundred of the screen's units to one of its own, so everyone stands exactly where the poster puts them, in the
 poster's light: a low sun behind them, the evening sky round them. The meshes carry simpler versions of themselves (LODs,
-`devtools/add_lods.gd`), the picture is smoothed 2x, and nothing is rendered while the poster is hidden. Their
+`devtools/add_lods.gd`, then `trim_shapes.gd`), the picture is smoothed 2x, and nothing is rendered while the poster is hidden. Their
 SHADOWS fall long toward us, away from the sun (`_paint_shadows`: the figure flattened onto the ground), and near a lamp a fainter one away from its lantern (an affine stand-in for the point light, through the body's middle), all drawn into
 one `CanvasGroup` so overlapping parts and people are no darker. A walker's shapes are built once a frame (the shadow and
 the body share them). Every shape is checked to triangulate in every pose (a scarf's end looped and would not fill: it is

@@ -174,7 +174,7 @@ camera without perspective at the parcels' own 50 degrees, so a belt is an uprig
 
 ### The robots (`robots.gd`, 2026-12-25)
 
-Real 3-D: sculpted parts (`devtools/make_sorting_robot.py`, then `make_hustler_res.gd` and `add_lods.gd`), a camera that looks as the picture's does,
+Real 3-D: sculpted parts (`devtools/make_sorting_robot.py`, then `make_hustler_res.gd`, `add_lods.gd` and `trim_shapes.gd`), a camera that looks as the picture's does,
 so `on_plane` / `to_screen` tie a point of the hall to a spot of the screen. Two equal links laid out from shoulder to wrist each
 frame; the gripper always hangs straight down. `take(belt, flyer)` (from `_claw_pull`): 0.30 s out and down on the lid, 0.10 s grip, then up
 and round out of the picture, **the parcel going exactly where the gripper goes**; taken again before that ends, the last parcel goes on by

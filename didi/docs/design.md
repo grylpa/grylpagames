@@ -49,7 +49,7 @@ didi/scripts/
 4. `_on_answer_agent_pressed()` scores as before: full marks for `is_correct`; +1 partial for the right
    corner with the wrong umbrella, or the right umbrella at the wrong corner; a miss otherwise. The
    answer stage times out after `_time_to_consider_fail_ms`.
-5. `_show_feedback()` — the tapped umbrella is ringed green or red; after a miss the right one is
+5. `_show_feedback()` — the tapped umbrella is ringed green or red (the ring centered on the UMBRELLA, not the whole person); after a miss the right one is
    ringed gold and the lookout stands again where it was, for `FEEDBACK_WRONG_MS`, so the player sees
    what they lost. Then the next round.
 
@@ -204,7 +204,7 @@ EIGHT STREETS laid out flat (each answer direction is a street, each spot stands
 the buildings between the streets drawn with their roofs AND the brick front wall that faces us (lit
 windows here and there; the roofs are hipped, of wet slate tile by tile, in rows with alleys between them, with ridge tiles and a few lit
 skylights, 2026-12-25 -- they were one near-black plane, most of a phone's screen), lamp posts at the street mouths standing up the screen, a round fountain in the
-middle, rain.
+middle (a ring of water round a stone island the courier stands on), rain.
 
 **Three tries, 2026-11-15.**
 1. STRAIGHT DOWN: the directions were crisp (streets) and the umbrellas' prints read whole, but people
@@ -217,7 +217,7 @@ middle, rain.
 
 **Fairness.** The square, streets, lamps and roofs are the same under a 45-degree turn; only the front
 walls break it (they face us, at the top), and they stand outside the ring, behind no one. Every
-umbrella is the same size (`CANOPY_TILES`), every person without one too (`PERSON_BOOST` larger), and each
+umbrella is the same size (`CANOPY_TILES`), every person alike, and each
 figure stands `FIG_DROP_TILES` below its point so its UMBRELLA, not its feet, is on the ring.
 The roofs are worked out from the street's own coordinates alone (how far along it, how far to its side), so they are the same under a
 45-degree turn and mirrored about each street: no direction is marked. Keep it so.
@@ -235,8 +235,12 @@ is a pattern that fits the story and stays gentle.
 
 **The figures** (`agent.gd`, origin at the feet): UMBRELLA -- the canopy seen almost from above (eight
 panels drawn round, then foreshortened by `SQUASH`), carrying one of seven PRINTS (`plain`, `stripes`,
-`dots`, `rim`, `cap`, `half`, `ribs`), with the person's coat hem and legs below its front edge; LOOKOUT --
-a yellow raincoat under a clear umbrella; PASSERBY -- a plain black umbrella. The print
+`dots`, `rim`, `cap`, `half`, `ribs`), and below its front edge THE PERSON: a belted coat, one arm hanging, trousers, shoes.
+(2026-12-26: they were a dark smudge -- "is there a person there???", the user; now twice as much of them shows, lit, in
+muted coats that cannot be taken for an umbrella's color. The umbrellas kept their size and place.) LOOKOUT --
+a yellow raincoat under a clear umbrella; PASSERBY -- a plain black umbrella.
+THE UMBRELLA MUST STAND OUT FROM THE GROUND (the user): a soft dark halo round it, a dark edge -- and on a canopy darker than the
+stones (`_is_dark`) a light edge and no halo. A figure is one draw (`scripts/shape_heap.gd`). `screen_frame()` is what the tutorial frames. The print
 is DARK on a light canopy and light on a dark one (a pale tint made every umbrella read the same).
 `spin` turns the canopy; the spots' umbrellas copy the courier's unless the level has `rotate`. The person
 under an umbrella is random and means nothing. Figures are lit by the moment (`set_light`), sorted front
@@ -344,8 +348,7 @@ painted sash with glazing bars, a stone sill and keystoned lintel, and behind th
 pelmet, the light spilling onto the brick (2026-11-18; it was a flat yellow box between two red ones), the HOTEL beside it -- its lobby lit behind tall glass with mullions and brass handles (a warm back wall,
 a chandelier, the desk, a palm), a striped awning with puffed scallops, the neon HOTEL sign -- stone pavement, the
 curb, the wet road, a lamp post pouring light (painted deep green with gilt bands: in black it read as one of the window's
-bars, the user). In 2-D over it: the game's own people under umbrellas (agent.gd)
-walking along the pavement, each keeping its own easy pace, their feet stepping (placed from the 3-D pavement); the
+bars, the user). Live in it, in the same 3-D: PEOPLE UNDER UMBRELLAS going by (below). In 2-D over it: the
 lamp and the sign mirrored in the wet road; the RAIN outside, fine streaks falling past behind the glass; BEADS of rain on the pane, each a little lens,
 most still, now and then one running down in jerks with a wet trail (2026-11-18; the drops fell down the view "inside
 our apartment"); the window's frame and cross bars of old CREAM-painted wood with grain and bevels (dark, they read as the same thing
@@ -355,7 +358,27 @@ sky and skyline behind the roofs. Every 6 s (the first at 1.4 s) lightning white
 its flash the LOOKOUT stands out in the doorway, yellow coat under the clear umbrella, INVISIBLE between flashes. Not
 the game's square. Made up, never the board: the menu also opens mid-game.
 
-**2026-11-18, draw order:** the agent scene's parts carry their own z (+3, -4), and z adds up through the tree: each walker gets a band of its own by distance (the far lane below the near, walkers 10 apart), **2026-11-19, draw order without z:** every walker and the lookout stand at z 0 (the agent scene's root carries 3; its only other part, the old sprite, is hidden) and are ordered by TREE position in `_tick` -- the lookout first, then the walkers far to near (by lane depth, the index breaking a tie), re-sorted only when the order changes -- and the window frame and title (`_top`, the poster's last child) draw over them all. A z of 20+ per walker put umbrellas over the center bar (`_top`'s z 2000, meant to fix that, was set in `_setup` before `_top` existed and never ran); lifted for real, `_top`'s wall of plaster covered the menu's controls ("where is the menu?"); sinking the street below zero put it under the menu's own backdrop. **The walkers' lanes are on the open pavement IN FRONT of the hotel's awning** (z -82 and -50; the awning's edge is at -96): the far lane used to run under it at -110, and being 2-D its umbrellas were drawn over the awning and the lobby's glazing bars -- the "window bars" the user reported three times. Anything live must walk where nothing baked stands between it and the camera.
+**The people of the street are REAL 3-D (2026-12-27).** They were the game's own drawing (agent.gd), made to be seen standing and from above; walked
+along the pavement, the coat faced us and the feet went sideways: "like egyptian glyphs" (the user).
+- `street_person.gd`: sculpted parts (`res://art/walkers/`, shared with Friends and Pickpocket) on a skeleton worked out from the feet -- each planted while
+  the body passes over it, knees and elbows solved, one arm swinging, the other hand on the umbrella (the FAR hand, or the shaft crosses the face), the
+  body turned a little to us. `stand()` is the lookout. Cloth: `street_cloth.gdshader`.
+- `street_umbrella.gd`: a dome of eight sagging panels, ribs, stretchers, shaft and crook; the game's prints in `street_canopy.gdshader`; the lookout's
+  in `street_canopy_clear.gdshader`. It leans back over the shoulder, so the face is seen.
+- TWO LANES (`LANES`, z -76 to the right, -4 to the left) far enough apart that no umbrella goes through another, all of a lane at one pace. The far one is
+  clear of the awning on the screen. The pavement was made deeper for it (`CURB_Z` 48) and the LAMP POST stands at the curb, in front of both: it is built
+  live as well as in the picture (`_lamp_post`), so they pass behind it. Anything live must walk where nothing that is only baked stands before it.
+- The FLASH (`_flash`) is 1.75 s: strike, dip, second strike, a glow held for about a second, a soft end (a third of a second was "almost impossible to
+  see on the phone": the user, 2026-12-27). The poster's only: the game's own flash adapts to the player and is another matter.
+- THE LIGHTNING IS OUTSIDE (the user, 2026-12-27: it lit our room as much as the street). The street's picture itself brightens, dark brick most
+  (`STREET_LIT` on the picture's layer; it was a white veil, which was fog), and the live people by `_bolt`. Of the room only what the light falls on
+  through the glass: the sill most, the sides of the opening less, the top least, fading toward us (`_reveal`); the wall, the frame's face and the name stay.
+- `PACE` and `START`: each lane's people are at the same three places at every flash and stay clear of the doorway for as long as it lasts, so nobody
+  walks before the lookout. Change the flash's length, the pace or the door, and film three flashes in a row again.
+- The lookout stands INSIDE the doorway, behind its step (shoes on the lit step lingered after the flash: the user, 2026-12-27). Between flashes the
+  lookout is not there; as a flash dies they go as dark as the doorway (`seen`), not black, which showed as a shape.
+- Each has a shade on the ground away from the lamp (`street_shade.gdshader`). No shadow map in the live view.
+- **After changing the street, the lamp or the curb, bake both pictures again** (`devtools/make_menu_bake.gd`).
 
 ## Audio (2026-11-19)
 

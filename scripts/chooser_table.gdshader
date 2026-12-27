@@ -2,8 +2,11 @@
 // scattered on a table, so the ground is one, under a soft pool of warm light from above the center,
 // falling off to darker edges.
 //
+// IT IS DRAWN ONCE (2026-12-27, game_chooser.gd `_ground`, a DrawnOnce), again only when the view or the size changes: nothing in styles 1
+// and 3 moves. (Style 0 does: it would have to go straight on the background.)
+//
 // `style` (set per view by game_chooser.gd): 3 the LIST (since 2026-11-11) -- a night sky, see
-// starfield(); 0 the list's earlier look, kept as its fallback -- plain cloth under a LIVING light (the
+// night(); 0 the list's earlier look, kept as its fallback -- plain cloth under a LIVING light (the
 // pool drifts and breathes, and specks of dust float through it); 1 the GRID -- the woven art-deco
 // fans, static. (The fans were tried under the list too, faint and large: they fought the rows and the
 // hover patch. And the first living light was too slow and small to be seen at all.) Tried and turned down: a gold inlay round the cloth, and dark walnut planks
@@ -66,30 +69,9 @@ vec2 fan_pattern(vec2 p, float w) {
 // (style 2, slow aurora ribbons in gold and teal over a night sky, was tried for the list on
 // 2026-11-10 and turned down.)
 
-// Style 3, the LIST's background (chosen 2026-11-11): a deep night sky -- stars at three depths drifting slowly
-// at different speeds, so they pass each other, a soft glow from above, and now and then a shooting
-// star.
-float star_layer(vec2 p, float cell, float dens, float rmax) {
-	vec2 cid = floor(p / cell);
-	float s = 0.0;
-	for (int j = -1; j <= 1; j++) {
-		for (int i = -1; i <= 1; i++) {
-			vec2 id = cid + vec2(float(i), float(j));
-			float hs = hash(id);
-			if (hs > dens) {
-				continue;
-			}
-			vec2 sp = (id + vec2(hash(id + 1.3), hash(id + 4.1))) * cell;
-			float r = 0.6 + rmax * hash(id + 8.2);
-			float tw = 0.65 + 0.35 * sin(TIME * (1.0 + hs * 3.0) + hs * 50.0);
-			float d = length(p - sp);
-			s += exp(-d * d / (r * r)) * tw * (0.5 + 0.5 * hash(id + 2.6));
-		}
-	}
-	return s;
-}
-
-vec3 starfield(vec2 uv, vec2 p) {
+// Style 3, the LIST's background (chosen 2026-11-11): a deep night sky with a soft glow from above and a faint band of haze. ITS STARS ARE NOT
+// HERE (2026-12-27): looked for from every pixel they halved a phone's frame rate; they are a mesh over it, scripts/night_sky.gd.
+vec3 night(vec2 uv, vec2 p) {
 	vec3 top = vec3(0.030, 0.040, 0.110);
 	vec3 bottom = vec3(0.012, 0.016, 0.050);
 	vec3 col = mix(top, bottom, smoothstep(0.0, 1.0, uv.y));
@@ -99,26 +81,6 @@ vec3 starfield(vec2 uv, vec2 p) {
 	// a faint band of haze across the sky, like a far galaxy
 	float band = exp(-pow((uv.y - 0.35 - 0.3 * (uv.x - 0.5)) * 4.0, 2.0));
 	col += vec3(0.06, 0.07, 0.12) * band * (0.5 + 0.8 * noise(p / 60.0));
-	vec2 dir = normalize(vec2(1.0, -0.35));
-	float far = star_layer(p + dir * TIME * 3.0, 34.0, 0.55, 0.6);
-	float mid = star_layer(p + dir * TIME * 8.0 + 500.0, 70.0, 0.45, 1.0);
-	float near = star_layer(p + dir * TIME * 16.0 + 900.0, 130.0, 0.40, 1.6);
-	col += vec3(0.70, 0.75, 0.95) * far * 0.45 + vec3(0.85, 0.88, 1.0) * mid * 0.75 + mix(vec3(1.0), warm, 0.35) * near;
-	// a shooting star: one per 7-second slot, in some slots only, for under a second
-	float slot = floor(TIME / 7.0);
-	float ts = fract(TIME / 7.0) * 7.0;
-	if (hash(vec2(slot, 3.0)) < 0.7 && ts < 0.9) {
-		vec2 a = vec2(0.1 + 0.6 * hash(vec2(slot, 1.0)), 0.05 + 0.35 * hash(vec2(slot, 2.0))) * px_size;
-		vec2 v = normalize(vec2(1.0, 0.45)) * px_size.x * 0.55;
-		vec2 head = a + v * ts;
-		vec2 rel = p - head;
-		vec2 vd = normalize(v);
-		float along = dot(rel, vd);
-		float across = length(rel - vd * along);
-		float tail = smoothstep(-140.0, 0.0, along) * step(along, 1.5);
-		float life = smoothstep(0.0, 0.15, ts) * smoothstep(0.9, 0.6, ts);
-		col += vec3(1.0, 0.95, 0.85) * tail * exp(-across * across / 1.6) * life * 0.9;
-	}
 	return col;
 }
 
@@ -192,7 +154,7 @@ void fragment() {
 	vec2 p = UV * px_size;
 	vec3 col;
 	if (style == 3) {
-		col = starfield(UV, p);
+		col = night(UV, p);
 		vec2 se = UV - 0.5;
 		col *= 1.0 - 0.35 * smoothstep(0.30, 0.80, length(se * vec2(1.1, 0.9)));
 	} else {

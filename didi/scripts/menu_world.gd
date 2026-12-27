@@ -4,26 +4,56 @@ extends "res://scripts/menu_poster3d.gd"
 # from a high window at night -- the street below is REAL 3-D now (it was a drawn picture): an old brick building with a
 # deep doorway and two upper windows (one lit, curtained), the HOTEL beside it -- its lobby lit behind tall glass (a warm
 # back wall, a chandelier, the desk, a palm), a striped awning, the neon HOTEL sign -- stone pavement, the curb, the wet
-# road, a lamp post pouring light. In 2-D over it: the game's own people under umbrellas (agent.gd) walking along the
-# pavement (placed from the 3-D street), the lamp and the sign mirrored in the wet road, fine rain falling, and through
+# road, a lamp post pouring light. Live in it, in the same 3-D: PEOPLE UNDER UMBRELLAS going by (street_person.gd: sculpted bodies on planted feet;
+# they were the game's own flat drawings, and walked "like egyptian glyphs", the user, 2026-12-27). In 2-D over it: the lamp and the sign mirrored
+# in the wet road, fine rain falling, and through
 # the glass streaming with rain (the window's dark frame round the view) -- every few seconds lightning, and in its flash
 # the LOOKOUT in the doorway, the yellow raincoat under the clear umbrella, gone into the dark again a moment later. The
 # street is baked, one picture per platform (`menu_street.webp`, `menu_street_d.webp`). Not the game's square (a picture,
 # not the board). Made up, never the board.
 
-const AGENT: PackedScene = preload("res://didi/scenes/agent.tscn")
-const WALKERS: int = 4
+const PERSON: GDScript = preload("res://didi/scripts/street_person.gd")
+const SHADE: Shader = preload("res://didi/scripts/street_shade.gdshader")
+# TWO LANES, one going right along the hotel, one going left along the curb, far enough apart that no umbrella goes through another; all of a lane
+# at one pace, so nobody walks into the one ahead. The far lane is clear of the hotel's awning (its edge at z -96; under it, the people were drawn over
+# it), and the lamp post, the only thing in front of them, stands in the live view too.
+const LANES: Array = [-76.0, -4.0]
+const SPAN: float = 1120.0                 # how far a lane runs before it begins again, out of sight at both ends
+# A PACE that brings each lane's two to the same three places at every flash (a third of the way between two of them on), 187 units apart, and the
+# START of each lane, which sets those places on either side of the doorway: in the lightning nobody stands before the lookout.
+const PACE: float = SPAN / 3.0 / 6.0       # 62 units a second: just under a meter
+const START: Array = [293.0, 355.0]
+const HEAD_H: float = 15.4                 # a head, in units: a person is 117 tall
+const WIDE: float = 2.28                   # an umbrella's radius, in heads: 35 units
+const PAVED: float = 4.0                   # the pavement's height
+# who goes by, the lanes in turn; the umbrella in the FAR hand (its shaft would cross the face)
+const PEOPLE: Array = [
+	{"coat": "coat_long_m", "cloth": Color(0.40, 0.35, 0.29), "pants": Color(0.17, 0.17, 0.21), "skin": Color(0.80, 0.60, 0.48), "hair": Color(0.20, 0.13, 0.09),
+		"face": "head_a", "hair_part": "hair_under", "hat_part": "hat_fedora", "hat": Color(0.26, 0.22, 0.19), "tall": 1.0, "holds": 0,
+		"canopy": Color(0.74, 0.10, 0.12), "second": Color(0.95, 0.90, 0.80), "print": 3},
+	{"coat": "coat_long_f", "cloth": Color(0.56, 0.42, 0.28), "pants": Color(0.15, 0.15, 0.19), "skin": Color(0.62, 0.43, 0.32), "hair": Color(0.10, 0.07, 0.06),
+		"face": "head_b", "hair_part": "hair_bun", "bag": Color(0.42, 0.16, 0.14), "scarf": Color(0.78, 0.72, 0.60), "tall": 0.94, "holds": 1, "stride": 4.4,
+		"canopy": Color(0.10, 0.30, 0.78), "second": Color(0.92, 0.94, 1.0), "print": 2},
+	{"coat": "coat_long_f", "cloth": Color(0.30, 0.36, 0.46), "pants": Color(0.13, 0.13, 0.17), "skin": Color(0.86, 0.68, 0.56), "hair": Color(0.52, 0.32, 0.16),
+		"face": "head_d", "hair_part": "hair_long", "scarf": Color(0.66, 0.22, 0.22), "tall": 0.95, "holds": 0, "stride": 4.4,
+		"canopy": Color(0.95, 0.93, 0.86), "second": Color(0.10, 0.16, 0.36), "print": 1},
+	{"coat": "coat_short_m", "cloth": Color(0.30, 0.38, 0.30), "pants": Color(0.24, 0.23, 0.24), "skin": Color(0.84, 0.66, 0.54), "hair": Color(0.60, 0.58, 0.55),
+		"face": "head_c", "hair_part": "hair_under", "hat_part": "hat_flat", "hat": Color(0.38, 0.33, 0.27), "beard": true, "tall": 1.0, "holds": 1,
+		"canopy": Color(0.05, 0.52, 0.36), "second": Color(0.96, 0.80, 0.30), "print": 4},
+]
+const LOOKOUT: Dictionary = {"coat": "coat_long_m", "cloth": Color(0.98, 0.76, 0.08), "pants": Color(0.20, 0.20, 0.24), "skin": Color(0.84, 0.66, 0.54),
+	"hair": Color(0.16, 0.11, 0.08), "face": "head_a", "hair_part": "hair_under", "hat_part": "hat_fedora", "hat": Color(0.95, 0.72, 0.07), "shoe": Color(0.10, 0.10, 0.11)}
 const FLASH_EVERY: float = 6.0
 const FACADE_Z: float = -160.0
-const CURB_Z: float = -30.0
+const CURB_Z: float = 48.0
 const DOOR: Vector3 = Vector3(-250.0, 0.0, -170.0)
-const LAMP: Vector3 = Vector3(290.0, 230.0, -55.0)
+const LAMP: Vector3 = Vector3(258.0, 230.0, 36.0)       # at the curb, in front of both lanes
 const SIGN: Vector3 = Vector3(165.0, 215.0, -150.0)
 
 var _walkers: Array = []
-var _lookout: Node2D = null
-var _layer: Node2D = null
-var _clip: Control = null
+var _shades: Array = []                    # each one's shade on the ground
+var _lookout: Node3D = null
+var _bolt: DirectionalLight3D = null       # the lightning on whoever is in the street, and between flashes the sky's faint light
 var _drops: Array = []
 # THE GLASS, THE FRAME AND THE NAME DRAWN ONCE (2026-11-19: redrawn every frame they cost a phone ~15 ms): every color in
 # them goes linearly with the flash, so they are drawn twice -- in the dark (_glass0) and at the flash's height
@@ -136,42 +166,66 @@ func _setup() -> void:
 	super._setup()
 	if bake_mode:
 		return
-	# DRAW ORDER WITHOUT Z (the user, 2026-11-19): a z of their own put the far walkers' umbrellas over the window's
-	# center bar; lifting the frame's TOP layer to z 2000 then buried the menu's controls under its wall of plaster
-	# ("where is the menu?"); sinking the street below zero put it under the menu's own backdrop. So every walker is at
-	# z 0 (the agent scene's root carries 3; its only other part, the old sprite, is hidden) and the ORDER is the tree's:
-	# the lookout first, then the walkers far to near (re-sorted as they pass), and the top layer, the poster's last
-	# child, over them all
-	# the people are clipped to the glass: walking in and out, they passed over the window frame
-	_clip = Control.new()
-	_clip.clip_contents = true
-	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_clip)
-	_layer = Node2D.new()
-	_clip.add_child(_layer)
-	for k in WALKERS:
-		var a: Node2D = _agent(0, k % 7, [Color(0.85, 0.25, 0.25), Color(0.25, 0.45, 0.85), Color(0.95, 0.75, 0.25), Color(0.30, 0.65, 0.40)][k])
-		_walkers.append(a)
-	_lookout = _agent(1, 0, Color(1, 1, 1))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 21
 	for _i in 120:
 		_drops.append([rng.randf(), rng.randf(), rng.randf_range(2.5, 6.0), pow(rng.randf(), 2.2) * 0.12])
 
-func _agent(kind: int, print_i: int, col: Color) -> Node2D:
-	var a: Node2D = AGENT.instantiate()
-	_layer.add_child(a)
-	a.set("time_to_hide_ms", 1.0e15)
-	a.call("set_kind", kind)
-	a.call("set_texture", print_i)
-	a.call("set_colors", [col, col.lightened(0.35)])
-	return a
+# WHO IS IN THE STREET, live: the people, their shades, the lamp post they pass behind, the lookout in the doorway
+func _build_live() -> void:
+	for k in PEOPLE.size():
+		var look: Dictionary = PEOPLE[k]
+		var a: Node3D = PERSON.new()
+		root.add_child(a)
+		a.call("dress", look)
+		a.call("give", look["canopy"], look["second"], int(look["print"]), false, WIDE)
+		a.set("holds", int(look["holds"]))
+		a.set("stride", float(look.get("stride", 4.8)))
+		a.scale = Vector3.ONE * HEAD_H * float(look["tall"])
+		_walkers.append(a)
+		var sm: ShaderMaterial = ShaderMaterial.new()
+		sm.shader = SHADE
+		var quad: PlaneMesh = PlaneMesh.new()
+		quad.size = Vector2(150.0, 62.0)
+		quad.center_offset = Vector3(42.0, 0.0, 0.0)          # the feet a little in from its end
+		_shades.append(put(quad, sm, Vector3.ZERO))
+	_lookout = PERSON.new()
+	root.add_child(_lookout)
+	_lookout.call("dress", LOOKOUT)
+	_lookout.call("give", Color(0.85, 0.92, 1.0), Color.WHITE, 0, true, 2.12)
+	# INSIDE the doorway, behind its step: with the shoes on the step's lit stone they were still to be seen as the flash died (the user), and a
+	# little smaller, so that the umbrella's tip stays under the lintel. All of them is before the dark
+	_lookout.position = DOOR + Vector3(0.0, 8.0, -5.0)
+	_lookout.scale = Vector3.ONE * HEAD_H * 0.93
+	_lookout.call("stand", 0.22, 0.0)
+	_lamp_post()
+	_bolt = DirectionalLight3D.new()
+	_bolt.light_color = Color(0.80, 0.87, 1.0)
+	_bolt.light_energy = 0.0
+	root.add_child(_bolt)
+	_bolt.rotation_degrees = Vector3(-38.0, -22.0, 0.0)
+
+# A lightning long enough to LOOK at (the user, 2026-12-27: over in a third of a second, the lookout was "almost impossible to see on the phone"): the
+# strike, a short dip, the second strike, a glow that holds for about a second while the lookout stands there in full, and a soft end.
+const FLASH_LONG: float = 1.75
+# THE STREET IN THE LIGHTNING: the picture itself brighter and cooler, dark brick most, what is lit already little (a white veil over it was fog)
+const STREET_LIT: String = """shader_type canvas_item;
+uniform float fl = 0.0;
+void fragment() {
+	vec3 c = texture(TEXTURE, UV).rgb;
+	float lit = clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0);
+	COLOR.rgb = 1.0 - pow(1.0 - clamp(c, 0.0, 0.999), 1.0 + 3.4 * (1.0 - 0.85 * lit) * fl * vec3(0.82, 1.0, 1.25));
+}
+"""
+var _street_mat: ShaderMaterial = null
 
 func _flash() -> float:
 	var u: float = fmod(t + 4.6, FLASH_EVERY)      # the first flash 1.4 s in (at 4 s a player could miss it)
-	if u > 0.8:
+	if u > FLASH_LONG:
 		return 0.0
-	return maxf(exp(-u * 14.0), 0.6 * exp(-absf(u - 0.18) * 16.0))
+	var strike: float = exp(-u * 11.0)
+	var again: float = smoothstep(0.10, 0.20, u) * (0.66 + 0.24 * exp(-maxf(u - 0.20, 0.0) * 5.0))
+	return maxf(strike, again) * (1.0 - smoothstep(1.15, FLASH_LONG, u))
 
 func _geom() -> Dictionary:
 	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
@@ -187,7 +241,7 @@ func _build_lights() -> void:
 	night.light_energy = 0.35
 	root.add_child(night)
 	night.rotation_degrees = Vector3(-60.0, 20.0, 0.0)
-	light(LAMP + Vector3(0.0, -10.0, 0.0), Color(1.0, 0.84, 0.55), 2.6, 380.0, true)
+	light(LAMP + Vector3(0.0, -10.0, 0.0), Color(1.0, 0.84, 0.55), 2.6, 440.0, bake_mode)        # (its shadows are in the picture; the live view has no need of a shadow map)
 	light(Vector3(165.0, 80.0, -120.0), Color(1.0, 0.76, 0.45), 1.6, 300.0)
 	light(SIGN + Vector3(0.0, 0.0, 30.0), Color(1.0, 0.35, 0.50), 0.8, 200.0)
 
@@ -324,7 +378,10 @@ void fragment() {
 		for lw in 8:
 			if h01(sk * 20 + lw) > 0.55:
 				box(Vector3(10.0, 12.0, 1.0), glow(Color(1.0, 0.78, 0.45).darkened(0.4 * h01(sk * 20 + lw + 7))), Vector3(sx - 50.0 + 100.0 * h01(sk * 20 + lw + 3), sh2 * (0.3 + 0.6 * h01(sk * 20 + lw + 5)), -969.0))
-	# THE LAMP POST on the pavement's edge: a fluted post, a lantern head, its glass lit
+	_lamp_post()
+
+# THE LAMP POST at the curb: a fluted post, a lantern head, its glass lit. In the picture and live too: the people pass behind it.
+func _lamp_post() -> void:
 	# (painted a deep green with a gilt band, so it never reads as one of the window's dark bars -- the user)
 	var lamp_paint: StandardMaterial3D = mat(Color(0.14, 0.42, 0.30), 0.35, 0.5)
 	lamp_paint.clearcoat_enabled = true
@@ -419,11 +476,11 @@ void fragment() {
 	box(Vector3(w + 18.0, 10.0, 6.0), dressed, Vector3(c.x, c.y + h * 0.5 + 6.0, z + 3.0))
 	box(Vector3(12.0, 14.0, 8.0), dressed, Vector3(c.x, c.y + h * 0.5 + 7.0, z + 4.0))
 
-# --- the walkers and the lookout (2-D, on the 3-D pavement) ---------------------------------------------------------
+# --- the street, live ------------------------------------------------------------------------------------------------
 
 func _tick(delta: float) -> void:
 	super._tick(delta)
-	if bake_mode or _clip == null:
+	if bake_mode or _bolt == null:
 		return
 	var g: Dictionary = _geom()
 	var view: Rect2 = g["view"]
@@ -460,56 +517,28 @@ func _tick(delta: float) -> void:
 		_place_runners(view, fl)
 		_glass1.visible = fl > 0.002
 		_glass1.modulate = Color(fl, fl, fl, fl)        # (premultiplied: all four)
-	_clip.position = view.position
-	_clip.size = view.size
-	_layer.position = -view.position
-	# WALKING, not carried (the user: "as if on conveyor belts"): each keeps its own easy pace along the pavement,
-	# a little faster and slower by turns; every step lifts the umbrella a touch and sways it
-	var depth: Array = []
 	for k in _walkers.size():
-		var a: Node2D = _walkers[k]
-		var dirx: float = 1.0 if k % 2 == 0 else -1.0
-		var span: float = 1100.0
-		var pace: float = 30.0 + 10.0 * h01(k + 5)
-		var walked: float = pace * t + pace * 0.9 * sin(t * 0.35 + float(k)) / 0.35 * 0.15
-		var along: float = fmod(float(k) / float(WALKERS) * span + walked, span) - span * 0.5
-		# both lanes out on the open pavement, in front of the hotel's awning (its edge at z -96): the far lane ran
-		# UNDER it, at -110, and its umbrellas were drawn over the awning and the lobby's glazing bars (the user,
-		# 2026-11-18, three times)
-		var wp: Vector3 = Vector3(along * dirx, 0.0, -82.0 if k % 2 == 0 else -50.0)
-		var sp: Vector2 = screen_of(wp)
-		var ppu: float = screen_of(wp + Vector3(100.0, 0.0, 0.0)).distance_to(sp) / 100.0
-		var sc: float = ppu * 0.95
-		var stride: float = 20.0
-		var ph: float = walked / stride * PI
-		a.position = sp - Vector2(0.0, absf(sin(ph)) * 3.0 * sc)
-		a.rotation = sin(ph) * 0.045
-		a.set("step_phase", fmod(ph, TAU))
-		a.set("step_dir", dirx)
-		a.scale = Vector2(sc, sc)
-		a.set("spin", h01(k + 9) * TAU + sin(t * 0.4 + float(k)) * 0.35)
-		# the farther lane below the nearer, and each walker its own band within its lane (10 apart, clear of its
-		# parts' own +3 / -4)
-		a.z_index = 0
-		depth.append([wp.z + float(k) * 0.01, a])     # (the index breaks a tie in a lane: no swapping)
-		a.call("set_light", Color(0.62, 0.60, 0.66).lerp(Color(1.6, 1.6, 1.8), fl))
-		a.queue_redraw()
-	# the lookout in the doorway: seen ONLY in the flash (between flashes, faint, it read as a phantom umbrella)
-	var lp: Vector2 = screen_of(DOOR + Vector3(0.0, 0.0, 14.0))
-	var lppu: float = screen_of(DOOR + Vector3(100.0, 0.0, 14.0)).distance_to(lp) / 100.0
-	_lookout.position = lp
-	_lookout.z_index = 0
-	depth.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
-	for di in depth.size():
-		var w: Node2D = depth[di][1]
-		if w.get_index() != di + 1:
-			_layer.move_child(w, di + 1)
-	if _lookout.get_index() != 0:
-		_layer.move_child(_lookout, 0)
-	_lookout.scale = Vector2.ONE * lppu * 0.9
-	_lookout.modulate.a = clampf(fl * 1.6, 0.0, 1.0)
-	_lookout.call("set_light", Color(0.5, 0.5, 0.55).lerp(Color(1.7, 1.7, 1.9), fl))
-	_lookout.queue_redraw()
+		var a: Node3D = _walkers[k]
+		var lane: int = k % 2
+		var d: float = 1.0 if lane == 0 else -1.0
+		# an easy pace, a little faster and slower by turns, the same for all of a lane
+		var walked: float = PACE * (t + 0.14 * sin(t * TAU / FLASH_EVERY + float(lane))) + float(START[lane]) + SPAN * 0.5 * float(floori(k * 0.5))
+		a.position = Vector3((fmod(walked, SPAN) - SPAN * 0.5) * d, PAVED, float(LANES[lane]))
+		a.call("walk", walked / a.scale.x, d, 0.035 * sin(t * 0.7 + float(k) * 1.9))
+		var from_lamp: Vector2 = Vector2(a.position.x - LAMP.x, a.position.z - LAMP.z)
+		var shade: MeshInstance3D = _shades[k]
+		shade.position = a.position + Vector3(0.0, 0.4, 0.0)
+		shade.rotation.y = -from_lamp.angle()
+	_bolt.light_energy = 0.42 + 2.2 * fl
+	if _street_mat == null and _bg_layer != null:
+		_street_mat = ShaderMaterial.new()
+		_street_mat.shader = Shader.new()
+		_street_mat.shader.code = STREET_LIT
+		_bg_layer.material = _street_mat
+	if _street_mat != null:
+		_street_mat.set_shader_parameter("fl", fl)
+	# the lookout: seen ONLY in the flash (between flashes, faint, a phantom umbrella)
+	_lookout.call("show_by", clampf(fl * 1.6, 0.0, 1.0))
 
 # the lamp and the sign mirrored in the wet road, broken by the rain; and the rain falling outside
 func _paint(_full: Vector2, _bottom: float) -> void:
@@ -568,12 +597,12 @@ func _glass(d: Control, fl: float) -> void:
 	var view: Rect2 = g["view"]
 	var full: Vector2 = g["full"]
 	_beads(view, fl, false)
-	# the flash: the street whitened under it, and on the glass itself
+	# the flash on the wet glass itself, faint (the street is lit by STREET_LIT)
 	if fl > 0.02:
-		cv.draw_rect(view, Color(0.80, 0.86, 1.0, 0.30 * fl))
+		cv.draw_rect(view, Color(0.80, 0.86, 1.0, 0.07 * fl))
 	_frame_fx(full, view, fl)
-	title("Pinpoint", "Catch the courier and the lookout in a flash of lightning", Color(0.86, 0.92, 1.0).lerp(Color.WHITE, fl),
-		Color(0.02, 0.03, 0.06), Color(0.5, 0.6, 1.0, 0.15 + 0.4 * fl))
+	title("Pinpoint", "Catch the courier and the lookout in a flash of lightning", Color(0.86, 0.92, 1.0),
+		Color(0.02, 0.03, 0.06), Color(0.5, 0.6, 1.0, 0.15))
 
 # RAIN ON THE GLASS (2026-11-18; the user: the drops "keep falling inside our apartment" -- they fell down the view
 # like snow): BEADS clinging to the pane, each a little lens -- darker rim at its foot, a bright point of light at
@@ -646,11 +675,13 @@ func _beads(view: Rect2, fl: float, running: bool) -> void:
 
 # THE ROOM AND THE WINDOW FRAME, in the dark (they were flat black bands): the wall's plaster round the opening, the
 # opening's REVEAL showing the wall's thickness (its faces lit faintly by the street, brighter in the flash), and the
+# (THE LIGHTNING IS OUTSIDE: the user, 2026-12-27, saw it light our room as much as the street. The wall and the wood's faces look into the room, away
+# from it, and hardly change; only what the light falls on through the glass does: the sill most, the sides less, the top least, all fading into the room.)
 # frame and its cross bars of old painted wood -- grain, a bevel catching the light on the upper and outer edges, a
 # shadow under -- and at the foot a deep SILL coming toward us
 func _wood(r: Rect2, vertical: bool, fl: float, seed_i: int) -> void:
 	# OLD CREAM PAINT on the wood, dimmed by the night (dark, it read as the same thing as the dark lamp post -- the user)
-	var base: Color = Color(0.50, 0.47, 0.41).lerp(Color(0.80, 0.82, 0.90), 0.35 * fl)
+	var base: Color = Color(0.50, 0.47, 0.41).lerp(Color(0.80, 0.82, 0.90), 0.05 * fl)
 	cv.draw_rect(r, base)
 	var n: int = int((r.size.x if vertical else r.size.y) / 2.5)
 	for k in n:
@@ -663,15 +694,19 @@ func _wood(r: Rect2, vertical: bool, fl: float, seed_i: int) -> void:
 			var y: float = r.position.y + f * r.size.y
 			cv.draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y + sin(float(k)) * 0.6), c, 1.0)
 	# the bevels
-	var hi: Color = Color(0.72, 0.68, 0.60, 0.65).lerp(Color(0.95, 0.97, 1.0, 0.85), fl)
+	var hi: Color = Color(0.72, 0.68, 0.60, 0.65).lerp(Color(0.95, 0.97, 1.0, 0.85), 0.35 * fl)
 	var lo: Color = Color(0.0, 0.0, 0.0, 0.55)
 	cv.draw_line(r.position, Vector2(r.end.x, r.position.y), hi, 1.5)
 	cv.draw_line(r.position, Vector2(r.position.x, r.end.y), hi.darkened(0.2), 1.5)
 	cv.draw_line(Vector2(r.position.x, r.end.y), r.end, lo, 2.0)
 	cv.draw_line(Vector2(r.end.x, r.position.y), r.end, lo, 2.0)
 
+# one side of the opening: its two corners at the glass in `near`, its two at the room in `far`
+func _reveal(corners: Array, near: Color, far: Color) -> void:
+	cv.draw_polygon(PackedVector2Array(corners), PackedColorArray([near, near, far, far]))
+
 func _frame_fx(full: Vector2, view: Rect2, fl: float) -> void:
-	var plaster: Color = Color(0.045, 0.042, 0.050).lerp(Color(0.30, 0.32, 0.40), 0.35 * fl)
+	var plaster: Color = Color(0.045, 0.042, 0.050).lerp(Color(0.30, 0.32, 0.40), 0.03 * fl)
 	var fw: float = 16.0
 	var outer: Rect2 = view.abs().grow(fw)        # (abs: on the first frames, before the layout settles, it can be negative)
 	var rv: float = 22.0
@@ -687,17 +722,19 @@ func _frame_fx(full: Vector2, view: Rect2, fl: float) -> void:
 			continue
 		cv.draw_circle(mp, 20.0 + 40.0 * h01(k + 702), Color(0.0, 0.0, 0.0, 0.05))
 	# THE REVEAL: four trapezoids from the wall's face in to the frame, the upper and the sides lit by the street
-	var street: Color = Color(0.10, 0.10, 0.13).lerp(Color(0.55, 0.60, 0.75), fl)
+	var night: Color = Color(0.10, 0.10, 0.13)
+	var bolt: Color = Color(0.55, 0.60, 0.75)
 	var o: Rect2 = opening
 	var i: Rect2 = outer
-	cv.draw_colored_polygon(PackedVector2Array([o.position, Vector2(o.end.x, o.position.y), Vector2(i.end.x, i.position.y), i.position]), street.darkened(0.45))
-	cv.draw_colored_polygon(PackedVector2Array([o.position, i.position, Vector2(i.position.x, i.end.y), Vector2(o.position.x, o.end.y)]), street.darkened(0.25))
-	cv.draw_colored_polygon(PackedVector2Array([Vector2(o.end.x, o.position.y), Vector2(o.end.x, o.end.y), i.end, Vector2(i.end.x, i.position.y)]), street.darkened(0.30))
+	_reveal([i.position, Vector2(i.end.x, i.position.y), Vector2(o.end.x, o.position.y), o.position], night.lerp(bolt, 0.22 * fl).darkened(0.45), night.lerp(bolt, 0.03 * fl).darkened(0.45))
+	_reveal([i.position, Vector2(i.position.x, i.end.y), Vector2(o.position.x, o.end.y), o.position], night.lerp(bolt, 0.55 * fl).darkened(0.25), night.lerp(bolt, 0.07 * fl).darkened(0.25))
+	_reveal([Vector2(i.end.x, i.position.y), i.end, o.end, Vector2(o.end.x, o.position.y)], night.lerp(bolt, 0.55 * fl).darkened(0.30), night.lerp(bolt, 0.07 * fl).darkened(0.30))
 	# the sill: the reveal's floor, deep, catching the most light, a lip at its front
-	var sill: Color = Color(0.16, 0.12, 0.10).lerp(Color(0.62, 0.66, 0.80), fl)
-	cv.draw_polygon(PackedVector2Array([Vector2(i.position.x, i.end.y), i.end, Vector2(o.end.x + 10.0, o.end.y + 8.0), Vector2(o.position.x - 10.0, o.end.y + 8.0)]),
-		PackedColorArray([sill.lightened(0.15), sill.lightened(0.15), sill.darkened(0.2), sill.darkened(0.2)]))
-	cv.draw_rect(Rect2(o.position.x - 10.0, o.end.y + 8.0, o.size.x + 20.0, 7.0), sill.darkened(0.45))
+	var sill: Color = Color(0.16, 0.12, 0.10)
+	var sill_lit: Color = Color(0.62, 0.66, 0.80)
+	_reveal([Vector2(i.position.x, i.end.y), i.end, Vector2(o.end.x + 10.0, o.end.y + 8.0), Vector2(o.position.x - 10.0, o.end.y + 8.0)],
+		sill.lerp(sill_lit, 0.70 * fl).lightened(0.15), sill.lerp(sill_lit, 0.16 * fl).darkened(0.2))
+	cv.draw_rect(Rect2(o.position.x - 10.0, o.end.y + 8.0, o.size.x + 20.0, 7.0), sill.lerp(sill_lit, 0.05 * fl).darkened(0.45))
 	# the frame round the glass, and the cross bars, wooden
 	_wood(Rect2(i.position.x, i.position.y, i.size.x, fw), false, fl, 1)
 	_wood(Rect2(i.position.x, view.end.y, i.size.x, fw), false, fl, 2)

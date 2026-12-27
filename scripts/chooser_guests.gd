@@ -67,7 +67,7 @@ func _process(delta: float) -> void:
 
 # in turn, shuffled: nobody twice before everybody has been
 func _who() -> String:
-	# on the web their pictures are a pack of their own, 5.4 MB: until it is here, the snake, who needs none, comes again
+	# on the web their pictures are a pack of their own, 4.2 MB: until it is here, the snake, who needs none, comes again
 	if GamePacks.missing("visitors", _file("robot")):
 		return "snake"
 	if _bag.is_empty():

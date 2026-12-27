@@ -115,10 +115,20 @@ func _dress_screen() -> void:
 	#    gradient, which stays as the fallback.
 	var table: ShaderMaterial = ShaderMaterial.new()
 	table.shader = _TABLE_SHADER
-	bg.material = table
 	_table_mat = table
+	# IT IS DRAWN ONCE, and the list's stars go over it as one mesh (night_sky.gd): worked out for every pixel of every frame, the list ran at
+	# 30 frames a second on a phone. Both under everything else on the screen (inside children, so the others keep their places).
+	_ground = DrawnOnce.make(func(d: Control) -> void: d.draw_texture_rect(tex, Rect2(Vector2.ZERO, bg.size), false))
+	_ground.inner_material = table
+	_ground.fine = false
+	bg.add_child(_ground, false, Node.INTERNAL_MODE_FRONT)
+	_stars = _STARS.new()
+	bg.add_child(_stars, false, Node.INTERNAL_MODE_FRONT)
 	var fit_table: Callable = func() -> void:
 		table.set_shader_parameter("px_size", bg.size)
+		_ground.area = Rect2(Vector2.ZERO, bg.size)
+		_ground.queue_redraw()
+		_stars.call("fit", bg.size)
 	bg.resized.connect(fit_table)
 	fit_table.call()
 	# The list's own panel was 50% black over the old tile; over a dark gradient it only muddies it.
@@ -143,12 +153,17 @@ func _dress_screen() -> void:
 # The table differs by view (chosen 2026-11-10): the GRID's cloth carries the woven art-deco fans, the
 # list by category the plain cloth -- both under the strong pool of light.
 var _table_mat: ShaderMaterial = null
+var _ground: DrawnOnce = null
+const _STARS: GDScript = preload("res://scripts/night_sky.gd")
+var _stars: MeshInstance2D = null
 # The list's background (2026-11-11): 3, the night sky of stars. 0, the living light, is the earlier
-# look kept as a fallback (its checkpoint is in tmp/checkpoints); 2, aurora ribbons, was turned down.
+# look kept as a fallback (it moves, and the ground is drawn once now: see chooser_table.gdshader); 2, aurora ribbons, was turned down.
 const _LIST_STYLE: int = 3
 func _table_for_view(list_mode: bool) -> void:
 	if _table_mat != null:
 		_table_mat.set_shader_parameter("style", _LIST_STYLE if list_mode else 1)
+		_ground.queue_redraw()
+		_stars.visible = list_mode and _LIST_STYLE == 3
 
 # 2. A ROW LIES ON THE TABLE (2026-11-10): no card -- no panel, no frame -- just the picture and its
 #    words on the cloth; a faint light patch under the row while it is pointed at (the picture also

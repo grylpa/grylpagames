@@ -10,7 +10,8 @@ extends RefCounted
 #                            script they reach (the app registers them at start), and each game's chooser tile
 #   <dir>/packs/visitors.pck the characters that cross the chooser (art/visitors, scripts/chooser_guests.gd), fetched when the first is due
 #   <dir>/packs/<game>.pck   the rest of the game's folder, the sounds named after it (art/sounds/<game>_*), any
-#                            shared art/ file only that game uses, and the imported / converted files those point to
+#                            shared art/ file only that game uses, and the imported / converted files those point to;
+#                            a folder in SEVERAL is copied into the pack of every game that names it
 # and puts the base pack's new size into <dir>/nomizo.html (the loader's progress bar reads it).
 # HIDDEN games (MainCfg.HIDDEN_GAMES, or a row commented out of MainCfg.games) get no pack: their files are left out.
 # It REFUSES to write when a game names a file (by path, or a script by its class_name) that would land in another
@@ -18,6 +19,8 @@ extends RefCounted
 
 const ALIGN: int = 32
 const PACK_REL_FILEBASE: int = 2
+# shared folders too big for the base (everybody downloads it before the chooser comes up) that several games use
+const SEVERAL: Array = ["art/walkers/"]
 
 var log_lines: PackedStringArray = []
 
@@ -75,9 +78,10 @@ func split(out_dir: String) -> bool:
 			own = _owner_of_source(ename)
 		if own == "drop":
 			continue
-		if not packs.has(own):
-			packs[own] = []
-		(packs[own] as Array).append(e)
+		for one: String in own.split("+"):
+			if not packs.has(one):
+				packs[one] = []
+			(packs[one] as Array).append(e)
 
 	if packs.size() == 1:
 		_say("split: %s holds no game's own files -- already split; left as it is" % pck)
@@ -118,6 +122,53 @@ func split(out_dir: String) -> bool:
 	for line in lines:
 		_say(line)
 	return true
+
+# THE OTHER BUILDS (phone, desktop; hidden_games.gd) are one pack, but the hidden games' files stay out of them too, by the same rules: what
+# only a hidden game uses is left out, its autoload and what that reaches stays (it keeps old scores in order). Returns what to leave out,
+# path (no res://) -> true. Should a file of the app or of a game in play name one of them, NOTHING is left out (the build is then only
+# larger, never broken) and `log_lines` says which file it was.
+func hidden_files() -> Dictionary:
+	_scan_project()
+	var out: Dictionary = {}
+	_gather_hidden("res://", out)
+	var ref_rx: RegEx = RegEx.create_from_string("res://([^\"'%]+?\\.[a-z0-9]+)[\"']")
+	var problems: int = 0
+	for src: String in _src_texts:
+		if out.has(src) or src.begins_with("addons/"):
+			continue
+		var hidden_autoload: bool = _hidden.has(src.get_slice("/", 0))     # (what it only names, for a game never opened, is not needed)
+		var text: String = _src_texts[src]
+		if src.ends_with(".gd"):
+			text = _without_comments(text)
+		var refs: Dictionary = {}
+		for m in ref_rx.search_all(text):
+			refs[m.get_string(1)] = true
+		for cname: String in _classes:
+			if text.contains(cname) and _word(cname).search(text) != null:
+				refs[_classes[cname]] = true
+		for ref: String in refs:
+			if out.has(ref) and not hidden_autoload:
+				problems += 1
+				_say("  !! %s needs %s, a hidden game's file" % [src, ref])
+	if problems > 0:
+		_say("hidden games: %d files are still needed -- NOTHING was left out of this build" % problems)
+		return {}
+	return out
+
+func _gather_hidden(dir: String, out: Dictionary) -> void:
+	for d in DirAccess.get_directories_at(dir):
+		if dir == "res://" and (d.begins_with(".") or d in ["export", "addons", "android"]):
+			continue
+		_gather_hidden(dir.path_join(d), out)
+	var rel_dir: String = dir.trim_prefix("res://").lstrip("/")
+	if rel_dir == "":
+		return
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".import") or f.ends_with(".uid"):
+			continue
+		var rel: String = rel_dir.path_join(f)
+		if _owner_of_source(rel) == "drop":
+			out[rel] = true
 
 # ---- the pack format (v3+: a header, the files, then the directory; offsets from the file base when flag 2 is set)
 
@@ -205,6 +256,9 @@ func _owner_of_source(path: String) -> String:
 	var top: String = src.get_slice("/", 0)
 	if src.begins_with("art/visitors/"):
 		return "visitors"
+	for several: String in SEVERAL:
+		if src.begins_with(several):
+			return _users_of(several)
 	if _games.has(top):
 		if _autoloads.has(src) or src.ends_with("/art/game_screen_200.png"):
 			return "base"
@@ -215,6 +269,18 @@ func _owner_of_source(path: String) -> String:
 	if src.begins_with("art/") and not _autoloads.has(src):
 		return _shared_asset_owner(src)
 	return "base"
+
+# every playable game whose own files name this folder, "+" between them
+func _users_of(dir: String) -> String:
+	var users: PackedStringArray = PackedStringArray()
+	for own: String in _texts:
+		if (_texts[own] as String).contains("res://" + dir):
+			if own == "shared":
+				return "base"
+			if not _hidden.has(own):
+				users.append(own)
+	users.sort()
+	return "drop" if users.is_empty() else "+".join(users)
 
 # a shared file used by exactly ONE playable game goes to that game's pack; used only by hidden games it is left out;
 # named by the shared code, by several games or by nothing it stays in the base
@@ -251,7 +317,11 @@ func _check(packs: Dictionary) -> bool:
 	var where: Dictionary = {}
 	for own in packs:
 		for e in packs[own]:
-			where[_strip_ext(e["name"])] = own
+			var src: String = _strip_ext(e["name"])
+			var had: PackedStringArray = str(where.get(src, "")).split("+", false)       # (a script comes twice: itself and its .remap)
+			if not had.has(str(own)):
+				had.append(str(own))
+			where[src] = "+".join(had)
 	var ref_rx: RegEx = RegEx.create_from_string("res://([^\"'%]+?\\.[a-z0-9]+)[\"']")
 	var problems: Dictionary = {}
 	for own in packs:
@@ -274,7 +344,7 @@ func _check(packs: Dictionary) -> bool:
 				var w: String = str(where.get(r, ""))
 				if w == "" and FileAccess.file_exists("res://" + r) and not str(r).ends_with(".gd") and not _autoloads.has(r):
 					w = "MISSING"
-				if w != "" and w != "base" and w != own:
+				if w != "" and not w.split("+").has("base") and not w.split("+").has(own):
 					problems["%s: %s -> %s (in %s)" % [own, src, r, w]] = true
 	if problems.is_empty():
 		return true

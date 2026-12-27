@@ -14,7 +14,8 @@ const HEAD: float = 1.12
 const VIEW_YAW: float = 0.30           # everyone is turned this much toward the viewer, so a face is seen, not an edge
 const HEAD_YAW: float = 0.22           # ... and the head a little more
 const CLOTH: Shader = preload("res://pickpocket/scripts/passerby_cloth.gdshader")
-const DIR: String = "res://pickpocket/art/people%s/%s.res"      # "": the onlookers, close by; "_far": both lanes, small
+const NEAR: String = "res://art/walkers/%s.res"                  # the onlookers, close by (shared with Friends' poster)
+const FAR: String = "res://pickpocket/art/people_far/%s.res"     # both lanes, small
 const HATS: Array = ["", "hat_cap", "hat_beanie", "hat_fedora", "hat_bowler"]
 const HAIRS: Array = ["hair_short", "hair_long", "hair_bun", "hair_bald", "hair_curly"]
 const FACES: Array = ["head_a", "head_b", "head_c", "head_d"]
@@ -70,7 +71,7 @@ static func _worn(c: Color) -> Color:
 
 func _part(under: Node3D, bone: String, other: Dictionary = {}) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.mesh = load(DIR % ["_far" if _far else "", bone])
+	mi.mesh = load((FAR if _far else NEAR) % bone)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in mi.mesh.get_surface_count():
 		var look: String = (mi.mesh as ArrayMesh).surface_get_name(i)

@@ -9,7 +9,7 @@ extends Node3D
 
 const WALKER: GDScript = preload("res://friends/scripts/walker.gd")
 const CLOTH: Shader = preload("res://friends/scripts/walker_cloth.gdshader")
-const DIR: String = "res://friends/art/people/%s.res"
+const DIR: String = "res://art/walkers/%s.res"      # (shared with Pickpocket's onlookers)
 const VIEW_YAW: float = 0.34           # how far everyone is turned toward the viewer
 const HEAD_YAW: float = 0.30           # ... and the head a little more
 const TORSO: float = 1.075

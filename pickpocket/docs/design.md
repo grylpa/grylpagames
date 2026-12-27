@@ -74,12 +74,12 @@ shade darkens the screen's edges and the bottom (`_shade`).
 - **The near sidewalk is flagstones**, staggered, each a tone of its own.
 - **People are REAL 3-D** (2026-12-24; drawn as flat shapes they looked it beside the 3-D hustler). `passerby.gd` STAYS THE ONE THAT
   KNOWS THE POSE: it works out in the street's plane where every hand, knee and foot is (the thefts, the wallet and the taps
-  depend on that), and `passerby_body.gd` lays sculpted parts along those points (`devtools/make_passersby.py`, `art/people/`;
-  the far lane takes the coarser `art/people_far/`), giving each its depth -- so a hand drawn at a pocket is at the same spot of the
+  depend on that), and `passerby_body.gd` lays sculpted parts along those points (`devtools/make_passersby.py`; the onlookers'
+  in the shared `res://art/walkers/`, the same people as Friends' poster; the far lane takes the coarser `art/people_far/`), giving each its depth -- so a hand drawn at a pocket is at the same spot of the
   screen here. Four faces, men and women, beards, hair, hats, coats, scarves, bags. `crowd_view.gd` renders a lane as one
   picture from a small world of its own with a level, orthographic camera; no shadows are rendered (the ground marks draw
   theirs). The street lamps light the lanes; the ONLOOKERS are lit by the hustler's lantern, from the table's side. For
-  phones: meshes with LODs (`devtools/add_lods.gd`), 2x smoothing.
+  phones: meshes with LODs (`devtools/add_lods.gd`, then `trim_shapes.gd`), 2x smoothing.
 - **The street is ONE PICTURE** (`level._bake_street`, `StillGround`): its fronts, windows, signs and paving are ~680 shapes and none moves.
 
 - **The hustler is REAL 3-D** (2026-12-24, `hustler_view.gd`; drawn as flat shapes he never came right, however often he

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://esh4sllh6m6r" path="res://wolves/scripts/level.gd" id="1_yah8g"]
 [ext_resource type="PackedScene" uid="uid://dot6j2cck1bfs" path="res://wolves/scenes/pipe.tscn" id="2_dm1hp"]
-[ext_resource type="Texture2D" uid="uid://cxo6b0qygd85i" path="res://wolves/art/bk3.jpg" id="3_h5qgv"]
+[ext_resource type="Texture2D" uid="uid://de74qnj8f010l" path="res://art/opaque_bk_orange.jpg" id="3_h5qgv"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yah8g"]
 content_margin_left = 20.0

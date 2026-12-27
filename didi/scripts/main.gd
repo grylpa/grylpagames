@@ -80,10 +80,10 @@ func start_tutorial() -> void:
 	# The caption must not cover the shape it is talking about, the dot, or the decoy it points at —
 	# and the dot in particular can flash anywhere around the board.
 	runner.keep_clear = [
-		func(): return $Level.tutorial_model_agent(),
-		func(): return $Level.tutorial_periph_agent(),
-		func(): return $Level.tutorial_decoy_agent(),
-		func(): return $Level.tutorial_correct_agent(),
+		func(): return $Level.tutorial_frame($Level.tutorial_model_agent()),
+		func(): return $Level.tutorial_frame($Level.tutorial_periph_agent()),
+		func(): return $Level.tutorial_frame($Level.tutorial_decoy_agent()),
+		func(): return $Level.tutorial_frame($Level.tutorial_correct_agent()),
 	]
 	runner.run(self, tut.steps($Level, game), game, Callable(self, "_on_tutorial_done"))
 

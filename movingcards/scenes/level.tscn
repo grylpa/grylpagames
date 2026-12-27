@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bkce07p0xx532"]
 
 [ext_resource type="Script" uid="uid://bv5dhny228fne" path="res://movingcards/scripts/level.gd" id="1_5agtr"]
-[ext_resource type="Texture2D" uid="uid://dr7vgoeyuljdh" path="res://movingcards/art/bk3.jpg" id="2_trw0c"]
+[ext_resource type="Texture2D" uid="uid://de74qnj8f010l" path="res://art/opaque_bk_orange.jpg" id="2_trw0c"]
 
 [node name="Level" type="CanvasLayer" unique_id=1758012430]
 script = ExtResource("1_5agtr")

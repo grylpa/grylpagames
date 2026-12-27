@@ -81,7 +81,8 @@ void fragment() {
 	float kerb = max((1.0 - smoothstep(0.0, 0.06, abs(sc.x - half_w))) * step(plaza_r, r),
 		(1.0 - smoothstep(0.0, 0.06, abs(r - plaza_r))) * step(half_w, sc.x));
 	col = mix(col, vec3(0.20, 0.20, 0.21), kerb * 0.8);
-	// the fountain: a round basin of dark water inside a stone rim, a bowl in the middle
+	// the fountain: a ring of dark water inside a stone rim, round a STONE ISLAND the courier stands on (2026-12-26: a small
+	// bowl in the middle until the people could be seen -- the courier's shoes were in the water). Round: no direction marked.
 	float basin = 1.0 - smoothstep(1.05 - px, 1.05 + px, r);
 	float rim = basin * smoothstep(0.88 - px, 0.88 + px, r);
 	vec3 water = vec3(0.03, 0.05, 0.07) + vec3(0.04, 0.05, 0.07) * noise(d * 5.0 + TIME * 0.5);
@@ -89,8 +90,13 @@ void fragment() {
 	water += vec3(0.03, 0.04, 0.05) * ripple * (1.0 - smoothstep(0.2, 0.85, r));
 	col = mix(col, water, basin);
 	col = mix(col, vec3(0.24, 0.23, 0.22), rim);
-	float bowl = 1.0 - smoothstep(0.30 - px, 0.30 + px, r);
-	col = mix(col, vec3(0.26, 0.25, 0.24) * (0.8 + 0.2 * (1.0 - r / 0.3)), bowl);
+	float isle = 1.0 - smoothstep(0.74 - px, 0.74 + px, r);
+	float slab_ring = r < 0.40 ? 0.0 : 1.0;                                      // eight slabs round a disc
+	float slab_a = (atan(d.y, d.x) / TAU + 0.5) * 8.0 + 0.5;
+	float cut = min(smoothstep(0.0, 0.035, abs(r - 0.40)), slab_ring < 0.5 ? 1.0 : smoothstep(0.0, 0.035, (0.5 - abs(fract(slab_a) - 0.5)) * r * TAU / 8.0));
+	vec3 stone = vec3(0.150, 0.152, 0.160) * (0.86 + 0.22 * hash(vec2(floor(slab_a) * slab_ring, slab_ring))) * (0.88 + 0.20 * noise(p / 3.0)) * (0.62 + 0.38 * cut);
+	stone = mix(stone, vec3(0.27, 0.265, 0.26), smoothstep(0.66, 0.70, r));      // its lit edge
+	col = mix(col, mix(stone, vec3(0.02, 0.03, 0.04), smoothstep(0.725, 0.745, r)), isle);
 
 	// --- the buildings between the streets: roofs, and the front wall facing us ----------------
 	bool roof = is_roof(d);

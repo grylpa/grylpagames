@@ -64,7 +64,7 @@ const TRIANGLE_H: float = 0.95            # a trio's triangle: tip to base, tile
 const TRIANGLE_HALF_BASE: float = 0.46    # and half its base
 const CANOPY_TILES: float = 0.80          # a figure's width (an umbrella's), in tiles -- everyone alike
 const CANOPY_FRAME_W: float = 92.0        # the same width in agent.gd's drawing frame (2 R)
-const FIG_DROP_TILES: float = 0.42        # a figure stands this far below its point, so its umbrella
+const FIG_DROP_TILES: float = 0.611       # a figure stands this far below its point, so its umbrella
                                           # (not its feet) is centered on the ring
 const VIEW_W_TILES: float = 8.4           # the scene's width the camera must show: out to the queues' ends
 const VIEW_H_TILES: float = 8.6           # and its height
@@ -282,6 +282,10 @@ func _tutorial_setup() -> void:
 	# caption. game_time does not advance while a caption is up, but the moment they start looking
 	# for the answer it does, and a first-timer needs longer than six seconds.
 	_time_to_consider_fail_ms = 10000000
+
+# The frame round one of the people below, umbrella and all (their origin is at the feet), or null.
+func tutorial_frame(agent: Node) -> Variant:
+	return agent.call("screen_frame") if agent != null else null
 
 # The shape the round is about, while it is still lit.
 func tutorial_model_agent():

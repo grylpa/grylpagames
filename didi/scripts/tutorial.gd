@@ -21,13 +21,13 @@ static func tutorial_level_id() -> int:
 
 static func steps(level: Node, _game) -> Array:
 	var model_spot: Callable = func():
-		return level.tutorial_model_agent()
+		return level.tutorial_frame(level.tutorial_model_agent())
 	var periph_spot: Callable = func():
-		return level.tutorial_periph_agent()
+		return level.tutorial_frame(level.tutorial_periph_agent())
 	var decoy_spot: Callable = func():
-		return level.tutorial_decoy_agent()
+		return level.tutorial_frame(level.tutorial_decoy_agent())
 	var correct_spot: Callable = func():
-		return level.tutorial_correct_agent()
+		return level.tutorial_frame(level.tutorial_correct_agent())
 
 	return [
 		{
@@ -48,13 +48,11 @@ static func steps(level: Node, _game) -> Array:
 			"title": "The courier",
 			"text": "At the center: the courier. Remember the umbrella, its pattern and color.",
 			"spot": model_spot,
-			"spot_radius": 60.0,
 		},
 		{
 			"title": "The lookout",
 			"text": "And at the same moment, a lookout: the yellow raincoat under a see-through umbrella, at one of the spots around the fountain. Remember WHERE.",
 			"spot": periph_spot,
-			"spot_radius": 55.0,
 		},
 		{
 			"text": "Then it's dark, and the street lamps come on.",
@@ -64,7 +62,6 @@ static func steps(level: Node, _game) -> Array:
 			"title": "The catch",
 			"text": "The courier's umbrella also turns up at spots where the lookout wasn't, like this one.\n\nSo the umbrella alone isn't enough.",
 			"spot": decoy_spot,
-			"spot_radius": 55.0,
 		},
 		{
 			# Wrong taps do nothing at all here, and the answer is framed: this step shows what
@@ -72,7 +69,6 @@ static func steps(level: Node, _game) -> Array:
 			"setup": func() -> void: level.tutorial_only_correct_taps = true,
 			"text": "This is the one: the courier's umbrella, at the lookout's spot.\n\nTap it.",
 			"spot": correct_spot,
-			"spot_radius": 55.0,
 			"await": "answered_right",
 			"hint_after": 12.0,
 			"hint": "Only that one counts here. Anything else is ignored.",
