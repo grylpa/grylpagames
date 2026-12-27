@@ -267,7 +267,7 @@ fit at all. Everything is now a pool table in a billiard room:
   In play the balls only ROCK (always readable); they turn over as they drop into the pocket.
 - **The room and the table are ONE PICTURE** (`scripts/factory_backdrop.gd` shows it; `devtools/make_room.py` makes it from
   `devtools/scenes/pockets_room.glsl`, ray-marched, 2026-12-25): a snug at night with a wainscot and damask walls, a window on the
-  town, a cue rack, an easel with the app's icon, stools, a patterned carpet with a fringe, running under the whole table since 2026-12-26 (`RUG_Z`, `RUG_H` from make_room.py: it ended a third of the way along) (the border across its ends is woven shorter, `END_BAND`: seen from this height round
+  town, a cue rack, the app's picture in a carved gilt frame under its own small lamp (`carving` in the scene: beads, a border of slanting leaves, shells at the corners, a crest with two scrolls, dark in its hollows; 2026-12-27, a plain square one before), the balls' triangle under it, stools, a patterned carpet with a fringe, running under the whole table since 2026-12-26 (`RUG_Z`, `RUG_H` from make_room.py: it ended a third of the way along) (the border across its ends is woven shorter, `END_BAND`: seen from this height round
   flowers came out round on the screen and the strip stood up like a wall, 2026-12-26), three green-shaded lamps -- and the table under them: cloth,
   cushions, rails with pearl dots, turned legs. All of it was drawn shape by shape before, and the table and the room never quite
   shared one light. `RAIL`, cloth and floor take the lamps' light in their OWN colors (`make_room.py` patches the shared tail for that: the
@@ -558,3 +558,9 @@ for a step down the screen, from the room camera (`EYE_FAR`). The poster's balls
 Tried and turned down: rolling truly all the way down (4.6 turns on a phone, 8 on a desktop; "it looks really nice but its impossible to really
 see what's on the ball"). Turning at a quarter of that hid the labels for longer at a time and looked like sliding. The ball nearer the
 pocket goes first (sent to the right pocket, the left ball used to run through the right one).
+
+**The two never go into each other (2026-12-27**, the author, of a round left unanswered: "they seem like they enter each other"). Both go to the MIDDLE
+pocket then, from both sides, and the second came 0.11 s behind the first: their middles passed 0.2 of a radius apart (2 is touching); in every
+pocket it ran into the first, still standing over the hole. Now it sets off 0.29 s later (`BallArt.BEAT`; the pair takes 0.78 s in all, `SINK_TIME`, each ball
+as fast as before), and wherever it would still come closer than touching ON THE CLOTH it waits against the first until that one has sunk
+far enough to be rolled over (`_behind`). The poster's pair does the same.

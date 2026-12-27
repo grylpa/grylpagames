@@ -39,7 +39,10 @@ var diagonal: bool = false
 # THE DROP INTO A POCKET (sink_into): each ball rolls to the hole's centre, shrinking to the hole's
 # size as it goes (it is going down, away from us), then falls in -- smaller and darker -- the second
 # a beat behind the first. The stage draws the hole under them, so they visibly go INTO it.
-const SINK_TIME: float = 0.60
+# THEY NEVER GO INTO EACH OTHER (2026-12-27, the author: left alone, "they seem like they enter each other"): the second sets off BEAT of the time later and,
+# where it would come closer than touching, waits against the first until that one has sunk far enough to be rolled over (`_behind`).
+const SINK_TIME: float = 0.78
+const BEAT: float = 0.37
 # ROLLING, from outside (Pockets' menu poster): when >= 0, the labels are turned by this angle -- the
 # distance rolled over the radius -- instead of rocking, so the balls ROLL on the felt rather than glide.
 # Unused in the game (-1).
@@ -87,7 +90,7 @@ func sphere() -> Texture2D:
 	return IVORY
 
 static func gone_in(k: int) -> float:
-	return (0.18 * float(k) + 0.82) * SINK_TIME
+	return (BEAT * float(k) + 1.0 - BEAT) * SINK_TIME
 
 func _diameter() -> float:
 	if diagonal:
@@ -201,7 +204,7 @@ func _draw() -> void:
 	var dir: Vector2 = Vector2(0.7071, 0.7071) if diagonal else Vector2(1.0, 0.0)
 	# THE BALL NEARER THE POCKET GOES FIRST (sent to the right, the left one ran through the other), and is in front until it drops
 	var first: int = 1 if _sink >= 0.0 and _sink_to.x > mid.x + d else 0
-	var dropped: bool = _sink / 0.82 > 0.72
+	var dropped: bool = _sink / (1.0 - BEAT) > 0.90            # (well down in the hole: only then may the farther one be drawn over it)
 	for j in 2:
 		var k: int = (first if dropped else 1 - first) if j == 0 else (1 - first if dropped else first)
 		if _faces.size() == 2 and _faces[k].get_index() != get_child_count() - 1 and j == 1:
@@ -214,15 +217,17 @@ func _draw() -> void:
 			_draw_ball(c, r, k, 0.0)
 			_spun[k] = Vector3.ZERO                    # (held or paused, it stands still: roll_to says each frame how it turned)
 			continue
-		var tk: float = clampf((_sink - (0.0 if k == first else 0.18)) / 0.82, 0.0, 1.0)
+		var tk: float = _share_of(0.0 if k == first else BEAT)
 		if tk >= 1.0:
 			continue
-		var roll: float = clampf(tk / 0.72, 0.0, 1.0)
-		# it arrives ROLLING: full speed at the start, easing only as it reaches the hole (a smoothstep started it from
-		# rest, which read as a pause before the pocket -- the author, 2026-11-18)
-		var e: float = 1.0 - (1.0 - roll) * (1.0 - roll)
-		var rr: float = lerpf(r, minf(r0, _hole * 0.96), e)             # (from far up the table it grows on its way)
+		var e: float = _along(tk)
 		var fall: float = clampf((tk - 0.72) / 0.28, 0.0, 1.0)
+		if k != first:
+			var lead: Vector2 = mid + dir * (-1.0 if first == 0 else 1.0) * (r + d * GAP * 0.5)
+			var held: Vector2 = _behind(c, lead, e, r, r0)
+			e = held.x
+			c.x += held.y
+		var rr: float = _size_at(e, r, r0)             # (from far up the table it grows on its way)
 		if rolls() and _rim > 0.0:
 			_roll_on(k, c.lerp(_sink_to - Vector2(0.0, rr * 0.80), e), lerpf(near, 1.0, e), fall > 0.0)
 		if _rim <= 0.0:
@@ -233,6 +238,58 @@ func _draw() -> void:
 		var under: Vector2 = _sink_to + Vector2(0.0, _rim + rr * 0.58)               # wholly behind the near edge
 		# (it darkens as it goes DOWN: by the time alone, it had turned grey while it still stood over the hole)
 		_draw_ball(c.lerp(over, e).lerp(under, fall * fall), r_in, k, fall * fall * 0.35)
+
+# How far a ball that set off at `late` (a share of the whole) is through its own way.
+func _share_of(late: float) -> float:
+	return clampf((_sink - late) / (1.0 - BEAT), 0.0, 1.0)
+
+# it arrives ROLLING: full speed at the start, easing only as it reaches the hole (a smoothstep started it from
+# rest, which read as a pause before the pocket -- the author, 2026-11-18)
+func _along(tk: float) -> float:
+	var roll: float = clampf(tk / 0.72, 0.0, 1.0)
+	return 1.0 - (1.0 - roll) * (1.0 - roll)
+
+func _size_at(e: float, r: float, r0: float) -> float:
+	return lerpf(r, minf(r0, _hole * 0.96), e)
+
+func _on_way(c: Vector2, e: float, rr: float) -> Vector2:
+	return c.lerp(_sink_to - Vector2(0.0, rr * 0.80) if _rim > 0.0 else _sink_to, e)
+
+# The second ball, from `c`, behind the first, from `lead`: how far along its way it may be (x; `want` if nothing is in the way), and how far
+# aside it is pushed where even standing still is too close (y).
+func _behind(c: Vector2, lead: Vector2, want: float, r: float, r0: float) -> Vector2:
+	var tk: float = _share_of(0.0)
+	if tk >= 1.0:
+		return Vector2(want, 0.0)
+	var e1: float = _along(tk)
+	var r1: float = _size_at(e1, r, r0)
+	var p1: Vector2 = _on_way(lead, e1, r1)
+	# sunk this deep, in radii: the other can come this much closer over it
+	var fall: float = clampf((tk - 0.72) / 0.28, 0.0, 1.0)
+	var deep: float = fall * fall * 3.6
+	var need: float = sqrt(maxf(4.0 - deep * deep, 0.0)) * 1.01
+	if _apart(p1, r1, c, want, r, r0).length() >= need:
+		return Vector2(want, 0.0)
+	var lo: float = 0.0
+	var hi: float = want
+	for i: int in 12:
+		var half: float = (lo + hi) * 0.5
+		if _apart(p1, r1, c, half, r, r0).length() >= need:
+			lo = half
+		else:
+			hi = half
+	var gap: Vector2 = _apart(p1, r1, c, lo, r, r0)
+	if gap.length() >= need:
+		return Vector2(lo, 0.0)
+	var aside: float = sqrt(maxf(need * need - gap.y * gap.y, 0.0)) - absf(gap.x)
+	return Vector2(lo, aside * (1.0 if gap.x >= 0.0 else -1.0) * r)
+
+# From the first ball to the second, `e` along its way, ON THE TABLE, in radii (a step down the screen is a longer one on the cloth).
+func _apart(p1: Vector2, r1: float, c: Vector2, e: float, r: float, r0: float) -> Vector2:
+	var r2: float = _size_at(e, r, r0)
+	var m: float = (r1 + r2) * 0.5
+	var step: Vector2 = (_on_way(c, e, r2) - p1) / maxf(m, 0.001)
+	return Vector2(step.x, step.y * (lens * r0 / m if lens > 0.0 else 1.0))
 
 # Down in a hole it loses the lamp's light (only where the hole's edge hides it: `_rim`).
 func _dim(fall: float) -> Color:

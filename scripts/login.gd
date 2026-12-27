@@ -23,6 +23,7 @@ enum TabMode { LOGIN, SIGNUP, GUEST }
 var _tab_mode: TabMode = TabMode.LOGIN
 var _forgot_mode: bool = false
 var _is_processing: bool = false
+const WINDOW_WIDTH: int = 210       # the ship's window's, on a computer (ui_font_size: 1.6 times that on a phone)
 var _pending_password: String = ""
 var _force_name_entry: bool = false
 var _guest_local_margin: MarginContainer = null
@@ -98,7 +99,7 @@ func _apply_look() -> void:
 	GameButton.style(%ForgotPasswordBtn, ACCENT, ink, fs - 6, true)
 
 func _process(delta: float) -> void:
-	if _bg != null and is_instance_valid(_bg) and _bg.is_visible_in_tree():
+	if _bg != null and is_instance_valid(_bg) and _bg.is_visible_in_tree() and not (_wall != null and _wall.visible):
 		_bg_t += delta
 		_bg.queue_redraw()
 
@@ -198,59 +199,46 @@ func _set_auth_form_visible(show_auth_form: bool) -> void:
 	%Username.visible = show_auth_form and _is_signup_tab()
 	%ForgotPasswordBtn.visible = show_auth_form and _is_login_tab() and not _forgot_mode
 
-# THE APP'S FACE on the name screen: its icon (art/icon_big.png, Dino's dinosaur afloat),
-# rounded, at the top of the panel. The screen a new player meets first was a bare form on the dark
-# ground. Only in the name-only layout -- with the account tabs up there is no room for it.
-var _icon: Control = null
+# THE APP'S FACE on the name screen: the opening's ship's window (2026-12-27, the author: "use this also in the login/guest name
+# screen"), hung at the top of the panel on the SAME BOARDS as in the splash, which are the screen's ground here (`_wall`), so the
+# opening melts into its own wall. Only in the name-only layout -- with the account tabs up there is no room for it.
+# devtools/make_splash.py draws both.
+var _icon: TextureRect = null
+var _wall: TextureRect = null
 
 func _ensure_icon() -> void:
 	if _icon != null:
 		return
-	var side: float = MainGlobals.ui_font_size(140)
-	# The shadow is a SEPARATE panel behind the clipping one: a clipping panel uses everything it draws
-	# as the mask, its shadow included, so the picture showed through the shadow and the rounded
-	# corners came out squarish and dark.
-	var holder: Control = Control.new()
-	holder.custom_minimum_size = Vector2(side, side)
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var shadow: Panel = Panel.new()
-	var ssb: StyleBoxFlat = StyleBoxFlat.new()
-	ssb.bg_color = Color(0, 0, 0, 1)
-	ssb.set_corner_radius_all(30)
-	ssb.shadow_color = Color(0, 0, 0, 0.5)
-	ssb.shadow_size = 18
-	ssb.shadow_offset = Vector2(0, 6)
-	ssb.anti_aliasing = true
-	shadow.add_theme_stylebox_override("panel", ssb)
-	shadow.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(shadow)
-	var clip: Panel = Panel.new()
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 1)
-	sb.set_corner_radius_all(30)
-	sb.anti_aliasing = true
-	clip.add_theme_stylebox_override("panel", sb)
-	clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	clip.set_anchors_preset(Control.PRESET_FULL_RECT)
-	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(clip)
-	var img: TextureRect = TextureRect.new()
-	img.texture = preload("res://art/icon_big.png")
-	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	img.set_anchors_preset(Control.PRESET_FULL_RECT)
-	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clip.add_child(img)
-	%GuestNamePanel.add_child(holder)
+	_icon = TextureRect.new()
+	_icon.texture = preload("res://art/splash/name_window.webp")
+	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var wide: float = MainGlobals.ui_font_size(WINDOW_WIDTH)
+	_icon.custom_minimum_size = Vector2(wide, wide * _icon.texture.get_size().y / _icon.texture.get_size().x)
+	_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	%GuestNamePanel.add_child(_icon)
 	var spacer: Node = %GuestNamePanel.get_node_or_null("GuestTopSpacer")
-	%GuestNamePanel.move_child(holder, spacer.get_index() + 1 if spacer != null else 0)
-	_icon = holder
+	%GuestNamePanel.move_child(_icon, spacer.get_index() + 1 if spacer != null else 0)
+	# on boards the field needs a fuller ground: their seams ran through it
+	for kind: String in ["normal", "focus"]:
+		var face: StyleBoxFlat = %GuestName.get_theme_stylebox(kind) as StyleBoxFlat
+		if face != null and face.bg_color.a > 0.0 and face.draw_center:
+			face = face.duplicate() as StyleBoxFlat
+			face.bg_color = Color(0.052, 0.066, 0.112, 0.95)
+			%GuestName.add_theme_stylebox_override(kind, face)
+	_wall = TextureRect.new()
+	_wall.texture = preload("res://art/splash/name_wall.webp")
+	_wall.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_wall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_wall.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$BackgroundPanel/TextureRect.add_child(_wall)
 
 func _place_guest_panel(name_only_layout: bool) -> void:
 	_ensure_icon()
 	_icon.visible = name_only_layout
+	_wall.visible = name_only_layout
 	if name_only_layout:
 		if _guest_local_margin.get_parent() != %VBoxContainer:
 			%VBoxContainer.add_child(_guest_local_margin)

@@ -666,6 +666,10 @@ func _hide_labels() -> void:
 func _input(event: InputEvent) -> void:
 	if game.paused() or game.level_is_done:
 		return
+	# A FINGER IS A TAP WHERE IT LANDS, and nothing more. The app turns a sideways slide of a finger into a "left" / "right"
+	# action (scripts/main.gd, for the games that are steered), so a tap that slipped 3 mm tapped the OTHER belt as well.
+	if event is InputEventAction:
+		return
 	if event is InputEventScreenTouch and event.pressed:
 		var b: int = _belt_at(event.position)
 		if b >= 0:

@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://fkq2103wjxps"
-path="res://.godot/imported/icon_big_transparent_border.png-e817b210bcaa05a8ee9e5500818dc8a0.ctex"
+uid="uid://c4sa48aavcgm3"
+path="res://.godot/imported/splash_phone.png-194118faf5ffc326d3c5feec6e8a748e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/icon_big_transparent_border.png"
-dest_files=["res://.godot/imported/icon_big_transparent_border.png-e817b210bcaa05a8ee9e5500818dc8a0.ctex"]
+source_file="res://art/splash/splash_phone.png"
+dest_files=["res://.godot/imported/splash_phone.png-194118faf5ffc326d3c5feec6e8a748e.ctex"]
 
 [params]
 
 compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.9
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

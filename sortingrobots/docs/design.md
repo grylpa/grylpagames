@@ -59,7 +59,9 @@ and "is it filled?", so those two are never shown together. A pool may safely co
   (mostly inside it) becomes LIVE on its belt (`set_spotlight`); one that has left the gate unjudged is
   resolved as LET RIDE.
 - `_tap_belt(b)` -- a touch on the belt's half of the screen (`_belt_at`), or the left / right arrow key --
-  resolves the live parcel on that belt as GRABBED; with nothing live there a tap costs nothing.
+  resolves the live parcel on that belt as GRABBED; with nothing live there a tap costs nothing. The tap counts where and when the
+  finger LANDS; what it does afterward does nothing: the "left" / "right" actions the app makes of a sideways slide are
+  ignored (2026-12-27; a tap that slipped tapped the other belt too).
 - `_resolve(b, entry, tapped)`: the truth is the parcel's card for the rule THIS belt asks
   (`_truth_on`, through `_belt_rule`). A grab of a match: +10 and a speed bonus, the claw takes it
   (`_claw_pull`). A let-ride of a non-match: +`REJECT_POINTS`, with a small green "✓ +2" floating up from the
