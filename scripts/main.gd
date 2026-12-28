@@ -56,6 +56,7 @@ func _ready() -> void:
 	#   viewport.set_size_override_stretch(true) # Enable stretch for custom size.
 
 	MainGlobals.load_settings()
+	MainGlobals.PLAYERS.give_saved_games()
 
 	# Before any game can write a session. v6 records cannot be built from v5 history, so the old
 	# score files are cleared here — and the player is told, ONCE, but only if they actually had
@@ -76,14 +77,8 @@ func _ready() -> void:
 		# After the chooser exists, so the notice has something to sit on.
 		call_deferred("_show_stats_migration_notice")
 
-	# A LINK TO ONE GAME opens its menu -- its poster -- at once; a first visitor who came by one is asked for a name
-	# when they press PLAY (main_menu.gd), not before they have seen the game
+	# A LINK TO ONE GAME opens its menu -- its poster -- at once. (Nobody is asked for a name, by a link or not: scripts/players.gd.)
 	var linked: String = _linked_game()
-	if _should_force_guest_name() and not MainGlobals.has_named_guest():
-		if linked.is_empty():
-			$LoginScreen.show_guest_name_only()
-		else:
-			MainGlobals.name_on_play = true
 	if not linked.is_empty():
 		$GameChooser.open_game.call_deferred(linked)
 
@@ -97,9 +92,6 @@ func _linked_game() -> String:
 	var got: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('game') || ''", true)
 	return MainCfg.folder_for_link(str(got)) if got != null else ""
 
-
-func _should_force_guest_name() -> bool:
-	return not MainCfg.use_BE or MainCfg.is_anonymous_user
 
 # func _apply_canvas_transform():
 # 	get_canvas_transform().origin = Vector2(0,-500)
@@ -120,7 +112,7 @@ func _on_BE_sig_logged_in(success: bool, _fail_reason: BE.LoginFailReasons) -> v
 func do_after_login():
 	if MainCfg.is_anonymous_user:
 		BE.upsert_user_activity()
-		# user_file_key was already set by register_guest_name() before sign_in_anon()
+		# user_file_key is the player's (scripts/players.gd)
 	else:
 		var old_key: String = MainGlobals.user_file_key
 		MainGlobals.set_user_file_key(BE.stored_email)
@@ -137,6 +129,9 @@ func _on_game_chooser_selected_game(scene: Variant, game_name: String) -> void:
 	MainGlobals.active_game = scene
 	BE.send_event("game_selected", game_name, {})
 	# print("sent event for game start: " + game_name)
+	# what the game's globals hold before its first opening, to be put back when another player takes over
+	if scene is Node and (scene as Node).get_script() != null:
+		MainGlobals.PLAYERS.remember_game(str(((scene as Node).get_script() as Script).resource_path).trim_prefix("res://").get_slice("/", 0))
 	add_child(scene)
 	# The game's _ready has run by now and consumed any tutorial request. Clear it either way, so
 	# a game that has no tutorial hook cannot leave the flag armed for a later, unrelated launch.
@@ -149,10 +144,6 @@ func _on_game_chooser_stop_active_game() -> void:
 		MainGlobals.active_game.queue_free()
 		MainGlobals.active_game = null
 	show_game_chooser()
-	# came by a link to one game and left it without playing: the name is asked for now, as on any first visit
-	if MainGlobals.name_on_play and not MainGlobals.has_named_guest():
-		MainGlobals.name_on_play = false
-		$LoginScreen.show_guest_name_only()
 
 func show_game_chooser():
 	$GameChooser.show()

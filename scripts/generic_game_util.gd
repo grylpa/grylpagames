@@ -2061,8 +2061,10 @@ func create_main_menu(parent):
 	main_menu.set_game(self)
 	return main_menu
 
-func saved_game_name():
-	return file_names_prefix + "_saved_game"
+# (a player's own since 2026-12-28; it was one for the whole device, and another player could go on with it: players.gd `give_saved_games`)
+func saved_game_name() -> String:
+	var key: String = MainGlobals.user_file_key if MainGlobals != null else "guest"
+	return file_names_prefix + "_saved_game_" + key
 
 func save_game():
 	sig_save_game.emit()

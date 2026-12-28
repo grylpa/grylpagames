@@ -293,6 +293,7 @@ static func _rr(ci: CanvasItem, rect: Rect2, radius: float, color: Color) -> voi
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = color
 	sb.set_corner_radius_all(int(radius))
+	sb.corner_detail = clampi(int(radius * 0.5), 8, 20)          # (8 pieces show in a big corner)
 	sb.anti_aliasing = true
 	ci.draw_style_box(sb, rect)
 

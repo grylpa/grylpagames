@@ -27,9 +27,6 @@ var last_played_order: Array = []  # game folders in most-recently-played-first 
 # parameter, because the chooser instantiates the game scene generically and has nowhere to pass
 # arguments. Lives here rather than in the per-game settings file, which tutorial mode cannot write.
 var pending_tutorial: String = ""
-# A first visitor who came by a link to one game (main.gd `_linked_game`) saw its poster before naming themselves: PLAY
-# asks for the name first (main_menu.gd `_ask_name_then_play`), so nothing is saved under no name
-var name_on_play: bool = false
 # Whether the player has been offered a tutorial at least once (app-level, persisted in slot 14).
 # Vestigial: the app used to open a "How to play" picker on the first run after install. That
 # picker is gone — a game with a tutorial now calls for its "How to play" until it is answered.
@@ -68,7 +65,9 @@ signal sig_reset_swipe
 # into the next.
 var path_color_probe: Callable = Callable()
 var scores_last_synced_ts: int = 0
+# whose files are read and written: the key of the player now playing (scripts/players.gd; "guest" is the one a new device starts with)
 var user_file_key: String = "guest"
+const PLAYERS: GDScript = preload("res://scripts/players.gd")
 # save_settings() writes the WHOLE settings array and the profile hint from whatever is in memory.
 # Until load_settings() has run, that memory is defaults ("guest", no name, no history) — saving
 # then silently overwrites a real profile's settings and repoints the hint at the unnamed guest,
@@ -871,18 +870,37 @@ func sanitize_guest_name(raw: String) -> String:
 		result = result.left(result.length() - 1)
 	return result.left(20)
 
-func is_guest_name_taken(raw: String) -> bool:
-	var sanitized: String = sanitize_guest_name(raw)
-	return sanitized.is_empty() or guest_names_used.has("guest_" + sanitized)
-
-func has_named_guest() -> bool:
-	return user_file_key.begins_with("guest_") and user_file_key.length() > 6
-
-func register_guest_name(raw: String) -> void:
-	var key: String = "guest_" + sanitize_guest_name(raw)
+# ANOTHER PLAYER TAKES OVER (players_screen.gd; the chooser is up, no game open). The one leaving is saved, the games' memory is
+# emptied and the other's settings are read. A new player has no settings yet: theirs start as a first run's, but for the chooser's view
+# and the lettering, which stay as they are on this device. Nobody's files are moved.
+func switch_player(key: String) -> void:
+	if key.is_empty() or key == user_file_key:
+		return
+	save_settings()
+	PLAYERS.forget_games()
 	user_file_key = key
-	if not guest_names_used.has(key):
-		guest_names_used.append(key)
+	show_monotonic_scores = true
+	show_monotonic_speed = true
+	progress_tab_by_game = {}
+	chart_x_mode_by_game = {}
+	chart_metric_by_game = {}
+	last_played_order = []
+	scores_last_synced_ts = 0
+	shown_tutorial_offer = false
+	tutorials_done = []
+	tutorials_auto_shown = []
+	pending_tutorial = ""
+	MainCfg.back_to_first_order()
+	# written first: with no file of their own, load_settings would go looking for another player's
+	if not FileAccess.file_exists(game.get_settings_fname()):
+		save_settings()
+	_save_last_profile_hint()
+	load_settings()
+	user_file_key = key
+
+# (a test's own player: whatever it saves goes under this name)
+func register_guest_name(raw: String) -> void:
+	user_file_key = "guest_" + sanitize_guest_name(raw)
 	_save_last_profile_hint()
 
 func _save_last_profile_hint() -> void:
@@ -934,6 +952,7 @@ func migrate_scores_to_user_key(old_key: String) -> void:
 		# the per-round logs the Details charts are drawn from (2026-12-04: a renamed profile left
 		# them behind, and its charts went blank)
 		var old_trials: String = gu.get_trials_fname()
+		var old_saved: String = "user://%s.json" % gu.saved_game_name()
 		user_file_key = saved_key
 		var new_scores: String = gu.get_scores_fname()
 		var new_ongoing: String = gu.get_ongoing_score_fname()
@@ -947,6 +966,7 @@ func migrate_scores_to_user_key(old_key: String) -> void:
 		_rename_user_file_if_needed(dir, old_settings, new_settings)
 		_rename_user_file_if_needed(dir, old_new_best, new_new_best)
 		_rename_user_file_if_needed(dir, old_trials, new_trials)
+		_rename_user_file_if_needed(dir, old_saved, "user://%s.json" % gu.saved_game_name())
 
 # ---------- Backend score sync ----------
 

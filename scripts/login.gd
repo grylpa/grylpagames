@@ -11,6 +11,10 @@ extends CanvasLayer
 # near-black flat rectangles for the text fields. It matched no other screen in the app, including
 # the menu it is opened from.
 
+#
+# IT IS FOR ACCOUNTS ONLY (MainCfg.use_BE, off): without them nobody is asked for anything, and who is playing is chosen on the
+# chooser's "Who's playing?" (players_screen.gd), where this screen's name form, ship's window and boards went (2026-12-28).
+
 const ACCENT: Color = ScreenBackdrop.ACCENT
 
 var _bg: Control = null
@@ -23,11 +27,7 @@ enum TabMode { LOGIN, SIGNUP, GUEST }
 var _tab_mode: TabMode = TabMode.LOGIN
 var _forgot_mode: bool = false
 var _is_processing: bool = false
-const WINDOW_WIDTH: int = 210       # the ship's window's, on a computer (ui_font_size: 1.6 times that on a phone)
 var _pending_password: String = ""
-var _force_name_entry: bool = false
-var _guest_local_margin: MarginContainer = null
-var _standalone_name_editor: bool = false
 
 func _ready() -> void:
 	%LoginMessage.hide()
@@ -39,12 +39,6 @@ func _ready() -> void:
 	visibility_changed.connect(_on_visibility_changed)
 	if not %LoginCloseBtn.button_pressed.is_connected(_on_close_btn_pressed):
 		%LoginCloseBtn.button_pressed.connect(_on_close_btn_pressed)
-	_guest_local_margin = MarginContainer.new()
-	_guest_local_margin.name = "GuestLocalMargin"
-	_guest_local_margin.add_theme_constant_override("margin_left", 40)
-	_guest_local_margin.add_theme_constant_override("margin_right", 40)
-	_guest_local_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_guest_local_margin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	%ShowPasswordBtn.text = ""
 	%ShowPasswordBtn.icon = load("res://art/eye_open.svg")
 	%ShowPasswordBtn.expand_icon = true
@@ -99,16 +93,14 @@ func _apply_look() -> void:
 	GameButton.style(%ForgotPasswordBtn, ACCENT, ink, fs - 6, true)
 
 func _process(delta: float) -> void:
-	if _bg != null and is_instance_valid(_bg) and _bg.is_visible_in_tree() and not (_wall != null and _wall.visible):
+	if _bg != null and is_instance_valid(_bg) and _bg.is_visible_in_tree():
 		_bg_t += delta
 		_bg.queue_redraw()
 
 func _on_visibility_changed() -> void:
 	if visible:
 		hide_after_hide = false
-		if _is_guest_name_only_mode() or _force_name_entry or _standalone_name_editor:
-			_tab_mode = TabMode.GUEST
-		elif MainGlobals.user_file_key.begins_with("guest_"):
+		if MainGlobals.user_file_key.begins_with("guest_"):
 			_tab_mode = TabMode.GUEST
 		else:
 			_tab_mode = TabMode.LOGIN
@@ -126,64 +118,14 @@ func _is_signup_tab() -> bool:
 func _is_login_tab() -> bool:
 	return _tab_mode == TabMode.LOGIN
 
-func _is_local_name_mode() -> bool:
-	return not MainCfg.use_BE
-
-func _is_guest_name_only_mode() -> bool:
-	return not MainCfg.use_BE or MainCfg.is_anonymous_user
-
-func _is_name_only_layout() -> bool:
-	return _is_guest_name_only_mode() or _standalone_name_editor
-
 func _apply_guest_panel_texts() -> void:
-	if _is_local_name_mode() or _standalone_name_editor:
-		%GuestTitleLabel.visible = true
-		# plain words (2026-12-05, the author: don't write "player name" when asking for the name). The why is a NOTE
-		# UNDER the field: over it, it read as the field's own title.
-		%GuestTitleLabel.text = "What's your name?"
-		%GuestPromptLabel.text = ""
-		_set_name_note("Your scores are kept under this name.")
-		%GuestPlayBtn.text = "Continue"
-		%GuestBackBtn.text = "Cancel"
-	elif MainCfg.is_anonymous_user:
-		%GuestTitleLabel.visible = true
-		%GuestTitleLabel.text = "What's your name?"
-		%GuestPromptLabel.text = ""
-		_set_name_note("Your scores are kept under this name.")
-		%GuestPlayBtn.text = "Continue"
-		%GuestBackBtn.text = "Cancel"
-	else:
-		%GuestTitleLabel.visible = false
-		%GuestTitleLabel.text = "Play as Guest"
-		%GuestPromptLabel.text = "What's your name?"
-		_set_name_note("")
-		%GuestPlayBtn.text = "Play"
-		%GuestBackBtn.text = "Cancel"
-
-var _name_note: Label = null
-
-# A small line under the name field saying why it is asked; "" hides it. The prompt label above the field hides
-# itself when empty, so the title stands straight over the field.
-func _set_name_note(text: String) -> void:
-	%GuestPromptLabel.visible = %GuestPromptLabel.text != ""
-	if _name_note == null:
-		_name_note = Label.new()
-		_name_note.name = "GuestNameNote"
-		_name_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_name_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_name_note.add_theme_font_override("font", MainGlobals.get_text_font())
-		_name_note.add_theme_font_size_override("font_size", 26)
-		_name_note.add_theme_color_override("font_color", Color(0.72, 0.74, 0.78, 1.0))
-		var field: Control = %GuestName
-		field.get_parent().add_child(_name_note)
-		field.get_parent().move_child(_name_note, field.get_index() + 1)
-	_name_note.text = text
-	_name_note.visible = text != ""
+	%GuestTitleLabel.visible = false
+	%GuestPromptLabel.text = "What's your name?"
+	%GuestPlayBtn.text = "Play"
+	%GuestBackBtn.text = "Cancel"
 
 func _current_local_name() -> String:
-	if MainGlobals.user_file_key.begins_with("guest_"):
-		return MainGlobals.user_file_key.trim_prefix("guest_")
-	return ""
+	return MainGlobals.PLAYERS.given_name(MainGlobals.user_file_key)
 
 func _set_auth_form_visible(show_auth_form: bool) -> void:
 	%FormBorderPanel.get_node("FormVBox/TabSpacerMargin").visible = show_auth_form
@@ -199,89 +141,38 @@ func _set_auth_form_visible(show_auth_form: bool) -> void:
 	%Username.visible = show_auth_form and _is_signup_tab()
 	%ForgotPasswordBtn.visible = show_auth_form and _is_login_tab() and not _forgot_mode
 
-# THE APP'S FACE on the name screen: the opening's ship's window (2026-12-27, the author: "use this also in the login/guest name
-# screen"), hung at the top of the panel on the SAME BOARDS as in the splash, which are the screen's ground here (`_wall`), so the
-# opening melts into its own wall. Only in the name-only layout -- with the account tabs up there is no room for it.
-# devtools/make_splash.py draws both.
-var _icon: TextureRect = null
-var _wall: TextureRect = null
-
-func _ensure_icon() -> void:
-	if _icon != null:
-		return
-	_icon = TextureRect.new()
-	_icon.texture = preload("res://art/splash/name_window.webp")
-	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var wide: float = MainGlobals.ui_font_size(WINDOW_WIDTH)
-	_icon.custom_minimum_size = Vector2(wide, wide * _icon.texture.get_size().y / _icon.texture.get_size().x)
-	_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	%GuestNamePanel.add_child(_icon)
-	var spacer: Node = %GuestNamePanel.get_node_or_null("GuestTopSpacer")
-	%GuestNamePanel.move_child(_icon, spacer.get_index() + 1 if spacer != null else 0)
-	# on boards the field needs a fuller ground: their seams ran through it
-	for kind: String in ["normal", "focus"]:
-		var face: StyleBoxFlat = %GuestName.get_theme_stylebox(kind) as StyleBoxFlat
-		if face != null and face.bg_color.a > 0.0 and face.draw_center:
-			face = face.duplicate() as StyleBoxFlat
-			face.bg_color = Color(0.052, 0.066, 0.112, 0.95)
-			%GuestName.add_theme_stylebox_override(kind, face)
-	_wall = TextureRect.new()
-	_wall.texture = preload("res://art/splash/name_wall.webp")
-	_wall.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_wall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_wall.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	$BackgroundPanel/TextureRect.add_child(_wall)
-
-func _place_guest_panel(name_only_layout: bool) -> void:
-	_ensure_icon()
-	_icon.visible = name_only_layout
-	_wall.visible = name_only_layout
-	if name_only_layout:
-		if _guest_local_margin.get_parent() != %VBoxContainer:
-			%VBoxContainer.add_child(_guest_local_margin)
-		if %GuestNamePanel.get_parent() != _guest_local_margin:
-			%GuestNamePanel.reparent(_guest_local_margin)
-	else:
-		if _guest_local_margin.get_parent() != null and _guest_local_margin.get_child_count() == 0:
-			_guest_local_margin.get_parent().remove_child(_guest_local_margin)
-		var target_parent: Node = %FormBorderPanel.get_node("FormVBox")
-		if %GuestNamePanel.get_parent() != target_parent:
-			%GuestNamePanel.reparent(target_parent)
-
 func _apply_tab() -> void:
 	hide_after_hide = false
 	_forgot_mode = false
 	_is_processing = false
 	_apply_guest_panel_texts()
-	var guest_name_only: bool = _is_guest_name_only_mode()
-	var name_only_layout: bool = _is_name_only_layout()
-	var show_guest: bool = _is_guest_tab() or guest_name_only
-	_place_guest_panel(name_only_layout)
+	var show_guest: bool = _is_guest_tab()
+	var form: Node = %FormBorderPanel.get_node("FormVBox")
+	if %GuestNamePanel.get_parent() != form:
+		%GuestNamePanel.reparent(form)
 	%VBoxContainer.visible = true
-	%FormBorderPanel.visible = not name_only_layout
+	%FormBorderPanel.visible = true
 	%GuestNamePanel.visible = show_guest
-	_set_auth_form_visible(not show_guest and not name_only_layout)
+	_set_auth_form_visible(not show_guest)
 	%GuestMargin.visible = false
-	%LoginTabBtn.visible = MainCfg.use_BE and not MainCfg.is_anonymous_user and not _standalone_name_editor
-	%SignupTabBtn.visible = MainCfg.use_BE and not MainCfg.is_anonymous_user and not _standalone_name_editor
-	%GuestTabBtn.visible = MainCfg.use_BE and not MainCfg.is_anonymous_user and not _standalone_name_editor
-	%LoginCloseBtn.visible = not _force_name_entry
-	%TabHBox.visible = MainCfg.use_BE and not MainCfg.is_anonymous_user and not _standalone_name_editor
-	if MainCfg.use_BE and not MainCfg.is_anonymous_user and not _standalone_name_editor:
+	var accounts: bool = MainCfg.use_BE and not MainCfg.is_anonymous_user
+	%LoginTabBtn.visible = accounts
+	%SignupTabBtn.visible = accounts
+	%GuestTabBtn.visible = accounts
+	%LoginCloseBtn.visible = true
+	%TabHBox.visible = accounts
+	if accounts:
 		_apply_tab_style(%LoginTabBtn, _is_login_tab())
 		_apply_tab_style(%SignupTabBtn, _is_signup_tab())
 		_apply_tab_style(%GuestTabBtn, _is_guest_tab())
-	if _is_login_tab() and not name_only_layout:
+	if _is_login_tab():
 		%ActionButton.text = "Log In"
 		%EmailLabel.text = "Email or Username"
-	elif _is_signup_tab() and not name_only_layout:
+	elif _is_signup_tab():
 		%ActionButton.text = "Sign Up"
 		%EmailLabel.text = "Email"
 	if show_guest:
-		%GuestBackBtn.visible = _is_name_only_layout() and not _force_name_entry
+		%GuestBackBtn.visible = false
 		if %GuestName.text.is_empty():
 			%GuestName.text = _current_local_name()
 		%GuestNameMessage.hide()
@@ -292,17 +183,14 @@ func _apply_tab() -> void:
 			%Email.call_deferred("grab_focus")
 
 func _on_login_tab_pressed() -> void:
-	_standalone_name_editor = false
 	_tab_mode = TabMode.LOGIN
 	_apply_tab()
 
 func _on_signup_tab_pressed() -> void:
-	_standalone_name_editor = false
 	_tab_mode = TabMode.SIGNUP
 	_apply_tab()
 
 func _on_guest_tab_pressed() -> void:
-	_standalone_name_editor = false
 	_tab_mode = TabMode.GUEST
 	_apply_tab()
 
@@ -379,7 +267,6 @@ func _on_forgot_email_lookup(email: String) -> void:
 	_do_forgot_with_email(email)
 
 func _on_close_btn_pressed() -> void:
-	_standalone_name_editor = false
 	hide()
 
 func _on_show_password_pressed() -> void:
@@ -395,51 +282,18 @@ func _on_guest_button_pressed() -> void:
 	_tab_mode = TabMode.GUEST
 	_apply_tab()
 
-func show_guest_name_only() -> void:
-	quiet = false
-	_force_name_entry = true
-	_standalone_name_editor = true
-	_tab_mode = TabMode.GUEST
-	show()
-	_apply_tab()
-
-func show_local_name_screen() -> void:
-	quiet = false
-	_force_name_entry = false
-	_standalone_name_editor = true
-	_tab_mode = TabMode.GUEST
-	show()
-	_apply_tab()
-
 func show_account_screen(prefer_guest_tab: bool = false) -> void:
 	quiet = false
-	_force_name_entry = false
-	_standalone_name_editor = false
 	_tab_mode = TabMode.GUEST if prefer_guest_tab else TabMode.LOGIN
 	show()
 	_apply_tab()
 
 func _on_guest_back_pressed() -> void:
-	if _force_name_entry:
-		return
-	if _is_name_only_layout():
-		_standalone_name_editor = false
-		hide()
-		return
 	_tab_mode = TabMode.LOGIN
 	_apply_tab()
 
-func _on_guest_name_changed(new_text: String) -> void:
-	if new_text.is_empty():
-		%GuestNameMessage.hide()
-		return
-	var sanitized: String = MainGlobals.sanitize_guest_name(new_text)
-	if sanitized.is_empty():
-		%GuestNameMessage.add_theme_color_override("font_color", Color(1, 0.4, 0.4, 1))
-		%GuestNameMessage.text = "Name must contain letters or digits"
-		%GuestNameMessage.show()
-	else:
-		%GuestNameMessage.hide()
+func _on_guest_name_changed(_new_text: String) -> void:
+	%GuestNameMessage.hide()
 
 func _on_guest_name_submitted(_text: String) -> void:
 	_do_guest_play()
@@ -447,31 +301,23 @@ func _on_guest_name_submitted(_text: String) -> void:
 func _on_guest_play_pressed() -> void:
 	_do_guest_play()
 
+# plays under that name: the player called so, or a new one (scripts/players.gd)
 func _do_guest_play() -> void:
 	hide_after_hide = false
-	var old_key: String = MainGlobals.user_file_key
-	var raw: String = %GuestName.text
-	var sanitized: String = MainGlobals.sanitize_guest_name(raw)
-	if sanitized.is_empty():
+	var key: String = MainGlobals.PLAYERS.find(%GuestName.text)
+	if key.is_empty():
+		key = MainGlobals.PLAYERS.add(%GuestName.text)
+	if key.is_empty():
 		%GuestNameMessage.add_theme_color_override("font_color", Color(1, 0.4, 0.4, 1))
-		%GuestNameMessage.text = "Name must contain letters or digits"
+		%GuestNameMessage.text = "Type a name first."
 		%GuestNameMessage.show()
 		return
-	var is_returning: bool = MainGlobals.is_guest_name_taken(raw)
-	MainGlobals.register_guest_name(raw)
-	var name_changed: bool = MainGlobals.user_file_key != old_key
-	if old_key.begins_with("guest") and old_key != MainGlobals.user_file_key:
-		MainGlobals.migrate_scores_to_user_key(old_key)
-	MainGlobals.save_settings()
+	MainGlobals.switch_player(key)
 	if MainCfg.use_BE and MainCfg.is_anonymous_user:
 		BE.sign_in_anon()
-	_force_name_entry = false
-	_standalone_name_editor = false
-	if is_returning and name_changed:
-		message("Welcome back, %s!" % sanitized)
 	var chooser: Node = get_tree().root.get_node_or_null("Main/GameChooser")
-	if chooser and chooser.has_method("refresh_account_state"):
-		chooser.call("refresh_account_state")
+	if chooser and chooser.has_method("_on_player_changed"):
+		chooser.call("_on_player_changed")
 	hide()
 
 func message(text: String, timeout_ms: int = 3000) -> void:
@@ -510,9 +356,6 @@ func _on_BE_sig_logged_in(success: bool, fail_reason: BE.LoginFailReasons) -> vo
 		return
 	if success:
 		if MainCfg.is_anonymous_user:
-			if not MainGlobals.has_named_guest():
-				hide_after_hide = false
-				return
 			hide_after_hide = false
 			hide()
 			return

@@ -80,7 +80,17 @@ var tutorials: Array = ["ants", "aliens", "breathe", "bucketmadness", "change", 
 func has_tutorial(folder: String) -> bool:
 	return folder in tutorials
 
+# the games' order in this file, before any player's own (the last played first) was laid over it
+var _first_order: Array = []
+
+func back_to_first_order() -> void:
+	if not _first_order.is_empty():
+		games.sort_custom(func(a: Array, b: Array) -> bool: return _first_order.find(a[0]) < _first_order.find(b[0]))
+
 func move_to_top(folder: String):
+	if _first_order.is_empty():
+		for g: Array in games:
+			_first_order.append(g[0])
 	for i in games.size():
 		if games[i][0] == folder:
 			if i > 0:

@@ -21,6 +21,7 @@ var _about_icon_d: float = 0.0
 var _about_pill_h: float = 0.0
 var _pill_edge: float = 2.0                # the two foot pills' distance from the screen's edges
 var _progress_screen = null
+var _players_screen = null
 var _progress_btn: Button = null
 const ChooserGlyph = preload("res://scripts/chooser_glyph.gd")
 var _account_glyph: ChooserGlyph = null
@@ -258,8 +259,8 @@ func _update_account_button() -> void:
 	if MainCfg.use_BE and BE.logged_in and not MainCfg.is_anonymous_user and has_real_identity:
 		who = BE.stored_username if not BE.stored_username.is_empty() else BE.stored_email
 		badge = Color("#7dff5a")
-	elif MainGlobals.has_named_guest():
-		who = MainGlobals.user_file_key.substr(6)
+	else:
+		who = MainGlobals.PLAYERS.given_name(MainGlobals.user_file_key)
 		if MainCfg.use_BE and BE.logged_in and MainCfg.is_anonymous_user:
 			badge = Color("#ff9d2e")
 	_account_glyph.letter = who.strip_edges().left(1).to_upper()
@@ -269,14 +270,9 @@ func _update_account_button() -> void:
 func _on_account_button_pressed() -> void:
 	var has_real_identity: bool = not BE.stored_email.is_empty() or not BE.stored_username.is_empty()
 	if not MainCfg.use_BE or MainCfg.is_anonymous_user:
-		var login_screen: Node = get_tree().root.get_node_or_null("Main/LoginScreen")
-		if login_screen:
-			if MainCfg.is_anonymous_user and login_screen.has_method("show_guest_name_only") and not MainGlobals.has_named_guest():
-				login_screen.call("show_guest_name_only")
-			elif login_screen.has_method("show_local_name_screen"):
-				login_screen.call("show_local_name_screen")
+		_players_screen.call("open")
 		return
-	if MainGlobals.has_named_guest():
+	if MainGlobals.user_file_key.begins_with("guest_"):
 		var login_screen: Node = get_tree().root.get_node_or_null("Main/LoginScreen")
 		if login_screen and login_screen.has_method("show_account_screen"):
 			login_screen.call("show_account_screen", true)
@@ -303,6 +299,11 @@ func _create_about_button() -> void:
 	# compare games with each other; a per-game window has nothing to compare against.
 	_progress_screen = load("res://scripts/progress_screen.gd").new()
 	add_child(_progress_screen)
+
+	# "Who's playing?", from the round button at the top left
+	_players_screen = load("res://scripts/players_screen.gd").new()
+	add_child(_players_screen)
+	_players_screen.connect("sig_changed", _on_player_changed)
 	_about_screen.connect("sig_open_settings", Callable(self, "_open_settings"))
 
 	# The scene's plain version label is superseded by this pill.
@@ -769,6 +770,15 @@ func _on_BE_sig_logged_in(success: bool, _fail_reason: BE.LoginFailReasons) -> v
 
 func refresh_account_state() -> void:
 	_update_account_button()
+
+# another player (their own order of games, view and new bests), or only another name
+func _on_player_changed() -> void:
+	_update_account_button()
+	_update_view_mode_button()
+	_place_guests()
+	btn_h = 0
+	create_grid()
+	_scroll_to_top.call_deferred()
 
 func check_buttons_that_need_login():
 	for b in game_buttons:

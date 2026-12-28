@@ -116,6 +116,9 @@ loss, on help, and on returning to the menu. `main_menu.show_continue_and_start_
 Continue when that file exists. `get_state()` returns `{}` when `can_use_state` is false, which is
 how a finished game stops being resumable.
 
+The file is the player's own, `taxi_saved_game_<key>.json` (2026-12-28; it was one for the whole device, so another player could go on with it).
+One from before goes to whoever was playing last, as the app starts (`scripts/players.gd` `give_saved_games`).
+
 **This save is outside `GenericGameUtil`, so none of its tutorial guards cover it.** See below.
 
 ## Tutorial

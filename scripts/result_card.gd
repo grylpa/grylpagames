@@ -270,18 +270,32 @@ static func _draw_card(card: Control, accent: Color) -> void:
 	_lit_outline(card, cr.grow(-6.0 * u), rad - 6.0 * u, Color(ACCENT, 0.30), Color(ACCENT, 0.16), 1.0)
 
 # a rounded outline lit from above: its upper part in `top`, fading to `bot` below
+# ONE LINE WITH ITS COLORS IN IT (2026-12-28, the author: "the circular sides look jagged"): it was a see-through line for every piece of the
+# curve, and where two met they were seen twice -- a row of beads round every pill.
 static func _lit_outline(ci: CanvasItem, r: Rect2, rad: float, top: Color, bot: Color, w: float) -> void:
 	var pts: PackedVector2Array = PackedVector2Array()
-	var corners: Array = [[r.position + Vector2(rad, rad), PI, PI * 1.5], [Vector2(r.end.x - rad, r.position.y + rad), PI * 1.5, TAU],
-		[r.end - Vector2(rad, rad), 0.0, PI * 0.5], [Vector2(r.position.x + rad, r.end.y - rad), PI * 0.5, PI]]
-	for c in corners:
-		for k in 9:
-			var a: float = lerpf(float(c[1]), float(c[2]), float(k) / 8.0)
-			pts.append((c[0] as Vector2) + Vector2(cos(a), sin(a)) * rad)
-	pts.append(pts[0])
-	for i in pts.size() - 1:
-		var t: float = clampf(((pts[i].y + pts[i + 1].y) * 0.5 - r.position.y) / maxf(r.size.y, 1.0), 0.0, 1.0)
-		ci.draw_line(pts[i], pts[i + 1], top.lerp(bot, smoothstep(0.25, 0.75, t)), w, true)
+	var colors: PackedColorArray = PackedColorArray()
+	var add: Callable = func(p: Vector2) -> void:
+		if not pts.is_empty() and pts[pts.size() - 1].distance_squared_to(p) < 0.01:
+			return
+		pts.append(p)
+		colors.append(top.lerp(bot, smoothstep(0.25, 0.75, clampf((p.y - r.position.y) / maxf(r.size.y, 1.0), 0.0, 1.0))))
+	var corners: Array = [[Vector2(r.end.x - rad, r.position.y + rad), PI * 1.5], [r.end - Vector2(rad, rad), 0.0],
+		[Vector2(r.position.x + rad, r.end.y - rad), PI * 0.5], [r.position + Vector2(rad, rad), PI]]
+	var steps: int = clampi(int(rad * 0.55), 8, 28)
+	var start: Vector2 = Vector2(r.position.x + r.size.x * 0.5, r.position.y)         # (it closes on a straight stretch)
+	add.call(start)
+	for q in corners.size():
+		for k in steps + 1:
+			var a: float = float(corners[q][1]) + PI * 0.5 * float(k) / float(steps)
+			add.call((corners[q][0] as Vector2) + Vector2(cos(a), sin(a)) * rad)
+		if q == 0 or q == 2:
+			# down (or up) a straight side the color goes on changing
+			var from: Vector2 = pts[pts.size() - 1]
+			for k in range(1, 7):
+				add.call(Vector2(from.x, lerpf(from.y, r.end.y - rad if q == 0 else r.position.y + rad, float(k) / 7.0)))
+	add.call(start)
+	ci.draw_polyline_colors(pts, colors, w, true)
 
 static func _header(parent: Control, accent: Color, glyph: String, card_w: float, _mob: bool) -> Label:
 	var u: float = MainGlobals.ui_font_size(10) / 10.0
@@ -455,7 +469,7 @@ static func draw_lit_pill(ci: CanvasItem, r: Rect2, tone: Color, ghost: bool, ho
 	if ghost:
 		_rr(ci, Rect2(r.position + Vector2(0, 2), r.size), rad, Color(0, 0, 0, 0.30))
 		_rr(ci, r, rad, Color(0.08, 0.09, 0.13, 0.88) if not hot else Color(0.12, 0.13, 0.18, 0.92))
-		_rr(ci, Rect2(r.position, Vector2(r.size.x, r.size.y * 0.5)), rad, Color(1, 1, 1, 0.03))
+		_pill_light(ci, r.grow(-1.0), func(f: float) -> Color: return Color(1, 1, 1, 0.045 * (1.0 - smoothstep(0.15, 0.75, f))))
 		if down:
 			_rr(ci, r, rad, Color(tone, 0.10))
 		_lit_outline(ci, r, rad, Color(tone, 0.85), Color(tone, 0.55), 2.0)
@@ -470,30 +484,35 @@ static func draw_lit_pill(ci: CanvasItem, r: Rect2, tone: Color, ghost: bool, ho
 	_rr(ci, r, rad, tone.darkened(0.35))
 	var inner: Rect2 = r.grow(-1.5)
 	_rr(ci, inner, rad - 1.5, face)
-	# the light from above: bands that are the pill's own outline cut off lower and lower (a rounded rect shorter than
-	# its corners poked out past the pill's ends as a haze)
-	var outline: PackedVector2Array = _pill_poly(inner)
-	for k in 10:
-		var cut: float = inner.position.y + inner.size.y * (1.0 - float(k) / 10.0 * 0.8)
-		var band: PackedVector2Array = PackedVector2Array()
-		for q in outline:
-			band.append(Vector2(q.x, minf(q.y, cut)))
-		ci.draw_colored_polygon(band, Color(tone.lightened(0.20), 0.09))
+	# the light from above, and a gloss
+	_pill_light(ci, inner.grow(-0.75), func(f: float) -> Color: return Color(tone.lightened(0.20), 1.0 - pow(0.91, clampf((1.0 - f) / 0.08, 0.0, 10.0))))
 	var sh: Rect2 = Rect2(inner.position + Vector2(rad * 0.7, inner.size.y * 0.09), Vector2(inner.size.x - rad * 1.4, inner.size.y * 0.28))
 	if sh.size.x > sh.size.y:
-		ci.draw_colored_polygon(_pill_poly(sh), Color(1, 1, 1, 0.16))
+		_rr(ci, sh, sh.size.y * 0.5, Color(1, 1, 1, 0.16))
 
-# a pill's outline (ends as half circles), clockwise from the top left
-static func _pill_poly(r: Rect2) -> PackedVector2Array:
+# LIGHT DOWN A PILL: the pill's own shape, its color by the height (`shade` of 0 at the top .. 1 at the foot), one mesh. Flat see-through bands
+# stood here, their ends in steps; and a rounded rect shorter than its corners pokes out past the pill's ends as a haze.
+static func _pill_light(ci: CanvasItem, r: Rect2, shade: Callable) -> void:
 	var rad: float = r.size.y * 0.5
+	if rad < 1.0 or r.size.x < r.size.y:
+		return
+	var rows: int = clampi(int(rad * 0.9), 16, 48)
 	var pts: PackedVector2Array = PackedVector2Array()
-	for k in 17:
-		var a: float = PI * 0.5 + PI * float(k) / 16.0
-		pts.append(Vector2(r.position.x + rad, r.position.y + rad) + Vector2(cos(a), sin(a)) * rad)
-	for k in 17:
-		var a: float = -PI * 0.5 + PI * float(k) / 16.0
-		pts.append(Vector2(r.end.x - rad, r.position.y + rad) + Vector2(cos(a), sin(a)) * rad)
-	return pts
+	var colors: PackedColorArray = PackedColorArray()
+	var idx: PackedInt32Array = PackedInt32Array()
+	for k in rows + 1:
+		# rows closer together at the top and the foot, where the ends turn fastest
+		var up: float = cos(PI * float(k) / float(rows))
+		var half: float = r.size.x * 0.5 - rad + sqrt(maxf(0.0, 1.0 - up * up)) * rad
+		var y: float = r.position.y + rad - up * rad
+		var c: Color = shade.call((1.0 - up) * 0.5)
+		for side: float in [-1.0, 1.0]:
+			pts.append(Vector2(r.position.x + r.size.x * 0.5 + side * half, y))
+			colors.append(c)
+		if k > 0:
+			var n: int = k * 2
+			idx.append_array(PackedInt32Array([n - 2, n - 1, n, n - 1, n + 1, n]))
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, colors)
 
 # THE CARD ARRIVES: the scrim fades in and the card pops up from 90% with a small overshoot, a
 # quarter of a second. It used to appear all at once, which read as a glitch more than an event.
