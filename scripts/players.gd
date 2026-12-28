@@ -68,12 +68,18 @@ static func find(raw: String, except_key: String = "") -> String:
 			return str(list[i]["key"])
 	return ""
 
-# a new player; "" when the name is empty or taken
+# a new player; "" when the name is empty or taken. THE FIRST NAME GOES TO THE UNNAMED PLAYER WHO HAS PLAYED NOTHING, if there is one: whoever
+# installs the app and adds their name is not left with an empty "Player 1" beside it. (One who has played stays: nobody can tell whose scores those are.)
 static func add(raw: String) -> String:
 	var n: String = tidy(raw)
 	if n == "" or find(n) != "":
 		return ""
 	var list: Array = all()
+	for p: Dictionary in list:
+		if str(p["name"]) == "" and not has_played(str(p["key"])):
+			p["name"] = n
+			_write(list)
+			return str(p["key"])
 	var base: String = MainGlobals.sanitize_guest_name(n)
 	if base == "":
 		base = "player"                    # (a name in another alphabet)
@@ -99,11 +105,12 @@ static func rename(key: String, raw: String) -> bool:
 	return true
 
 # A player and EVERYTHING of theirs, for good (players_screen.gd asks first). Never the one now playing: another takes over before that.
+# (`the_last`: the only player there is, and nobody will be playing: MainGlobals.start_over.)
 # Their files are named one by one, by the games: "every file with this key in its name" would take guest_dan_2's with guest_dan's.
-static func remove(key: String) -> bool:
+static func remove(key: String, the_last: bool = false) -> bool:
 	var list: Array = all()
 	var i: int = _index(list, key)
-	if i < 0 or key == MainGlobals.user_file_key:
+	if i < 0 or (key == MainGlobals.user_file_key and not the_last):
 		return false
 	list.remove_at(i)
 	_write(list)
@@ -122,6 +129,22 @@ static func files_of(key: String) -> PackedStringArray:
 			out.append(path + ".pre_nightwire")               # (put aside: stats_migration.gd)
 		out.append("%s%s_saved_game_%s.json" % [base_dir, g[0], key])
 	return out
+
+# has a player played anything: a level finished, one left halfway, a game saved?
+static func has_played(key: String) -> bool:
+	if last_played(key) > 0:
+		return true
+	for g: Array in MainCfg.games:
+		var half: String = "%songoing_score_v6_%s_%s.gry" % [base_dir, key, g[0]]
+		if FileAccess.file_exists(half):
+			var f: FileAccess = FileAccess.open(half, FileAccess.READ)
+			var rec: Variant = f.get_var() if f != null and f.get_length() > 0 else null
+			if rec is Dictionary and not (rec as Dictionary).is_empty():      # (an empty one is written as a game is opened)
+				return true
+		var saved: String = "%s%s_saved_game_%s.json" % [base_dir, g[0], key]
+		if FileAccess.file_exists(saved) and not SaveManager.load_game(saved).is_empty():
+			return true
+	return false
 
 # when a player last finished a level (0: never), by their score files' own dates
 static func last_played(key: String) -> int:

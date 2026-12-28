@@ -877,6 +877,17 @@ func switch_player(key: String) -> void:
 	if key.is_empty() or key == user_file_key:
 		return
 	save_settings()
+	_take_over(key)
+
+# THE ONLY PLAYER IS DELETED: all of theirs goes, and the app goes on with a first player as new as on the day it was installed.
+func start_over() -> void:
+	PLAYERS.remove(user_file_key, true)
+	for path: String in PLAYERS.files_of(PLAYERS.FIRST_KEY):              # (nothing an earlier version left under that key may come back)
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	_take_over(PLAYERS.FIRST_KEY)
+
+func _take_over(key: String) -> void:
 	PLAYERS.forget_games()
 	user_file_key = key
 	show_monotonic_scores = true

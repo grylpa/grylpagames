@@ -3,7 +3,7 @@ extends CanvasLayer
 # "WHO'S PLAYING?" (2026-12-28, the author: "always use a default player on install/first run and keep that button with a 'who's playing?'"):
 # opened by the round button at the chooser's top left, for people who share a device. A row for every player -- the disc with their
 # initial, their name, when they last played -- a tap on it lets them play; its pencil changes the name, its bin deletes the player (asked
-# first; never the only one). "Add a player" is a button above them that does not scroll: with many players it was lost under the last. Who is
+# first; the only one too: then a new "Player 1" plays, as after an install). "Add a player" is a button above them that does not scroll: with many players it was lost under the last. Who is
 # playing comes first, then the others, the last to play before the rest.
 # What a player is, and why a name never touches a file: scripts/players.gd.
 #
@@ -194,8 +194,7 @@ func _player_row(key: String, keys: Array) -> Control:
 	tools.add_theme_constant_override("separation", 0 if MainGlobals.is_mobile() else 6)
 	tools.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tools.add_child(_tool(_GLYPH.Kind.PENCIL, "Change the name", func() -> void: _show_name(key)))
-	if keys.size() > 1:
-		tools.add_child(_tool(_GLYPH.Kind.BIN, "Delete this player", func() -> void: _ask_delete(key, keys)))
+	tools.add_child(_tool(_GLYPH.Kind.BIN, "Delete this player", func() -> void: _ask_delete(key, keys)))
 	h.add_child(tools)
 	return row
 
@@ -214,12 +213,18 @@ func _tool(kind: int, what: String, action: Callable) -> Button:
 
 func _ask_delete(key: String, keys: Array) -> void:
 	var who: String = _PLAYERS.shown_name(key)
-	MainGlobals.game.show_yesno_dlg(self, "Delete %s?" % who, "All of %s's scores and levels will be deleted. This cannot be undone." % who,
+	var what: String = "All of %s's scores and levels will be deleted." % who
+	if keys.size() < 2:
+		what = "All scores and levels will be deleted, and the app starts again as new."
+	MainGlobals.game.show_yesno_dlg(self, "Delete %s?" % who, what + " This cannot be undone.",
 		"Delete", "Cancel", _delete.bind(key, keys), Callable())
 
-# the one playing now goes too: the next in the list plays instead
+# the one playing now goes too: the next in the list plays instead, or a new first player
 func _delete(key: String, keys: Array) -> void:
 	if keys.size() < 2:
+		MainGlobals.start_over()
+		sig_changed.emit()
+		_show_players()
 		return
 	if key == MainGlobals.user_file_key:
 		MainGlobals.switch_player(keys[1] if keys[0] == key else keys[0])
@@ -362,7 +367,9 @@ func _keep_name() -> void:
 		_say("There is already a player called %s." % n)
 		return
 	if _editing == "":
-		_let_play(_PLAYERS.add(n))
+		MainGlobals.switch_player(_PLAYERS.add(n))          # (or the unnamed one who has not played yet, named)
+		sig_changed.emit()
+		close()
 		return
 	_PLAYERS.rename(_editing, n)
 	sig_changed.emit()
