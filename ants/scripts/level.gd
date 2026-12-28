@@ -1472,7 +1472,7 @@ func _bake_ground() -> void:
 	if colonies.is_empty():
 		_still.release()
 		return
-	_still.bake_world([_bg], world.grow(AntsArt.WALL_W + 60.0), 512.0)
+	_still.bake_world([_bg], world.grow(AntsArt.AROUND), 512.0)
 
 # Which layers are stale this frame. The ants always; the trail a dozen times a second; the ground
 # only once the camera has moved far enough to be looking past what was drawn for it.

@@ -583,6 +583,8 @@ func _on_hit(tap_pos: Vector2, dist: float) -> void:
 	game.add_correct_or_mistake(1, 0)
 	num_corrects_in_level_so_far += 1
 	_flash_at(tap_pos, Color(0.2, 0.9, 0.3, 0.6))
+	_draw_area.swing(_target_pos, true)
+	WhackBoardBackdrop.cheer()
 	_target_active = false
 	_round_active = false
 	_decoys.clear()
@@ -598,6 +600,7 @@ func _on_decoy_hit(tap_pos: Vector2, decoy_idx: int) -> void:
 	_pop_at(tap_pos, -5)
 	game.add_correct_or_mistake(0, 1)
 	_flash_at(tap_pos, Color(0.9, 0.2, 0.2, 0.5))
+	_draw_area.swing(tap_pos, false)
 	game.tutorial_notify("hit_decoy")
 	_draw_area.queue_redraw()
 
@@ -606,6 +609,7 @@ func _on_miss_tap(tap_pos: Vector2) -> void:
 	_pop_at(tap_pos, -3)
 	game.add_correct_or_mistake(0, 1)
 	_flash_at(tap_pos, Color(0.9, 0.2, 0.2, 0.5))
+	_draw_area.swing(tap_pos, false)
 	_draw_area.queue_redraw()
 
 # `delta` is +ve for a gain and -ve for a loss; the sign picks the wording and the color.

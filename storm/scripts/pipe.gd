@@ -7,7 +7,15 @@ var game:GenericGameUtil
 var has_brick := -1
 var has_coin := -1
 var time_started_water:float = 0
-var water_active := false
+# (told to the level as it begins: level.puddles() goes through the leaks alone)
+var water_active: bool = false:
+	set(on):
+		water_active = on
+		if on:
+			_wake()
+			var lv: Node = get_parent()
+			if lv != null and lv.has_method("leak_started"):
+				lv.call("leak_started", self)
 var water_rate:float = 1.0
 # How fast the leak pours, in tiles a second: BASE_WATER_RATE times the level's fill_rate
 # (StormLevelConfig), set by level.gd when the tile is made. Tools fill at the same rate.
@@ -122,6 +130,14 @@ func _process(_delta):
 	last_game_time = game.game_time
 	pour(dt * water_rate * water_rate_factor / 1000.0)
 	disp_water()
+	# A DRY, EMPTY TILE HAS NOTHING TO DO and sleeps until a leak or a tool comes (2026-12-28): four hundred of them ran every frame
+	if not water_active and action.is_empty():
+		set_process(false)
+
+func _wake() -> void:
+	if not is_processing():
+		last_game_time = game.game_time
+		set_process(true)
 
 # `amount` of water from this leak, in tile-fulls: into the tool under it, or onto the floor.
 func pour(amount: float) -> void:
@@ -215,6 +231,7 @@ func _tool_fill() -> float:
 func set_action(_action:String, _texture:Array, _action_level:float, _overflow_level:float):
 	action_full = false
 	action = _action
+	_wake()
 	action_texture = _texture
 	var drawn: bool = StormToolArt.draws(_action) or _action == "drain"
 	if _tool_draw != null:

@@ -109,7 +109,6 @@ ant smaller on the big levels instead of letting the player move around a full-s
 is 1×1 precisely so that the whole world *is* the screen and nothing has to be panned to see the
 trail form.
 
-
 ## Why the scent field has no grid
 
 The textbook pheromone implementation is a raster: an array of cells over the world, each holding a
@@ -1528,18 +1527,23 @@ published thumbnail; `build_games_doc.py` prints a warning saying exactly that.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, extending the shared `scripts/menu_poster.gd`;
-the shared `main_menu.gd` keeps only a slim panel at the foot): THE GARDEN FLOOR AT AN ANT'S HEIGHT, all in 3-D through one low camera (`_proj`): a trail of ants carries green crumbs from the food heap toward us, swings round a pebble the colony has learned to go round, and climbs into the nest mound, while others go back empty. Every ant is a model -- head, thorax and abdomen as ellipsoids, six legs in a TRIPOD GAIT with their feet planted while they push, waving antennae, a shadow. The pebble is a low, lumpy dome mesh shaded per facet (a smooth ellipsoid read as "a big egg"), bedded in the soil; a fallen leaf lies on the trail; a twig; dappled sunlight, motes, grass at the sides. The game's palette (`AntsArt`). THE GROUND, A STILL LAYER (baked, `menu_still_0_<m|d>.webp`), was enriched on 2026-11-18 (a smooth soil plane with dots read flat): damp dark and dry pale mottling; drying cracks with a lit lip, kept off the trail; moss tufts of tiny lit beads; dry straws, pine needles and seed husks lying in perspective with a lit edge; small real pebbles (the big stone's model) and earthy little stones in several minerals (pale gray pearls read as beads); and close to the camera a dense grain of crumbs, each flattened onto the ground with a shade side and a lit cap. Beyond, THE GARDEN OUT OF FOCUS: tall stems and broad leaves as layered soft silhouettes, a flower head or two, against the bokeh.
-Made up, never the board: the menu also opens mid-game.
+`scripts/menu_world.gd`, one of the RAY-MARCHED posters (`main/docs/pictures.md`; 2026-12-28, a drawn trail over bare soil before): THE GARDEN FLOOR AT AN ANT'S HEIGHT in the evening sun
+(`devtools/scenes/ants.glsl`): grass, toadstools and daisies towering over a nest mound with its door, a fallen strawberry with a bite out of it (ragged: many small bites, each with its own edge, wet flesh and torn seeds; one smooth hollow until 2026-12-28), moss, pebbles, dew, an old yellow leaf. The low
+sun behind the grass is a lamp of its own. Made up, never the board: the menu also opens mid-game.
+
+- **The ants are real 3-D** (`art/ant_leaf.res`, `ant_crumb.res`, `ant_plain.res`, sculpted by `devtools/make_bodies.py` `make_ant`), each one mesh over eighteen joints
+  (`scripts/ant_rig.gd`): six legs in a TRIPOD GAIT, every foot standing still on the ground, wherever that lies, until it is lifted; the body leans with the slope; the head, the feelers
+  and the abdomen move on their own.
+- Big workers carry leaves past us from right to left, evenly apart (`APART`), so one is always in view. Behind them the trail: from behind the berry with a bite of it, round to the nest and
+  down into it, and back beside it empty. One more eats on the berry.
+- **Nobody fades in or out**: each way ends out of sight, behind the berry and down the nest's TUNNEL (`den`, `den_floor` in the scene; `MOUTH`, `INTO` here, both the same numbers). Its floor goes down, the
+  soil round its mouth hides what is behind it (kind 1.7 in the scene), and the ants darken to the tunnel's own color as they go in (`dark`, `dark_tone` in `scene_body.gdshader`).
+- `ground_at` is the ground's height, the same sum as `land` and `den_floor` in the scene's file: change both together. After a change of the scene run `make_plan.py ants` too (the light at every spot).
+- 27 draws, 2.7 ms a frame on a laptop.
 
 ## Audio (2026-11-19)
 
 its menu was SILENT -- the loop is registered as "garden", which `globals.gd` now names in `menu_ambient_names` (and the level no longer pauses/stops it every frame while the menu is up); the MENU has its own loop (`art/sounds/ants_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `ants_menu`): the game's music with the poster's world in front -- a bee, a grasshopper, leaves; the GAME loop carries its world too, gentler (`GAME_WORLDS`): a bee, a grasshopper, leaves.
-
-## Menu poster frame rate (2026-11-19)
-
-To hold 60 fps on a mid-range phone: `_proj` reads the camera from plain fields (`_set_cam`), not the dictionary; the sun's warmth (14 screen-wide discs) is drawn once between the ants and the motes (`_warm`); the motes are their own live layer.
-THE ANTS ARE DRAWN ON THE GPU (2026-11-20; on the CPU, even with analytic outlines, they were 13 ms of a phone's frame and the poster ran at 30 fps): `_life` is a MultiMeshInstance2D, one instance per ant, its mesh (`_ant_mesh`) a square per part in the drawing's order -- the shadow, six upper then six lower leg segments, three body slots (ellipse, sheen, glint), the waist, the antennae, the crumb's four discs. The `ANT` shader works every part out from the ant's place, heading and stride with the same formulas and the camera as uniforms: the tripod gait with planted feet, the slope's pitch (the mound's height `gh` is in the shader), each body part's outline as the ellipse whose matrix is the sum of its projected half-axes' outer products (Cholesky `L`, the square carried through it), the body slots taking the parts far first, lines and discs with a one-pixel soft edge. `_place_ants` sorts the ants far to near each frame (the instance order) and hands each over: its exact screen place in the transform (full precision; the shader works the shape out relative to it), and in the HALF-precision custom data its ground x, z, heading and distance walked mod STRIDE; in the color its number * 2 + carrying and its fade. Frozen frames match the CPU drawing (edges a touch smoother). A level of detail for far ants was tried earlier and gained nothing.
 
 ## The look since 2026-12-24
 
@@ -1549,3 +1553,6 @@ THE ANTS ARE DRAWN ON THE GPU (2026-11-20; on the CPU, even with analytic outlin
 - **What lies on the soil is in nodes of its own** (`level.gd` `_sync_lying`): a nest is ~340 shapes and a pile of leaves ~120, and all
   of them were worked out and drawn every frame under the ants. Each is drawn again only when it changes, as one draw
   (`scripts/shape_heap.gd`). Water alone ripples, so it is drawn every frame.
+
+**The bed has an edge** (2026-12-28, `soil.gdshader`): the world is a planted bed framed in old TIMBER lying in grass, where it used to stop at plain dark brown; `ants_art.gd` `AROUND` is how far past the world
+that goes, as far as the camera can show there. The soil has a fine crumbled grain lit from the upper left, kept low so that the ants and the trails read as before (`probe_ants` measures both).

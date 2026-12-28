@@ -27,7 +27,7 @@ func _ready() -> void:
 	main_menu = game.create_main_menu(self)
 	main_menu.sig_start_game.connect(_on_main_menu_start_game)
 	main_menu.sig_option_changed.connect(_on_menu_option_changed)
-	main_menu.add_option_entry(1, "Starting level", LighthouseLevelConfig.level_names())
+	main_menu.add_option_entry(1, "Level", LighthouseLevelConfig.level_names())
 	show_main_menu()
 
 	hud.set_game(game)

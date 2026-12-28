@@ -228,7 +228,7 @@ Game begins only when the player dismisses the popup (`sig_game_popup_closed` â†
 
 ## Main Menu
 
-- **Starting level** dropdown (option id=1): lets player choose which level to begin on.
+- **Level** dropdown (option id=1): lets player choose which level to begin on.
 - Populated via `DdoooLevelConfig.level_names()`.
 - Persisted via `DdoooG.starting_difficulty` in settings.
 

@@ -23,12 +23,12 @@ typit/
 │   ├── main.gd           # menu, instructions, score columns, chart labels, the scores scene
 │   ├── level.gd          # the office: telegrams, the clock, the keyboard, the measurements, the drawing
 │   ├── typit_scores.gd   # the scores window + the Keys tab (per keyboard size)
-│   └── menu_world.gd     # the 3-D poster: a typewriter typing a telegram
+│   └── menu_world.gd     # the poster: a typewriter typing a telegram at a night window (menu_steam.gdshader: the train's steam)
 ├── scenes/
 │   ├── main.tscn
 │   ├── level.tscn        # Level (CanvasLayer, level.gd) + TypeCanvas (a full-rect Control the layers live in)
 │   └── typit_scores.tscn
-└── art/                  # menu_desk(.webp/_d.webp) bakes, game_screen_200.png (the chooser tile)
+└── art/                  # the poster's scene_*.webp and part_*.webp (devtools/make_scene.py typit), steam.webp, game_screen_200.png (the chooser tile)
 ```
 
 `typit_canvas.gd` (the old text panel) and the old SessionOverlay / ResultsPanel nodes are gone.
@@ -84,9 +84,8 @@ up to 80 words a minute; the plaque says "Level 7, 2 steps harder".
 
 ## The keyboard size (a setting)
 
-The menu shows the "Keyboard" row ALWAYS, under the level's (`show_all_options(true)`: no cog; the poster's
-`set_scene_lift` takes HALF the row's height on a phone -- the typing line clear of the Level row, the page short of the
-pitch -- and none on a desktop, whose page already reaches up to the pitch). `TypitLevelConfig.KEY_SIZES` -- Large 62×58, Medium 50×46, Small 38×34 on a desktop; on a phone the keyboard spans
+The menu shows the "Keyboard" row ALWAYS, under the level's (`show_all_options(true)`: no cog; the poster
+moves its picture up only as far as the panel needs). `TypitLevelConfig.KEY_SIZES` -- Large 62×58, Medium 50×46, Small 38×34 on a desktop; on a phone the keyboard spans
 `mobile_w` (1.0 / 0.92 / 0.84) of the width and the keys are `mobile_key_h` (60 / 52 / 44) tall. It is the menu's
 "Keyboard" list. Typit's old saved level (1-5, which WAS the key size) is read as a
 size the first time (≤2 Large, 3 Medium, else Small) and the level starts at 1 (`globals.gd load_settings`).
@@ -182,17 +181,19 @@ ticks, rain drips and rail clatter were all "not appropriate and distracting"; t
 
 ## The main menu's poster
 
-`scripts/menu_world.gd`, REAL 3-D on `scripts/menu_poster3d.gd` (its many small live solids drawn together, `scripts/mesh_gather.gd`, 2026-12-24): A TYPEWRITER ON A DESK AT NIGHT -- a black enamel
-machine with chrome-ringed round keys, a banker's lamp on a stack of books, a mug, a pencil, typed sheets. A TELEGRAM
-is typed three lines long ("ARRIVE TUESDAY STOP / LATE TRAIN STOP MEET / ME AT THE STATION"; a pangram until
-2026-12-05): each key goes down in turn, its letter appears at the typing point, the carriage steps; at a line's end
-it slides back and the paper feeds; the finished page fades while the carriage glides home. The desk and the machine's
-body are baked (`menu_desk.webp`, `menu_desk_d.webp`); the keys and the carriage are live, so changing the lines needs
-no rebake. The title is "Night Wire", the pitch from `MainCfg.games`. The sheet runs `PAPER_BELOW` (100) on down behind the roller,
-below the type point -- enough for every line feed of a page (2026-12-05: it ran only 40, so after two feeds its foot
-rose above the roller and the third line was struck below the paper, "below the readable area"). Below the roller's
-center line the sheet is NOT DRAWN (`PAPER_SHADER`, a discard under `clip_y`): hanging on down it showed under the roller,
-where a real sheet wraps round it.
+`scripts/menu_world.gd`, one of the RAY-MARCHED posters (`main/docs/pictures.md`; 2026-12-28, a typewriter of simple solids before): THE NIGHT TELEGRAPH OFFICE
+(`devtools/scenes/typit.glsl`). A black enamel machine under a green desk lamp, an alarm clock, a telegraph key and a pad of forms; outside the window the last train
+stands under steam. Made up, never the board.
+
+- **It types by itself, without a pause** (`_now()` says where it is: `CPS` 9 letters a second, `RETURN_S` 0.5, `PAGE_S` 1.1): the key goes down, a typebar swings up from its own side
+  of the basket, the letter stands on the paper at the striking point (between the guide and the bail, `STRIKE_Y`), the carriage steps on; at a line's end it glides home as the form feeds up a
+  line; a finished form goes up and out, fading, with the next one coming in behind it.
+- **What moves is a picture of its own** (`make_scene.py typit parts`, `PARTS`): the carriage; the form blank and TYPED ON (a letter appears by showing its piece of the typed one, so the words
+  are in `typit.glsl` `WORDS` and `LINES` here: change both and make the parts again); the bail and the guide over it; the keys ALL DOWN, shown only round the key being struck, fading out at its edge; three
+  steps of a typebar.
+- The plume and the low steam are one small shader behind everything that stands before them (`menu_steam.gdshader`; `steam.webp`, soft noise that repeats). The clock's second hand is live. The
+  lamps breathe a little. 15 draws, 1.2 ms a frame on a laptop.
+- A soft dark lies behind the poster's name, which stands on the window's sky. `solids()` is for `devtools/probe_motion.gd`: the carriage and the form pass in front of the lamp and the clock.
 
 **The chooser tile is NOT this machine** (2026-12-05): it is a CREAM portable modeled for the tile by
 `devtools/make_typit_tile.gd` (a lofted shell with a sloping key bed, four stepped rows of domed keys, the type-bar fan,

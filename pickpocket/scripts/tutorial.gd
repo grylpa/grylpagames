@@ -75,6 +75,6 @@ static func steps(level: Node, _game) -> Array:
 		},
 		{
 			"title": "Ready",
-			"text": "Later the cups move faster, the theft is quicker, and you may be asked for the pickpocket instead.\n\nSometimes no one is robbed at all: then tap No one.",
+			"text": "Later the cups move faster, the theft is quicker, and you may be asked who the thief was instead.\n\nSometimes no one is robbed at all: then tap No one.",
 		},
 	]

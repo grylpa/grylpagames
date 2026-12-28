@@ -85,7 +85,7 @@ func _setup() -> void:
 		_bg_layer = Control.new()
 		_bg_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_bg_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_bg_layer.draw.connect(func() -> void: _bg_layer.draw_texture(_bg_tex, Vector2(0.0, _cy3 - BAKE_CY)))
+		_bg_layer.draw.connect(func() -> void: _bg_layer.draw_texture_rect(_bg_tex, Rect2(0.0, _cy3 - BAKE_CY, BAKE_W, BAKE_H), false))
 		add_child(_bg_layer)
 	_vp3 = SubViewport.new()
 	_vp3.own_world_3d = true

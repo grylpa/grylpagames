@@ -16,6 +16,8 @@ extends Node
 #   puzzles      puzzles in the level
 #   pass_pct     the share of puzzles that must be solved CLEANLY (at most CLEAN_MISTAKES mistakes and
 #                no hint) to move on. With 3 puzzles the rungs are 0, 33, 66, 100.
+# FEWER PUZZLES WHERE THEY ARE LONG (2026-12-28): a level 5 puzzle takes an average player about 8 minutes, one of level 6 or 7 about 12,
+# and three of them made a level of 25 to 38. Now two at level 5 (one of them clean), one at 6 and 7.
 
 const MIX_EASY: Array = [4, 4, 3, 1, 1, 1, 1, 0]
 const MIX_BALANCED: Array = [2, 2, 2, 2, 2, 2, 2, 1]
@@ -34,9 +36,9 @@ var LEVELS: Array = [
 	{"id": 2, "name": "Clerk", "colors": 3, "crates": 4, "mix": MIX_EASY,     "spare": 2, "k_max": 3, "tries": 1, "puzzles": 3, "pass_pct": 66},
 	{"id": 3, "name": "Weigher", "colors": 3, "crates": 5, "mix": MIX_BALANCED, "spare": 2, "k_max": 3, "tries": 2, "puzzles": 3, "pass_pct": 66},
 	{"id": 4, "name": "Bookkeeper", "colors": 4, "crates": 5, "mix": MIX_BALANCED, "spare": 1, "k_max": 2, "tries": 2, "puzzles": 3, "pass_pct": 66},
-	{"id": 5, "name": "Assayer", "colors": 4, "crates": 6, "mix": MIX_BALANCED, "spare": 0, "k_max": 2, "tries": 2, "puzzles": 3, "pass_pct": 66},
-	{"id": 6, "name": "Warden", "colors": 5, "crates": 6, "mix": MIX_TIPPING,  "spare": 0, "k_max": 2, "tries": 3, "puzzles": 3, "pass_pct": 66},
-	{"id": 7, "name": "Weighmaster", "colors": 6, "crates": 6, "mix": MIX_TIPPING,  "spare": 0, "k_max": 2, "tries": 3, "puzzles": 3, "pass_pct": 66},
+	{"id": 5, "name": "Assayer", "colors": 4, "crates": 6, "mix": MIX_BALANCED, "spare": 0, "k_max": 2, "tries": 2, "puzzles": 2, "pass_pct": 50},
+	{"id": 6, "name": "Warden", "colors": 5, "crates": 6, "mix": MIX_TIPPING,  "spare": 0, "k_max": 2, "tries": 3, "puzzles": 1, "pass_pct": 100},
+	{"id": 7, "name": "Weighmaster", "colors": 6, "crates": 6, "mix": MIX_TIPPING,  "spare": 0, "k_max": 2, "tries": 3, "puzzles": 1, "pass_pct": 100},
 ]
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step

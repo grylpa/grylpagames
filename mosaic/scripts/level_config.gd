@@ -44,7 +44,9 @@ var LEVELS: Array = [
 	{"id": 4, "name": "4", "cols": 4, "rows": 4, "picture": ["scenery"], "study_sec": 12, "restudy_sec": 6, "round_sec": 80,  "rounds": 4, "pass_pct": 60, "rotation": true},
 	{"id": 5, "name": "5", "cols": 3, "rows": 3, "picture": ["quilt"], "study_sec": 10, "restudy_sec": 5, "round_sec": 60,  "rounds": 4, "pass_pct": 60, "rotation": false},
 	{"id": 6, "name": "6", "cols": 4, "rows": 5, "picture": ["dino", "scenery", "poster"], "study_sec": 14, "restudy_sec": 7, "round_sec": 90,  "rounds": 4, "pass_pct": 60, "rotation": false},
-	{"id": 7, "name": "7", "cols": 5, "rows": 5, "picture": ["poster"], "study_sec": 16, "restudy_sec": 8, "round_sec": 110, "rounds": 5, "pass_pct": 70, "rotation": true},
+	# 7 passes with 3 of its 5 rounds (2026-12-28; it asked for 4): it is the first with 25 pieces AND turned ones, and a person needs two rounds to learn the
+	# picture, both lost to the clock; the average player passed 6 and 8 and never 7.
+	{"id": 7, "name": "7", "cols": 5, "rows": 5, "picture": ["poster"], "study_sec": 16, "restudy_sec": 8, "round_sec": 110, "rounds": 5, "pass_pct": 60, "rotation": true},
 	{"id": 8, "name": "8", "cols": 3, "rows": 4, "picture": ["quilt"], "study_sec": 12, "restudy_sec": 6, "round_sec": 75,  "rounds": 5, "pass_pct": 70, "rotation": false},
 	{"id": 9, "name": "9", "cols": 5, "rows": 5, "picture": ["scenery"], "study_sec": 18, "restudy_sec": 9, "round_sec": 120, "rounds": 5, "pass_pct": 70, "rotation": true},
 ]

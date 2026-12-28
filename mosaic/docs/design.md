@@ -55,7 +55,7 @@ whenever it has anything else; a list of dino cards only plays without rotation.
 | 4 | scenery | 4 x 4 | yes | 12 s / 6 s / 80 s / 4 / 60% |
 | 5 | quilt | 3 x 3 | | 10 s / 5 s / 60 s / 4 / 60% |
 | 6 | dino, scenery or poster | 4 x 5 | | 14 s / 7 s / 90 s / 4 / 60% |
-| 7 | poster | 5 x 5 | yes | 16 s / 8 s / 110 s / 5 / 70% |
+| 7 | poster | 5 x 5 | yes | 16 s / 8 s / 110 s / 5 / 60% (70% until 2026-12-28: the average player lost the first two rounds to the clock and never passed) |
 | 8 | quilt | 3 x 4 | | 12 s / 6 s / 75 s / 5 / 70% |
 | 9 | scenery | 5 x 5 | yes | 18 s / 9 s / 120 s / 5 / 70% |
 
@@ -221,27 +221,18 @@ instructions screen's, which also gained "To pass a level, rebuild it in the las
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd` since
-2026-11-18 (the drawn hall was "low quality and flat"; kept in the private repo's `tmp/mosaic_2d_backup.gd`): A WALL
-MOSAIC by candlelight. The hall, baked, one picture per platform (`menu_hall.webp`, `menu_hall_d.webp`): a wall of
-dressed stone blocks (`_ashlar`, each block bevelled and shaded); a deep ARCHED NICHE -- its back, side walls, a vault,
-a ring of wedge stones round the arch with a keystone, jambs, a molded sill; FLUTED COLUMNS (a plinth, a torus, a
-tapering shaft, a necking, a carved capital with volutes); BANNERS hanging in soft folds (a displaced cloth mesh,
-embroidered lozenges, a gold border, a V at the foot with a gold fringe) from brass rods with finials and cords;
-turned stone URNS on the flagstone floor with 3-D IVY trailing over their lips; CANDLES of dripping wax in iron sconces
-on the columns -- real lights, so the stone is lit by them. Live in 2-D over it, in the niche's panel exactly as the
-camera sees it (`_pic_rect`, the camera square to it): the game's own picture -- always the same one (seed 404), so it is
-made once and shipped small, `art/menu_mosaic.png` (128 x 128), and the mosaic is there from the first frame (made on a
-worker thread each time, it was slow to appear on a desktop's GPU, the author); the thread is only a fallback -- laid in
-tesserae inside a gold, lapis and terracotta border; the flames flickering at the candles' wicks (`screen_of`; half again as big since 2026-11-18, the author);
-a ripple of light; a glint lighting only the tiles it crosses; a few tesserae drifting out, turning and settling back.
-Made up, never the board.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; 2026-12-28, a small
+mosaic in a dark candlelit hall before): THE MOSAIC MAKER'S WALL IN THE AFTERNOON SUN (`devtools/scenes/mosaic.glsl`), 3720 glazed stones. Inside the border the wall is bare mortar
+with the drawing on it, and A PICTURE IS BUILT THERE THING BY THING by stones flying up from the bowls (`_when` says which thing a stone belongs to and when it sets off): the sea rolls in from
+the left (`SEA`), the hull (`HULL`), the sail goes up (`SAIL`), the sun grows from its middle (`SUN`), the sky spreads out from it (`SKY`), two fish come in last (`FISH`). A stone just laid
+catches the light. The whole glitters and its sun glows (`SHINE`), then it comes down from one corner to the other, back into the bowls (`TAKE`), and it begins again: a round of ~27 s. A menu
+opens on the sea and the hull, with the sail going up (`_clock`).
+(Before that, patches of a nearly whole picture were filled in over 21 s -- the author: "tiles fly up, then down, but that's it. nothing is built or dismantled"; and at first only its lower right corner -- "everything happens in just one corner". SOMETHING RECOGNIZABLE MUST GROW, within the first seconds.)
+- The wall's picture is BARE; the finished mosaic is a second one (`art/part_whole.webp`, `make_scene.py mosaic parts`), and a stone that lies is its own cell of it.
+- Every stone is one instance of one mesh, drawn three times over (those that lie, the shadows, those in the air), and works out its flight in `scripts/menu_stones.gdshader` from its two turns: as the picture is laid, and as it comes down.
+  Their colors are read from `art/stones_map.png`; `stones_tumble.png` is one plain stone turning over (`devtools/make_mosaic_stones.py`; its `FIRST` and the script's must agree).
+- After a change of the scene: the pictures, then the parts, then the stones. Made up, never the board: the menu also opens mid-game.
 
 ## Audio (2026-11-19)
 
 the MENU has its own loop (`art/sounds/mosaic_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `mosaic_menu`): the game's music with the poster's world in front -- tiles clinking, the nipper; new action sounds (`devtools/make_game_sounds.py`): `pick` as a tile is lifted, `flip` as the pieces turn.
-
-## Menu poster frame rate (2026-12-24)
-
-The mosaic's own picture (two thousand tesserae) is drawn once (`cached_layer(_draw_pic)`); only the glint, the ripple and the drifting
-pieces are live: 2,044 -> 95 draws a frame, 8.4 -> 5.1 ms on a laptop.

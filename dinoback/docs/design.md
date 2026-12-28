@@ -34,7 +34,7 @@ dinoback/
 
 Shared assets only: the card is `res://shared/scripts/card.gd` as an old print (`set_photo(true)`; the zigzag
 until 2026-11-18), images come from `res://art/dinos/` and `res://art/people/`, the
-background is `res://art/dinos/bk1.jpg`, sounds from `res://art/sounds/`. No file references
+wall behind the cards is its own (`art/wall_<m|d>.webp`), sounds from `res://art/sounds/`. No file references
 another game.
 
 ## Autoloads
@@ -187,7 +187,7 @@ Three places say what a level is, and each says a different amount on purpose.
 Two names per level, because the places that show them have very different room:
 
 - **`menu_name`** — the dropdown only: `"<id> N<n> <what to match>"`, space-padded so the ids line
-  up in the mono font (`" 9 N2 Letter/digit"`, `"10 N2 Letter+color"`). `only` means the other
+  up in the list (`" 9 • N2 Shape+color"`, `"10 • N2 Letter+color"`). `only` means the other
   attribute is a distractor to ignore, `+` means both must match, `/` separates mixed categories.
 - **`name`** — the compact label (`"9 N2"`) for the **scores table and the chart legend**. The
   scores level column is weighted 4 of 16, about a quarter of the table width, and the legend is
@@ -332,12 +332,12 @@ The task signature stores `source` and `n_back`. "2-back with faces" and "2-back
 ## The parts round the card (2026-12-25)
 
 From the shared `scripts/card_parts.gd` (`PARTS`, loaded by path; Dino and Dino N-Back use all of them, Couples and Weris some):
-- **The sign** (`Sign`, wood by `scripts/plank.gdshader`): a walnut board screwed to the wall with the question on it and, under it, how to
-  swipe, in the reading face. They were thin outlined words in the display face, straight on the picture.
-- **The rail** (`Rail`, `_lay_rail`): every card STANDS on one ledge, whatever its own shape, its foot behind the ledge's lip. The ledge is
-  laid once a level, where the level's tallest card ends: in the middle of its room on a phone, at the foot of it on a desktop. A card is
-  set down on it from 16 units above as it fades in.
-- **The buttons** (`AnswerButton`): lit pills in red and green, each with an arrow the way its swipe goes. The words and the face are
+- **The sign** (`Sign`, "banner"): THE HALL'S BANNER, navy cloth with a gold fringe, hanging from its roof behind the clock and the counters, wider than the screen; the question is on its foot and, under it, how to swipe (2026-12-28).
+- **The case** (`Case`, `_lay_rail`): every card STANDS on the marble top of a museum's case that crosses the hall, its paneled front going on down to the screen's foot with the two answers as its brass plates. It is laid once a level,
+  where the level's tallest card ends: in the middle of its room on a phone, at the foot of it on a desktop. A card is set down on it from 16 units above as it fades in. Before (the author: "the question area is also wrong. what is that
+  bar under the shapes? doesn't belong to anything"): a brass label and a brass ledge, both hanging in the air of the hall.
+- **The buttons** (2026-12-28; the author found the lit pills "boring"): engraved BRASS PLATES, a museum's, each with a round lamp on it, a red one with a cross and a green one with two cards alike, that hops as the
+  answer is given, by a press, a swipe or a key (`scripts/card_parts.gd` `answer_button`, `kick`; pictures in `art/answers/`, `devtools/make_answer_buttons.py`). Plate, thing and words are
   drawn together from the button's draw mode, so they cannot part when the pointer is dragged off a held button.
 - **The verdict** (`Verdict`): a round seal, a check or a cross, that pops in over the card's middle with the word under it. It was the word
   "Correct" 130 units tall across the board.
@@ -367,22 +367,14 @@ the game puts them.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: A
-PALEONTOLOGIST'S DESK AT NIGHT (2026-11-18; before it a valley at sunset -- cone mountains, stick palms, cards on
-posts -- "wrong and ugly"; only the cards moving along a winding way were kept). An old expedition map (`_map_tex`:
-parchment with stains and creases, sepia coasts and contour lines, a compass rose, the ROUTE dotted in red-brown) lies
-on a walnut desk with a green leather inlay, under an oil lamp (its glass and flame cast no shadow, or the whole desk
-sat in a ring of shade); round it a brass magnifying glass, an ammonite (a planispiral of shrinking whorls), a brass
-compass, a cut-glass inkwell and a quill, books at the back. Along the route (`ROUTE`, `_along`) the game's cards lie
-flat as old prints, laid in the map's perspective by the 3-D camera (`_card_xform`), each turned a little: every `STEP`
-1.1 s a new card slides on from the near edge and the whole line moves one place along the route, the oldest fading
-as it leaves -- `SHOWN` 8 cards, enough to fill the route to the map's far edge (six stopped two-thirds of the way); when
-the new card is the same as the one `N_BACK` back, a GILT CORD tied to a brass PIN on each card's top edge (`_draw_cord`,
-over the cards: shadow, deep-gold body, bright top line, sparkles) bows out between the two, drawn on from the new
-card, and both glow on the paper; it stays through the beat and fades through the next as the pair moves on
-(`_prev_match_a`) -- a brief glow under the cards went unnoticed. The desk is baked, one
-picture per platform (`menu_desk.webp`, `menu_desk_d.webp`); the cards, their soft shadows and the cord are live 2-D.
-Made up, never the board.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; 2026-12-28, an old map on a desk before): THE GREAT HALL OF
+A MUSEUM AT NIGHT, the moon looking in through its glass roof on a tyrant's skeleton (`devtools/scenes/dinoback.glsl`). The game's own pictures come down the hall in gilded frames, one behind the other, a new
+one every `STEP` 1.1 s (longer was "too long" a pause); when the new one is the same as the one `N_BACK` before it, a spark flies from one to the other, both frames shine, and the lights at the
+skeleton's feet come up. Every place a frame hangs (`PLACES`) is in front of the skeleton's rail, for the frames are drawn over the picture. Made up, never the board.
+
+**60 fps on a mid-range phone** (2026-12-28; 60 ms a frame before, measured at the phone's own sharpness): the rail and its rods are drawn once (`_laid_out`), each hanging
+picture is one draw with its points worked out in place, none for one off the screen, and the little wheels are one small picture. A poster's layers have NO SIZE of their
+own: "off the screen" is asked of `MainGlobals.full_screen_size` (asked of the layer, every picture was off it).
 
 ## Audio (2026-11-19)
 
@@ -392,10 +384,8 @@ The rule line and the swipe hint are each ONE line, never wrapped (`_fit_line`):
 
 ## The wall behind the cards
 
-**Painted on an old wall** (2026-12-24, `scripts/mural.gdshader`, shared by Dino, Dino N-Back and Couples): the same picture, now as
-paint on plaster (`art/plaster.png`, `devtools/make_plaster.py`), worn, cracked and flaked off in places, lit by one warm lamp over the
-cards and dark toward the edges. At full strength the cartoon fought the cards and the white words. The time bar is the shared
-`scripts/lit_bar.gd`: a groove with a rounded, shaded filling.
+**THE MUSEUM'S HALL** (2026-12-28; the author, of the rock face with fossils that stood here for a day: "somewhat better but not jaw dropping"): the poster's own world from another place, as one finished picture for a phone and one for
+a computer (`art/wall_m.webp`, `wall_d.webp`, by `devtools/make_behind.py dinoback`), darker where the card and the words stand. The time bar is the shared `scripts/lit_bar.gd`: a groove with a rounded, shaded filling.
 
 **The tutorial's spotlight** (`tutorial_card_rect`) frames the card where it WILL stand: a card is set down from a little above, and the
 light moved with it while the caption was up.

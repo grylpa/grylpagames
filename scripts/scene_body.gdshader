@@ -16,6 +16,10 @@ uniform float seen = 1.0;
 uniform vec4 haze = vec4(0.0);             // the far air's color, and how much of it
 uniform bool alive = false;
 uniform float curls = 0.0;                 // (a shell of its fur: how far out, 0..1)
+uniform vec4 dark = vec4(0.0);              // a hole they go down into: its middle, and how far from it the light begins to go (Ants' nest),
+uniform vec3 dark_tone = vec3(0.0);          // and what color that dark is in the picture
+uniform float lid = 1000.0;                 // nothing of it is seen higher than this: what it comes out of (the light under Aliens' saucer),
+uniform vec3 lid_light = vec3(0.0);         // whose light it is lost in there
 uniform mat4 bones[18];
 varying vec3 own;
 varying vec3 wpos;
@@ -66,7 +70,7 @@ void vertex() {
 
 void fragment() {
 	float ahead = -VERTEX.z;
-	if (wpos.y < -0.004 || hidden(SCREEN_UV, ahead)) {
+	if (wpos.y < -0.004 || wpos.y > lid || hidden(SCREEN_UV, ahead)) {
 		discard;
 	}
 	if (seen < 0.996 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > seen) {
@@ -116,6 +120,24 @@ void fragment() {
 		n = normalize(n + vec3(-sin(a * 6.2831853), 0.35, cos(a * 6.2831853)) * ((s2 - 0.5) * 0.55 + (s - 0.5) * 0.35));
 		gloss = 0.0;
 		soft = 0.55;
+	} else if (kind == 15.0) {
+		// an alien's skin: smooth and a little wet, darker freckles, light coming through where it is thin
+		vec3 g = own * 11.5;
+		vec3 id = floor(g);
+		float r = fract(sin(dot(id, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+		float r2 = fract(r * 57.31);
+		float dotted = step(0.66, r) * (1.0 - smoothstep(0.20 + 0.10 * r2, 0.27 + 0.10 * r2, length(fract(g) - 0.5 - 0.22 * (vec3(r2, fract(r * 91.7), fract(r * 23.3)) - 0.5))));
+		alb *= (0.90 + 0.18 * texture(grain, own.xy * 1.3 + own.z).r) * (1.0 - 0.40 * dotted);
+		soft = 0.38;
+	} else if (kind == 16.0) {
+		// an ant's leaf: its color says where on the leaf a point is; veins, and the sun coming through it
+		vec2 l = vec2(alb.r * 4.0 - 2.0, alb.g * 2.0 - 1.0);
+		float g = texture(grain, l * 0.35).r;
+		float v = abs(fract((l.x + abs(l.y) * 0.75) * 2.6) - 0.5);
+		alb = mix(vec3(0.060, 0.265, 0.025), vec3(0.165, 0.430, 0.045), g);
+		alb = mix(alb, vec3(0.50, 0.70, 0.20), 0.65 * max(1.0 - smoothstep(0.02, 0.06, v), 1.0 - smoothstep(0.02, 0.045, abs(l.y))));
+		glow = alb * sun_light * sky_sun.r * 0.45 * smoothstep(-0.2, 0.9, -dot(n, sun));
+		soft = 0.35;
 	} else if (kind == 10.0) {
 		alb *= 0.80 + 0.34 * texture(grain, own.xy * 6.0 + own.z * 4.0).r;
 		soft = 0.7;
@@ -154,5 +176,9 @@ void fragment() {
 	c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);
 	c = sqrt(clamp(c, 0.0, 1.0));
 	c = mix(c, haze.rgb, haze.a);
+	if (dark.w > 0.0) {
+		c = mix(dark_tone, c, smoothstep(0.38 * dark.w, dark.w, distance(wpos, dark.xyz)));
+	}
+	c = mix(lid_light, c, clamp((lid - wpos.y) / 0.55, step(500.0, lid), 1.0));
 	ALBEDO = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));       // (the engine turns it back)
 }

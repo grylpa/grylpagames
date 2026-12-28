@@ -4,7 +4,7 @@
 Couples is a **spot-the-pair** game. Each board is an **NC × NR grid** of dino cards.
 Exactly **one image appears twice**; every other cell is a unique image. The player finds
 the matching pair and **taps both cards**. Modeled on the Dino game — same dino pictures,
-old-print card frames (`set_photo`), dino background (`bk1.jpg`), phase machine, scoring and level flow.
+old-print card frames (`set_photo`), a wall of its own behind them, phase machine, scoring and level flow.
 
 ## File structure
 ```
@@ -28,7 +28,7 @@ stretch is identical on both copies of the duplicate, so it's invisible for matc
 its own dino-image loader in `CouplesG` (no cross-*game* refs; the shared card is framework
 code, not another game). Images
 come from `CouplesG.dino_texture(idx)`, loaded from the **shared** `res://art/dinos` set
-(dino1..N). Background is always the shared `res://art/dinos/bk1.jpg`. THE COUPLE NEVER SHARE A FRAME (the author): every card's wear is its own random draw, and the two copies' scorches are
+(dino1..N). Behind the cards is a pinboard (`art/wall_<m|d>.webp`). THE COUPLE NEVER SHARE A FRAME (the author): every card's wear is its own random draw, and the two copies' scorches are
 put on opposite edges (`burn_side`), so the frames give nothing away.
 
 ## Autoloads
@@ -211,16 +211,9 @@ the game puts them.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: A NATURALIST'S
-WORKTABLE AT NIGHT, seen across it (2026-11-20; the top-down scatter of 2026-11-18 was "boring" and ran under the menu,
-and the card table in a parlor that followed -- green baize, chips, a card box, a decanter -- suggested gambling: the
-author's rule, for every game, is to stay as far from anything that remotely suggests gambling as possible). A long oak
-table of planks (`_planks`: boards each with its own tone, straight fibres drifting slowly, growth rings, knots, dark
-seams -- on a PlaneMesh of its own, as a box spreads its texture over six faces) under a lamp, its edge rounded; at its
-edges an ammonite (`_ammonite`: the whorls a logarithmic spiral crossed by ribs), two fossil brushes, a brass magnifier
-and a field notebook with a pencil; beyond it the study -- a paneled wall under deep green plaster, a bookcase of old
-volumes in worn leather with gilt bands, a fossil skull on a plinth and a globe in its meridian on the shelves, brass
-sconces. On the table the game's own dino
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), on the shared `scripts/menu_poster3d.gd` (its camera; the world is a picture): A NATURALIST'S WORKTABLE AT NIGHT, seen across it (2026-11-20; a card table in a parlor before it suggested
+gambling: the author's rule is to stay as far from that as possible). Since 2026-12-28 the table and the study are RAY-MARCHED (`devtools/scenes/couples.glsl`, `devtools/make_behind.py couples poster` and `poster_computer` ->
+`art/menu_table.webp`, `menu_table_d.webp`): a moonlit window, bookcases, an oil lamp, a skull, an ammonite, a notebook, a magnifier. Live over it: the lamp's flicker, dust in its light, and the cards. On the table the game's own dino
 cards (the shared card as old prints) in a 4 x 4 GRID, each lying flat in the table's perspective (`_card_xform`: an
 affine map taken from the 3-D camera at its center); among them THREE COUPLES (`PAIRS`), found one after another
 (2026-11-18, the author: more couples, and hardly a moment with none picked out): every `ROUND` (4.2 s) a pool of
@@ -230,7 +223,7 @@ toward you side by side for most of the round, and lie back down as the next sea
 cards: the one under it is brightened (`_card_light`, through its modulate), and a found card keeps a soft gold halo
 round its edge (`_halo`). (2026-11-20: the search hopped card to card in 0.1 s and its light lay under the cards, hidden
 by them -- the author: "a brief flash ... too brief and minimal to understand".) A couple's two prints
-are scorched on opposite sides here too. Baked (`menu_table.webp`, `menu_table_d.webp`); the cards load on threads. In the game the two copies' prints
+are scorched on opposite sides here too. The cards load on threads. In the game the two copies' prints
 never share a frame: each card's wear is its own random draw and their scorches go on opposite edges (`burn_side`).
 Made up, never the board.
 
@@ -238,9 +231,7 @@ Made up, never the board.
 
 the MENU has its own loop (`art/sounds/couples_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `couples_menu`): the game's music with the poster's world in front -- a clock ticking, cards turned; the GAME loop carries its world too, gentler (`GAME_WORLDS`): a clock ticking softly; new action sounds (`devtools/make_game_sounds.py`): `flip` on a tapped card.
 
-## The wall behind the cards
+## The table under the cards
 
-**Painted on an old wall** (2026-12-24, `scripts/mural.gdshader`, shared by Dino, Dino N-Back and Couples): the same picture, now as
-paint on plaster (`art/plaster.png`, `devtools/make_plaster.py`), worn, cracked and flaked off in places, lit by one warm lamp over the
-cards and dark toward the edges. At full strength the cartoon fought the cards and the white words. The time bar is the shared
-`scripts/lit_bar.gd`: a groove with a rounded, shaded filling.
+**THE POSTER'S OWN TABLE** from straight above (2026-12-28; the author did not like the pinboard that stood here for a day): `art/wall_m.webp`, `wall_d.webp`, by `devtools/make_behind.py couples`. The naturalist's things lie at its edges, the middle is
+bare wood, darker, for the cards. The time bar is the shared `scripts/lit_bar.gd`: a groove with a rounded, shaded filling.

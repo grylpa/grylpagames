@@ -77,15 +77,17 @@ func material_of(shader: Shader) -> ShaderMaterial:
 	return m
 
 
-func body(kind: String, tint: Color = Color.WHITE) -> Body:
+# (`own`: a body of one game's own, kept in its folder: {"mesh": path, "form": as in FORMS, "rig": its Rig, set up})
+func body(kind: String, tint: Color = Color.WHITE, own: Dictionary = {}) -> Body:
 	var b: Body = Body.new()
 	b.kind = kind
+	b.form = own.get("form", FORMS.get(kind, Vector4.ZERO))
 	var hue: Vector3 = Vector3(tint.r * tint.r, tint.g * tint.g, tint.b * tint.b)
 	b.owner = self
 	b.mat = material_of(LOOK)
 	b.mat.set_shader_parameter("tint", hue)
 	b.node = MeshInstance3D.new()
-	b.node.mesh = load("res://art/bodies/%s.res" % kind)
+	b.node.mesh = load(str(own.get("mesh", "res://art/bodies/%s.res" % kind)))
 	b.node.material_override = b.mat
 	b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	b.node.extra_cull_margin = 1.0
@@ -95,11 +97,14 @@ func body(kind: String, tint: Color = Color.WHITE) -> Body:
 	pl.size = Vector2(3.4, 3.0)
 	b.shade.mesh = pl
 	b.shade_mat = material_of(SHADE)
-	b.shade_mat.set_shader_parameter("form", FORMS[kind])
+	b.shade_mat.set_shader_parameter("form", b.form)
 	b.shade.material_override = b.shade_mat
 	b.shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_view.add_child(b.shade)
-	if kind in ["collie", "wolf", "sheep", "monster"]:
+	if own.has("rig"):
+		b.rig = own["rig"]
+		b.mat.set_shader_parameter("alive", true)
+	elif kind in ["collie", "wolf", "sheep", "monster"]:
 		b.rig = Biped.new() if kind == "monster" else Rig.new()
 		b.rig.setup(kind)
 		b.mat.set_shader_parameter("alive", true)
@@ -165,6 +170,7 @@ func _notification(what: int) -> void:
 class Body extends RefCounted:
 	var owner: Control = null
 	var kind: String = ""
+	var form: Vector4 = Vector4.ZERO         # half its length and width, how high its belly is, how tall it is
 	var node: MeshInstance3D = null
 	var shade: MeshInstance3D = null
 	var fur: MultiMeshInstance3D = null

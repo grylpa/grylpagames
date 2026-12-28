@@ -111,15 +111,78 @@ float cracks(vec2 p) {
 	return 1.0 - smoothstep(0.02, 0.07, d2 - d1);
 }
 
+// ROUND THE BED (2026-12-28; it was bare brown, a strip of it at the top and the foot of every phone): old timber SLEEPERS laid end to end
+// just outside the wall, weathered and a little mossy, and past them the garden's grass in deep shade. Never on the soil itself: green is
+// the food's color there, and dark wood the twigs'.
+uniform vec4 bed = vec4(0.0);          // the world: its corner and its size
+const float BEAM = 30.0;
+
+float grown(vec2 p) {
+	return noise(p) * 0.6 + noise(p * 2.3 + 9.0) * 0.4;
+}
+
+vec3 round_the_bed(vec2 p, vec2 q, float d) {
+	// along: how far down the side it lies; across: 0 at the wall, 1 at the beam's outer edge
+	bool flat_side = q.y > q.x;                       // the top and the bottom beams run across, the others down
+	float along = flat_side ? p.x : p.y;
+	float across = d / BEAM;
+	float side = flat_side ? step(bed.y, p.y) : 2.0 + step(bed.x, p.x);
+	if (across < 1.0) {
+		float piece = floor((along + side * 71.0) / 176.0);
+		float in_piece = fract((along + side * 71.0) / 176.0) * 176.0;
+		float own = hash(vec2(piece, side));
+		// its rounded top, lit from the upper left; grain running along it, and the splits
+		vec2 g = vec2(along / 26.0 + own * 40.0, across * 9.0 + 0.8 * noise(vec2(along / 40.0, own * 9.0)));
+		float grain = grown(g * vec2(1.0, 2.4));
+		float rings = 0.5 + 0.5 * sin((g.y + 1.2 * grown(g * 0.6)) * 7.0);
+		float split = smoothstep(0.90, 0.99, 1.0 - abs(noise(vec2(along / 60.0 + own * 7.0, across * 5.0)) - 0.5) * 2.0);
+		vec3 wood = mix(vec3(0.215, 0.160, 0.115), vec3(0.330, 0.255, 0.185), 0.55 * grain + 0.45 * rings * grain);
+		wood *= 0.86 + 0.28 * own;
+		float round_top = (across - 0.5) * 2.0;
+		float faces = flat_side ? (p.y < bed.y ? 1.0 : -1.0) : (p.x < bed.x ? 1.0 : -1.0);      // +1: its outer edge is the lit one
+		wood *= 1.0 + 0.34 * faces * round_top * abs(round_top) - 0.22 * pow(abs(round_top), 6.0);
+		wood *= 1.0 - 0.55 * split;
+		wood *= smoothstep(0.0, 3.0, in_piece) * smoothstep(176.0, 174.0, in_piece) * 0.75 + 0.25;
+		float moss = smoothstep(0.60, 0.74, grown(p / 23.0 + 5.0)) * (0.5 + 0.5 * noise(p / 2.6));
+		wood = mix(wood, vec3(0.17, 0.20, 0.09) * (0.8 + 0.5 * noise(p / 1.7)), moss * 0.7);
+		return wood;
+	}
+	// the grass past it, in the shade of the beam and deeper as it goes
+	vec2 c = floor(p / 5.0);
+	vec3 grass = vec3(0.060, 0.085, 0.036);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 k = c + vec2(float(x), float(y));
+			vec2 root = (k + vec2(hash(k), hash(k + 31.7))) * 5.0;
+			float a = -1.57 + (hash(k + 57.1) - 0.5) * 2.6;
+			vec2 al = vec2(cos(a), sin(a));
+			float t = clamp(dot(p - root, al) / 8.0, 0.0, 1.0);
+			float off = length(p - root - al * 8.0 * t);
+			float w = 1.0 * (1.1 - t);
+			float blade = 1.0 - smoothstep(w, w + 0.6, off);
+			grass = mix(grass, vec3(0.105, 0.150, 0.060) * (0.55 + 0.75 * t) * (0.8 + 0.5 * hash(k + 3.0)), blade * 0.9);
+		}
+	}
+	return grass * smoothstep(-0.2, 1.4, across - 0.8) * (1.0 - 0.45 * smoothstep(1.0, 6.0, across));
+}
+
 void vertex() {
 	world = VERTEX;
 }
 
 void fragment() {
 	vec4 base = texture(TEXTURE, UV) * COLOR;
+	vec2 past = abs(world - bed.xy - bed.zw * 0.5) - bed.zw * 0.5;
+	float d_out = bed.z > 0.0 ? max(past.x, past.y) : -1.0;
 	// the soil only: the dark wall round the world is left alone
 	float is_soil = smoothstep(0.30, 0.42, dot(base.rgb, vec3(0.333)));
 	float grain = (hash(floor(world / 1.4)) - 0.5) * 0.13 + (hash(floor(world / 0.8) + 11.0) - 0.5) * 0.05;
+	// the grain has a lay of its own: each lump a hair brighter toward the light, a hair darker behind (2026-12-28) -- a few percent, so
+	// the ground stays as flat to the eye as it must
+	vec2 toward = vec2(0.55, 0.75);
+	float lie = (grown((world + toward) / 2.6) - grown((world - toward) / 2.6)) * 0.22
+		+ (grown((world + toward * 3.0) / 9.0) - grown((world - toward * 3.0) / 9.0)) * 0.18;
+	grain = grain * 0.6 + clamp(lie, -0.075, 0.075);
 	float clump = (noise(world / 5.0) - 0.5) * 0.06 + (noise(world / 17.0) - 0.5) * 0.05;
 	float peb = pebbles(world, 11.0, 0.12, 1.2, 2.8) * 0.10 + pebbles(world + 400.0, 37.0, 0.20, 2.6, 5.0) * 0.07;
 	float lf = leaf(world);
@@ -132,5 +195,5 @@ void fragment() {
 	vec3 tint = mix(vec3(1.0), dp > 0.0 ? vec3(1.04, 1.0, 0.92) : vec3(0.98, 0.985, 1.01), abs(dp) * is_soil);
 	// pebbles take a little color of their own: pale ones a cool gray, dark ones a rusty red
 	vec3 ptint = mix(vec3(1.0), peb > 0.0 ? vec3(0.97, 0.99, 1.03) : vec3(1.04, 0.96, 0.92), min(1.0, abs(peb) * 8.0) * is_soil);
-	COLOR = vec4(base.rgb * k * tint * ptint, base.a);
+	COLOR = vec4(d_out > 0.0 ? round_the_bed(world, past, d_out) : base.rgb * k * tint * ptint, base.a);
 }

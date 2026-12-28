@@ -361,7 +361,7 @@ The preset list is shared by crack, udbr and mother:
 
 Menu rows are the bare numbers — `Active`, then `4-2-4-2`, `4-7-8-1`, … The word "Guided" on all
 seven said nothing the numbers did not, and ate the width the mono fit-shrinking then had to claw
-back. `main_menu.gd` draws the list in the project mono face so the columns line up; that used to
+back. `main_menu.gd` draws the list in the text face, whose digits are all one width, so the columns line up; that used to
 require *every* row to start with a digit, which `Active` vetoed, and now takes a majority.
 
 ---

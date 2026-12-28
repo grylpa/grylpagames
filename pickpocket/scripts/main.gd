@@ -25,7 +25,7 @@ func _ready() -> void:
 
 	main_menu.sig_start_game.connect(_on_main_menu_start_game)
 	main_menu.sig_option_changed.connect(_on_menu_option_changed)
-	main_menu.add_option_entry(1, "Starting level", PickpocketLevelConfig.level_names())
+	main_menu.add_option_entry(1, "Level", PickpocketLevelConfig.level_names())
 	refresh_menu()
 	show_main_menu()
 
@@ -47,7 +47,7 @@ func _ready() -> void:
 		"Meanwhile, somewhere on the street around you, a pickpocket lifts a wallet. " +
 		"When the cups stop, everyone freezes: tap the person who was robbed, " +
 		"or No one if you are sure nothing was taken. On later levels some rounds ask for " +
-		"the pickpocket instead: the question says which.\n\n" +
+		"the thief instead: the question says which.\n\n" +
 		"A round counts only when you get both right.", 26)
 	if not game.shown_instructions:
 		game.show_instructions(self)

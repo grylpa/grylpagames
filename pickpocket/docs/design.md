@@ -29,9 +29,8 @@ pickpocket/
 │   ├── hustler_view.gd  # the hustler, real 3-D (+ hustler_cloth.gdshader)
 │   └── shell_table.gd   # the table, lantern, cups, ball; says where the hustler's hands are
 ├── scenes/ main.tscn, level.tscn
-├── art/game_screen_200.png   # devtools/probe_pickpocket_tile.gd, option B: a wallet pinched out of
-│                             #   a jeans back pocket (the hand is Noto Emoji, Apache 2.0, credited
-│                             #   on the About screen)
+├── art/game_screen_200.png   # the chooser tile: the poster's thief tiptoeing over the roofs before a full moon, ray-marched (2026-12-28,
+│                             #   devtools/make_tiles.py pickpocket; a wallet pinched out of a jeans pocket before)
 └── docs/design.md
 ```
 
@@ -113,11 +112,10 @@ shade darkens the screen's edges and the bottom (`_shade`).
    cups along opposite arcs, one in front of the other. A feint (`fake_p`) meets in the middle and
    goes back.
 3. **FREEZE**: the whistle. Everyone stops mid-stride; nothing moves until the round ends.
-4. **ASK_CUP**: "Where is the ball?" (EVERY line the game says is framed and popped in -- a dark
-   pill with a shadow and an edge, `_say`: the questions on two lines at 30 (`QUESTION_FS`, see "The questions") with a gold edge, the result lines
-   at 30 with the edge in their own color. Plain, they read like captions and were missed.) Tapping a cup lifts it (`ball` / `empty`). After a wrong cup,
+4. **ASK_CUP**: "Where is the ball?" (EVERY line the game says is on the app's own lit CARD at the table's front, popping in, `_say`: see "The questions"; the result
+   lines in their own color.) Tapping a cup lifts it (`ball` / `empty`). After a wrong cup,
    the right one comes up too.
-5. **ASK_PERSON**: "Who was robbed?" (or "Who was the pickpocket?", `thief_q`). Tap a person, or
+5. **ASK_PERSON**: "Who was robbed?" (or "Who was the thief?", `thief_q`). Tap a person, or
    "No one" -- offered on EVERY level, also where no round is ever empty: a button that appeared
    only where it could be the answer would say something. On desktop the person under the pointer is ringed. A tap
    is tested against each person's EXACT drawn shapes (`passerby.hit`, the polygons of the last
@@ -172,7 +170,7 @@ freeze. No time is kept for a getaway (until 2026-11-12, 1.2 s was). It happens 
   screen's edge, behind the onlooker, to the back pocket (which faces that edge), takes the wallet
   and withdraws (`_hand_theft`, the same sculpted sleeve and hand, over the crowd and under
   the wallet; `_hand_reach` eases it in, holds, and out over `lift_ms * HAND_MS_K`). Nobody's whole
-  figure is seen, so `_thief` is null and the round never asks "who was the pickpocket?". (A walker
+  figure is seen, so `_thief` is null and the round never asks "who was the thief?". (A walker
   STEPPING DOWN from the near sidewalk to the onlooker was tried first and turned down: anyone coming
   forward to the table is far too easy to notice.)
 - **A lone onlooker stands IN from the edge** (`_place_crowd`; pushed in on a desktop with no one
@@ -245,6 +243,9 @@ afterwards by scanning for the one without it.
   same to 55% (`_face`); setting off and stopping blend stride and stance, the arm swing, the standing
   poses and the lean over 0.3 s (`_gait`). Each used to switch in a frame. A deeper squash (30%) was
   tried and left a paper sliver mid-turn: a person seen from the front is wider, not thinner.
+- **THE FEET ARE PLANTED** (2026-12-28; the author: "people now seem to be gliding while walking"): a foot that has come down stays exactly where it is on the sidewalk while the body passes over it -- heel first, flat, then up on
+  its toes -- and is then carried forward low and quick (`_step_at`, `_foot`; the knees by IK, `_leg_points`). The phase runs on the way really gone, a stride being 0.66 of a height (`STRIDE`, `advance()`), so the pace always fits the
+  speed, and it starts from a standing foot. Measured: a standing foot moves 0.00 (before, 0.23 of a height a step).
 - **A glance back is a moment**: anyone, standing or walking, now and then looks back over their
   shoulder for 0.5-1.1 s (not an onlooker watching the cups, not the pickpocket at work). It was one
   of the standing fidgets, held until the next change of pose, so one caught as they set off kept
@@ -303,21 +304,15 @@ there says "This is the top level: the next one is a step harder."
 
 ## The questions
 
-**Two short lines, a size smaller** (`QUESTION_FS` 30, 2026-11-12): "Where is / the ball?", "Who was /
-robbed?", "Who was the / pickpocket?". On one line at 36 the pill ran across the onlookers at the
-table's front corners on a phone -- over their coats, near their back pockets; two lines make a
-narrow pill that stands between them. (Result lines stay one line at 30.)
+"Where is the ball?", "Who was robbed?" and "Who was the thief?", each on ONE line at `QUESTION_FS` 25, on the app's own lit card (`_card`, drawn by `ResultCard._draw_card` in the tone of what it says), as wide as the words need
+(`_fit_card`). The result lines are on the same card. Before, for a day: a slate in an oak frame leaning on the table ("really bad", the author); before that, plain words that read like captions and were missed.
 
 ## The "No one" button
 
-- **A button, not a caption** (2026-11-12): solid app gold (`ScreenBackdrop.ACCENT`) with dark ink, a
-  deeper gold lip along its bottom and a shadow; pressed, it sinks onto its lip. It was a dark pill
-  with a gold edge and gold letters -- the question's own pill -- and read as one more line of text.
-- **Never over anyone** (`_place_noone`, when the question is asked; the street is frozen then): the
-  first spot whose box touches no one's `body_rect` (grown 6) -- the road between the sidewalks; the
-  band of shop fronts above the far sidewalk, where nobody stands; under the question. It used to sit
-  at a fixed spot on the road, where the near sidewalk's heads and hats reach up into it. On a phone
-  the near people are tall enough that it usually goes to the shop fronts.
+- **It stands on the question's own card, under the question** (`_place_noone`, `_show_noone`; 2026-12-28): the app's gold lit pill (`ResultCard.CardButton`), so it reads as a button at once. What it answers is right above it, and
+  nobody ever stands there: the table's front is between the onlookers.
+- Before: a small red board hanging on chains under a slate; a blue street sign with a wallet, wherever the frozen street had room, usually up over the shops, far from its question (the author: "not sure I like these buttons"); a solid gold button; a dark pill that read as one more
+  line of text.
 
 ## Scoring
 
@@ -396,20 +391,11 @@ now also says that later levels sometimes ask for the pickpocket instead.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: THE
-PICKPOCKET'S HAUL, BY CANDLELIGHT (2026-11-18; a new concept -- the shell game at the table was tried several ways and
-kept failing, the author: "think of another concept completely"). A night's takings tipped out on an old oak table of
-thick planks: a soft leather purse slumped on its side (`_sack`: a crumpled body, its neck gathered into folds by the
-drawstring) spilling gold and silver coins (`_coin`, rimmed, some stacked, some leaning), wallets in black, oxblood and
-tan with their stitching, one OPEN on three engraved banknotes (`_banknote`), pocket watches in gold and silver
-(`_watch`: case, dial with its minute track and small seconds, hands, crystal, crown and bow) with their chains
-(`_chain`: oval links, each a quarter turn from the last), a string of pearls, a ring with a red stone. A tallow candle
-in a brass chamberstick lights it from the back left, its long shadows running toward you. No people: the pickpocket
-is only what he took -- and to say so (the author: "what does it represent?"), the haul lies on a folded newspaper, THE
-EVENING COURIER, headlined PICKPOCKET STRIKES AGAIN (`_newsprint`, Label3D; no coin falls on it), with the thief's tweed
-flat cap beside it (`_cap`). The pearls lie on a clear patch of the table (across the wallet they hovered) as a strand DROPPED there -- an open, slack loop folding over itself, the pearls touching along a silk thread, those crossing riding on the ones below, the clasp at its end -- with a soft CONTACT SHADOW baked under the strand (a plane with an alpha trace of it: the lamp's own shadow of pearls this small was lost, and a perfect ring with no shadow "seemed to be floating in the air", the author). LIVE: the
-candle's flame, ALIVE -- stretching and squatting, dancing, every few seconds bent hard over by a draft and springing
-back, always from the wick (`_flame_pivot`), a blue root, its halo and its own flickering light; and ONE WATCH HANGING
-BY ITS CHAIN from a brass WATCH STAND on the table (over the front edge it was hidden behind the level list), swinging
-slowly and turning a little, its second hand ticking. The table and the haul are baked, one picture per platform (`menu_haul.webp`, `menu_haul_d.webp`).
-Made up, never the board.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; 2026-12-28, the same things on a dark table before): A NIGHT'S HAUL AT A
+GARRET WINDOW (`devtools/scenes/pickpocket.glsl`). A leather purse, coins, pearls, a wallet, a ring and the evening paper lie by a candle, the watch swings on its stand -- and outside, on the long roof under
+the moon, THE THIEF tiptoes home with the sack, stops, looks round and goes on faster, for THE CONSTABLE comes after them with a lantern (`ROUND` 23 s, the roof empty for a breath).
+- The candle, the moon and the street are lamps of their own. The watch is a picture of its own (`art/part_watch.webp`, `make_scene.py pickpocket parts`); the flame is drawn.
+- The two on the roof are drawn as cutouts against the night (`_someone`): every foot stands still on the ridge (`ROOF`) while the body passes over it, knees and elbows solved.
+- The shell game at a table was tried several ways as a poster and turned down. Made up, never the board.
+
+**60 fps on a mid-range phone** (2026-12-28): the two on the roof, a hundred small shapes, are gathered into two draws (`_cutout`, `scripts/soft_batch.gd`).

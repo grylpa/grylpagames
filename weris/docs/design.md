@@ -7,7 +7,7 @@
 **Singleton:** `WerisG`
 **Save key (short name):** `weris`
 **Initial time:** 5 minutes
-**Background:** a dark corkboard (`scripts/cork.gdshader`, see "The look")
+**Background:** the poster's gallery wall, dim (`art/wall_<m|d>.webp`, see "The look")
 
 Weris is a face-recognition speed game. The player studies one person (with their name), then must find that person in a grid of faces as fast as possible — without any name labels — and again, a few rounds running, in a new crowd each time (2026-12-26). How much faster each round is than the one before is the person being remembered better, and is what the stats show.
 
@@ -23,7 +23,9 @@ weris/
 │   ├── globals.gd            + globals.gd.uid
 │   ├── main.gd               + main.gd.uid
 │   ├── level.gd              + level.gd.uid
-│   ├── cork.gdshader         the corkboard backdrop
+│   ├── menu_world.gd         the menu's poster: a gallery wall searched with a magnifying glass
+│   ├── menu_photos.gdshader  the poster's portraits, laid into their frames
+│   ├── menu_lens.gdshader    the glass of the poster's magnifying glass
 │   └── card.gd               + card.gd.uid
 └── scenes/
     ├── main.tscn
@@ -337,13 +339,10 @@ Only the failed level's points go back; everything earned in levels already pass
 
 ## The look
 
-`_apply_look()`, called from `_ready()`. The photos are PINNED TO A CORKBOARD:
+`_apply_look()`, called from `_ready()`. The photos are PINNED TO THE POSTER'S GALLERY WALL:
 
-- **The board** (`scripts/cork.gdshader`, on a `ColorRect` inside the Level's `TextureRect`): dark
-  cork -- granules at two scales, a speckle of darker and lighter grains, a soft pool of light toward
-  the top center, a darker edge. Dark and low in contrast on purpose: the faces are the game, and a
-  busy board would make finding one harder in a way the game does not mean to measure. It replaced
-  the shared green backdrop (`ScreenBackdrop`), which had replaced a tiled grass texture.
+- **The wall** (2026-12-28, `art/wall_m.webp`, `wall_d.webp`, by `devtools/make_behind.py weris`): green damask over a walnut rail and paneling, one finished picture for a phone and one for a computer. Dim and low
+  in contrast on purpose: the faces are the game, and a busy wall would make finding one harder in a way the game does not mean to measure. (Before: a drawn corkboard, a green backdrop, a grass tile.)
 - **The cards are printed photos** (the shared card's `set_photo(true)`: an old print -- aged card
   stock, a deckled, nicked edge, a scorched stretch -- with a soft shadow, in place of the yellow zigzag), each with a **pushpin** at its top (`_add_pin`: a
   collar, a waist and a round head standing up from the print, lit from the upper left, with its shadow; the color is fixed by the card's
@@ -351,7 +350,7 @@ Only the failed level's points go back; everything earned in levels already pass
   The grid's photos are tilted a couple of degrees each (`randf_range(-2.5, 2.5)`); the one to study
   stands straight.
 - The captions (instruction, "Where is ...?", the countdown) are a warm cream with a shadow, to read
-  on the cork. The feedback is a **speech bubble** (`_feedback_bubble`): green with light text when
+  on the wall. The feedback is a **speech bubble** (`_feedback_bubble`): green with light text when
   found, red when wrong or out of time. It was dark green or red text on a translucent dark box.
 
 Nothing about the layout, the flow or the logic changed: only what it is made of.
@@ -401,26 +400,20 @@ The game had no ambient before.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`, on the shared `scripts/menu_poster.gd`): A WALL OF
-PORTRAITS AND A MAGNIFYING GLASS. A museum wall in deep green damask under a gallery light, hung SALON-STYLE with
-the game's people (frames of mixed sizes, every other row shifted, gilt, walnut or black, a cream mat, a third of
-the portraits oval -- a regular grid of faces read like the game's board). A brass-rimmed magnifying glass glides
-over it, the faces under it truly enlarged (the wall drawn again inside the lens at 1.9x, clipped to the glass by a
-`clip_children` circle, damask and all), searching by way of somewhere else, and comes to rest on the person on the
-card pinned at the corner (FIND, the photo-style card with their first name); the rim glows green, then the card
-changes (faded out between searches) and the search goes on (`CYCLE` 7 s). The wall is a still layer (baked); the
-lens and card are live, their photos loaded on threads (the lens fades in when they are). Made up, never the board.
-
-**The portraits end above the controls** (2026-12-24, the author: the bar and what is below it were hard to see): whole rows
-share the wall down to a molded rail, and below it is quiet dark walnut paneling (`_draw_paneling`, part of the baked wall)
-that the level bar, PLAY and the buttons stand on. The glass stops only on faces where all of it is on the screen and clear
-of the pinned card.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; 2026-12-28, the same idea drawn flat before): A GALLERY WALL SEARCHED WITH A
+MAGNIFYING GLASS (`devtools/scenes/weris.glsl`). The game's people hang salon-style in carved gilt, walnut and black frames, some oval, on green damask. The BIG one in the middle, under a brass picture lamp, is who is
+looked for, the name on its plate. The glass goes from face to face, looks at two others on its way, and stops at the right one: its rim, that frame and the big one light up green (`FOUND`), then the big portrait gives way to
+the next (`CYCLE` 7.4 s).
+- **Where a portrait hangs is written twice**: `WALL` here and `hung()` in the scene. Change both.
+- **The photos are laid over the frames' white insides by MULTIPLYING** (`menu_photos.gdshader`), so the light and the frames' shadows lie on them; loaded on threads, each comes up on its paper as it arrives.
+- **In the glass the wall and its photos are drawn again**, `ZOOM` 1.75 times, clipped to the circle; the glass itself is `menu_lens.gdshader`, its rim and handle a picture of their own (`make_scene.py weris parts`).
+- The portraits end above the controls: the level bar, PLAY and the buttons stand on quiet dark paneling (the author, 2026-12-24: the bar and what is below it were hard to see). `SEARCH` holds only faces every screen shows, and none of the lowest row: the glass's handle would hang over the controls.
+- Made up, never the board.
 
 **Never the same person twice running (2026-11-19):** the study card's person is compared by NAME with the last one
 (`WerisG.shown_lately`, kept across games) -- a new game reshuffles which person an index is, so the old index check let
-the last face of one game come back as the first of the next. The poster's search does the same (`_target`, worked out
-cycle by cycle; the wall hangs some people twice), and its phone layout asks for the photos of the rows it grows once the
-menu lays out (the lens waited for them forever, unseen on a phone).
+the last face of one game come back as the first of the next. On the poster everyone hangs once,
+and the search goes round `SEARCH`.
 
 ## Audio (2026-11-19)
 

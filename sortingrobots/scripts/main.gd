@@ -23,7 +23,7 @@ func _ready() -> void:
 
 	main_menu.sig_start_game.connect(_on_main_menu_start_game)
 	main_menu.sig_option_changed.connect(_on_menu_option_changed)
-	main_menu.add_option_entry(1, "Starting level", SortingRobotsLevelConfig.level_names())
+	main_menu.add_option_entry(1, "Level", SortingRobotsLevelConfig.level_names())
 	refresh_menu()
 	show_main_menu()
 
@@ -46,7 +46,7 @@ func _ready() -> void:
 		"When the parcel inside a scanner matches ITS belt's rule, tap that scanner to grab it.\n" +
 		"If it doesn't match, let it ride: don't tap.\n" +
 		"On a computer: the left and right arrow keys tap the two belts.\n" +
-		"The belts speed up as you get better, and the rules disappear after a while.\n" +
+		"The belts speed up as you get better, and from level 2 the rules disappear after a while.\n" +
 		"Later levels swap the rules between the belts.", 28)
 	if not game.shown_instructions:
 		game.show_instructions(self)

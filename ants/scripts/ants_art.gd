@@ -109,7 +109,13 @@ static func cell_for_zoom(zoom: float) -> float:
 # The grains are `draw_rect`, not `draw_circle`. A circle tessellates into a fan of triangles and
 # there are twenty thousand of them; a rect is two. At one to two units across the difference is
 # invisible, and it is the difference between 42,000 triangles a frame and several hundred thousand.
+# (AROUND: how far past the world the shader's timber and grass go, soil.gdshader -- as far as the camera can show there)
+const AROUND: float = 200.0
+
 static func draw_ground(ci: CanvasItem, world: Rect2, zoom: float, seed_val: int) -> void:
+	if ci.material is ShaderMaterial:
+		(ci.material as ShaderMaterial).set_shader_parameter("bed", Vector4(world.position.x, world.position.y, world.size.x, world.size.y))
+		ci.draw_rect(world.grow(AROUND), Color(0.2, 0.15, 0.1), true)
 	ci.draw_rect(world, SOIL, true)
 	# Broad DAMP and DRY patches: the ground has a lay to it instead of being one flat sheet.
 	if ground_detail:

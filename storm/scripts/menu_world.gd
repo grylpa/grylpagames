@@ -6,6 +6,7 @@ extends "res://scripts/scene_poster.gd"
 # bolts BEHIND the house, rain far and near, drips off the porch, rings in the puddles, smoke torn off the chimney, leaves, thunder.
 # THE WORLD IS A RAY-MARCHED PICTURE with its lamps apart (devtools/scenes/storm.glsl; scripts/scene_poster.gd). Made up, never the board.
 
+const BATCH: Script = preload("res://scripts/soft_batch.gd")
 const NEAR_DROPS: int = 150
 const FAR_DROPS: int = 110
 const LEAVES: int = 9
@@ -22,6 +23,12 @@ var _bolt_top: Vector2 = Vector2.ZERO
 var _strokes: Array = [0.0]
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _sky_layer: Control = null
+var _far_node: MeshInstance2D = null
+var _near_node: MeshInstance2D = null
+var _figure: Control = null
+var _leaf_layer: Control = null
+var _eaves: PackedVector2Array = PackedVector2Array()          # where the beads let go along the porch roof, and where each lands
+var _spout: PackedVector2Array = PackedVector2Array()
 
 
 func _scene() -> void:
@@ -42,7 +49,76 @@ func _scene() -> void:
 
 
 func _more_setup() -> void:
+	var rings: ShaderMaterial = ShaderMaterial.new()
+	rings.shader = load("res://storm/scripts/menu_rings.gdshader")
+	_under.material = rings
 	_sky_layer = veiled(_draw_sky)
+	_far_node = _rain_node(_far_rain, Color(0.62, 0.70, 0.84, 0.20), 16.0, 600.0)
+	(_far_node.material as ShaderMaterial).set_shader_parameter("behind", 1.0)
+	(_far_node.material as ShaderMaterial).set_shader_parameter("near_pic", _near)
+	_figure = _layer(_draw_figure, false)
+	var glass: ShaderMaterial = ShaderMaterial.new()
+	glass.shader = load("res://storm/scripts/menu_curtain.gdshader")
+	glass.set_shader_parameter("bars", Vector2(BAR / WINDOW.x, BAR / WINDOW.y))
+	_figure.material = glass
+
+
+# (over what `_over` holds: the near rain, then the leaves)
+func _setup() -> void:
+	super._setup()
+	_near_node = _rain_node(_near_rain, Color(0.74, 0.83, 0.96, 0.36), 28.0, 950.0)
+	_leaf_layer = _layer(_draw_leaves, false)
+
+
+func _laid_out() -> void:
+	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
+	var far: ShaderMaterial = _far_node.material
+	far.set_shader_parameter("wide", full.x)
+	far.set_shader_parameter("floor_y", _o.y + 670.0 * _s)
+	far.set_shader_parameter("where", Vector4(_o.x, _o.y, pic.x * _s, pic.y * _s))
+	var near: ShaderMaterial = _near_node.material
+	near.set_shader_parameter("wide", full.x)
+	near.set_shader_parameter("floor_y", scene_bottom + 40.0)
+	_eaves.clear()
+	for k in 15:
+		var x: float = lerpf(-1.62, 0.72, (float(k) + 0.5) / 15.0)
+		_eaves.append(_seen(Vector3(x, 1.22, 2.18)))
+		_eaves.append(_seen(Vector3(x, 0.02, 2.22)))
+	_spout.clear()
+	for k in 9:
+		var f: float = float(k) / 8.0
+		_spout.append(_seen(Vector3(-1.60, 0.10, 1.38) + Vector3(-0.16 * f, -0.11 * f * f, 0.24 * f)))
+
+
+# RAIN OF ONE DEPTH: one mesh, one draw, its fall worked out on the graphics chip (menu_rain.gdshader); drop by drop it was a hundred and fifty draws a frame
+func _rain_node(drops: Array, col: Color, length: float, speed: float) -> MeshInstance2D:
+	var pts: PackedVector3Array = PackedVector3Array()
+	var own: PackedVector2Array = PackedVector2Array()
+	var idx: PackedInt32Array = PackedInt32Array()
+	for d: Array in drops:
+		var n: int = pts.size()
+		for c: Vector2 in [Vector2.ZERO, Vector2(2.0, 0.0), Vector2(2.0, 2.0), Vector2(0.0, 2.0)]:
+			pts.append(Vector3(float(d[0]) + c.x, float(d[1]) + c.y, 0.0))
+			own.append(Vector2(float(d[2]), float(d[3])))
+		idx.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pts
+	arrays[Mesh.ARRAY_TEX_UV] = own
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.custom_aabb = AABB(Vector3(-100.0, -100.0, -1.0), Vector3(3000.0, 3000.0, 2.0))
+	var node: MeshInstance2D = MeshInstance2D.new()
+	node.mesh = mesh
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = load("res://storm/scripts/menu_rain.gdshader")
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("len", length)
+	m.set_shader_parameter("speed", speed)
+	node.material = m
+	add_child(node)
+	return node
 
 
 func _live(_delta: float) -> void:
@@ -58,6 +134,12 @@ func _live(_delta: float) -> void:
 	lamp(1, 0.95 + 0.10 * sin(t * 5.3) * sin(t * 2.1))
 	lamp(2, _flash() * 1.15)
 	_sky_layer.queue_redraw()
+	_figure.queue_redraw()
+	_leaf_layer.queue_redraw()
+	var slant: Vector2 = Vector2(-0.22 - 0.12 * _wind(), 1.0).normalized()
+	for node: MeshInstance2D in [_far_node, _near_node]:
+		(node.material as ShaderMaterial).set_shader_parameter("t", t)
+		(node.material as ShaderMaterial).set_shader_parameter("slant", slant)
 
 
 # a point of the house, in its own axes, on the screen
@@ -166,14 +248,6 @@ func _bolt_glow() -> float:
 	return g if u < 0.8 else 0.0
 
 
-func _rain(c: Control, drops: Array, full: Vector2, floor_y: float, col: Color, length: float, speed: float) -> void:
-	var slant: Vector2 = Vector2(-0.22 - 0.12 * _wind(), 1.0).normalized()
-	for d in drops:
-		var y: float = fmod(float(d[1]) * floor_y + t * speed * float(d[2]), floor_y + 60.0) - 40.0
-		var x: float = float(d[0]) * (full.x + 160.0) + y * slant.x / slant.y + 60.0
-		c.draw_line(Vector2(x, y), Vector2(x, y) + slant * length * float(d[3]), col, 1.5)
-
-
 # behind the house: clouds driven past, the bolt, the far rain
 func _draw_sky(d: Control) -> void:
 	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
@@ -197,55 +271,63 @@ func _draw_sky(d: Control) -> void:
 			d.draw_polyline(line, Color(0.55, 0.62, 1.0, 0.10 * a), w * 9.0, true)
 			d.draw_polyline(line, Color(0.75, 0.82, 1.0, 0.35 * a), w * 3.2, true)
 			d.draw_polyline(line, Color(1.0, 1.0, 1.0, minf(1.0, 1.4 * a)), w, true)
-	_rain(d, _far_rain, full, low + 170.0 * _s, Color(0.62, 0.70, 0.84, 0.20), 16.0, 600.0)
 
 
 func _draw_under(d: Control) -> void:
-	# rings where the rain meets the water
+	# rings where the rain meets the water: one draw (menu_rings.gdshader)
+	var pts: PackedVector2Array = PackedVector2Array()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	var cols: PackedColorArray = PackedColorArray()
+	var idx: PackedInt32Array = PackedInt32Array()
 	for k in PUDDLES.size() * 2:
 		var u: float = t * 1.15 + h01(k + 300)
 		var n: int = floori(u)
 		u -= float(n)
 		var p: Vector3 = (PUDDLES[k % PUDDLES.size()] as Vector3) + Vector3(h01(k * 7 + n * 13) - 0.5, 0.0, (h01(k * 5 + n * 17) - 0.5) * 0.8) * 0.22
 		var r: float = (0.02 + 0.13 * u) * unit_at(p)
-		d.draw_set_transform(at(p), 0.0, Vector2(1.0, 0.36))
-		d.draw_arc(Vector2.ZERO, r, 0.0, TAU, 22, Color(0.55, 0.65, 0.80, 0.42 * (1.0 - u) * smoothstep(0.0, 0.1, u)), 1.6, true)
-	d.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var c: Vector2 = at(p)
+		var h: float = r + 2.0
+		var from: int = pts.size()
+		uvs.append_array(PackedVector2Array([Vector2(-h, -h), Vector2(h, -h), Vector2(h, h), Vector2(-h, h)]))
+		pts.append_array(PackedVector2Array([c + Vector2(-h, -h * 0.36), c + Vector2(h, -h * 0.36), c + Vector2(h, h * 0.36), c + Vector2(-h, h * 0.36)]))
+		var col: Color = Color(r, 0.0, 0.0, 0.42 * (1.0 - u) * smoothstep(0.0, 0.1, u))
+		cols.append_array(PackedColorArray([col, col, col, col]))
+		idx.append_array([from, from + 1, from + 2, from, from + 2, from + 3])
+	RenderingServer.canvas_item_add_triangle_array(d.get_canvas_item(), idx, pts, cols, uvs)
 
 
 func _draw_over(d: Control) -> void:
-	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
 	var fl: float = _flash()
-	_shadow_figure(d)
+	if _eaves.is_empty():
+		return
 	# smoke torn off the chimney
 	var ch: Vector2 = _seen(Vector3(-0.95, 4.86, -0.45))
 	for k in 9:
 		var su: float = fposmod(t * 0.35 + float(k) / 9.0, 1.0)
 		soft_at(d, ch + Vector2(-su * 140.0 * _wind() - 10.0 * su, -su * 46.0 + 8.0 * sin(t + float(k)) * su), 10.0 + su * 38.0, Color(Color(0.50, 0.54, 0.62).lerp(Color(0.9, 0.93, 1.0), fl * 0.6), 0.42 * sin(su * PI)))
 	# the porch roof overflowing: beads letting go along its edge, falling ever faster, each splashing on the ground
+	var wet: RefCounted = BATCH.new()
 	for k in 15:
 		var u: float = fposmod(t * (0.95 + 0.35 * h01(k + 10)) + h01(k + 30), 1.0)
-		var x: float = lerpf(-1.62, 0.72, (float(k) + 0.5) / 15.0)
-		var top: Vector2 = _seen(Vector3(x, 1.22, 2.18))
-		var low: Vector2 = _seen(Vector3(x, 0.02, 2.22))
+		var top: Vector2 = _eaves[k * 2]
+		var low: Vector2 = _eaves[k * 2 + 1]
 		if u < 0.80:
 			var f: float = u / 0.80
 			var p: Vector2 = top.lerp(low, f * f)
-			d.draw_line(p - Vector2(0.0, 2.0 + 13.0 * f), p, Color(0.80, 0.88, 1.0, 0.50), 1.5, true)
+			wet.bar(p - Vector2(0.0, 2.0 + 13.0 * f), p, 0.75, 0.75, Color(0.80, 0.88, 1.0, 0.50))
 		else:
 			var q: float = (u - 0.80) / 0.20
-			for e in [-1.0, 0.2, 1.0]:
-				d.draw_circle(low + Vector2(float(e) * 9.0 * q, -9.0 * q + 12.0 * q * q), 1.2, Color(0.85, 0.92, 1.0, 0.6 * (1.0 - q)))
+			for e: float in [-1.0, 0.2, 1.0]:
+				wet.dot(low + Vector2(e * 9.0 * q, -9.0 * q + 12.0 * q * q), 1.2, Color(0.85, 0.92, 1.0, 0.6 * (1.0 - q)))
+	wet.send(d)
 	# the pipe at the corner pouring out
-	var a0: Vector3 = Vector3(-1.60, 0.10, 1.38)
-	var line: PackedVector2Array = PackedVector2Array()
-	for k in 9:
-		var f: float = float(k) / 8.0
-		line.append(_seen(a0 + Vector3(-0.16 * f, -0.11 * f * f, 0.24 * f)))
-	d.draw_polyline(line, Color(0.70, 0.79, 0.90, 0.45), 6.0 * _s, true)
-	d.draw_polyline(line, Color(0.90, 0.95, 1.0, 0.45 + 0.12 * sin(t * 17.0)), 2.2 * _s, true)
-	soft_at(d, line[8], (15.0 + 2.0 * sin(t * 11.0)) * _s, Color(0.86, 0.92, 1.0, 0.55))
-	_rain(d, _near_rain, full, scene_bottom + 40.0, Color(0.74, 0.83, 0.96, 0.36), 28.0, 950.0)
+	d.draw_polyline(_spout, Color(0.70, 0.79, 0.90, 0.45), 6.0 * _s, true)
+	d.draw_polyline(_spout, Color(0.90, 0.95, 1.0, 0.45 + 0.12 * sin(t * 17.0)), 2.2 * _s, true)
+	soft_at(d, _spout[8], (15.0 + 2.0 * sin(t * 11.0)) * _s, Color(0.86, 0.92, 1.0, 0.55))
+
+
+func _draw_leaves(d: Control) -> void:
+	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
 	for k in LEAVES:
 		var lu: float = fmod(t * (0.12 + 0.06 * h01(k)) + h01(k + 40), 1.0)
 		var turn: float = lu * 18.0 + float(k)
@@ -271,10 +353,14 @@ const SHOULDER: Vector2 = Vector2(0.27, -0.40)
 const WALK_SPEED: float = 0.55     # window half-widths a second: an unhurried walk
 const STEP: float = 0.34           # how far one step carries them
 
+# in, a stop, on and out; back the other way: [when, from, to]. A leg must be done before the next begins, and the last before the round is over (until
+# 2026-12-28 two were not, and the shadow was gone in one frame)
+const LEGS: Array = [[0.5, -1.6, -0.15], [4.6, -0.15, 1.6], [8.8, 1.6, -1.6]]
+const VISIT: float = 16.0
+
 func _walk_x(u: float) -> float:
-	var legs: Array = [[0.5, -1.6, -0.15], [4.6, -0.15, 1.6], [7.0, 1.6, -1.6]]
 	var x: float = -1.6
-	for leg in legs:
+	for leg: Array in LEGS:
 		var t0: float = float(leg[0])
 		var dur: float = absf(float(leg[2]) - float(leg[1])) / WALK_SPEED + 0.5
 		if u >= t0:
@@ -291,20 +377,34 @@ func _walk_x(u: float) -> float:
 	return x
 
 
-func _shadow_figure(d: Control) -> void:
+# how far they have walked by `u`: the way made on every leg so far
+func _walked(u: float) -> float:
+	var out: float = 0.0
+	for k in LEGS.size():
+		if u >= float(LEGS[k][0]):
+			out += absf(_walk_x(minf(u, float(LEGS[k + 1][0]) - 0.001) if k < LEGS.size() - 1 else u) - float(LEGS[k][1]))
+	return out
+
+
+const WINDOW: Vector2 = Vector2(0.30, 0.36)          # half the window
+const BAR: float = 0.012                              # half a cross bar
+# the arm (a tapered limb) and the bucket (a pail) in the shoulder's frame, before the swing; its bail is a line, drawn as a thin band
+const ARM: PackedVector2Array = [Vector2(-0.05, 0.0), Vector2(0.05, 0.0), Vector2(0.04, 0.68), Vector2(-0.04, 0.68)]
+const PAIL: PackedVector2Array = [Vector2(-0.12, 0.74), Vector2(0.12, 0.74), Vector2(0.10, 0.98), Vector2(-0.10, 0.98)]
+var _fig_idx: PackedInt32Array = PackedInt32Array()
+var _fig_cols: PackedColorArray = PackedColorArray()
+
+
+func _draw_figure(d: Control) -> void:
 	# THE WALK, read from the travel itself: the steps' phase is the distance walked, so the bob, the sway and the
 	# bucket's swing come and go with the pace and never run while they stand
-	var u: float = fmod(t, 12.0)
+	var u: float = fmod(t, VISIT)
 	var x: float = _walk_x(u)
-	var x2: float = _walk_x(fmod(u + 0.05, 12.0))
-	var vel: float = clampf((x2 - x) / 0.05 / WALK_SPEED, -1.0, 1.0) if u < 11.9 else 0.0
-	var walked: float = 0.0
-	var probe: float = 0.0
-	while probe < u:
-		var xa: float = _walk_x(probe)
-		probe += 0.1
-		walked += absf(_walk_x(minf(probe, u)) - xa)
-	var phase: float = walked / STEP * PI
+	var x2: float = _walk_x(minf(u + 0.05, VISIT))
+	var vel: float = clampf((x2 - x) / 0.05 / WALK_SPEED, -1.0, 1.0)
+	if absf(x) > 1.45:
+		return          # (away from the window)
+	var phase: float = _walked(u) / STEP * PI
 	var pace: float = absf(vel)
 	var facing: float = 1.0 if vel >= 0.0 else -1.0
 	var bob: float = -0.035 * absf(sin(phase)) * pace
@@ -313,50 +413,36 @@ func _shadow_figure(d: Control) -> void:
 	# the bucket: a pendulum hung from the shoulder, swinging with the steps and lagging them, settling when they stop
 	var swing: float = (0.22 * sin(phase - 0.9) * pace) - 0.10 * vel
 	var wc: Vector3 = Vector3(-0.92, 0.86, 1.115)
-	var hw: float = 0.30
-	var hh: float = 0.36
+	# drawn in the window's own measure and seen through its four panes alone (menu_curtain.gdshader): the shadow is on the curtain BEHIND the
+	# glass, so the bars and the frame stay in front of it (over the whole opening, it walked in front of the window, the author)
 	var o: Vector2 = _seen(wc)
-	var ax: Vector2 = _seen(wc + Vector3(hw, 0.0, 0.0)) - o
-	var ay: Vector2 = _seen(wc + Vector3(0.0, -hh, 0.0)) - o
-	# the four PANES between the cross bars (2.5 wide): the shadow is on the curtain BEHIND the glass, so the bars and
-	# the frame stay in front of it (clipped to the whole opening, it walked in front of the window, the author)
-	var bar: float = 0.012 / hw
-	var panes: Array = []
-	for qx in [[-1.0, -bar], [bar, 1.0]]:
-		for qy in [[-1.0, -bar * hw / hh], [bar * hw / hh, 1.0]]:
-			panes.append(PackedVector2Array([o + ax * qx[0] + ay * qy[0], o + ax * qx[1] + ay * qy[0], o + ax * qx[1] + ay * qy[1], o + ax * qx[0] + ay * qy[1]]))
-	var base: Vector2 = Vector2(x, 0.12 + bob)
-	var body_rot: float = lean + sway
-	# the arm (a tapered limb) and the bucket (a pail with its bail) in the shoulder's frame, before the swing
-	var arm: Array = [Vector2(-0.05, 0.0), Vector2(0.05, 0.0), Vector2(0.04, 0.68), Vector2(-0.04, 0.68)]
-	var pail: Array = [Vector2(-0.12, 0.74), Vector2(0.12, 0.74), Vector2(0.10, 0.98), Vector2(-0.10, 0.98)]
-	var bail: Array = []
+	var ax: Vector2 = _seen(wc + Vector3(WINDOW.x, 0.0, 0.0)) - o
+	var ay: Vector2 = _seen(wc + Vector3(0.0, -WINDOW.y, 0.0)) - o
+	d.draw_set_transform_matrix(Transform2D(ax, ay, o))
+	var bail: PackedVector2Array = PackedVector2Array()
 	for bk in 9:
 		var ba: float = PI * float(bk) / 8.0
 		bail.append(Vector2(cos(ba) * 0.12, 0.74 - sin(ba) * 0.08))
-	var parts: Array = [[SIL, false], [arm, true], [pail, true], [bail, true]]
+	for bk in range(8, -1, -1):
+		bail.append(bail[bk] + Vector2(0.0, 1.2 / ay.length() / 0.72))
+	var parts: Array = [PackedVector2Array(SIL), ARM, PAIL, bail]
+	if _fig_idx.is_empty():
+		# the corners never change, only where they are: worked out once
+		var n: int = 0
+		for ring_i in 4:
+			for part: PackedVector2Array in parts:
+				for k: int in Geometry2D.triangulate_polygon(part):
+					_fig_idx.append(n + k)
+				n += part.size()
+				for k in part.size():
+					_fig_cols.append(Color(0.32, 0.17, 0.08, 0.10 + 0.07 * float(ring_i)))
+	var body: Transform2D = Transform2D(Vector2(facing * 0.72, 0.0), Vector2(0.0, 0.72), Vector2(x, 0.12 + bob)) * Transform2D(lean + sway, Vector2.ZERO)
+	var arm: Transform2D = Transform2D(swing, SHOULDER)
+	var pts: PackedVector2Array = PackedVector2Array()
 	for ring_i in 4:
 		var grow: float = 1.0 + 0.05 * float(3 - ring_i)
-		for part in parts:
-			var poly: PackedVector2Array = PackedVector2Array()
-			var pts: Array = part[0]
-			for sp in pts:
-				var q: Vector2 = sp as Vector2
-				if bool(part[1]):
-					q = SHOULDER + q.rotated(swing)
-				q = (q * grow).rotated(body_rot) * Vector2(facing, 1.0) * 0.72
-				q += base
-				poly.append(o + ax * q.x + ay * q.y)
-			if pts.size() == 9:
-				# the bail is a line, drawn as a thin band
-				var band: PackedVector2Array = PackedVector2Array()
-				for bp in poly:
-					band.append(bp)
-				for bi in range(poly.size() - 1, -1, -1):
-					band.append(poly[bi] + (ay.normalized() * 1.2))
-				poly = band
-			for pane in panes:
-				for clipped in Geometry2D.intersect_polygons(poly, pane):
-					# (a sliver clipped at the frame can be degenerate: it cannot be triangulated, and drawing it errors)
-					if clipped.size() >= 3 and not Geometry2D.triangulate_polygon(clipped).is_empty():
-						d.draw_colored_polygon(clipped, Color(0.32, 0.17, 0.08, 0.10 + 0.07 * float(ring_i)))
+		var m: Transform2D = body * Transform2D(Vector2(grow, 0.0), Vector2(0.0, grow), Vector2.ZERO)
+		for k in 4:
+			pts.append_array((m * arm if k > 0 else m) * (parts[k] as PackedVector2Array))
+	RenderingServer.canvas_item_add_triangle_array(d.get_canvas_item(), _fig_idx, pts, _fig_cols)
+	d.draw_set_transform_matrix(Transform2D.IDENTITY)

@@ -1,508 +1,202 @@
-extends "res://scripts/menu_poster3d.gd"
+extends "res://scripts/scene_poster.gd"
 
-# MOSAIC'S OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A WALL MOSAIC by
-# candlelight. The hall around it is REAL 3-D now (the flat drawing was "low quality and flat", the author): a wall of
-# dressed stone blocks with real relief; a deep ARCHED NICHE -- side walls, a vault, a ring of wedge stones round its
-# arch, a molded sill; FLUTED COLUMNS either side with bases and carved capitals; heavy BANNERS hanging in folds from
-# brass rods, embroidered, with gold fringes; turned stone URNS on the flagstone floor with 3-D ivy trailing over them;
-# CANDLES of dripping wax in iron sconces on the columns, really lighting the stone. In the niche, drawn over the 3-D
-# exactly where the camera sees its panel (the camera faces it square), one of the game's own pictures (picture.gd)
-# laid in hundreds of small TESSERAE -- each a shade off its neighbor, dark grout between -- inside a border of gold,
-# lapis and terracotta; a slow glint crosses it, a ripple of light runs through it, and a few tesserae at a time
-# drift out, turn in the air and settle back. The hall is baked, one picture per platform (`menu_hall.webp`,
-# `menu_hall_d.webp`); the mosaic, the flames and the loose tiles are live. Made up, never the board.
+# THE OPENING POSTER (main.gd menu_backdrop()): THE MOSAIC MAKER'S WALL IN THE AFTERNOON SUN (2026-12-28; a small mosaic in a dark hall before). Inside its border the wall
+# is bare mortar with the drawing on it, and A PICTURE IS BUILT THERE, thing by thing, by stones that fly up from the bowls: the sea rolls in from the left, a ship is laid
+# on it and her sail goes up, the sun grows from its middle and the sky spreads out from it, and last two fish swim in. The whole of it glitters and the sun glows; then it comes down
+# from one corner to the other, back into the bowls, and it begins again. (At first patches of a nearly whole picture were filled in, slowly -- the author: "tiles fly up,
+# then down, but that's it. nothing is built or dismantled".)
+# THE BARE WALL IS A RAY-MARCHED PICTURE (devtools/scenes/mosaic.glsl; scripts/scene_poster.gd). THE FINISHED MOSAIC is a second one (part_whole.webp): a stone
+# that lies is its own cell of it. Every stone is one instance of one mesh and works out its flight in the shader (menu_stones.gdshader); their colors are read
+# from stones_map.png (devtools/make_mosaic_stones.py).
 
-const GRID: int = 26                 # tesserae across (and the rows follow the panel's shape)
-const LOOSE: int = 14
-const DRIFT: float = 2.6
-const GOLD: Color = Color(0.86, 0.66, 0.26)
-const LAPIS: Color = Color(0.16, 0.24, 0.52)
-const TERRA: Color = Color(0.66, 0.30, 0.20)
-const PANEL_C: Vector3 = Vector3(0.0, 270.0, -60.0)     # the mosaic's panel, at the back of the niche
-const PANEL_HALF: Vector2 = Vector2(150.0, 165.0)
-const NICHE_HALF: float = 190.0
-const ARCH_Y: float = 445.0                              # the arch's springing
-const CANDLE_X: float = 262.0
-const CANDLE_Z: float = 64.0
-const CANDLE_TOP: float = 352.0
+const SHADER: Shader = preload("res://mosaic/scripts/menu_stones.gdshader")
+const WHOLE: Rect2 = Rect2(314.67, 194.67, 610.67, 586.67)        # (make_scene.py prints it)
+const FIRST: Vector2i = Vector2i(-30, -31)              # the map's first cell (make_mosaic_stones.py)
+const ACROSS: int = 60
+const UP: int = 62
+# when each thing is laid: from, to (seconds)
+const SEA: Vector2 = Vector2(0.0, 3.6)
+const HULL: Vector2 = Vector2(3.0, 4.6)
+const SAIL: Vector2 = Vector2(4.6, 8.0)
+const SUN: Vector2 = Vector2(7.8, 10.0)
+const SKY: Vector2 = Vector2(9.6, 13.4)
+const FISH: Vector2 = Vector2(12.8, 15.0)
+const LAY: float = 15.4                  # (the last stone sets off by then)
+const FLIGHT: float = 1.35               # one stone's flight,
+const SHINE: float = 5.0                 # the whole picture stands,
+const TAKE: float = 3.6                  # and it comes down
+const ROUND: float = LAY + FLIGHT + SHINE + TAKE + FLIGHT + 0.4
+const HALF: Vector2 = Vector2(2.88, 3.0)
+const SUN_AT: Vector2 = Vector2(0.95, 1.05)
+const MID: Vector2 = Vector2(0.0, 4.72)
+const CELL: float = 0.0960
 
-var _img: Image = null
-var _img_task: int = -1
-var _made: Image = null
-var _live_a: float = 0.0
-var _pic: Control = null
-var _live: Control = null
-var _rows: int = 26
-var _tiles: Array = []
-var _border: Array = []
-var _laid_for: float = -2.0
+var _mats: Array[ShaderMaterial] = []
+var _nodes: Array[MultiMeshInstance2D] = []
+var _count: int = 0
+var _lay_turn: PackedFloat32Array = PackedFloat32Array()          # each stone's turn (0 .. 1) as the picture is laid, and as it comes down; under 0: it stays
+var _take_turn: PackedFloat32Array = PackedFloat32Array()
 
-func _make_picture() -> void:
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 404
-	var img: Image = MosaicPicture.make("scenery", 4, 4, false, rng)
-	if img != null and img.is_compressed():
-		img.decompress()
-	_made = img
 
-func _baked_path() -> String:
-	return "res://mosaic/art/menu_hall.webp" if mobile else "res://mosaic/art/menu_hall_d.webp"
+func _scene() -> void:
+	folder = "mosaic"
+	pic = Vector2(1240.0, 1240.0)
+	eye = Vector3(0.0, 4.9, 10.8)
+	pitch = 0.145
+	focal = 960.0
+	near_by = 5.0
+	colors = [Color(1.0, 0.74, 0.40)]
+	horizon = 175.0
+	foot = 880.0
 
-func _eye() -> Vector3:
-	return Vector3(0.0, 290.0, 1200.0) if mobile else Vector3(0.0, 320.0, 1700.0)
 
-func _aim() -> Vector3:
-	return Vector3(0.0, 290.0, 0.0)
+func _more_setup() -> void:
+	var pic_: Image = (load("res://mosaic/art/stones_map.png") as Texture2D).get_image()
+	if pic_.is_compressed():
+		pic_.decompress()
+	_count = ACROSS * UP
+	_lay_turn.resize(_count)
+	_take_turn.resize(_count)
+	for k in _count:
+		var u: Vector2 = (Vector2(FIRST) + Vector2(float(k % ACROSS), floorf(float(k) / float(ACROSS))) + Vector2(0.5, 0.5)) * CELL
+		var inner: bool = minf(HALF.x - absf(u.x), HALF.y - absf(u.y)) > 0.74
+		_lay_turn[k] = clampf((_when(u, pic_.get_pixel(k % ACROSS, floori(float(k) / float(ACROSS)))) + 0.30 * h01(k * 31 + 97)) / LAY, 0.0, 1.0) if inner else -1.0
+		_take_turn[k] = clampf(0.92 * ((u.x - u.y) / 8.8 + 0.5) + 0.10 * h01(k * 17 + 5), 0.0, 1.0) if inner else -1.0
+	var mesh: MultiMesh = MultiMesh.new()
+	mesh.transform_format = MultiMesh.TRANSFORM_2D
+	mesh.use_colors = true
+	mesh.use_custom_data = true
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE
+	mesh.mesh = quad
+	mesh.instance_count = _count
+	mesh.custom_aabb = AABB(Vector3.ZERO, Vector3(pic.x, pic.y, 1.0))        # (where they fly: without it they are taken for off the screen)
+	for k in _count:
+		mesh.set_instance_transform_2d(k, Transform2D.IDENTITY)
+		mesh.set_instance_color(k, pic_.get_pixel(k % ACROSS, floori(float(k) / float(ACROSS))))
+		mesh.set_instance_custom_data(k, Color(_lay_turn[k], _take_turn[k], 0.0, h01(k * 13 + 5)))
+	for which in 3:
+		var m: ShaderMaterial = ShaderMaterial.new()
+		m.shader = SHADER
+		m.set_shader_parameter("which", which)
+		m.set_shader_parameter("whole", load("res://mosaic/art/part_whole.webp"))
+		m.set_shader_parameter("whole_at", Vector4(WHOLE.position.x, WHOLE.position.y, WHOLE.size.x, WHOLE.size.y))
+		m.set_shader_parameter("times", Vector4(LAY, FLIGHT, LAY + FLIGHT + SHINE, TAKE))
+		m.set_shader_parameter("tumble", load("res://mosaic/art/stones_tumble.png"))
+		m.set_shader_parameter("eye", eye)
+		m.set_shader_parameter("view", Vector3(sin(pitch), cos(pitch), focal))
+		m.set_shader_parameter("pic", pic)
+		var n: MultiMeshInstance2D = MultiMeshInstance2D.new()
+		n.multimesh = mesh
+		n.material = m
+		add_child(n)
+		_mats.append(m)
+		_nodes.append(n)
 
-func _fov() -> float:
-	return 48.0
 
-func _frame_frac() -> float:
-	return 0.54
+# the second at which the stone at u sets off: what of the picture it belongs to (the same shapes as devtools/scenes/mosaic.glsl `pict`), and where in that it is
+func _when(u: Vector2, tint: Color) -> float:
+	var h: Vector2 = u - Vector2(-0.52, -0.42)
+	if u.y < -0.75:
+		var warm: bool = tint.r - tint.b > 0.24          # (a fin's tip, by its color: the water is blue and its crests cream)
+		var a: Vector2 = (u - Vector2(-1.05, -1.52)).rotated(0.16)
+		if _is_fish(a) or (warm and u.x < 0.0):
+			return lerpf(FISH.x, FISH.y - 0.6, clampf((a.x + 1.05) / 1.8, 0.0, 1.0))
+		var q: Vector2 = (u - Vector2(0.92, -1.42)).rotated(-0.20)
+		q.x = -q.x
+		if _is_fish(q) or (warm and u.x > 0.0):
+			return lerpf(FISH.x + 0.5, FISH.y, clampf((q.x + 1.05) / 1.8, 0.0, 1.0))
+	if maxf(maxf(-h.y - 0.34 + 0.10 * h.x * h.x, h.y - 0.10 - 0.16 * h.x * h.x), absf(h.x) - 1.05 - 0.55 * h.y) < 0.02:
+		return lerpf(HULL.x, HULL.y, clampf((h.x + 1.2) / 2.4, 0.0, 1.0))
+	if u.y < -0.62 + 0.10 * sin(u.x * 3.3 + 0.6):
+		return lerpf(SEA.x, SEA.y, clampf((u.x + 2.2) / 4.4 * 0.80 + (-0.5 - u.y) / 1.8 * 0.20, 0.0, 1.0))
+	var sail: bool = maxf(maxf(absf(h.x) - 0.92 + 0.16 * (h.y - 0.35) - 0.10 * sin((h.y - 0.35) * 2.1), 0.36 + 0.16 * h.x * h.x - h.y), h.y - 1.86) < 0.0
+	if sail or (absf(h.x + 0.06) < 0.06 and h.y > 0.0 and h.y < 2.15) or (h.x < 0.0 and h.x > -0.52 and absf(h.y - 2.06 - 0.05 * sin((h.x + 0.02) * 9.0)) < 0.13 + 0.17 * h.x):
+		return lerpf(SAIL.x, SAIL.y, clampf(h.y / 2.2, 0.0, 1.0))
+	var far: float = u.distance_to(SUN_AT)
+	if far < 0.75:
+		return lerpf(SUN.x, SUN.y, far / 0.75)
+	return lerpf(SKY.x, SKY.y, clampf((far - 0.75) / 2.7, 0.0, 1.0))
 
-func _environment(env: Environment) -> void:
-	env.background_color = Color(0.04, 0.03, 0.03)
-	env.ambient_light_color = Color(0.50, 0.44, 0.40)
-	env.ambient_light_energy = 0.22
 
-func _setup() -> void:
-	super._setup()
-	if bake_mode:
-		return
-	# THE PICTURE is always the same one (seed 404): made once and shipped small (`art/menu_mosaic.png`, 128 x 128), so
-	# the mosaic is there from the first frame (made on a thread each time, it was slow to appear -- the author)
-	var tex: Texture2D = load("res://mosaic/art/menu_mosaic.png")
-	if tex != null:
-		_img = tex.get_image()
-		if _img.is_compressed():
-			_img.decompress()
-		_laid_for = -2.0
-	else:
-		_img_task = WorkerThreadPool.add_task(_make_picture)
-	_pic = cached_layer(_draw_pic)         # its 650 tesserae never change: 1,950 shapes a frame when they were sent each time
-	_pic.set("fine", false)
-	_live = Control.new()
-	_live.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_live.draw.connect(func() -> void: _draw_live(_live))
-	add_child(_live)
-	if _top != null:
-		move_child(_top, get_child_count() - 1)
+func _is_fish(a: Vector2) -> bool:
+	var body: bool = pow(absf(a.x) / 0.74, 1.7) + pow(absf(a.y) / 0.32, 1.7) < 1.0 or a.distance_to(Vector2(0.50, 0.07)) < 0.15
+	var tail: bool = a.x < -0.55 and a.x > -1.08 and absf(a.y) < 0.10 + 0.75 * (-0.55 - a.x)
+	var fins: bool = (absf(a.x - 0.02) < 0.28 and absf(a.y - 0.33) < 0.12) or (absf(a.x - 0.10) < 0.16 and absf(a.y + 0.34) < 0.10)
+	return body or tail or fins
 
-func _build_lights() -> void:
-	# the two candles, warm and close, lighting the stone round them; a faint cool light from high in the hall
-	for side in [-1.0, 1.0]:
-		light(Vector3(side * CANDLE_X, CANDLE_TOP + 10.0, CANDLE_Z + 10.0), Color(1.0, 0.70, 0.40), 3.2, 520.0, true)
-	var high: DirectionalLight3D = DirectionalLight3D.new()
-	high.light_color = Color(0.55, 0.60, 0.80)
-	high.light_energy = 0.25
-	root.add_child(high)
-	high.rotation_degrees = Vector3(-50.0, -20.0, 0.0)
 
-# the mosaic's rectangle on the screen: the panel's corners as the camera sees them
-func _pic_rect() -> Rect2:
-	var a: Vector2 = screen_of(PANEL_C + Vector3(-PANEL_HALF.x, PANEL_HALF.y, 0.0))
-	var b: Vector2 = screen_of(PANEL_C + Vector3(PANEL_HALF.x, -PANEL_HALF.y, 0.0))
-	return Rect2(a, b - a)
+func _laid_out() -> void:
+	for n in _nodes:
+		n.position = _o
+		n.scale = Vector2(_s, _s)
 
-# --- textures ---------------------------------------------------------------------------------------------------
 
-func _ashlar(n: int) -> ImageTexture:
-	var img: Image = Image.create(n, n, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.16, 0.13, 0.11))
-	var rows: int = 6
-	var rh: int = n / rows
-	for r in rows:
-		var bw: int = n / 3
-		var off: int = (bw / 2) if r % 2 == 1 else 0
-		for c in 4:
-			var x0: int = c * bw - off
-			var base: Color = Color(0.44, 0.38, 0.32).lerp(Color(0.52, 0.46, 0.38), h01(r * 13 + c))
-			for y in rh - 3:
-				for x in bw - 3:
-					var px: int = x0 + 2 + x
-					if px < 0 or px >= n:
-						continue
-					var edge: float = minf(minf(float(x), float(bw - 4 - x)), minf(float(y), float(rh - 4 - y)))
-					var c2: Color = base.darkened(0.12 * h01(px * 7 + (r * rh + y) * 13)).lightened(0.10 * clampf(1.0 - edge / 3.0, 0.0, 1.0) * (1.0 if y < 3 or x < 3 else -1.0))
-					img.set_pixel(px, r * rh + 2 + y, c2)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+# (a menu opens on a sea and a hull, with the sail going up)
+func _clock() -> float:
+	return t + 5.4
 
-func _flutes(n: int) -> ImageTexture:
-	var img: Image = Image.create(n, 4, false, Image.FORMAT_RGB8)
-	for x in n:
-		var v: float = 0.5 + 0.5 * cos(float(x) / float(n) * TAU * 12.0)
-		img.fill_rect(Rect2i(x, 0, 1, 4), Color(0.40, 0.35, 0.30).lerp(Color(0.62, 0.56, 0.48), v))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
 
-func _banner_tex(n: int, base: Color) -> ImageTexture:
-	var img: Image = Image.create(n, n * 2, false, Image.FORMAT_RGB8)
-	for y in n * 2:
-		for x in n:
-			var c: Color = base.darkened(0.06 * h01(x * 3 + y * 7))
-			# a gold border, and a column of embroidered gold lozenges
-			if x < 5 or x > n - 6:
-				c = Color(0.82, 0.62, 0.24)
-			var cy: int = y % (n / 2)
-			var dx: int = absi(x - n / 2)
-			var dy: int = absi(cy - n / 4)
-			if dx + dy < n / 7 and dx + dy > n / 7 - 4:
-				c = Color(0.90, 0.72, 0.30)
-			if dx + dy < n / 14:
-				c = Color(0.85, 0.66, 0.26)
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+func _now() -> float:
+	return fposmod(_clock(), ROUND)
 
-func _flags(n: int) -> ImageTexture:
-	var img: Image = Image.create(n, n, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.12, 0.10, 0.09))
-	var cs: int = n / 4
-	for r in 4:
-		for c in 4:
-			var col: Color = Color(0.34, 0.31, 0.28).lerp(Color(0.42, 0.38, 0.33), h01(r * 5 + c))
-			img.fill_rect(Rect2i(c * cs + 2, r * cs + 2, cs - 4, cs - 4), col)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
 
-# --- the hall: baked ----------------------------------------------------------------------------------------------
+func _live(_delta: float) -> void:
+	for m in _mats:
+		m.set_shader_parameter("now", _now())
 
-# a block of the wall, with a slight relief (each block its own small box, proud of the mortar)
-func _wall_span(x0: float, x1: float, y0: float, y1: float, ashlar: StandardMaterial3D) -> void:
-	if x1 - x0 < 1.0 or y1 - y0 < 1.0:
-		return
-	box(Vector3(x1 - x0, y1 - y0, 30.0), ashlar, Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, -15.0))
 
-func _build_still() -> void:
-	var ashlar: StandardMaterial3D = mat(Color.WHITE, 0.85, 0.0, _ashlar(256), Vector3(5.0, 5.0, 1))
-	var dressed: StandardMaterial3D = mat(Color(0.56, 0.50, 0.42), 0.75)
-	var iron: StandardMaterial3D = mat(Color(0.12, 0.11, 0.11), 0.45, 0.6)
-	var brass: StandardMaterial3D = mat(Color(0.86, 0.66, 0.30), 0.3, 0.8)
-	# THE FLOOR of flagstones, the WALL round the niche: full beside it, below it, above the arch, and the
-	# spandrels between the arch and its square
-	box(Vector3(2600.0, 4.0, 1400.0), mat(Color.WHITE, 0.7, 0.0, _flags(128), Vector3(16, 9, 1)), Vector3(0.0, -2.0, 300.0))
-	var r_arch: float = NICHE_HALF
-	_wall_span(-1300.0, -NICHE_HALF - 30.0, 0.0, 1300.0, ashlar)
-	_wall_span(NICHE_HALF + 30.0, 1300.0, 0.0, 1300.0, ashlar)
-	_wall_span(-NICHE_HALF - 30.0, NICHE_HALF + 30.0, 0.0, 70.0, ashlar)
-	_wall_span(-NICHE_HALF - 30.0, NICHE_HALF + 30.0, ARCH_Y + r_arch + 30.0, 1300.0, ashlar)
-	for row in 24:
-		var y0: float = ARCH_Y + (r_arch + 30.0) * float(row) / 24.0
-		var y1: float = ARCH_Y + (r_arch + 30.0) * float(row + 1) / 24.0
-		var ym: float = (y0 + y1) * 0.5 - ARCH_Y
-		var half: float = sqrt(maxf(0.0, (r_arch + 30.0) * (r_arch + 30.0) - ym * ym))
-		_wall_span(-NICHE_HALF - 30.0, -half, y0, y1, ashlar)
-		_wall_span(half, NICHE_HALF + 30.0, y0, y1, ashlar)
-	# THE NICHE: its back (dark grout behind the tesserae), its side walls, its vault, the ring of wedge stones round
-	# its arch, the molded sill
-	box(Vector3(NICHE_HALF * 2.0, ARCH_Y + r_arch, 4.0), mat(Color(0.20, 0.17, 0.15), 0.9), Vector3(0.0, (ARCH_Y + r_arch) * 0.5, PANEL_C.z - 4.0))
-	for sx in [-1.0, 1.0]:
-		box(Vector3(4.0, ARCH_Y - 70.0, 64.0), ashlar, Vector3(sx * NICHE_HALF, 70.0 + (ARCH_Y - 70.0) * 0.5, -32.0))
-	for v in 16:
-		var a0: float = PI * float(v) / 16.0
-		var a1: float = PI * float(v + 1) / 16.0
-		var am: float = (a0 + a1) * 0.5
-		box(Vector3(4.0, r_arch * (a1 - a0) + 1.0, 64.0), ashlar, Vector3(cos(am) * r_arch, ARCH_Y + sin(am) * r_arch, -32.0), Vector3(0.0, 0.0, rad_to_deg(am)))
-	for w in 15:
-		var wa: float = PI * (float(w) + 0.5) / 15.0
-		box(Vector3(30.0, r_arch * PI / 15.0 - 3.0, 36.0), dressed, Vector3(cos(wa) * (r_arch + 15.0), ARCH_Y + sin(wa) * (r_arch + 15.0), 2.0), Vector3(0.0, 0.0, rad_to_deg(wa)))
-	box(Vector3(34.0, 44.0, 38.0), dressed, Vector3(0.0, ARCH_Y + r_arch + 18.0, 4.0))
-	for jx in [-1.0, 1.0]:
-		box(Vector3(30.0, ARCH_Y - 70.0, 36.0), dressed, Vector3(jx * (NICHE_HALF + 15.0), 70.0 + (ARCH_Y - 70.0) * 0.5, 2.0))
-	box(Vector3(NICHE_HALF * 2.0 + 80.0, 14.0, 60.0), dressed, Vector3(0.0, 63.0, 0.0))
-	box(Vector3(NICHE_HALF * 2.0 + 90.0, 6.0, 66.0), dressed, Vector3(0.0, 72.0, 0.0))
-	# THE COLUMNS: a square plinth, a torus at the foot, a fluted shaft tapering a little, a carved capital
-	var flute: StandardMaterial3D = mat(Color.WHITE, 0.7, 0.0, _flutes(128))
-	for sx2 in [-1.0, 1.0]:
-		var cx: float = sx2 * 300.0
-		box(Vector3(70.0, 30.0, 70.0), dressed, Vector3(cx, 15.0, 50.0))
-		var tor: TorusMesh = TorusMesh.new()
-		tor.inner_radius = 18.0
-		tor.outer_radius = 32.0
-		put(tor, dressed, Vector3(cx, 36.0, 50.0))
-		cyl(22.0, 26.0, 560.0, flute, Vector3(cx, 320.0, 50.0), Vector3.ZERO, null, 32)
-		var neck: TorusMesh = TorusMesh.new()
-		neck.inner_radius = 16.0
-		neck.outer_radius = 26.0
-		put(neck, dressed, Vector3(cx, 600.0, 50.0))
-		cyl(38.0, 24.0, 34.0, dressed, Vector3(cx, 618.0, 50.0), Vector3.ZERO, null, 32)
-		for vl in [-1.0, 1.0]:
-			cyl(9.0, 9.0, 60.0, dressed, Vector3(cx + vl * 36.0, 622.0, 50.0), Vector3(90.0, 0.0, 0.0), null, 16)
-		box(Vector3(86.0, 14.0, 86.0), dressed, Vector3(cx, 642.0, 50.0))
-		# THE SCONCE on the column: an iron arm, a drip pan, the candle (wax with drips down it)
-		var sc: Vector3 = Vector3(sx2 * CANDLE_X, CANDLE_TOP - 70.0, CANDLE_Z)
-		put(tube_mesh(PackedVector3Array([Vector3(cx, sc.y - 30.0, 74.0), Vector3(cx - sx2 * 18.0, sc.y - 14.0, CANDLE_Z + 4.0), sc + Vector3(0.0, -8.0, 0.0)]), 2.6, 8), iron, Vector3.ZERO)
-		cyl(14.0, 9.0, 5.0, iron, sc + Vector3(0.0, -4.0, 0.0), Vector3.ZERO, null, 20)
-		var wax: StandardMaterial3D = mat(Color(0.95, 0.90, 0.78), 0.45)
-		cyl(7.5, 8.0, 66.0, wax, sc + Vector3(0.0, 33.0, 0.0), Vector3.ZERO, null, 20)
-		for dr in 5:
-			var da: float = TAU * h01(dr + int(sx2 * 5.0) + 30)
-			var drip: MeshInstance3D = sphere(2.4, wax, sc + Vector3(cos(da) * 7.6, 66.0 - 8.0 - 18.0 * h01(dr + 40), sin(da) * 7.6))
-			drip.scale = Vector3(1.0, 2.4, 1.0)
-		cyl(1.0, 1.0, 6.0, mat(Color(0.10, 0.08, 0.06), 0.8), sc + Vector3(0.0, 69.0, 0.0))
-	# THE BANNERS: cloth hanging in soft folds from a brass rod with finials, a V at the foot with a gold fringe
-	for sx3 in [-1.0, 1.0]:
-		var bx: float = sx3 * 420.0
-		var col: Color = Color(0.52, 0.10, 0.10) if sx3 < 0.0 else Color(0.14, 0.20, 0.46)
-		var bm: StandardMaterial3D = mat(Color.WHITE, 0.8, 0.0, _banner_tex(64, col))
-		_banner(Vector3(bx, 690.0, 18.0), 120.0, 340.0, bm)
-		cyl(3.0, 3.0, 150.0, brass, Vector3(bx, 696.0, 18.0), Vector3(0.0, 0.0, 90.0))
-		for fn in [-1.0, 1.0]:
-			sphere(6.0, brass, Vector3(bx + fn * 78.0, 696.0, 18.0))
-		for cord in [-1.0, 1.0]:
-			cyl(0.8, 0.8, 60.0, brass, Vector3(bx + cord * 40.0, 726.0, 18.0), Vector3(0.0, 0.0, cord * -34.0))
-	# THE URNS on the floor before the banners: turned stone, and ivy trailing over their lips
-	for sx4 in [-1.0, 1.0]:
-		var uc: Vector3 = Vector3(sx4 * 400.0, 0.0, 160.0)
-		var prof: Array = [[0.0, 22.0], [10.0, 26.0], [14.0, 18.0], [30.0, 22.0], [62.0, 42.0], [92.0, 40.0], [110.0, 30.0], [118.0, 34.0], [126.0, 38.0]]
-		for pi in prof.size() - 1:
-			var a2: Array = prof[pi]
-			var b2: Array = prof[pi + 1]
-			cyl(float(b2[1]), float(a2[1]), float(b2[0]) - float(a2[0]), dressed, uc + Vector3(0.0, (float(a2[0]) + float(b2[0])) * 0.5, 0.0), Vector3.ZERO, null, 32)
-		cyl(34.0, 34.0, 2.0, mat(Color(0.14, 0.10, 0.07), 0.9), uc + Vector3(0.0, 125.0, 0.0), Vector3.ZERO, null, 32)
-		_ivy(uc + Vector3(0.0, 124.0, 0.0), sx4)
+# is this stone lying on the wall now? (the shader's own rule)
+func _lies(k: int) -> bool:
+	return _lay_turn[k] < 0.0 or (_now() > _lay_turn[k] * LAY + FLIGHT and _now() < LAY + FLIGHT + SHINE + _take_turn[k] * TAKE)
 
-func _banner(top_c: Vector3, w: float, h: float, m: StandardMaterial3D) -> void:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nx: int = 16
-	var ny: int = 12
-	var grid: Array = []
-	for j in ny + 1:
-		var v: float = float(j) / float(ny)
-		var row: Array = []
-		for i in nx + 1:
-			var u: float = float(i) / float(nx)
-			var x: float = (u - 0.5) * w
-			var point_drop: float = (1.0 - absf(u - 0.5) * 2.0) * w * 0.35 if v > 0.999 else 0.0
-			var y: float = -v * h - (1.0 - absf(u - 0.5) * 2.0) * w * 0.35 * v * v * (1.0 if j == ny else 0.6)
-			var z: float = sin(u * TAU * 3.0) * 6.0 * (0.4 + 0.6 * v)
-			row.append([Vector3(x, y - point_drop * 0.0, z), Vector2(u, v)])
-		grid.append(row)
-	for j2 in ny:
-		for i2 in nx:
-			var q: Array = [grid[j2][i2], grid[j2 + 1][i2], grid[j2 + 1][i2 + 1], grid[j2][i2], grid[j2 + 1][i2 + 1], grid[j2][i2 + 1]]
-			for vv in q:
-				st.set_uv(vv[1])
-				st.add_vertex(top_c + (vv[0] as Vector3))
-	st.generate_normals()
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = m
-	root.add_child(mi)
-	# the gold fringe along the V at the foot
-	var gold: StandardMaterial3D = mat(Color(0.88, 0.68, 0.28), 0.35, 0.7)
-	for f in 17:
-		var u2: float = float(f) / 16.0
-		var last: Vector3 = (grid[ny][int(round(u2 * float(nx)))][0] as Vector3)
-		cyl(1.0, 0.6, 14.0, gold, top_c + last + Vector3(0.0, -7.0, 0.0), Vector3.ZERO, null, 6)
 
-# ivy over an urn's lip: vines curving down its sides, pointed leaves along them, each turned its own way
-func _ivy(lip: Vector3, side: float) -> void:
-	var vine: StandardMaterial3D = mat(Color(0.20, 0.24, 0.12), 0.8)
-	var leaf_a: StandardMaterial3D = mat(Color(0.20, 0.42, 0.16), 0.6)
-	var leaf_b: StandardMaterial3D = mat(Color(0.14, 0.32, 0.12), 0.6)
-	for k in 7:
-		var a: float = TAU * float(k) / 7.0 + 0.4
-		var start: Vector3 = lip + Vector3(cos(a) * 32.0, 2.0, sin(a) * 32.0)
-		var pts: PackedVector3Array = PackedVector3Array([start])
-		var length: float = 50.0 + 60.0 * h01(k + int(side * 7.0) + 20)
-		for s in 5:
-			var f: float = float(s + 1) / 5.0
-			pts.append(start + Vector3(cos(a) * 18.0 * f, -length * f, sin(a) * 18.0 * f) + Vector3(sin(f * 4.0 + float(k)) * 6.0, 0.0, 0.0))
-		put(tube_mesh(pts, 1.1, 6), vine, Vector3.ZERO)
-		for lf in 6:
-			var p: Vector3 = pts[1 + lf % 5]
-			var leaf: MeshInstance3D = sphere(5.5, leaf_a if (lf + k) % 2 == 0 else leaf_b, p + Vector3(cos(a + float(lf)) * 4.0, -float(lf) * 3.0, sin(a + float(lf)) * 4.0))
-			leaf.scale = Vector3(1.0, 0.25, 1.6)
-			leaf.rotation = Vector3(h01(k * 9 + lf) * 1.6 - 0.8, a + h01(k * 5 + lf) * 2.0, h01(k * 3 + lf) * 1.2 - 0.6)
+# 0, up from a to b, 1, down from c to e
+func _hill(x: float, a: float, b: float, c: float, e: float) -> float:
+	return smoothstep(a, b, x) * (1.0 - smoothstep(c, e, x))
 
-# --- the mosaic, the flames, the light, the loose tiles (2-D, over the 3-D) ------------------------------------------
 
-func _tick(delta: float) -> void:
-	super._tick(delta)
-	if bake_mode or _pic == null:
-		return
-	if _img == null and _img_task >= 0 and WorkerThreadPool.is_task_completed(_img_task):
-		WorkerThreadPool.wait_for_task_completion(_img_task)
-		_img_task = -1
-		_img = _made
-		_laid_for = -2.0
-	if _img == null:
-		return
-	_live_a = 1.0 if _img_task < 0 else fade_in(true, _live_a, delta)
-	_pic.modulate = Color(_live_a, _live_a, _live_a, _live_a)       # (a drawn-once layer's color is premultiplied)
-	_live.modulate = Color(1, 1, 1, _live_a)
-	if absf(scene_bottom - _laid_for) > 0.5:
-		_laid_for = scene_bottom
-		_lay()
-		_pic.queue_redraw()
-	_live.queue_redraw()
+func _glint(d: Control, p: Vector2, r: float, how: float) -> void:
+	soft_at(d, p, r * 0.9, Color(1.0, 0.92, 0.70, 0.75 * how))
+	for k in 2:
+		d.draw_set_transform(p, PI * 0.25 + PI * 0.5 * float(k), Vector2(1.0, 0.10))
+		d.draw_texture_rect(_soft, Rect2(-Vector2(r, r) * 2.0, Vector2(r, r) * 4.0), false, Color(1.0, 0.96, 0.84, 0.9 * how))
+	d.draw_set_transform(Vector2.ZERO)
 
-func _draw_pic(d: CanvasItem) -> void:
-	if _tiles.is_empty():
-		return
-	var pr: Rect2 = _pic_rect()
-	d.draw_rect(pr.grow(pr.size.x / float(GRID) * 2.4), Color(0.20, 0.17, 0.15))
-	for b in _border:
-		_tessera(d, b[0], b[1], 0.0)
-	d.draw_rect(pr, Color(0.22, 0.19, 0.17))
-	for tile in _tiles:
-		_tessera(d, tile[0], tile[1], tile[2])
 
-func _lay() -> void:
-	# the tesserae fill the niche's panel as the camera sees it
-	_tiles.clear()
-	_border.clear()
-	if _img == null:
-		return
-	var pr: Rect2 = _pic_rect()
-	var cell: float = pr.size.x / float(GRID)
-	_rows = maxi(1, int(round(pr.size.y / cell)))
-	var iw: int = _img.get_width()
-	var ih: int = _img.get_height()
-	for r in _rows:
-		for c in GRID:
-			var i: int = r * GRID + c
-			var px: int = clampi(int((float(c) + 0.5) / float(GRID) * float(iw)), 0, iw - 1)
-			var py: int = clampi(int((float(r) + 0.5) / float(_rows) * float(ih)), 0, ih - 1)
-			var col: Color = _img.get_pixel(px, py)
-			# each tessera a shade off: glass catches the light differently
-			var v: float = (h01(i * 3 + 1) - 0.5) * 0.16
-			col = Color(clampf(col.r + v, 0.0, 1.0), clampf(col.g + v, 0.0, 1.0), clampf(col.b + v * 1.2, 0.0, 1.0))
-			var jitter: Vector2 = Vector2(h01(i * 3 + 2) - 0.5, h01(i * 3 + 3) - 0.5) * cell * 0.12
-			var sz: float = cell * (0.80 + 0.08 * h01(i * 5))
-			var rect: Rect2 = Rect2(pr.position + Vector2((float(c) + 0.5) * cell, (float(r) + 0.5) * cell) + jitter - Vector2(sz, sz) * 0.5, Vector2(sz, sz))
-			_tiles.append([rect, col, (h01(i * 7) - 0.5) * 0.14])
-	# the border: two rows of tiles round the picture, a gold band and a pattern of lapis and terracotta
-	var b: float = cell * 1.05
-	for ring in 2:
-		var outer: Rect2 = pr.grow(b * float(ring + 1))
-		var n_x: int = int(outer.size.x / b)
-		var n_y: int = int(outer.size.y / b)
-		for k in n_x:
-			for edge_y in [outer.position.y, outer.end.y - b]:
-				_border.append([Rect2(outer.position.x + float(k) * outer.size.x / float(n_x), edge_y, b * 0.86, b * 0.86), _border_col(ring, k), ring == 0])
-		for k in range(1, n_y - 1):
-			for edge_x in [outer.position.x, outer.end.x - b]:
-				_border.append([Rect2(edge_x, outer.position.y + float(k) * outer.size.y / float(n_y), b * 0.86, b * 0.86), _border_col(ring, k), ring == 0])
+func _draw_over(d: Control) -> void:
+	# the glaze catches the sun: here and there all the time, and in one sweep over the whole of it when it is done
+	var done: float = (_now() - LAY - FLIGHT + 0.2) / (SHINE * 0.75)
+	for k in 46:
+		var u: Vector2 = Vector2(h01(k + 11) * 2.0 - 1.0, h01(k + 71) * 2.0 - 1.0) * Vector2(2.76, 2.88)
+		var id: Vector2i = Vector2i(floori(u.x / CELL), floori(u.y / CELL)) - FIRST
+		if not _lies(clampi(id.y, 0, UP - 1) * ACROSS + clampi(id.x, 0, ACROSS - 1)):
+			continue
+		var how: float = 0.0
+		how = 0.75 * pow(maxf(sin(t * (0.35 + 0.35 * h01(k + 131)) + float(k) * 1.9), 0.0), 40.0)
+		var sweep: float = (u.x - u.y) / 11.4 + 0.5
+		how = maxf(how, _hill(done, sweep * 0.8, sweep * 0.8 + 0.07, sweep * 0.8 + 0.09, sweep * 0.8 + 0.2))
+		if how > 0.02:
+			var cell: Vector2 = (Vector2(floorf(u.x / CELL), floorf(u.y / CELL)) + Vector2(0.5, 0.5)) * CELL + MID
+			_glint(d, at(Vector3(cell.x, cell.y, 0.14)), (7.0 + 9.0 * h01(k + 191)) * _s, how)
+	# and the sun in it glows
+	var glow: float = _hill(_now() - LAY - FLIGHT, 0.0, 1.4, SHINE - 1.3, SHINE)
+	if glow > 0.01:
+		var sun_at: Vector2 = at(Vector3(SUN_AT.x + MID.x, SUN_AT.y + MID.y, 0.14))
+		var beat: float = glow * (0.88 + 0.12 * sin(t * 2.1))
+		soft_at(d, sun_at, 215.0 * _s, Color(1.0, 0.72, 0.26, 0.34 * beat))
+		soft_at(d, sun_at, 100.0 * _s, Color(1.0, 0.90, 0.58, 0.50 * beat))
+	# dust in the sun
+	for k in 26:
+		var q: Vector2 = Vector2(fposmod(h01(k + 301) + t * 0.006 * (0.5 + h01(k + 331)), 1.0), fposmod(h01(k + 361) + t * 0.004, 1.0))
+		var p: Vector2 = _o + Vector2(230.0 + 780.0 * q.x + 14.0 * sin(t * 0.5 + float(k)), 180.0 + 640.0 * q.y) * _s
+		var fade: float = sin(PI * q.x) * sin(PI * q.y)
+		soft_at(d, p, (2.4 + 3.4 * h01(k + 391)) * _s, Color(1.0, 0.90, 0.66, 0.34 * fade * (0.6 + 0.4 * sin(t * 0.8 + float(k) * 2.0))))
 
-func _border_col(ring: int, k: int) -> Color:
-	if ring == 0:
-		return GOLD.lightened(0.10 * h01(k + 77))
-	return [LAPIS, TERRA, LAPIS, GOLD][k % 4]
 
-func _tessera(d: CanvasItem, r: Rect2, col: Color, rot: float) -> void:
-	var c: Vector2 = r.get_center()
-	var h: Vector2 = r.size * 0.5
-	var pts: PackedVector2Array = PackedVector2Array([c + Vector2(-h.x, -h.y).rotated(rot), c + Vector2(h.x, -h.y).rotated(rot),
-		c + Vector2(h.x, h.y).rotated(rot), c + Vector2(-h.x, h.y).rotated(rot)])
-	d.draw_colored_polygon(pts, col)
-	# a lit top-left edge and a shaded bottom-right: glass set slightly proud of the grout
-	d.draw_line(pts[0], pts[1], Color(1, 1, 1, 0.22), 1.0)
-	d.draw_line(pts[0], pts[3], Color(1, 1, 1, 0.14), 1.0)
-	d.draw_line(pts[1], pts[2], Color(0, 0, 0, 0.25), 1.0)
-
-func _draw_live(d: Control) -> void:
-	var pr: Rect2 = _pic_rect()
-	if _tiles.is_empty():
-		return
-	# THE FLAMES, alive (the author: they did not move and flicker like a real flame): each a few nested tongues
-	# whose height, width and tip sway with a mix of quick and slow wavering, the glow on the wall breathing
-	# with them a little
-	for side in [-1.0, 1.0]:
-		var tip3: Vector3 = Vector3(side * CANDLE_X, CANDLE_TOP, CANDLE_Z)
-		var sc: Vector2 = screen_of(tip3) + Vector2(0.0, 6.0)
-		var fs: float = screen_of(tip3 + Vector3(0.0, 10.0, 0.0)).distance_to(screen_of(tip3)) / 10.0
-		var tt: float = t + side * 3.7
-		var flick: float = 0.5 * sin(tt * 11.0) + 0.3 * sin(tt * 17.3 + 1.0) + 0.2 * sin(tt * 4.1)
-		var glow_k: float = 0.88 + 0.12 * flick
-		for k in 8:
-			d.draw_circle(sc + Vector2(0, -20.0 * fs), 62.0 * fs * (1.0 - float(k) / 8.0), Color(1.0, 0.72, 0.38, 0.032 * glow_k))
-		var sway: float = (3.6 * sin(tt * 3.1) + 1.9 * sin(tt * 9.7)) * fs
-		var hgt: float = (26.0 + 5.0 * flick + 2.0 * sin(tt * 23.0)) * fs * 1.25
-		for layer_i in 3:
-			var k2: float = 1.0 - 0.28 * float(layer_i)
-			var col: Color = [Color(1.0, 0.50, 0.12, 0.85), Color(1.0, 0.80, 0.30), Color(1.0, 0.97, 0.86)][layer_i]
-			var w: float = 6.0 * k2 * fs * 1.2
-			var base: Vector2 = sc + Vector2(0, -6)
-			var tip: Vector2 = base + Vector2(sway * k2, -hgt * k2)
-			var pts2: PackedVector2Array = PackedVector2Array()
-			for s2 in 9:
-				var a: float = PI * float(s2) / 8.0
-				pts2.append(base + Vector2(-cos(a) * w, sin(a) * w * 0.6))
-			for s3 in 7:
-				var f: float = float(s3) / 6.0
-				var bend: float = sin(f * PI) * sway * 0.5 * k2
-				pts2.append(base.lerp(tip, f) + Vector2(w * (1.0 - f) * (1.0 - f) + bend, 0.0))
-			for s4 in 7:
-				var f2: float = 1.0 - float(s4) / 6.0
-				var bend2: float = sin(f2 * PI) * sway * 0.5 * k2
-				pts2.append(base.lerp(tip, f2) + Vector2(-w * (1.0 - f2) * (1.0 - f2) + bend2, 0.0))
-			var hull: PackedVector2Array = Geometry2D.convex_hull(pts2)
-			if hull.size() >= 4:
-				hull.remove_at(hull.size() - 1)
-				d.draw_colored_polygon(hull, col)
-	# A RIPPLE OF LIGHT through the mosaic every few seconds: a ring spreading from a point, the tesserae
-	# under it catching the light one after another
-	var rip_n: int = int(t / 3.5)
-	var rip_u: float = fmod(t, 3.5) / 3.5
-	var rip_c: Vector2 = pr.position + Vector2(h01(rip_n * 3) * pr.size.x, h01(rip_n * 3 + 1) * pr.size.y)
-	var rip_r: float = rip_u * pr.size.x * 1.2
-	var cell: float = pr.size.x / float(GRID)
-	for tile2 in _tiles:
-		var tr2: Rect2 = tile2[0]
-		var dd: float = absf(tr2.get_center().distance_to(rip_c) - rip_r)
-		if dd < cell * 1.6:
-			var a2: float = (1.0 - dd / (cell * 1.6)) * (1.0 - rip_u) * 0.55
-			d.draw_rect(tr2, Color(1.0, 0.95, 0.80, a2))
-	# THE SWEEP OF LIGHT across the mosaic, slow, and the gold tiles glinting in it
-	var sweep: float = fmod(t * 0.10, 1.4) - 0.2
-	var sx: float = pr.position.x + pr.size.x * sweep
-	# lighting only the tiles it crosses (a polygon sliding in and out ran off the picture as a big triangle)
-	for tile3 in _tiles:
-		var tr3: Rect2 = tile3[0]
-		var tc: Vector2 = tr3.get_center()
-		var line_x: float = sx - 40.0 * (tc.y - pr.position.y) / maxf(1.0, pr.size.y)
-		var dx: float = absf(tc.x - line_x)
-		if dx < 46.0:
-			d.draw_rect(tr3, Color(1.0, 0.92, 0.75, 0.16 * (1.0 - dx / 46.0)))
-	for b in _border:
-		if bool(b[2]):
-			var bp: Vector2 = (b[0] as Rect2).get_center()
-			var near: float = 1.0 - clampf(absf(bp.x - (sx - 30.0)) / 50.0, 0.0, 1.0)
-			if near > 0.0:
-				d.draw_circle(bp + Vector2(-2, -2), 2.5 * near, Color(1.0, 0.97, 0.85, 0.9 * near))
-	# THE LOOSE TILES: a few at a time out of the wall, each drifting out, turning, settling back; its empty
-	# place showing the grout meanwhile
-	var n: int = _tiles.size()
-	for k in LOOSE:
-		var phase: float = t / DRIFT + float(k) / float(LOOSE)
-		var cycle_i: int = int(floor(phase))
-		var u: float = phase - float(cycle_i)
-		var idx: int = int(h01(cycle_i * 31 + k * 7) * float(n)) % n
-		var tile: Array = _tiles[idx]
-		var r: Rect2 = tile[0]
-		d.draw_rect(r.grow(1.0), Color(0.24, 0.21, 0.19))
-		var lift: float = sin(u * PI)
-		var out_dir: Vector2 = Vector2(h01(cycle_i * 13 + k) - 0.5, -0.6 - 0.4 * h01(cycle_i * 17 + k)).normalized()
-		var pos: Vector2 = r.get_center() + out_dir * 110.0 * lift
-		var rot: float = float(tile[2]) + sin(u * PI) * (h01(cycle_i + k * 5) - 0.5) * 2.4
-		var scale_k: float = 1.0 + 1.3 * lift
-		d.draw_set_transform(pos + Vector2(6, 10) * lift, rot, Vector2.ONE * scale_k)
-		d.draw_rect(Rect2(-r.size * 0.5, r.size), Color(0, 0, 0, 0.30 * lift))
-		d.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		_tessera_at(d, pos, r.size * scale_k, tile[1], rot, lift)
-
-func _tessera_at(d: CanvasItem, c: Vector2, sz: Vector2, col: Color, rot: float, lift: float) -> void:
-	var h: Vector2 = sz * 0.5
-	var pts: PackedVector2Array = PackedVector2Array([c + Vector2(-h.x, -h.y).rotated(rot), c + Vector2(h.x, -h.y).rotated(rot),
-		c + Vector2(h.x, h.y).rotated(rot), c + Vector2(-h.x, h.y).rotated(rot)])
-	d.draw_colored_polygon(pts, col.lightened(0.12 * lift))
-	d.draw_line(pts[0], pts[1], Color(1, 1, 1, 0.30 + 0.3 * lift), 1.5)
-	d.draw_line(pts[1], pts[2], Color(0, 0, 0, 0.30), 1.5)
-
-func _paint_top(_full: Vector2, _bottom: float) -> void:
-	title("Mosaic", "Rebuild the picture faster every round", Color(0.98, 0.84, 0.50), Color(0.10, 0.06, 0.02),
-		Color(1.0, 0.80, 0.40, 0.22))
+func _paint_top(full: Vector2, _bottom: float) -> void:
+	# (the pitch lies over the slab's pale edge: the vine's shade behind it)
+	var y: float = 173.0 if mobile else 118.0
+	for k in 2:
+		cv.draw_texture_rect(_soft, Rect2(full.x * 0.5 - full.x * 0.52, y - 34.0, full.x * 1.04, 68.0), false, Color(0.10, 0.05, 0.02, 0.62))
+	title("Mosaic", "Rebuild the picture faster every round", Color(0.98, 0.84, 0.50), Color(0.10, 0.06, 0.02), Color(0.0, 0.0, 0.0, 0.35))

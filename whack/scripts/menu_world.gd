@@ -18,7 +18,7 @@ const HOLES: Array = [Vector3(-125.0, 0.0, 30.0), Vector3(0.0, 0.0, 30.0), Vecto
 	Vector3(-125.0, 0.0, 115.0), Vector3(0.0, 0.0, 115.0), Vector3(125.0, 0.0, 115.0)]
 const TOP_Y: float = 150.0
 const SIDE_CUT: float = TOP_Y - 14.0     # the striped sides are baked below this, live above
-const WHEEL_C: Vector3 = Vector3(-560.0, 760.0, -1500.0)
+const WHEEL_C: Vector3 = Vector3(-600.0, 600.0, -1500.0)       # (its hub clear of the words over it)
 const WHEEL_R: float = 520.0             # the table's turf
 const DOME_R: float = 27.0
 const HIT_EVERY: float = 1.35
@@ -832,5 +832,10 @@ func _animate(_delta: float) -> void:
 		(_bulbs[k] as StandardMaterial3D).albedo_color = Color(0.55, 0.40, 0.22).lerp(Color(1.0, 0.95, 0.75), wave)
 
 func _paint_top(_full: Vector2, _bottom: float) -> void:
+	# a soft dark behind the words, for the wheel's lights turn under them
+	var high: float = 236.0 if mobile else 150.0
+	var ink: Color = Color(0.012, 0.010, 0.050)
+	cv.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(_full.x, 0.0), Vector2(_full.x, high * 0.78), Vector2(_full.x, high), Vector2(0.0, high), Vector2(0.0, high * 0.78)]),
+		PackedColorArray([Color(ink, 0.72), Color(ink, 0.72), Color(ink, 0.66), Color(ink, 0.0), Color(ink, 0.0), Color(ink, 0.66)]))
 	title("Whack", "Tap quickly and accurately. Avoid decoys", Color(1.0, 0.86, 0.35), Color(0.20, 0.04, 0.04),
 		Color(1.0, 0.7, 0.3, 0.25))

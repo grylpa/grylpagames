@@ -114,7 +114,16 @@ func _process(_delta: float) -> void:
 	_pds = _level.call("puddles") if _level != null else []
 	visible = not _pds.is_empty()
 	var secs: float = StormG.game.game_time / 1000.0 if StormG.game != null else 0.0
+	var wet: Dictionary = {}
+	for pd: Dictionary in _pds:
+		wet[int(pd["room"])] = true
 	for room in _rooms:
+		# (a pool gathers its picture apart, and costs that even when it is empty: only the rooms with water have theirs up)
+		var on: bool = wet.has(room)
+		(_rooms[room]["pool"] as CanvasGroup).visible = on
+		(_rooms[room]["rings"] as Node2D).visible = on
+		if not on:
+			continue
 		((_rooms[room]["pool"] as CanvasGroup).material as ShaderMaterial).set_shader_parameter("t", secs)
 		(_rooms[room]["circles"] as Node2D).queue_redraw()
 		(_rooms[room]["rings"] as Node2D).queue_redraw()

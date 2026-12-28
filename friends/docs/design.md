@@ -7,9 +7,9 @@ with a first name under it — and told to memorize them. The group then disappe
 start arriving one at a time. For each arrival the player answers one question: *is this one of my
 friends?* — **Say Hi** if yes, **Ignore** if no.
 
-The pressure is the arrival itself. A newly shown person starts tiny and grows to full size over
-`dtime_to_ignore_when_no_answer_ms` (4 s); when it reaches full size, an unanswered person counts as
-"Ignore" automatically. Answering early is worth more points than answering late.
+The pressure is the arrival itself. A person's photo comes toward you along a path in the park at dusk, over the level's `answer_ms`
+(10 s on level 1, 5 s on level 6); one who reaches you unanswered counts as "Ignore" automatically. Answering early is worth more points
+than answering late, and every right answer lights a paper lantern over the path.
 
 Faces and card backs come from the shared `res://art/people/` and `res://art/cards/` sets, the same
 pool dino and couples draw on.
@@ -20,14 +20,15 @@ pool dino and couples draw on.
 friends/
 ├── art/
 │   ├── game_screen_200.png     chooser thumbnail
-│   ├── grass.png               (unused: the background is dusk.gdshader)
+│   ├── scene_base.webp         the park at dusk (devtools/scenes/friends.glsl), and its lamps' light apart (scene_light_1.webp)
+│   ├── lantern.webp            the paper lantern, dark and lit (devtools/make_lantern.py)
 │   └── zig1.png
 ├── docs/design.md              this file
 ├── scenes/
 │   ├── main.tscn               Main (Node) — Level, HUD, GameTick, Help
 │   └── level.tscn              Level (CanvasLayer) — board, buttons, captions
 └── scripts/
-    ├── dusk.gdshader           the evening backdrop
+    ├── walk.gd                 where it is played: the park, the path, the lamps, the lanterns (+ walk.gdshader)
     ├── globals.gd              autoloaded as FriendsG
     ├── level_config.gd         FriendsLevelConfig — LEVELS
     ├── level.gd                the game
@@ -48,11 +49,11 @@ animation sets `new_person_card.scale` directly.
 
 | Node | Role |
 |------|------|
-| `TextureRect` | holds the dusk backdrop (`dusk.gdshader` on a child `ColorRect`) |
+| `TextureRect` | empty (the park is `walk.gd`, added in code under everything) |
 | `ReadyButton` | "I have memorized them" — ends the study phase early |
 | `HBoxContainer` | the two answer buttons: `SayHiButton`, `IgnoreButton` |
 | `Instructions` | the line above the board; changes with the mode |
-| `CorrectText` / `WrongText` | the reaction caption ("Ann also says Hi" / "Ann looks puzzled") |
+| `CorrectText` / `WrongText` | the reaction caption (“Hi! It's Ann” / “Do I know you?” / "That was Ann, your friend") |
 
 The friend cards and the arriving person's card are created in code and added to the Level, not
 placed in the scene.
@@ -78,7 +79,7 @@ Two modes, `modes.DISPLAY_ALL_FRIENDS` and `modes.DISPLAY_SOMEONE`.
    each card showing its face and first name, with the Ready button under them. The phase ends when
    the player presses Ready or after `dtime_to_show_all_friends_ms` (60 s).
 2. **Recognition.** The friend cards hide, the answer buttons appear, and `display_new_person()`
-   shows one person — sometimes a friend, sometimes a stranger — at `scale` 0, growing to 1.
+   shows one person — sometimes a friend, sometimes a stranger — far down the path (0.30 of the full size), coming nearer.
    **Who walks up** (`get_rand_person_id`, 2026-12-11; the author: on level 1 there were the two friends and only one
    stranger): a friend half the time (`FriendsLevelConfig.FRIEND_PCT`, every level); otherwise a stranger -- a FRESH
    face from the rest of the shuffled deck (~45 of the 50 photos), never shown twice, except a level's `lure_pct`
@@ -87,8 +88,8 @@ Two modes, `modes.DISPLAY_ALL_FRIENDS` and `modes.DISPLAY_SOMEONE`.
    person twice running. It used to draw evenly from the deck's first 2N-1 people: the N friends and the same N-1
    strangers met over and over (level 1: 67% friends, one stranger, learned within a few arrivals).
 3. The player presses **Say Hi** or **Ignore**, presses the right or left arrow key, or swipes
-   right or left; not answering counts as Ignore once the card is full size. The caption names the
-   person and says what they did, then the next person arrives after 2 s.
+   right or left; not answering counts as Ignore once they reach us. They walk on past (see "The walk") and the next person is
+   already on the way.
 4. After `num_corrects_for_next_level` correct answers the level ends (`level_is_done(true)`).
 
 Card sizing is measured, not assumed: `create_board()` instantiates one throwaway card, sets its
@@ -123,12 +124,11 @@ that ends the session.
 
 | event | score | time |
 |-------|-------|------|
-| correct | `max(1, 10 - ms_since_shown / 200)` | +15 s |
+| correct | `points_for(ms)`: 10 in the first tenth of the level's answer time, then evenly down to 1 at eight tenths of it | +15 s |
 | wrong | −1 | −5 s |
 
-So a correct answer within 200 ms is worth the full 10 and the value decays to 1 by 1.8 s. Answer
-times feed `times_to_answer` (a rolling window of the last 10), whose mean goes on the level card and
-into the score row.
+Until 2026-12-27 it was 10 less one for every 0.2 s on every level: gone after 1.8 s, when on level 1 the photo was still under a fifth of its
+size and no one could be told. Answer times feed `times_to_answer`, whose mean goes on the level card and into the score row.
 
 ## Score Row Format
 
@@ -151,11 +151,14 @@ abandoned level is not recorded as reached.
 
 Finishing a level's rounds is not the same as passing it. `Level.level_is_done()` measures the accuracy of
 the level just played — `game.session_pct_correct()` over that level's own `corrects`/`mistakes` —
-against a bar that rises with the level:
+against a bar of 75% on levels 1 to 4 and 80% on 5 and 6:
 
 ```
-need = mini(60 + 5 * (level - 1), 80)
+need = clampi(60 + 5 * (level - 1), 75, 80)
 ```
+
+It began at 60% until 2026-12-27: levels 1 to 3 end at 10 right answers and half the people are friends, so always pressing Ignore passed level 1
+about one time in four. At 75% it is about one in twenty, and a player may still be wrong 3 times.
 
 Below it the SAME level comes round again; at or above it, the next one. The gate's result is
 `game.need_to_increase_level`, which `new_game()` feeds to `increase_difficulty(game.need_to_increase_level)`.
@@ -230,7 +233,7 @@ horizontal swipe over 60px (`_input`, the same shape sortingrobots uses).
 
 **Say Hi is on the RIGHT.** It used to be the left-hand button, which is a trap the moment a right
 swipe means the same thing — `_apply_look()` moves it with `move_child` and labels the pair
-`← Ignore` and `Say Hi →` so the buttons, the arrows and the gestures all agree. Keeping those
+`Ignore` on a post pointing left and `Say Hi` on one pointing right, so the buttons, the arrows and the gestures all agree. Keeping those
 three in sync is a standing rule in this project.
 
 `_input` returns early on `answered_current_person`, not just on the row's visibility: the row is
@@ -238,47 +241,50 @@ hidden inside `answered()`, but two events can arrive in the same frame before t
 
 ## The round that stopped dead
 
-`display_new_person()` is reached from a 2-second `do_after` after every answer. It used to open
-with:
+The next person used to come from a `do_after` that gave up if the game could not be played at that instant (help, a card, a pause, out of
+focus): the round stopped dead. Now `_next_at_ms` says when they are due, in GAME time, and `_tick_person` asks every frame while the game can
+be played; `display_new_person()` returns for good only when the mode has changed or the level is over.
 
-```gdscript
-if !_can_play() or mode != modes.DISPLAY_SOMEONE:
-    return
-```
+## The walk (2026-12-27; the author: "think how to make the friends gameplay nicer")
 
-and nothing ever called it again. `_can_play()` is false while ANY screen is up (help, the level
-card, the pause), while the app is out of focus, and before `game.playing` is set — so any of those
-landing inside that two-second window killed the round: the last person's reaction ("Ann says Hi")
-stayed on screen with no way forward but a new game.
+`scripts/walk.gd`, under everything: the park of the poster at dusk, seen by the one who walks. It replaced an empty purple evening in which a
+small photo grew in the top third of the screen. One ray-marched picture (`python3 devtools/make_scene.py friends`, scene
+`devtools/scenes/friends.glsl`: lamps in pairs, trees, a hedge, flowers, a bench, a low sun behind mist; `scene_near.webp` is not used) with
+the lamps' light in a second one, a pair a color channel, added up in `walk.gdshader`; it covers the screen, the path's end at the same height
+on a phone and a desktop.
 
-It now waits instead of giving up — `MainGlobals.do_after(0.5, display_new_person)` — and only
-returns for good when the mode has changed or the level is over.
+- **People come along the path.** `foot(q)` says where someone stands whose photo is `q` of its full size, from the picture's own camera; `_nearness()` is
+  1 / the way left, so they come at an even pace: slowly larger at first, then faster. They start at 0.30 (a face can be told at once), end as wide as fits
+  under the lanterns; a small bob with the steps, a soft shadow on the path; a photo brightens as it passes a pair of lamps (`light_at`), and those lamps
+  burn a little brighter. While the friends are being learned the park is dim (`dim_to`).
+- **They walk on.** Everyone has a card of their own; the one answered walks past us (`_tick_passing`), a friend on the right, a stranger on the left, while
+  the next is already in sight 0.45 s after the answer (a friend greeted 0.85 s, a mistake 1.9 s; it was 2 s always).
+- **They answer.** A friend greeted lights up, hops a little and says “Hi! It's Ann”. A stranger greeted: “Do I know you?”. A friend passed by gets their name
+  back on the photo and "That was Ann, your friend". The name is told only after the answer.
+- **Lanterns** hang over the path, one for each right answer the level asks for (10, or two strings of 10): a spark flies up from the photo and lights the next.
+  They say how far the level has come; nothing about the next person.
+- The two answers stay where they are, under the thumbs, paler between people. The question at the top fades after the third person.
+- **Plays before this are not compared with plays after** (answer times mean something else): the task signature carries `pace`
+  (`StatsBaseline.NEW_RULE_SETTINGS`). Old scores stay.
 
 ## The look
 
 `_apply_look()`, called from `_ready()`. Everything was redone on the author's request ("better visuals,
 background, buttons, messages, everything"):
 
-- **The evening** (`scripts/dusk.gdshader`, on a `ColorRect` rendered at 0.45 of the screen's size and shown enlarged in the Level's `TextureRect` -- there is nothing sharp in it, and at full size it was 7 of a laptop's 8 ms a frame, 2026-12-24): dusk,
-  deep indigo at the top warming to plum and a low amber glow, with three layers of soft out-of-focus
-  lights drifting slowly, thickest toward the bottom like a lit street, and a vignette. Kept dark so
-  the photos are the brightest things on screen; it matches the evening-stroll ambient. It replaced
-  the shared green backdrop (`ScreenBackdrop`), which had replaced a tiled `grass.png`.
+- **The park** (`walk.gd`, above).
 - **The cards are printed photos** (the shared card's `set_photo(true)`): OLD prints -- aged card
   stock with a deckled, nicked edge and a scorched stretch along one side, each card its own -- with a
   soft shadow and the name in dark ink on the frame's bottom margin, in place of the zigzag border and
   yellow name bar. The friends shown at the start are each tilted a few degrees (`randf_range(-3.5,
-  3.5)`), laid on the table by hand; the arriving stranger stands straight. The edge is ONE SHAPE that
+  3.5)`), laid on the table by hand; the one who comes sways a little with the steps. The edge is ONE SHAPE that
   scales with the card (`shared/scripts/card.gd` `_paper_outline`: a fixed number of points per side,
   its waver measured as a fraction of the side and of the margin), so a card growing or shrinking does
   not jitter at its cuts and burns; the scorch's outer boundary is the cut edge itself, so no thin
   bright line of stock shows under it.
-- **Raised buttons** (`_style_button`, the game's own): a darker lip along the bottom, a soft
-  shadow, a gloss across the top half; pressed, they sink. Say Hi a warm green, Ignore a muted plum,
-  Ready a warm gold with dark text.
-- **The friend's reply is a speech bubble** (`CorrectText` green, `WrongText` plum): rounded, with a
-  shadow, inset 70 px from each side -- it was a full-width bar in bright green or red with a yellow
-  border.
+- **The answer buttons are FINGER POSTS** (2026-12-28, `scripts/card_parts.gd` `dress`, `devtools/make_answer_buttons.py`): mossy signs cut to a point left ("Ignore", a folded newspaper) and right ("Say Hi", a
+  waving glove), so the wood itself says which way the swipe goes; the thing on it hops when the answer is given. The author found the raised buttons "boring". 88 tall on a phone. Ready ("I am ready") is dressed too since 2026-12-28: a park sign with a pair of walking shoes on it.
+- **The reply is a speech bubble** (`CorrectText` green, `WrongText` plum; `_say`): as wide as its words, on the path under the photo.
 - The instruction caption is a warm cream with a soft shadow.
 
 ## What this game measures
@@ -325,24 +331,18 @@ arcade coin, a swoosh and three stock ocean-wave loops picked at random.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), a 2-D poster on `scripts/menu_poster.gd`: A WALK IN THE PARK AT
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; 2026-12-28, the same park drawn flat before): A WALK IN THE PARK AT
 SUNSET -- the game's own story (2026-12-11, the author: "a park, a path, a person walking and people coming at him. he
 waves at some and they wave back, he ignores some. a warm scene, at sunset. but be extra good with drawing people. you've
 been lazy with this in the past and it never works"). Before it: a townhouse street with women at the lit windows
 ("weird and creepy, below the other posters; the building with windows is OK"), photos on a string ("a memorial wall"),
 and a park of photo cards and 3-D walkers ("both cards and funny people?").
 
-THE SCENE, seen from the side: the low SUN on the far shore of a lake behind a town in haze (rooftops, two spires, a
-dome), soft streaks of cloud lit rose and gold from below, birds crossing; the lake mirroring the sky and the town, the
-sun's track glittering on it (live glints, `sprinkle`), reeds in clumps on the near bank; a lawn, four big trees against
-the sun, lamp posts just lit, a bench; the gravel PATH, its glare a soft pool in front of the sun; grass and flowers
-along its front edge. The trees (`_tree`): a trunk, limbs into the crown, the crown as a few big LOBES with leafy
-scalloped edges (`_lobe`), one dark mass with the sun's gold rim round its OUTLINE only (every lobe's rim drawn first,
-then every lobe over it), darker clumps under each lobe, warm light through the top ones, single lit leaves on the sun's
-side. EVERY SHADOW FOLLOWS EVERY LIGHT (2026-12-13, the author: the trees cast none on the path -- a wedge drawn before the path covered it -- and the bench's and trees' shadows must follow all the lights): the trees, the bench and the lamp posts each cast one from the SUN (toward us and away from it, the people's projection) and one from EVERY LAMP but their own (away from the lantern, `LAMP_H` 7.15 _hs up: what stands above 0.85 of it casts nothing; fading with the ground distance from the lamp, `LAMP_REACH`, under a faint warm pool of its light), each the object's real parts projected and merged into one shape per light, its edge softened by grown copies (`_cast`, `_tree_parts` / `_bench_parts` / `_lamp_parts`; a tree's form is `_tree_form`, shared by its picture and its shadow); a few flecks of sun come through the crowns. Clouds and glows are drawn with a soft round
-texture (`soft()`), never hard polygons. All of that is two STILL LAYERS (`add_still`: the sky; everything below it),
-baked by `devtools/make_menu_stills.gd` into `art/menu_still_<0|1>_<m|d>.webp` (re-run it when a still part or the
-menu's panel changes); the glints and the birds live between the two.
+THE PARK (`devtools/scenes/friendspark.glsl`, `make_scene.py friendspark` -> `art/park_*.webp`; the game's own pictures are `scene_*`, so the poster sets `stem`), seen from the side: a gravel path with a stone edging, a bench, lamps just lit, big trees
+with the low sun behind them, reeds, a jetty and a rowing boat on a lake, a town far off in the haze. The sun is seen lower than the light comes from, so the shadows are long but not endless; the lake shows no glint of that higher light (`GLARE`).
+Live in it: the water moves (`water`), the sun's sparkles on it (`_glints`), a lamp brightens as someone comes under it, insects circle the lamps, leaves fall, birds cross behind the trees (`veiled`).
+EVERY SHADOW FOLLOWS EVERY LIGHT (the author, 2026-12-13): the things' are in the picture, the people's are laid on the same path from the same sun and the same lamps (`_shade`: how far along the ground for each meter of height).
+They are drawn on a `Node2D` in a `CanvasGroup`: on a `Control` in the group they were never seen.
 
 THE PEOPLE (`scripts/walker.gd`, live, redrawn every frame): a young man (`HIM`, a blue jacket and a red scarf) strolls
 along the NEAR side of the path, left to right; people (`PEOPLE`, six, in turn) come the other way along its FAR side,
@@ -377,7 +377,7 @@ maybe you can apply this to the friends poster?"; they were side-on shapes with 
 how a person walks, and `walker_body.gd` lays SCULPTED parts (`devtools/make_passersby.py`, the `friends` set, in the shared `res://art/walkers/`:
 heads, hair, hats, coats, skirts, sleeves, hands, trousers, shoes, a scarf, a bag) along that skeleton, turned a little toward us
 (`VIEW_YAW`) so a face is seen and not an edge. `walkers_view.gd` renders all of them in one small world with a level, orthographic
-camera, a hundred of the screen's units to one of its own, so everyone stands exactly where the poster puts them, in the
+camera, a hundred of the screen's units to one of its own, so everyone stands exactly where the poster puts them (`_laid_out`: his line of the path and theirs, seen by the picture's camera), in the
 poster's light: a low sun behind them, the evening sky round them. The meshes carry simpler versions of themselves (LODs,
 `devtools/add_lods.gd`, then `trim_shapes.gd`), the picture is smoothed 2x, and nothing is rendered while the poster is hidden. Their
 SHADOWS fall long toward us, away from the sun (`_paint_shadows`: the figure flattened onto the ground), and near a lamp a fainter one away from its lantern (an affine stand-in for the point light, through the body's middle), all drawn into
@@ -385,35 +385,11 @@ one `CanvasGroup` so overlapping parts and people are no darker. A walker's shap
 the body share them). Every shape is checked to triangulate in every pose (a scarf's end looped and would not fill: it is
 its convex hull). Made up, never the board.
 
-THE SCENERY LIVES A LITTLE (2026-12-11, the author: fireflies round the lamps, the bushes swaying, the clouds moving). Five
-still layers, baked (`menu_still_0..4_{m,d}.webp`): the sky and the town; the lake; the lawns and the path; the trees; the
-bench, the lamps and the flowers in front. Between them, live:
-- the CLOUDS (`_paint_clouds`), drawn once over two screens' width with each cloud repeated a screen apart, the layer
-  drifting a screen's width in four minutes (`CLOUD_SPEED`) and wrapping round without a seam;
-- the sun's GLINTS on the lake (they were added UNDER the lake's still layer and never showed);
-- the REEDS on the near bank, one mesh (`_reed_mesh`: stems as strips with see-through edges, cattail heads) swayed in
-  its vertex shader (`REEDS_SHADER`), more at the top, a breath of wind running along the bank;
-- the TREES' CROWNS, the trees' picture inside a `CanvasGroup` whose shader (`TREES_SHADER`) reads it back shifted
-  sideways -- nothing at the trunk, more toward the top -- a slow lean and a small flutter over the crown;
-- INSECTS round each lantern (`_build_flies`), one MultiMesh: a dozen a lamp, centered a little above the lantern, each
-  circling it fast on its own tilted loop (either way round), darting in and out, jittering, and flickering as it
-  catches the light -- all on the GPU (`FLIES_SHADER`). (First they were fireflies drifting slowly over the lawn and
-  blinking; the author: "closer, higher and much more energetic".)
-The LAMPS stand on the near side of the trees and are now drawn over them (under the crowns every lantern was hidden), the
-lantern's glow a soft spot (stacked circles showed as rings). Re-run `make_menu_stills.gd` for friends (phone and
-desktop) after changing any still layer.
-
-The old poster's pictures (`art/menu_houses.webp`, `art/menu_houses_d.webp`, `art/menu_women/`) are no longer used.
+**60 fps on a mid-range phone** (2026-12-28): a walker's shadow is shaped once a frame and then drawn once for each lamp (`walker.gd` `paint_shadow`'s `anew`); the shape was worked out for every lamp.
 
 ## Audio (2026-11-19)
 
 new action sounds (`devtools/make_game_sounds.py`): `steps` as a stranger walks up -- since 2026-12-13 a seamless 2-s LOOP of even steps on gravel that plays exactly while the card grows and stops at the answer (`level.gd` `_walk_sound`), its volume 20 log10 of the card's scale (floor -34 dB), so it comes from far off to the player; nothing low or short in a step (a tonal thock, then a short heel hit, were both heard as "a strange knocking", and a fixed 1.7 s phrase ended long before the card was near), `deal` as the friends' cards are laid out.
-
-## Menu poster frame rate (2026-11-19)
-
-The scenery is baked still layers (see the poster section); the people, their shadows, the glints, the birds, the
-clouds (one picture, moved), the reeds (one mesh), the insects (one MultiMesh) and the crowns (one group) are drawn each
-frame -- a handful of draws, the motion worked out on the GPU.
 
 ## Speed (2026-12-06)
 

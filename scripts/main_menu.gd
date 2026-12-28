@@ -18,64 +18,45 @@ var sliders = []
 var _option_buttons: Array = []
 var _option_theme = load("res://scenes/option_list_theme.tres")
 
-# Level lists are usually "<number> <tag>" — "1 Sh1", "9 LD2", "10 LBo2". In a proportional face
-# the numbers do not line up, the one- and two-digit rows step sideways, and the list reads as a
-# jumble. A list whose entries ALL start with a digit is therefore drawn in the project's mono
-# face, which lines the numbers up into a column. Word lists ("Easy", "Hard") are left alone —
-# mono buys them nothing.
-const _MONO_PATH: String = "res://art/fonts/JetBrainsMono.ttf"
-static var _mono_font: FontFile = null
+# EVERY LIST AND NUMBER IN A MENU IS IN THE TEXT FACE (2026-12-28): bare level numbers were in the mono face, "Level 1" in the display face and
+# a slider's number in it too -- three looks for the same row. The text face's digits are all one width, so a space as wide as a digit (U+2007)
+# before the one-digit rows lines the numbers up, which is what the mono face was there for.
+const _DIGIT_SPACE: String = "\u2007"
 
-func _mono() -> FontFile:
-	if _mono_font == null and ResourceLoader.exists(_MONO_PATH):
-		_mono_font = ResourceLoader.load(_MONO_PATH) as FontFile
-	return _mono_font
-
-# A MAJORITY of entries starting with a digit is enough, not every one of them. The breathing
-# games list seven timing patterns alongside "Active" and sometimes "User 4-2-4-2": those two are
-# exactly the rows that gain nothing from mono, and requiring unanimity let them veto the alignment
-# for the seven rows that need it. Word-only lists ("Easy", "Hard") still come out proportional.
-func _looks_numbered(options: Array) -> bool:
-	if options.size() < 2:
-		return false
-	var numbered: int = 0
-	for o in options:
-		var s: String = str(o).strip_edges()
-		if not s.is_empty() and s.substr(0, 1).is_valid_int():
-			numbered += 1
-	return numbered >= 2 and numbered * 2 > options.size()
+func _option_text(opt: Variant) -> String:
+	var s: String = str(opt)
+	var lead: int = s.length() - s.lstrip(" ").length()
+	return _DIGIT_SPACE.repeat(lead) + s.substr(lead)
 
 # Applies to the button AND its drop list, so the collapsed value and the open list agree.
-func _apply_option_font(btn: OptionButton, options: Array) -> void:
-	var mf: FontFile = _mono()
-	if mf == null or not _looks_numbered(options):
-		return
-	btn.add_theme_font_override("font", mf)
-	btn.get_popup().add_theme_font_override("font", mf)
+func _apply_option_font(btn: OptionButton) -> void:
+	var tf: Font = MainGlobals.get_text_font()
+	btn.add_theme_font_override("font", tf)
+	btn.get_popup().add_theme_font_override("font", tf)
 	var longest: String = ""
-	for o in options:
-		if str(o).length() > longest.length():
-			longest = str(o)
-	btn.set_meta("_mono_longest", longest)
-	if not btn.has_meta("_mono_fit"):
-		btn.set_meta("_mono_fit", true)
-		btn.resized.connect(func() -> void: _fit_option_font(btn, mf))
-	_fit_option_font.call_deferred(btn, mf)   # the row has not been laid out yet on the first call
+	for i: int in btn.item_count:
+		if btn.get_item_text(i).length() > longest.length():
+			longest = btn.get_item_text(i)
+	btn.set_meta("_longest", longest)
+	if not btn.has_meta("_fits"):
+		btn.set_meta("_fits", true)
+		btn.resized.connect(func() -> void: _fit_option_font(btn, tf))
+	_fit_option_font.call_deferred(btn, tf)   # the row has not been laid out yet on the first call
 
-# Shrink the mono size until the widest entry fits the COLLAPSED button, so a descriptive level
+# Shrink the size until the widest entry fits the COLLAPSED button, so a descriptive level
 # name ("10 N2 Letter+color") is never clipped. The caption eats most of the row — measured, the
 # dropdown gets 282 px of a 600 px row against a 288 px caption minimum — so how much text fits
 # depends on how short the game made its caption. Only ever shrinks below the theme size, never
 # grows past it, and the DROP LIST keeps the full size since it sizes itself to its content.
-func _fit_option_font(btn: OptionButton, mf: FontFile) -> void:
+func _fit_option_font(btn: OptionButton, tf: Font) -> void:
 	if not is_instance_valid(btn) or btn.size.x < 40.0:
 		return
-	var longest: String = str(btn.get_meta("_mono_longest", ""))
+	var longest: String = str(btn.get_meta("_longest", ""))
 	if longest == "":
 		return
-	if not btn.has_meta("_mono_base_fs"):
-		btn.set_meta("_mono_base_fs", btn.get_theme_font_size("font_size"))
-	var base: int = int(btn.get_meta("_mono_base_fs"))
+	if not btn.has_meta("_base_fs"):
+		btn.set_meta("_base_fs", btn.get_theme_font_size("font_size"))
+	var base: int = int(btn.get_meta("_base_fs"))
 	# the room the text really has: the box less its padding AND the dropdown's arrow (the author could not see the
 	# "7" of "7 · Weighmaster": measured against the box less 24, the name was too wide, and a right-aligned
 	# clipped text loses its START -- the number)
@@ -85,7 +66,7 @@ func _fit_option_font(btn: OptionButton, mf: FontFile) -> void:
 	var arrow_w: float = (float(arrow.get_width()) + float(btn.get_theme_constant("arrow_margin"))) if arrow != null else 24.0
 	var avail: float = btn.size.x - pad - arrow_w - 6.0
 	var fs: int = base
-	while fs > 14 and mf.get_string_size(longest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > avail:
+	while fs > 14 and tf.get_string_size(longest, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > avail:
 		fs -= 1
 	btn.add_theme_font_size_override("font_size", fs)
 
@@ -283,6 +264,7 @@ func _finish_card() -> void:
 		_to_poster()
 	_setup_fold()
 	_menu_sound.call_deferred()
+	_rest_level()
 
 # THE POSTER (a world that draws its own title, `menu_draws_title()`): the scene is the screen -- the
 # game's name set in its own style, and what the game is about -- and the card shrinks to a slim panel
@@ -774,6 +756,32 @@ func _on_visibility_changed() -> void:
 		game.call_deferred("abort_tutorial")
 		_beckon.call_deferred()
 	_menu_sound.call_deferred()
+	_rest_level()
+
+# WHAT LIES HIDDEN BEHIND A POSTER IS NOT DRAWN (2026-12-28): hiding a game's Level does not hide a CanvasLayer inside it, so Gorilla's forest floor was
+# painted under the menu every frame, 12 ms of a phone's 16. A second after the menu is up (its shaders are ready by then, so PLAY never waits for
+# them) those layers are put out; they are back before the board is.
+var _put_out: Array = []
+
+func _rest_level() -> void:
+	if visible:
+		if is_inside_tree():
+			get_tree().create_timer(1.0).timeout.connect(_put_level_out)
+		return
+	for l: Variant in _put_out:
+		if is_instance_valid(l):
+			(l as CanvasLayer).visible = true
+	_put_out.clear()
+
+
+func _put_level_out() -> void:
+	var level: Node = get_parent().get_node_or_null("Level") if get_parent() != null else null
+	if not visible or not _poster or level == null or not _put_out.is_empty() or level.get("visible") != false:
+		return
+	for l: Node in level.find_children("*", "CanvasLayer", true, false):
+		if (l as CanvasLayer).visible:
+			(l as CanvasLayer).visible = false
+			_put_out.append(l)
 
 # the game's ambient, softly, while its menu is up (GenericGameUtil.menu_ambient); a frame late, after the game's own
 # way to the menu has stopped it
@@ -842,8 +850,8 @@ func add_option_entry(_id: int, _name: String, _options: Array) -> void:
 	btn.theme = _option_theme
 	_style_option_button(btn)
 	for opt in _options:
-		btn.add_item(str(opt))
-	_apply_option_font(btn, _options)
+		btn.add_item(_option_text(opt))
+	_apply_option_font(btn)
 	var popup: PopupMenu = btn.get_popup()
 	popup.about_to_popup.connect(func():
 		if MainGlobals.is_mobile():
@@ -879,8 +887,8 @@ func _style_option_button(btn: OptionButton) -> void:
 		sb.set_border_width_all(2)
 		sb.content_margin_left = 14.0
 		sb.content_margin_right = 14.0
-		sb.content_margin_top = 6.0
-		sb.content_margin_bottom = 6.0
+		sb.content_margin_top = 5.0           # (the row stays 60 tall: the posters are laid out over it, some of them baked)
+		sb.content_margin_bottom = 5.0
 		if state == "focus":
 			sb.draw_center = false
 			sb.border_color = Color(ACCENT, 0.0)
@@ -951,8 +959,8 @@ func set_option_items(_id: int, _options: Array) -> void:
 		if entry["id"] == _id:
 			entry["btn"].clear()
 			for opt in _options:
-				entry["btn"].add_item(str(opt))
-			_apply_option_font(entry["btn"], _options)   # the list can change shape, so re-decide
+				entry["btn"].add_item(_option_text(opt))
+			_apply_option_font(entry["btn"])   # the list can change shape, so re-decide
 			break
 
 func update_val(_id, _val):

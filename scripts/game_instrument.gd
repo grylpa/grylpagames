@@ -1250,7 +1250,7 @@ static func _rescue_distance(trials: Array) -> Control:
 static func _answer_panel(gu: GenericGameUtil, fields: Array, rows: Array, cols: Array,
 		cells_of: Callable, right_of: Callable) -> Control:
 	var per: Dictionary = {}                # task_key -> {field: total, "n": sessions}
-	for rec: Dictionary in gu.read_sessions():
+	for rec: Dictionary in StatsBaseline.same_rules(gu.read_sessions()):
 		var any: bool = false
 		for f: String in fields:
 			if rec.has(f):
@@ -1509,7 +1509,7 @@ static func task_label(key: String) -> String:
 	var parts: Array = []
 	for pair: String in key.split("|"):
 		var kv: PackedStringArray = pair.split("=")
-		if kv.size() != 2:
+		if kv.size() != 2 or kv[0] == "pace":      # (only tells plays under new rules from the old: StatsBaseline.NEW_RULE_SETTINGS)
 			continue
 		parts.append("Level %s" % kv[1] if kv[0] == "level" else "%s %s" % [kv[0], kv[1]])
 	return " · ".join(parts) if not parts.is_empty() else key

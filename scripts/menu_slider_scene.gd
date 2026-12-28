@@ -23,6 +23,7 @@ func _ready() -> void:
 	lbl_style.content_margin_left = 4.0
 	lbl_style.content_margin_right = 4.0
 	$Label.add_theme_stylebox_override("normal", lbl_style)
+	$Label.add_theme_font_override("font", MainGlobals.get_text_font())     # (as in the menu's lists, main_menu.gd _apply_option_font)
 	$Label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	set_value_no_signal(0)
 

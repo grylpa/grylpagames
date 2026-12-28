@@ -105,6 +105,6 @@ static func steps(level: Node, _game) -> Array:
 		},
 		{
 			"title": "Balanced!",
-			"text": "That is the whole game. Each level is three puzzles, bigger and with weaker scales as you go.\n\nSolve two of them with at most one mistake and no hint to move on.",
+			"text": "That is the whole game. The first levels are three puzzles each, and later there are fewer but bigger ones, with weaker scales.\n\nSolve two of the three with at most one mistake and no hint to move on.",
 		},
 	]

@@ -70,9 +70,9 @@ var _instruction: Label = null
 var _hint: Label = null
 var _feedback: PARTS.Verdict = null
 var _sign: PARTS.Sign = null
-var _rail: PARTS.Rail = null
-var _btn_no: PARTS.AnswerButton = null
-var _btn_match: PARTS.AnswerButton = null
+var _case: PARTS.Case = null
+var _btn_no: Button = null
+var _btn_match: Button = null
 const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
 const PARTS: GDScript = preload("res://scripts/card_parts.gd")   # the sign, the rail, the buttons, the seal
 var _bar_track: ColorRect = null
@@ -123,12 +123,15 @@ func _build_ui() -> void:
 	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var wall: ShaderMaterial = ShaderMaterial.new()          # painted on an old wall, lit over the cards (2026-12-24)
-	wall.shader = preload("res://scripts/mural.gdshader")
-	wall.set_shader_parameter("plaster", preload("res://art/plaster.png"))
-	_bg.material = wall
-	_bg.resized.connect(func() -> void: wall.set_shader_parameter("wall", _bg.size))
+	# A ROCK FACE with old bones, shells and ferns in it (2026-12-28; it was the wall Dino and Couples have too): a picture per platform, devtools/make_card_walls.py
+	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg.texture = load("res://dinoback/art/wall_%s.webp" % ("m" if MainGlobals.is_mobile() else "d"))
 	add_child(_bg)
+
+	_sign = PARTS.Sign.new("banner")          # (it comes down behind the time bar)
+	add_child(_sign)
+	_case = PARTS.Case.new()
+	add_child(_case)
 
 	_bar_track = ColorRect.new()
 	_bar_track.color = Color(0, 0, 0, 0)
@@ -145,8 +148,6 @@ func _build_ui() -> void:
 	_bar_fill.visibility_changed.connect(_bar_track.queue_redraw)
 	add_child(_bar_fill)
 
-	_sign = PARTS.Sign.new()
-	add_child(_sign)
 	_instruction = _make_label(34, PARTS.CREAM)
 	_instruction.text = ""
 	add_child(_instruction)
@@ -155,17 +156,14 @@ func _build_ui() -> void:
 	_hint.text = ""
 	add_child(_hint)
 
-	_rail = PARTS.Rail.new()
-	add_child(_rail)
-
 	_feedback = PARTS.Verdict.new()
 	add_child(_feedback)
 
-	_btn_no = PARTS.AnswerButton.new("No", Color(0.84, 0.30, 0.25), -1)
+	_btn_no = PARTS.answer_button("No", "brass", "lamp_no", -1)
 	_btn_no.pressed.connect(_on_no_pressed)
 	add_child(_btn_no)
 
-	_btn_match = PARTS.AnswerButton.new("Match", Color(0.18, 0.60, 0.30), 1)
+	_btn_match = PARTS.answer_button("Match", "brass", "lamp_same", 1)
 	_btn_match.pressed.connect(_on_match_pressed)
 	add_child(_btn_match)
 
@@ -244,7 +242,7 @@ func _layout() -> void:
 	_place(_btn_no, sw * 0.5 - bw - gap, btn_y, bw, btn_h)
 	_place(_btn_match, sw * 0.5 + gap, btn_y, bw, btn_h)
 
-# THE RAIL stands where the level's tallest card ends, once per level: every card stands on it, whatever its own shape.
+# THE CASE stands where the level's tallest card ends, once per level: every card stands on it, whatever its own shape.
 const RAIL_H: float = 32.0
 var _rail_y: float = 0.0
 
@@ -254,7 +252,7 @@ func _lay_rail() -> void:
 		tall = maxf(tall, maxf(minf(_card_avail_w, _card_avail_h / asp) * _card_frac, 60.0) * asp)
 	# in the middle of its room on a phone; at the foot of it on a desktop, by the buttons
 	_rail_y = _card_area_top + ((_card_avail_h + tall) * 0.5 if MainGlobals.is_mobile() else _card_avail_h)
-	_rail.lay(Vector2(8.0, _rail_y - 9.0), float(MainGlobals.screen_size.x) - 16.0, RAIL_H)
+	_case.lay(_rail_y, float(MainGlobals.screen_size.x), 1.0 if MainGlobals.is_mobile() else 0.60)
 	_place(_feedback, 0.0, _rail_y - tall * 0.5 - 160.0, float(MainGlobals.screen_size.x), 320.0)     # over the card's middle
 
 func _aspects() -> Array:
@@ -452,11 +450,6 @@ func _load_level(id: int) -> void:
 	if num_colors < 2 and rule != "symbol":
 		rule = "symbol"
 	num_colors = mini(num_colors, DinobackG.COLORS.size())
-
-	var bgpath: String = DinobackG.background_for(_categories)
-	if ResourceLoader.exists(bgpath):
-		_bg.texture = load(bgpath)
-		_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 
 	# per-level time budget: the clock is (re)set each level. Runs after game.reset() in
 	# main.new_game, so it takes precedence.
@@ -669,7 +662,7 @@ func _show_next_card() -> void:
 		_card.add_child(art)
 
 	var ch: float = _card.card_height()
-	var stands: Vector2 = Vector2(_card_center_x, _rail_y - ch)      # its foot on the rail
+	var stands: Vector2 = Vector2(_card_center_x, _rail_y - ch)      # its foot on the marble
 	_card.position = stands - Vector2(0.0, 16.0)
 	_card.rotation = 0.0
 	_card.modulate = Color(1, 1, 1, 0)
@@ -745,6 +738,8 @@ func _register_answer(said_match) -> void:
 	if not timed_out and (game.game_time - _show_start_ms) < 150.0:
 		return
 	_answered = true
+	if not timed_out:
+		PARTS.kick(_btn_match if bool(said_match) else _btn_no)          # (also for a swipe or a key)
 	var correct: bool = (not timed_out) and (bool(said_match) == _cur_is_target)
 	if timed_out:
 		game.record_no_answer()

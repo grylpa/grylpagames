@@ -188,7 +188,7 @@ Specific to this game:
 - Events reported to the coach: `lights_off`, `player_moved`, `delivered`, `hit_bomb`, `clue_used`
   — all `game.tutorial_notify`, no-ops outside tutorial mode.
 - Points for the coach, all in screen coordinates: `tutorial_player_pos`, `tutorial_goal_pos`,
-  `tutorial_bomb_pos`.
+  `tutorial_bomb_pos` (the bomb most nearly level with the player or the target, so that the three leave a free band for the caption).
 
 ## The lawn
 
@@ -362,17 +362,11 @@ lights on; with the fix, at full light.)
 
 **Options on show (2026-11-19):** the menu shows this game's extra options beside the level row, with no settings cog (`main_menu.show_all_options(false)` in `main.gd`); the scene STAYS where it was -- only the rails lie under the rows.
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: A COAL
-MINE GALLERY (the game's own coal mine look), seen from inside it: dark grey rock with broken coal seams, timber
-sets every few paces, rails on sleepers running away into the dark, a cart of coal down the gallery, lanterns hung
-on the posts, a side opening with a TNT crate at its mouth (the obstacle), and far off a green lamp by the way out
-(the goal). Then, as in the game, THE LIGHTS GO OUT: lantern by lantern from the far end toward you, the dark closing
-in, until only the goal's faint green is left -- then they come on again from the near end, flickering as they
-catch (`CYCLE` 9 s). The gallery is baked (`menu_mine.webp`, lit by its lanterns; floor, walls and roof in pieces a
-timber set long, since the renderer lights an object with at most eight lights); the dark is the base's veil
-(`add_darkness`, a hole round each lit lantern) and the flames are drawn over it. Made up, never the board.
-
-**2026-11-18:** short pauses (the author): out from 0.6 s, a half-second dark, back from 3 s; `CYCLE` 5 s. REAL RELIEF: the walls and roof are displaced rock faces (`_rock_face`, layered value noise, smooth normals) over a gravel bed with glossy puddles; rails with head and foot; HURRICANE LANTERNS (bail, cap, glass globe, wire guards, base) and flames as flickering teardrops with a halo (flat discs before); a tapered iron coal cart with bands, rivets, spoked wheels and faceted lumps; a slatted TNT crate with dynamite and a fuse, round black bombs with lit fuses; the way out a signal lamp (housing, hood, green lens) with an EXIT sign.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; `devtools/scenes/lightsout.glsl`; 2026-12-28, an empty tunnel whose lanterns went out before): THE GAME'S OWN
+STORY IN ITS OWN MINE. A round blue fellow hops in along the rails, stops and looks at the bombs that lie about. THE LANTERNS GO OUT, from the far end to the near one, each taking its own light and shadows with it -- and on it goes through the dark, by heart:
+its eyes, the fuses and the blue crystals are all there is to see, and every place it has touched glows for a moment. Among the crystals it is home, the lanterns come on, and the next one is already on its way (`NEXT`).
+- The fellow is a real 3-D body with a rig of the game's own (`hopper_rig.gd`; `devtools/make_bodies.py` `make_hopper` -> `art/hopper.res`). Its way is `WAY`, cut into hops of about `ONE` each.
+- `BOMBS` must be where the scene has them. Lamps: 0 left, 1 right, 2 and 3 the gallery's, 4 the crystals, 5 the fuses. `solids()` lets `devtools/probe_motion.gd` watch it. Made up, never the board.
 
 ## Audio (2026-11-19)
 

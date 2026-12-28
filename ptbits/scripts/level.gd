@@ -89,6 +89,7 @@ var _phys_frozen: bool = false
 # it is drawn, none of it is physics, so it advances even while the arena is frozen for a caption.
 var _art_t: float = 0.0
 var _basket_flash: PackedFloat32Array = PackedFloat32Array()   # index == color id
+var _basket_since: PackedFloat32Array = PackedFloat32Array()   # seconds since a ball came home, index == color id
 var _bumper_glow: PackedFloat32Array = PackedFloat32Array()    # index == bumper
 # The loop handle pulses until the player picks a tool up for the first time, then stops. A hint
 # that stays forever is decoration; one that retires the moment it is understood is instruction.
@@ -130,18 +131,30 @@ func _ready() -> void:
 	loop_radius = tool_radius * 0.46
 	# tools live in their own layer (added before any balls, so balls still draw on
 	# top) so the grabbed tool can be raised above the OTHER tools and stay there.
-	# THE STILL PARTS ARE DRAWN ONCE (2026-12-11, PtbitsArt): the board under everything (z -5, under the level's own
-	# live lights), the fixtures -- rails, funnel, bumpers, basket backs -- over those lights and under the tools and
-	# balls (added first, z 0), and the baskets' fronts over the balls (z 19, under the live flashes at 20)
-	_still_field = _make_still(_draw_still_field, -5)
-	_still_fixtures = _make_still(_draw_still_fixtures, 0)
-	_still_fronts = _make_still(_draw_still_fronts, 19)
+	# WHAT LIES OVER WHAT (2026-12-28, PtbitsArt): the board (-5), its live light and shade (this node), the buckets (1), a ball going into its own bucket (18), the buckets'
+	# near halves (19), the paddles (21), every other ball (22), the cornice, funnel and stage's front (24), stars and flashes (25)
+	_board = Sprite2D.new()
+	_board.centered = false
+	_board.z_index = -5
+	add_child(_board)
+	_clock = CLOCK.new()
+	_clock.z_index = -4
+	add_child(_clock)
+	_over = Sprite2D.new()
+	_over.centered = false
+	_over.z_index = 24
+	add_child(_over)
+	_shelves = Node2D.new()
+	add_child(_shelves)
+	_pails = Node2D.new()
+	add_child(_pails)
 	_tools_layer = Node2D.new()
+	_tools_layer.z_index = 21
 	add_child(_tools_layer)
 	# z_index, not tree order: balls are added as children of the level as they spawn, so they
 	# always come after this node in the tree and only a z_index puts the rims in front of them.
 	_basket_front = Node2D.new()
-	_basket_front.z_index = 20
+	_basket_front.z_index = 25
 	_basket_front.draw.connect(_draw_basket_fronts)
 	add_child(_basket_front)
 	_recompute_play_rect()
@@ -258,7 +271,7 @@ func _build_world() -> void:
 	_build_outer_walls()
 	_build_baskets()
 	_build_tools()
-	_redraw_stills()
+	_dress_board()
 
 func _add_static_box(rect: Rect2, layer_bit: int) -> void:
 	var body: StaticBody2D = StaticBody2D.new()
@@ -317,6 +330,10 @@ func _build_baskets() -> void:
 	_basket_polys.resize(num_colors)
 	_basket_flash.clear()
 	_basket_flash.resize(num_colors)
+	_basket_since.resize(num_colors)
+	_basket_since.fill(9.0)
+	for pic: Node in _pails.get_children() + _shelves.get_children():
+		pic.queue_free()
 
 	# free-standing trapezoidal buckets: wide open top, narrower bottom. Sized so the
 	# interior still fits a ball AFTER the thick (24px) walls (which stop the tool
@@ -389,6 +406,24 @@ func _add_bucket(color_id: int, cx: float, top_y: float, top_w: float, bot_w: fl
 	var iw: float = bot_w * 0.60
 	_basket_rects[color_id] = Rect2(cx - iw * 0.5, top_y + height * 0.50, iw, height * 0.44)
 	_basket_polys[color_id] = PackedVector2Array([_tl, _tr, _br, _bl])
+	# its shelf, which stays where it is, and the two short springs between them (the author, 2026-12-28: the shelf went up and down with its bucket)
+	var shelf: Sprite2D = PtbitsArt.sprite(load("res://ptbits/art/shelf.webp"), Vector2(84.0, 22.0))
+	shelf.position = Vector2(cx, top_y + SHELF)
+	shelf.z_index = 1
+	_shelves.add_child(shelf)
+	for side: float in [-36.0, 36.0]:
+		var spring: Sprite2D = PtbitsArt.sprite(load("res://ptbits/art/spring.webp"), Vector2(20.0, 35.0))
+		spring.position = shelf.position + Vector2(side, -4.0)
+		spring.z_index = 1
+		spring.set_meta("color_id", color_id)
+		_shelves.add_child(spring)
+	for near: bool in [false, true]:
+		var pic: Sprite2D = PtbitsArt.sprite(PtbitsArt.piece("front" if near else "pail", color_id), PtbitsArt.PAIL_AT)
+		pic.position = Vector2(cx, top_y)
+		pic.z_index = 19 if near else 1
+		pic.set_meta("at_y", top_y)
+		pic.set_meta("color_id", color_id)
+		_pails.add_child(pic)
 
 func _add_wall_shape(body: StaticBody2D, center: Vector2, sz: Vector2, rot: float) -> void:
 	var shp: CollisionShape2D = CollisionShape2D.new()
@@ -429,15 +464,16 @@ func _make_tool(color_id: int) -> AnimatableBody2D:
 	shp.shape = cs
 	tool.add_child(shp)
 
-	# One art node for the whole tool (see PtbitsArt.tool). It was four primitives — a Line2D stem,
-	# a Line2D loop, a flat Polygon2D disc and a rim — which is why the tool read as a colored
-	# circle: flat fills have no lit side, so nothing about it said "a thing you can pick up".
+	# under its picture the ring to take it by, until one was taken; over it THE HIT: the disc lights up where the ball met it (2026-12-28; a ring stood round
+	# whichever paddle was held, and a ball knocked by it changed nothing in it: "the glow is not part of that", the author)
 	var art: Node2D = Node2D.new()
-	var col: Color = COLORS[color_id]
 	art.draw.connect(func() -> void:
-		PtbitsArt.tool(art, col, tool_radius, loop_radius, grab_offset,
-			_dragging_tool == tool, _grab_hint, 0.5 + 0.5 * sin(_art_t * 3.0)))
+		PtbitsArt.hints(art, loop_radius, grab_offset, _grab_hint, 0.5 + 0.5 * sin(_art_t * 3.0))
+		PtbitsArt.hit(art, tool_radius, tool.get_meta("hit_way", Vector2.UP), float(tool.get_meta("hit_since", 9.0)), COLORS[color_id], _glow_tex))
+	var face: Sprite2D = PtbitsArt.sprite(PtbitsArt.piece("paddle", color_id), PtbitsArt.PADDLE_AT, tool_radius / PtbitsArt.PADDLE_R)
+	tool.add_child(face)
 	tool.add_child(art)
+	tool.set_meta("face", face)
 	tool.set_meta("art", art)
 	return tool
 
@@ -472,29 +508,21 @@ func _spawn_ball(force_color: int = -1, at_x: float = -1.0) -> void:
 	shp.shape = cs
 	ball.add_child(shp)
 
-	# Halo first (so it sits behind), then the tinted sphere, then the untinted white sheen. The
-	# halo is what lifts a ball off a dark backdrop; the sheen is what makes it look like glass
-	# rather than a flat disc, and it has to be a separate node because `modulate` multiplies —
-	# there is no way to keep a white highlight white inside a tinted texture.
+	# Its halo first, which lifts it off the dark board, then its picture; both on a node that never turns with it (the light stays where it is) and that slides out of the
+	# funnel as the ball sets off, from behind the funnel's lip
+	var art: Node2D = Node2D.new()
+	art.name = "Art"
 	var halo: Sprite2D = Sprite2D.new()
 	halo.texture = PtbitsG.glow_texture()
 	var halo_scl: float = (ball_radius * 5.2) / float(PtbitsG.glow_texture().get_width())
 	halo.scale = Vector2(halo_scl, halo_scl)
-	halo.modulate = Color(COLORS[color_id].r, COLORS[color_id].g, COLORS[color_id].b, 0.30)
-	ball.add_child(halo)
-
-	var spr: Sprite2D = Sprite2D.new()
-	spr.texture = PtbitsG.ball_texture()
-	var tex_size: float = float(PtbitsG.ball_texture().get_width())
-	var scl: float = (ball_radius * 2.0) / tex_size
-	spr.scale = Vector2(scl, scl)
-	spr.modulate = COLORS[color_id]
-	ball.add_child(spr)
-
-	var sheen: Sprite2D = Sprite2D.new()
-	sheen.texture = PtbitsG.ball_sheen_texture()
-	sheen.scale = Vector2(scl, scl)
-	ball.add_child(sheen)
+	halo.modulate = Color(COLORS[color_id], 0.34)
+	art.add_child(halo)
+	art.add_child(PtbitsArt.sprite(PtbitsArt.piece("ball", color_id), Vector2(30.0, 30.0), ball_radius / PtbitsArt.BALL_R))
+	art.position = Vector2(0.0, -SLIDE)
+	ball.add_child(art)
+	ball.z_index = 22
+	ball.set_meta("out", 0.0)
 
 	_set_layers(ball, [_color_bit(color_id)], [LAYER_OUTER, _color_bit(color_id)])
 
@@ -541,7 +569,11 @@ func _resolve_ball(ball: RigidBody2D, scored: bool) -> void:
 		var cid: int = int(ball.get_meta("color_id", 0))
 		if cid < _basket_flash.size():
 			_basket_flash[cid] = 1.0
-		_pop_at(ball.global_position, 15 + speed_bonus, COLORS[cid].lightened(0.35))
+			_basket_since[cid] = 0.0
+			_clock.call("race", COLORS[cid])
+		# (over the bucket's mouth: on the bucket itself, in its own color, it could not be read)
+		var mouth: PackedVector2Array = _basket_polys[cid]
+		_pop_at((mouth[0] + mouth[1]) * 0.5 - Vector2(0.0, 18.0), 15 + speed_bonus, COLORS[cid].lightened(0.55))
 		game.tutorial_notify("ball_scored")
 	else:
 		var penalty: int = mini(5, game.score)
@@ -687,7 +719,6 @@ func _process(delta: float) -> void:
 		if pos.y > play_bottom + ball_radius * 2.0:
 			to_miss.append(ball)
 			continue
-		var speed: float = ball.linear_velocity.length()
 		var in_basket: bool = cid < _basket_rects.size() and (_basket_rects[cid] is Rect2) \
 			and (_basket_rects[cid] as Rect2).has_point(pos)
 		# A ball only resolves by being bucketed or by falling out the bottom — there is
@@ -707,10 +738,9 @@ func _process(delta: float) -> void:
 			continue
 		if not in_basket:
 			continue
-		# it must have come to REST at the bottom (not still falling / bouncing), so
-		# the ball visibly settles in the bucket rather than vanishing mid-drop.
-		if speed < 40.0:
-			to_score.append(ball)
+		# this deep it is out of sight behind the bucket's near half and cannot come out again: home (until 2026-12-28 it had to come to rest first,
+		# which could be seen through the glass and now would be half a second of nothing)
+		to_score.append(ball)
 	for ball in to_score:
 		_resolve_ball(ball, true)
 	for ball in to_miss:
@@ -750,6 +780,8 @@ func _on_ball_touched(body: Node, ball: RigidBody2D) -> void:
 	if game.game_time - last < 150:
 		return
 	ball.set_meta("touch_ms", game.game_time)
+	body.set_meta("hit_since", 0.0)
+	body.set_meta("hit_way", ((ball.global_position - (body as Node2D).global_position).normalized()))
 	game.play_sound("nudge")
 
 func _begin_drag(t: AnimatableBody2D, idx: int, pos: Vector2) -> void:
@@ -800,17 +832,51 @@ func _update_art(delta: float) -> void:
 		_grab_hint = maxf(0.0, _grab_hint - delta * 2.2)
 	for i in _basket_flash.size():
 		_basket_flash[i] = maxf(0.0, _basket_flash[i] - delta * 1.7)
+	for i in _basket_since.size():
+		_basket_since[i] += delta
+	_clock.call("run", delta)
+	# a bucket dips on its springs as a ball drops into it, and comes up again
+	for pic: Node in _pails.get_children():
+		(pic as Node2D).position.y = float(pic.get_meta("at_y")) + _dip(int(pic.get_meta("color_id", 0)))
+	for spring: Node in _shelves.get_children():
+		if spring.has_meta("color_id"):
+			(spring as Node2D).scale.y = (spring as Node2D).scale.x * (1.0 - _dip(int(spring.get_meta("color_id"))) / 26.0)
+	for b: Variant in _balls:
+		if is_instance_valid(b):
+			_pose_ball(b, delta)
 	for i in _bumper_glow.size():
 		_bumper_glow[i] = maxf(0.0, _bumper_glow[i] - delta * 2.6)
 	_sense_bumper_hits()
 	for t in _tools:
 		if is_instance_valid(t) and t.has_meta("art"):
 			var art: Node2D = t.get_meta("art")
+			# it gives a little under the ball, and springs back
+			var since: float = float(t.get_meta("hit_since", 9.0)) + delta
+			t.set_meta("hit_since", since)
+			var give: Vector2 = (t.get_meta("hit_way", Vector2.UP) as Vector2) * -6.0 * exp(-since * 9.0) * cos(minf(since * 26.0, PI * 4.5))
+			(t.get_meta("face") as Node2D).position = give if since < 0.6 else Vector2.ZERO
 			if is_instance_valid(art):
 				art.queue_redraw()
 	queue_redraw()
 	if _basket_front != null and is_instance_valid(_basket_front):
 		_basket_front.queue_redraw()
+
+# how far a bucket is down on its springs now
+func _dip(color_id: int) -> float:
+	var since: float = _basket_since[color_id]
+	return 12.0 * exp(-since * 4.2) * sin(since * 17.0) if since < 2.0 else 0.0
+
+# A ball's picture: upright however the ball rolls, out of the funnel's mouth in its first moments; and over or under its bucket's near half
+func _pose_ball(ball: RigidBody2D, delta: float) -> void:
+	var art: Node2D = ball.get_node("Art")
+	var out: float = minf(1.0, float(ball.get_meta("out")) + delta / 0.5)
+	ball.set_meta("out", out)
+	art.global_rotation = 0.0
+	art.global_position = ball.global_position - Vector2(0.0, SLIDE * (1.0 - out) * (1.0 - out))
+	var cid: int = int(ball.get_meta("color_id", 0))
+	var home: PackedVector2Array = _basket_polys[cid]
+	# (18: between the two halves of its own bucket)
+	ball.z_index = 18 if Rect2(home[0], Vector2(home[1].x - home[0].x, home[2].y - home[0].y)).grow(ball_radius).has_point(ball.global_position) else 22
 
 # A ball touching a bumper is worth a glint, and asking the physics server for contacts would mean
 # turning on contact monitoring for every ball. Proximity to the apex face is enough for a flash
@@ -843,77 +909,60 @@ static func _dist_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 # --- Draw (background + baskets) -------------------------------------------
 
-var _still_field: DrawnOnce = null
-var _still_fixtures: DrawnOnce = null
-var _still_fronts: DrawnOnce = null
+const CLOCK: GDScript = preload("res://ptbits/scripts/great_clock.gd")
+var _clock: Node2D = null                  # the works that turn in the wall's window
+var _board: Sprite2D = null
+var _over: Sprite2D = null
+var _pails: Node2D = null
+var _shelves: Node2D = null               # under them: a shelf and two springs each
+const SHELF: float = 138.0                # how far under a bucket's mouth its shelf is
+const SLIDE: float = 84.0                 # how far up in the funnel a ball's picture starts
 
-func _make_still(fn: Callable, z: int) -> DrawnOnce:
-	var d: DrawnOnce = DrawnOnce.make(fn)
-	d.z_index = z
-	# under a Node2D a Control gets no size from its anchors: its anchors cleared, sized by hand
-	d.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	d.position = Vector2.ZERO
-	d.size = Vector2(MainGlobals.full_screen_size)
-	add_child(d)
-	return d
-
-# the still layers again, after the board is laid out (baskets, bumpers) or the screen changed
-func _redraw_stills() -> void:
-	for d: DrawnOnce in [_still_field, _still_fixtures, _still_fronts]:
-		if d != null and is_instance_valid(d):
-			d.size = Vector2(MainGlobals.full_screen_size)
-			d.queue_redraw()
+# the board's two pictures, for this screen's shape
+func _dress_board() -> void:
+	var phone: bool = MainGlobals.is_mobile()
+	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
+	for pic: Sprite2D in [_board, _over]:
+		pic.texture = PtbitsArt.board(phone) if pic == _board else PtbitsArt.over(phone)
+		pic.scale = full / pic.texture.get_size()
+	if _glow_tex == null:
+		_glow_tex = PtbitsG.glow_texture()
+	_clock.set("glow", _glow_tex)
+	_clock.set("middle", Vector2(full.x * 0.5, (play_top + play_bottom) * 0.5 - 18.0))        # (it lies deep in the wall, seen from a little above)
 
 func _art_area() -> Rect2:
 	# the board runs to the screen's foot (behind the button bar)
 	var bg_bottom: float = maxf(play_bottom, float(MainGlobals.full_screen_size.y))
 	return Rect2(play_left, play_top, play_right - play_left, bg_bottom - play_top)
 
-func _draw_still_field(d: Control) -> void:
-	if _glow_tex == null:
-		_glow_tex = PtbitsG.glow_texture()
-	PtbitsArt.field(d, _art_area(), _spawn_min_x, _spawn_max_x, play_bottom - 30.0, _glow_tex)
-
-func _draw_still_fixtures(d: Control) -> void:
-	PtbitsArt.fixtures(d, _art_area(), _spawn_min_x, _spawn_max_x, _bumpers, _basket_polys.slice(0, num_colors), COLORS, 12.0)
-
-func _draw_still_fronts(d: Control) -> void:
-	for i in num_colors:
-		if i < _basket_polys.size() and _basket_polys[i] is PackedVector2Array:
-			PtbitsArt.basket_front(d, _basket_polys[i], COLORS[i], 12.0)
-
-# the LIVE part of the board, between the still board and the still fixtures: the lane chevrons' chase, each
-# basket's breathing pool and halo, the dust in the light, the trails behind fast balls
+# the LIVE part of the board, under the pieces: the chevrons' chase, the buckets' own light, everyone's shade on the wall, dust, the trails behind fast balls
 func _draw() -> void:
 	var area: Rect2 = _art_area()
 	if _glow_tex == null:
 		_glow_tex = PtbitsG.glow_texture()
 	PtbitsArt.lane_guides(self, area, _basket_polys.slice(0, num_colors), COLORS, _art_t)
-	var pool_pulse: float = 0.5 + 0.5 * sin(_art_t * 0.9)
-	var pulse: float = 0.5 + 0.5 * sin(_art_t * 1.7)
+	var pulse: float = 0.5 + 0.5 * sin(_art_t * 1.3)
 	for i in num_colors:
 		if i < _basket_polys.size() and _basket_polys[i] is PackedVector2Array and (_basket_polys[i] as PackedVector2Array).size() >= 4:
-			var flash: float = _basket_flash[i] if i < _basket_flash.size() else 0.0
-			PtbitsArt.basket_pool(self, _basket_polys[i], COLORS[i], pool_pulse, _glow_tex)
-			PtbitsArt.basket_halo(self, _basket_polys[i], COLORS[i], 12.0, flash, pulse, _glow_tex)
+			var p: PackedVector2Array = _basket_polys[i]
+			PtbitsArt.bucket_light(self, p, COLORS[i], pulse, _basket_flash[i] if i < _basket_flash.size() else 0.0, _glow_tex)
+			PtbitsArt.shade(self, (p[0] + p[2]) * 0.5 + Vector2(8.0, 14.0), Vector2(84.0, 66.0), 0.62, _glow_tex)
+	for tool: Variant in _tools:
+		if is_instance_valid(tool):
+			PtbitsArt.shade(self, (tool as Node2D).position, Vector2(tool_radius, tool_radius), 0.55, _glow_tex)
 	PtbitsArt.motes(self, area, _art_t)
 	for b in _balls:
 		if is_instance_valid(b):
-			PtbitsArt.ball_trail(self, b.global_position, b.linear_velocity, ball_radius,
-				COLORS[int(b.get_meta("color_id", 0))])
+			PtbitsArt.shade(self, b.global_position, Vector2(ball_radius, ball_radius), 0.50 * float(b.get_meta("out", 1.0)), _glow_tex)
+			PtbitsArt.ball_trail(self, b.global_position, b.linear_velocity, ball_radius, COLORS[int(b.get_meta("color_id", 0))])
 
-# over the balls: a struck bumper's light and a basket's score flash (live)
+# over the balls: a struck bumper's light, the stars out of a bucket (live)
 func _draw_basket_fronts() -> void:
 	for i in _bumpers.size():
-		var glow: float = _bumper_glow[i] if i < _bumper_glow.size() else 0.0
-		PtbitsArt.bumper_glow(_basket_front, _bumpers[i], glow, _glow_tex)
+		PtbitsArt.bumper_glow(_basket_front, _bumpers[i], _bumper_glow[i] if i < _bumper_glow.size() else 0.0, _glow_tex)
 	for i in num_colors:
-		if i >= _basket_polys.size() or not (_basket_polys[i] is PackedVector2Array):
-			continue
-		var flash: float = _basket_flash[i] if i < _basket_flash.size() else 0.0
-		PtbitsArt.basket_flash(_basket_front, _basket_polys[i], 12.0, flash)
-
-# --- Level completion -------------------------------------------------------
+		if i < _basket_polys.size() and i < _basket_since.size() and _basket_polys[i] is PackedVector2Array:
+			PtbitsArt.stars(_basket_front, _basket_polys[i], _basket_since[i], _glow_tex)
 
 func _level_done(didwin: bool) -> void:
 	game.level_is_done = true

@@ -1017,25 +1017,21 @@ followed by the gate's longest quiet stretch (`_depart_at`, from the riders' `_b
 (`DEPART_S`) and a fresh one comes down into its place (`ARRIVE_S`).
 **The deck's hex tile is exact** (`_hex_tex`, `HEX_A` 4 hexes across, `HEX_B` 2 row pairs down, 256 x 222, its UV scale taller to keep the hexes regular): laid at n/4 pixels a unit in a square, which a hex row's period divides neither way, every repeat of the texture broke the hexes along a line (2026-11-19).
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: THE SPACEPORT AT
-NIGHT, AT WORK (2026-11-18; the author: "one of the most important games ... make this much more engaging"; the gate arch
-did not work). A big SAUCER (paneled hull, a band of chasing rim lights, the engine ring glowing under it, a lit dome)
-hangs over a landing deck of HEX PLATES with glowing seams (`_hex_tex`; the emission texture MULTIPLIES -- added, it lit
-every plate white) and lets its passengers down its RAY onto the ARRIVALS PAD (the author liked the ray; it had faded to a
-ghost: now a shader cone and an inner cone, brightest along the rim and the core, strongest at the saucer, a shimmer
-running down it, a pool of its light on the pad): the game's own aliens (alien.gd, 2-D,
-placed by the 3-D camera). Each hops across the deck to the BOARDING PAD whose pass it fits -- a hologram over each
-(`_draw_holo`: "BLUE" with a blue alien, "3 EYES" with three eyes) -- and is lifted aboard in a soft shaft of light
-(`_columns`); one that fits neither wanders off into the field. Round the deck: boulders, a rock arch, banded buttes (the
-crystal clusters read as "strange colored paper flowers" and the beacon masts as gray poles with a carrot on top -- both
-removed, 2026-11-18); in 2-D behind, the sky with the ringed planet and two moons and TWINKLING STARS, each its own
-size, hue and pace, the bright ones flaring now and then with four fine glints. Baked with a clear sky
-(`menu_port.webp`, `menu_port_d.webp`). Made up, never the board.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`): THE SPACEPORT, AT WORK (made anew 2026-12-27; the author thought the one before, pads and
+holograms in the engine's 3-D, could be improved). The world is a RAY-MARCHED PICTURE with its lamps apart on the shared `scripts/scene_poster.gd`
+(`main/docs/pictures.md`): a deck of worn hex plates with glowing seams, a ringed planet, buttes and domes, and two GATES, each a ring of steel with a film
+of light in it and a lit sign over it: a small blue alien, three eyes.
+- **The saucer is a layer of its own** (`art/scene_part.webp`, placed by `PART`), so it hovers; its pilot blinks. **IT TURNS** (2026-12-28, the author: "shouldn't the big saucers rotate slowly?";
+  `SPIN`, a full turn in 48 seconds): its light, dome and pilot stand still, and the hull's plates, seams and rim lights go round under them. `scripts/menu_saucer.gdshader` finds for every pixel the place on
+  the hull it shows (`art/saucer_where.webp`) and reads the plates laid out flat there (`saucer_plates.webp`; both from `devtools/make_saucer.py`).
+- **Every `EVERY` (4.4) seconds it lets a passenger down its ray**, who turns as it comes, lands on the pad, and walks through the gate it fits -- blue ones left,
+  three-eyed ones (purple, orange, green, pink in turn) right -- which flares (it is seen only below the lens, `LENS` and the shader's `lid`: its feelers lay over the saucer's hull for a moment); then it hops and leaves round the side in one even curve.
+- **Three large ones in front** wave (the tall red one), hop and wink (the small blue one) and cheer (the wide green one) as others come out, look round at
+  them, breathe and blink. On a computer, whose menu starts higher, they stand further back.
+- **All of them are real 3-D** (`art/alien_tall.res`, `alien_wide.res`, `alien_small.res`; `devtools/make_bodies.py` `make_alien`): `scripts/alien_rig.gd` lays
+  out their joints -- feet that stand still on the deck until lifted, arms, feelers, a lid and an eye each, the mouth. Its numbers are the sculpt's: change both.
+- Made up, never the board. `devtools/probe_motion.gd -- aliens` must pass (`walked_over` tells it of the pad and the gates' steps, which are walked on).
 
 ## Audio (2026-11-19)
 
 its menu was SILENT -- the loop is registered as "hall", which `globals.gd` now names in `menu_ambient_names` (and the level no longer pauses/stops it every frame while the menu is up); the MENU has its own loop (`art/sounds/aliens_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `aliens_menu`): the game's music with the poster's world in front -- the announcement chime and an alien voice, saucers, gate whooshes, chirps; the GAME loop carries its world too, gentler (`GAME_WORLDS`): saucers passing high above.
-
-## Menu poster frame rate (2026-11-19)
-
-To hold 60 fps on a mid-range phone: the sky is three layers under the scene: the gradient (drawn once), the 170 stars with their glows and flares as ONE MultiMesh whose shader (`STARS`) computes each star's twinkle, disc, four-ring glow and flare lines from the same formulas, and the ringed planet with the moons (drawn once, `_draw_planet`); `_paint` draws nothing.

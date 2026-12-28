@@ -25,6 +25,7 @@ var _dog: RefCounted = null
 var _wolves: Array = []
 var _ring: Array = []                            # the dog's round, the wolf's, the other wolf's behind the wall: ways
 var _poses: Array = []
+var _sky: Control = null                         # the birds
 
 
 func _scene() -> void:
@@ -48,6 +49,7 @@ func _scene() -> void:
 
 
 func _more_setup() -> void:
+	_sky = veiled(_draw_birds)
 	for k in FLOCK.size():
 		_flock.append(new_body("sheep"))
 		_heads.append(0.0)
@@ -107,8 +109,54 @@ func _live(delta: float) -> void:
 		var turn: float = clampf(wrapf(atan2(-to.z, to.x) - float(f[2]), -PI, PI), -1.1, 1.1) * near_ + 0.25 * sin(t * 0.31 + float(k) * 2.1) * (1.0 - _heads[k])
 		_looks[k] = lerpf(_looks[k], turn, 1.0 - exp(-delta * 2.5))
 		_flock[k].walk(func(_g: float) -> Array: return [p, float(f[2])], 0.0, 1.20 + 0.12 * h01(k + 70), 1.0, {"head": _heads[k], "look": _looks[k], "going": 0.0, "nod": 0.05 * sin(t * 3.7 + float(k) * 1.3) * _heads[k]})
+	_sky.queue_redraw()
 	lamp(0, 0.95 + 0.03 * sin(t * 0.9))
 	lamp(1, 0.95 + 0.12 * sin(t * 6.3) * sin(t * 2.7))
+
+
+# BIRDS GOING HOME OVER THE WOOD, now and then (2026-12-28; the sky was empty): [when in the round of SKY seconds, how long across, which way, how high in the
+# picture, how big, how many]. A few rooks in a loose string, one alone, a straggler; they pass behind the trees. A few beats, then a glide.
+const SKY: float = 46.0
+const FLIGHTS: Array = [[1.0, 17.0, 1.0, 318.0, 1.0, 6], [15.5, 14.0, -1.0, 272.0, 1.45, 1], [27.0, 19.0, -1.0, 330.0, 0.85, 4], [39.5, 15.0, 1.0, 286.0, 1.25, 2]]          # (between the name and the wood)
+const INK: Color = Color(0.115, 0.095, 0.150)
+
+func _draw_birds(d: Control) -> void:
+	for f: Array in FLIGHTS:
+		var u: float = fposmod(t + 4.0 - float(f[0]), SKY) / float(f[1])
+		if u >= 1.0:
+			continue
+		var side: float = f[2]
+		for k in int(f[5]):
+			var own: float = h01(k * 5 + int(f[3]))
+			var x: float = 460.0 + side * (lerpf(-560.0, 560.0, u) - float(k) * 40.0 + 13.0 * sin(t * 0.43 + own * 9.0))
+			var y: float = float(f[3]) - 34.0 * sin(PI * u) + (float(k % 2) * 2.0 - 1.0) * (10.0 + 9.0 * float(k)) * 0.62 + 6.0 * sin(t * 0.61 + own * 7.0)
+			_bird(d, _o + Vector2(x, y) * _s, side, 15.5 * float(f[4]) * (0.88 + 0.24 * own) * _s, own * 11.0)
+
+# one, seen from below and to the side: body, tail, and two wings of an arm and a hand each, the hand after the arm
+func _bird(d: Control, c: Vector2, side: float, big: float, own: float) -> void:
+	var beats: float = smoothstep(-0.35, 0.15, sin(t * 0.9 + own))
+	var ph: float = t * 11.0 + own * 3.0
+	var arm: float = 0.24 + 0.62 * beats * sin(ph)
+	var hand: float = arm - 0.10 + 0.55 * beats * sin(ph - 1.0)
+	c.y -= big * 0.10 * beats * sin(ph + 2.8)
+	for near_: float in [-1.0, 1.0]:              # the far wing, then the near one: it reaches toward us, so lower and longer
+		var ink: Color = INK.lerp(Color(0.42, 0.30, 0.38), 0.30 if near_ < 0.0 else 0.0)
+		var root: Vector2 = c + Vector2(side * 0.10, -0.03) * big
+		var elbow: Vector2 = root + Vector2(side * 0.10 + near_ * 0.16 * side, 0.0) * big + Vector2(0.0, -sin(arm) * 0.80 + near_ * 0.13) * big
+		var tip: Vector2 = elbow + Vector2(side * (-0.34 + near_ * 0.20), -sin(hand) * 0.95 + near_ * 0.20) * big
+		var back: Vector2 = c + Vector2(-side * 0.34, 0.03) * big
+		var mid: Vector2 = elbow + Vector2(-side * 0.48, 0.06) * big
+		d.draw_primitive(PackedVector2Array([root, elbow, back]), PackedColorArray([ink, ink, ink]), PackedVector2Array())
+		d.draw_primitive(PackedVector2Array([elbow, mid, back]), PackedColorArray([ink, ink, ink]), PackedVector2Array())
+		d.draw_primitive(PackedVector2Array([elbow, tip, mid]), PackedColorArray([ink, ink, ink]), PackedVector2Array())
+		d.draw_polyline(PackedVector2Array([root, elbow, tip, mid, back]), ink, 1.0, true)        # (smooth edges)
+	d.draw_set_transform(c, 0.05 * side, Vector2(side, 1.0) * big)
+	d.draw_primitive(PackedVector2Array([Vector2(-0.30, -0.05), Vector2(-0.78, -0.10), Vector2(-0.74, 0.10)]), PackedColorArray([INK, INK, INK]), PackedVector2Array())
+	d.draw_primitive(PackedVector2Array([Vector2(-0.30, -0.05), Vector2(-0.74, 0.10), Vector2(-0.30, 0.07)]), PackedColorArray([INK, INK, INK]), PackedVector2Array())
+	for q: Vector3 in [Vector3(-0.26, 0.0, 0.085), Vector3(-0.10, 0.01, 0.125), Vector3(0.08, 0.005, 0.130), Vector3(0.24, -0.02, 0.100), Vector3(0.37, -0.05, 0.085)]:
+		d.draw_circle(Vector2(q.x, q.y), q.z, INK)
+	d.draw_primitive(PackedVector2Array([Vector2(0.43, -0.09), Vector2(0.60, -0.03), Vector2(0.43, 0.0)]), PackedColorArray([INK, INK, INK]), PackedVector2Array())
+	d.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_over(d: Control) -> void:

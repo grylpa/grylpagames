@@ -940,7 +940,7 @@ func _bake_ground() -> void:
 	if _still == null or not is_instance_valid(_still):
 		_still = StillGround.attach(self)
 	var nodes: Array = []
-	for n: Node in [get_node_or_null("GrassField"), _forest]:
+	for n: Node in [get_node_or_null("GrassField"), _forest, _trees]:
 		if n != null and is_instance_valid(n):
 			nodes.append(n)
 	for pipe: Variant in pipes:
@@ -1930,3 +1930,59 @@ func _plant_forest(field: Control) -> void:
 	_forest.material = blend
 	add_child(_forest)
 	move_child(_forest, field.get_index() + 1)
+	if _trees == null or not is_instance_valid(_trees):
+		_trees = Wood.new()
+		add_child(_trees)
+	_trees.plant(Rect2(field.position, field.size), Rect2(lo, hi - lo), t)
+	move_child(_trees, _forest.get_index() + 1)
+
+# THE TREES THEMSELVES (2026-12-28): firs and broad crowns seen from above, the app's own sculpted ones (scripts/nature.gd), standing close
+# from a tile and a half out, smaller and lighter where the wood begins, bigger and sunk in the dark behind; the far ones first, every
+# shadow under every tree. The woods were a dark blur ("soft irregular masses"): the plain round crowns tried before that had looked like a
+# playground, which leaf-by-leaf ones in the shade do not. Part of the still ground.
+var _trees: Wood = null
+
+class Wood extends Node2D:
+	const NATURE: GDScript = preload("res://scripts/nature.gd")
+	const RELIEF: GDScript = preload("res://scripts/relief.gd")
+	var _all: Array = []          # [how far out, place, radius, fir, which, turn, shade]
+
+	func _init() -> void:
+		name = "Wood"
+		RELIEF.skin(self)
+
+	func plant(area: Rect2, farm: Rect2, tile: float) -> void:
+		_all.clear()
+		var dice: RandomNumberGenerator = RandomNumberGenerator.new()
+		dice.seed = 77
+		var gap: float = tile * 0.84
+		var row: int = 0
+		var y: float = area.position.y - gap
+		while y < area.end.y + gap:
+			var x: float = area.position.x - gap * (1.0 if row % 2 == 0 else 0.5)
+			while x < area.end.x + gap:
+				var at: Vector2 = Vector2(x, y) + Vector2(dice.randf_range(-0.34, 0.34), dice.randf_range(-0.34, 0.34)) * gap
+				var roll: float = dice.randf()
+				var out: float = _outside(at, farm) / tile
+				var r: float = tile * lerpf(0.42, 0.86, clampf((out - 1.4) / 3.0, 0.0, 1.0)) * dice.randf_range(0.82, 1.18)
+				# the wood's edge is ragged; nothing within a tile of the fence, so a wolf at it is always in the open
+				var starts: float = 1.55 + 0.9 * sin(x / 83.0 + 1.3) * sin(y / 71.0 + 0.4) + dice.randf_range(-0.2, 0.5)
+				if out - r / tile > 0.75 and out > starts:
+					var dark: float = lerpf(0.74, 0.34, clampf((out - 1.5) / 4.0, 0.0, 1.0)) * dice.randf_range(0.9, 1.1)
+					_all.append([out, at, r, roll < 0.62, dice.randi_range(0, 11), dice.randf() * TAU, dark])
+				x += gap
+			y += gap * 0.86
+			row += 1
+		_all.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+		queue_redraw()
+
+	func _outside(p: Vector2, farm: Rect2) -> float:
+		var q: Vector2 = (p - farm.get_center()).abs() - farm.size * 0.5
+		return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
+
+	func _draw() -> void:
+		for part in [1, 2]:
+			for w: Array in _all:
+				var k: float = w[6]
+				NATURE.put(self, NATURE.CONIFER if bool(w[3]) else NATURE.CROWN, w[4], w[1], w[2], w[5],
+					Color(k * 0.86, k, k * 0.92), 0.34, part)

@@ -17,14 +17,22 @@ func _ready() -> void:
 	# The surround, on its own layer behind everything.
 	var table: CanvasLayer = CanvasLayer.new()
 	table.layer = -10
-	# a blue polka-dot tablecloth, drawn once (tablecloth.gdshader)
-	var mat: ShaderMaterial = ShaderMaterial.new()
-	mat.shader = preload("res://polkadots/scripts/tablecloth.gdshader")
-	mat.set_shader_parameter("size", Vector2(MainGlobals.full_screen_size))
-	var felt: DrawnOnce = DrawnOnce.make(func(d: Control) -> void: d.draw_rect(Rect2(Vector2.ZERO, Vector2(MainGlobals.full_screen_size)), Color.WHITE))
-	felt.inner_material = mat
-	felt.fine = false
-	table.add_child(felt)
+	# the poster's pond, its water moving (2026-12-28; devtools/make_behind.py; a dotted tablecloth before)
+	var pond: TextureRect = TextureRect.new()
+	pond.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pond.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pond.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pond.texture = load("res://polkadots/art/wall_%s.webp" % ("m" if MainGlobals.is_mobile() else "d"))
+	var moving: ShaderMaterial = ShaderMaterial.new()
+	moving.shader = preload("res://polkadots/scripts/pond.gdshader")
+	moving.set_shader_parameter("dry", load("res://polkadots/art/dry_%s.webp" % ("m" if MainGlobals.is_mobile() else "d")))
+	if not MainGlobals.is_mobile():
+		moving.set_shader_parameter("pic", Vector2(680.0, 788.0))
+		moving.set_shader_parameter("cam_view", Vector3(0.06, 0.9982, 640.0))
+		moving.set_shader_parameter("lamp", Vector4(0.798, 0.858, 0.028, 0.065))
+	pond.material = moving
+	table.add_child(pond)
 	add_child(table)
 	PolkadotsG.load_settings()
 	PolkadotsG.init_globals()
@@ -37,7 +45,7 @@ func _ready() -> void:
 	_main_menu.sig_option_changed.connect(_on_menu_option_changed)
 	var level_names: Array = []
 	for cfg in PolkadotsLevelConfig.LEVELS:
-		level_names.append("Level " + str(cfg["level"]))
+		level_names.append(str(cfg["level"]))
 	_main_menu.add_option_entry(1, "Level", level_names)
 	refresh_menu()
 	show_main_menu()
@@ -54,9 +62,9 @@ func _ready() -> void:
 	game.add_sound(self, "wrong", preload("res://art/sounds/polkadots_wrong.ogg"))
 	game.add_sound(self, "dots", preload("res://art/sounds/polkadots_dots.ogg"))   # (an action sound, 2026-11-19: devtools/make_game_sounds.py)
 	game.set_instructions("Polka Dots",
-		"Look at the dots on the tray\n\n" +
-		"They all lie on one letter or number\n\n" +
-		"Tap it among the saucers below, before the time bar runs out")
+		"Look at the fireflies over the pond\n\n" +
+		"They all hang on one letter or number\n\n" +
+		"Tap it among the lily pads below, before the time bar runs out")
 	$Help.set_texts({"N": "New game"})
 
 	game.game_over_on_time_out = false
@@ -70,7 +78,7 @@ func _ready() -> void:
 	game.progress_pct_label = "% Correct"
 	game.progress_pct_format = "%d"
 
-# the main menu's poster (main_menu.gd asks the game for one): a station's flip-dot board turning its discs into a letter
+# the main menu's poster (main_menu.gd asks the game for one): fireflies over a pond, gathering into a letter
 func menu_backdrop() -> Control:
 	return preload("res://polkadots/scripts/menu_world.gd").new()
 

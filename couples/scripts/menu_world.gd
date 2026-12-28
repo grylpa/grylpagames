@@ -1,15 +1,14 @@
 extends "res://scripts/menu_poster3d.gd"
 
 # COUPLES' OPENING POSTER (main.gd menu_backdrop(); a real 3-D world, see scripts/menu_poster3d.gd): A NATURALIST'S
-# WORKTABLE AT NIGHT, seen across it (it was a flat top-down view of scattered cards -- the author: "boring"; then a card
-# table in a parlor, green baize and chips -- "stay as far from anything that remotely suggests gambling as possible",
-# 2026-11-20). A long oak table of planks under a lamp, an ammonite, fossil brushes, a brass magnifier and a field
-# notebook at its edges; beyond it the study -- paneled wall, a bookcase of old volumes with a fossil skull and a globe,
-# sconces. On the table the game's own dino cards (the shared card, as old prints) laid out in a GRID, as in
+# WORKTABLE AT NIGHT, seen across it (a card table in a parlor before -- the author: "stay as far from anything that remotely
+# suggests gambling as possible", 2026-11-20). The table and the study round it are RAY-MARCHED since 2026-12-28 (devtools/scenes/
+# couples.glsl, make_behind.py): a moonlit window, bookcases, an oil lamp whose light flickers live, dust in it, a skull, an
+# ammonite, a notebook. On the table the game's own dino cards (the shared card, as old prints) laid out in a GRID, as in
 # the game, each lying flat in the table's perspective (placed by the 3-D camera) -- and among them, two that are THE
 # SAME. A soft pool of light goes from card to card, looking; when it comes to the second of the two, both glow, rise
 # off the table and stand up toward you side by side, a moment, and lie back down in their places. The table and room
-# are baked (`menu_table.webp`, `menu_table_d.webp`); the cards load on threads and fade in as their photos arrive.
+# are pictures (`menu_table.webp`, `menu_table_d.webp`); the cards load on threads and fade in as their photos arrive.
 # Made up, never the board.
 
 const CARD: GDScript = preload("res://shared/scripts/card.gd")
@@ -177,6 +176,16 @@ func _card_light(k: int, srch: Array, glow_k: float) -> float:
 
 func _draw_under(d: Control) -> void:
 	# the searching light's pool on the table, round the card it lights (the card itself is brightened: _tick)
+	# the oil lamp's flame is never quite still, nor its light on the wood
+	var flame: float = 0.5 + 0.22 * sin(t * 5.3) + 0.16 * sin(t * 8.9 + 1.0) + 0.12 * sin(t * 2.1)
+	_pool(d, Vector3(265.0, 0.0, -745.0), 330.0, Color(1.0, 0.66, 0.30, 0.16 * flame))
+	_ball(d, Vector3(265.0, 108.0, -755.0), 85.0, Color(1.0, 0.72, 0.36, 0.30 * flame))
+	_ball(d, Vector3(265.0, 106.0 + 6.0 * flame, -755.0), 22.0, Color(1.0, 0.92, 0.70, 0.55 * flame))
+	# motes of dust in the lamp light
+	for i in 16:
+		var u: float = fposmod(t * (0.020 + 0.018 * h01(i * 3)) + h01(i * 7 + 1), 1.0)
+		var p: Vector3 = Vector3(-430.0 + 860.0 * h01(i * 5 + 2) + 40.0 * sin(t * 0.3 + float(i)), 40.0 + 330.0 * u, -600.0 + 700.0 * h01(i * 11 + 3))
+		_ball(d, p, 5.0, Color(1.0, 0.86, 0.60, 0.42 * sin(PI * u)))
 	var srch: Array = _search()
 	if float(srch[1]) > 0.0:
 		_pool(d, srch[0], 150.0, Color(1.0, 0.92, 0.70, 0.40 * float(srch[1])))
@@ -214,6 +223,13 @@ func _halo(d: Control, c: Node2D, a: float) -> void:
 
 var _glow_tex: Texture2D = null
 
+# a soft round light in the air
+func _ball(d: Control, at: Vector3, r: float, col: Color) -> void:
+	var o: Vector2 = screen_of(at)
+	var rr: float = screen_of(at + Vector3(r, 0.0, 0.0)).distance_to(o)
+	if _glow_tex != null:
+		d.draw_texture_rect(_glow_tex, Rect2(o - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, col)
+
 # a soft pool of light lying on the table round a point
 func _pool(d: Control, at: Vector3, r: float, col: Color) -> void:
 	if _glow_tex == null:
@@ -233,10 +249,16 @@ func _pool(d: Control, at: Vector3, r: float, col: Color) -> void:
 	d.draw_texture_rect(_glow_tex, Rect2(o - Vector2(rx, rz), Vector2(rx, rz) * 2.0), false, col)
 
 func _paint_top(_full: Vector2, _bottom: float) -> void:
+	# a soft dark behind the words
+	var wide: float = float(MainGlobals.full_screen_size.x)
+	var high: float = 230.0 if mobile else 150.0
+	var ink: Color = Color(0.020, 0.012, 0.006)
+	cv.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(wide, 0.0), Vector2(wide, high * 0.72), Vector2(wide, high), Vector2(0.0, high), Vector2(0.0, high * 0.72)]),
+		PackedColorArray([Color(ink, 0.62), Color(ink, 0.62), Color(ink, 0.44), Color(ink, 0.0), Color(ink, 0.0), Color(ink, 0.44)]))
 	title("Couples", "Find the two identical cards", Color(1.0, 0.88, 0.55), Color(0.12, 0.07, 0.03),
 		Color(1.0, 0.85, 0.45, 0.22))
 
-# --- the table: real 3-D, baked -------------------------------------------------------------------------------
+# --- the table: a ray-marched picture, made for these cameras (devtools/make_behind.py couples poster) -----------------------------
 
 func _baked_path() -> String:
 	return "res://couples/art/menu_table.webp" if mobile else "res://couples/art/menu_table_d.webp"
@@ -249,220 +271,3 @@ func _aim() -> Vector3:
 
 func _fov() -> float:
 	return 54.0
-
-func _environment(env: Environment) -> void:
-	env.background_color = Color(0.03, 0.03, 0.03)
-	env.ambient_light_color = Color(0.55, 0.60, 0.55)
-	env.ambient_light_energy = 0.30
-
-func _build_lights() -> void:
-	# the lamp hanging over the table: a warm pool on the oak, falling off into the dark at its edges
-	spot(Vector3(0.0, 760.0, 80.0), Vector3(0.0, 0.0, 60.0), Color(1.0, 0.88, 0.66), 7.0, 1800.0, 50.0, true)
-	light(Vector3(0.0, 500.0, 0.0), Color(1.0, 0.86, 0.62), 0.6, 1200.0)
-
-# THE TABLE'S PLANKS: four boards across the picture, each its own tone and grain (running along the board), a dark
-# seam between, a knot here and there, a little wear down the middle of each
-func _planks(n: int) -> ImageTexture:
-	var img: Image = Image.create(n, n, false, Image.FORMAT_RGB8)
-	var boards: int = 4
-	var bw: int = floori(float(n) / float(boards))
-	for x in n:
-		var b: int = floori(float(x) / float(bw))
-		var bx: float = float(x - b * bw) / float(bw)
-		var tone: float = 0.86 + 0.22 * h01(b * 31 + 5)
-		var seam: float = 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.035, minf(bx, 1.0 - bx)))
-		for y in n:
-			# THE GRAIN: long fibres running down the board (each column its own shade), drifting slowly sideways, and
-			# a few broad growth rings; every wave a whole number of turns down the picture, so it repeats without a seam
-			var yy: float = TAU * float(y) / float(n)
-			var drift: float = 3.0 * sin(yy + float(b) * 1.7) + 1.5 * sin(yy * 2.0 + float(b) * 0.6)
-			var fx: int = int(floor(float(x) + drift))
-			var fibre: float = h01(b * 1013 + fx) * 0.6 + h01(b * 2027 + floori(float(fx) / 3.0)) * 0.4
-			var ring: float = 0.5 + 0.5 * sin((float(x) + drift * 2.2) * 0.18 + float(b) * 2.0)
-			var knot: float = 1.0 - 0.22 * maxf(0.0, 1.0 - Vector2((bx - 0.6) * 1.0, (float(y) / float(n) - h01(b * 7 + 1)) * 0.5).length() * 10.0)
-			var k: float = tone * (0.84 + 0.10 * fibre + 0.08 * ring) * seam * knot + (h01(b * 977 + y * n + x) - 0.5) * 0.03
-			var wear: float = 0.05 * (1.0 - absf(bx - 0.5) * 2.0)
-			img.set_pixel(x, y, Color(0.42 * k + wear, 0.25 * k + wear * 0.7, 0.12 * k + wear * 0.4))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-# AN AMMONITE'S FACE: the coiled shell's whorls (a logarithmic spiral) crossed by its ribs, each groove shaded from the
-# lamp's side
-func _ammonite(n: int) -> ImageTexture:
-	var img: Image = Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for y in n:
-		for x in n:
-			var p: Vector2 = (Vector2(float(x), float(y)) + Vector2(0.5, 0.5)) / float(n) * 2.0 - Vector2.ONE
-			var r: float = p.length()
-			if r > 1.0:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-				continue
-			var th: float = atan2(p.y, p.x)
-			var whorl: float = fposmod(log(maxf(r, 0.02)) / 0.42 - th / TAU, 1.0)
-			var rib: float = 0.5 + 0.5 * cos(th * 26.0 + log(maxf(r, 0.02)) * 9.0)
-			var groove: float = smoothstep(0.0, 0.12, whorl) * (1.0 - smoothstep(0.86, 1.0, whorl))
-			var lit: float = 0.62 + 0.30 * groove * (0.75 + 0.25 * rib) + 0.12 * p.dot(Vector2(-0.6, -0.8))
-			var c: Color = Color(0.78, 0.68, 0.52) * lit
-			c = c.lerp(Color(0.45, 0.36, 0.26), 0.25 * h01(x * 13 + y * 71))
-			img.set_pixel(x, y, Color(c.r, c.g, c.b, 1.0))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-func _leather(n: int) -> ImageTexture:
-	var img: Image = Image.create(n, n, false, Image.FORMAT_RGB8)
-	for y in n:
-		for x in n:
-			var grain: float = h01(x * 5 + y * 3) * 0.5 + h01((x / 3) * 11 + (y / 3) * 7) * 0.5
-			img.set_pixel(x, y, Color(0.20, 0.09, 0.05).lerp(Color(0.32, 0.15, 0.08), grain))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
-
-func _build_still() -> void:
-	# THE TABLE: a long top of oak planks running away from us, its edge rounded, an apron and legs below
-	# (the planks on a plane of their own: a box spreads its texture over its six faces)
-	var oak_top: StandardMaterial3D = mat(Color.WHITE, 0.62, 0.0, _planks(256), Vector3(2.0, 2.0, 1.0))
-	oak_top.clearcoat_enabled = true
-	oak_top.clearcoat = 0.15
-	oak_top.clearcoat_roughness = 0.7
-	box(Vector3(1040.0, 36.0, 1500.0), mat(Color(0.30, 0.17, 0.08), 0.7), Vector3(0.0, -18.2, -100.0))
-	var top_plane: PlaneMesh = PlaneMesh.new()
-	top_plane.size = Vector2(1040.0, 1500.0)
-	put(top_plane, oak_top, Vector3(0.0, 0.0, -100.0))
-	var edge: StandardMaterial3D = mat(Color.WHITE, 0.45, 0.0, tex_wood(128, Color(0.36, 0.20, 0.09), 5), Vector3(1, 12, 1))
-	for sx in [-1.0, 1.0]:
-		cyl(18.0, 18.0, 1500.0, edge, Vector3(sx * 520.0, -18.0, -100.0), Vector3(90.0, 0.0, 0.0), null, 24)
-	cyl(18.0, 18.0, 1040.0, edge, Vector3(0.0, -18.0, -850.0), Vector3(0.0, 0.0, 90.0), null, 24)
-	box(Vector3(980.0, 90.0, 20.0), edge, Vector3(0.0, -80.0, -830.0))
-	for lx in [-1.0, 1.0]:
-		box(Vector3(60.0, 400.0, 60.0), edge, Vector3(lx * 450.0, -240.0, -800.0))
-	_study()
-	# ON THE TABLE, clear of the cards: an ammonite and two fossil brushes at the left, a brass magnifier and a field
-	# notebook with its pencil at the right
-	var stone: StandardMaterial3D = mat(Color.WHITE, 0.85, 0.0, tex_speckle(64, Color(0.62, 0.54, 0.42), 0.25, 3))
-	cyl(54.0, 60.0, 20.0, stone, Vector3(-420.0, 10.0, -640.0), Vector3(0.0, 25.0, 0.0), null, 40)
-	var face: StandardMaterial3D = mat(Color.WHITE, 0.7, 0.0, _ammonite(128))
-	face.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	put(_disc_mesh(53.0), face, Vector3(-420.0, 20.3, -640.0), Vector3(0.0, 25.0, 0.0))
-	var handle_w: StandardMaterial3D = mat(Color.WHITE, 0.4, 0.0, tex_wood(64, Color(0.48, 0.28, 0.12), 17), Vector3(1, 4, 1))
-	var brass: StandardMaterial3D = mat(Color(0.88, 0.68, 0.30), 0.28, 0.85)
-	var bristle: StandardMaterial3D = mat(Color(0.86, 0.80, 0.66), 0.9)
-	for bi in 2:
-		var br: Node3D = Node3D.new()
-		root.add_child(br)
-		br.position = Vector3(-440.0 + float(bi) * 34.0, 0.0, -420.0 + float(bi) * 20.0)
-		br.rotation_degrees = Vector3(0.0, 8.0 + float(bi) * 14.0, 0.0)
-		var hr: float = 6.0 - float(bi)
-		cyl(hr - 1.0, hr, 120.0, handle_w, Vector3(0.0, hr, 0.0), Vector3(90.0, 0.0, 0.0), br, 16)
-		cyl(hr + 1.0, hr + 1.0, 18.0, brass, Vector3(0.0, hr + 1.0, 68.0), Vector3(90.0, 0.0, 0.0), br, 16)
-		cyl(hr + 3.0, hr + 1.0, 24.0, bristle, Vector3(0.0, hr + 3.0, 88.0), Vector3(90.0, 0.0, 0.0), br, 16)
-	# the magnifier: a brass ring round its lens, a turned wooden handle with a brass ferrule
-	var mag: Node3D = Node3D.new()
-	root.add_child(mag)
-	mag.position = Vector3(440.0, 0.0, -380.0)
-	mag.rotation_degrees = Vector3(0.0, -30.0, 0.0)
-	var ring: PackedVector3Array = PackedVector3Array()
-	for k in 33:
-		var a: float = TAU * float(k) / 32.0
-		ring.append(Vector3(cos(a) * 44.0, 6.0, sin(a) * 44.0))
-	put(tube_mesh(ring, 4.5, 12), brass, Vector3.ZERO, Vector3.ZERO, mag)
-	var lens: StandardMaterial3D = mat(Color(0.88, 0.94, 1.0, 0.22), 0.02, 0.2)
-	cyl(43.0, 43.0, 3.0, lens, Vector3(0.0, 6.0, 0.0), Vector3.ZERO, mag, 40).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cyl(6.0, 6.0, 16.0, brass, Vector3(54.0, 6.0, 0.0), Vector3(0.0, 0.0, 90.0), mag, 16)
-	cyl(6.5, 8.0, 90.0, handle_w, Vector3(107.0, 8.0, 0.0), Vector3(0.0, 0.0, 90.0), mag, 16)
-	# the notebook: leather boards, the page block's pale edge, its band, and a pencil beside it
-	var nb: Node3D = Node3D.new()
-	root.add_child(nb)
-	nb.position = Vector3(410.0, 0.0, -660.0)
-	nb.rotation_degrees = Vector3(0.0, 12.0, 0.0)
-	var leather: StandardMaterial3D = mat(Color.WHITE, 0.6, 0.0, _leather(64), Vector3(2, 2, 1))
-	box(Vector3(110.0, 3.0, 150.0), leather, Vector3(0.0, 1.5, 0.0), Vector3.ZERO, nb)
-	box(Vector3(104.0, 14.0, 144.0), mat(Color(0.90, 0.85, 0.72), 0.9), Vector3(2.0, 10.0, 0.0), Vector3.ZERO, nb)
-	box(Vector3(110.0, 3.0, 150.0), leather, Vector3(0.0, 18.5, 0.0), Vector3.ZERO, nb)
-	box(Vector3(6.0, 21.0, 152.0), mat(Color(0.12, 0.10, 0.09), 0.7), Vector3(38.0, 10.5, 0.0), Vector3.ZERO, nb)
-	cyl(3.5, 3.5, 140.0, mat(Color(0.20, 0.32, 0.20), 0.5), Vector3(-80.0, 3.5, 10.0), Vector3(90.0, 0.0, 0.0), nb, 6)
-	cyl(0.6, 3.5, 12.0, mat(Color(0.85, 0.70, 0.50), 0.8), Vector3(-80.0, 3.5, 86.0), Vector3(90.0, 0.0, 0.0), nb, 12)
-
-# a flat disc lying face up (the ammonite's face), its texture across it
-func _disc_mesh(r: float) -> ArrayMesh:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs: int = 48
-	for k in segs:
-		var a0: float = TAU * float(k) / float(segs)
-		var a1: float = TAU * float(k + 1) / float(segs)
-		for pt in [Vector2.ZERO, Vector2(cos(a1), sin(a1)), Vector2(cos(a0), sin(a0))]:
-			st.set_normal(Vector3.UP)
-			st.set_uv(pt * 0.5 + Vector2(0.5, 0.5))
-			st.add_vertex(Vector3(pt.x * r, 0.0, pt.y * r))
-	return st.commit()
-
-# THE STUDY beyond the table: a paneled wall in dark oak under deep green plaster, a BOOKCASE of old volumes in worn
-# leather with gilt bands, a fossil skull and a globe on its shelves, a pair of brass sconces glowing
-func _study() -> void:
-	var oak: StandardMaterial3D = mat(Color.WHITE, 0.35, 0.0, tex_wood(128, Color(0.24, 0.12, 0.06), 11), Vector3(4, 1, 1))
-	var brass: StandardMaterial3D = mat(Color(0.88, 0.68, 0.30), 0.25, 0.85)
-	var wall_z: float = -1180.0
-	box(Vector3(3000.0, 3.0, 2000.0), mat(Color.WHITE, 0.5, 0.0, tex_wood(128, Color(0.26, 0.15, 0.08), 7), Vector3(14, 10, 1)), Vector3(0.0, -180.0, -400.0))
-	box(Vector3(3000.0, 1400.0, 6.0), mat(Color.WHITE, 0.9, 0.0, tex_speckle(64, Color(0.17, 0.22, 0.18), 0.08, 9), Vector3(12, 6, 1)), Vector3(0.0, 400.0, wall_z))
-	box(Vector3(3000.0, 300.0, 10.0), oak, Vector3(0.0, -30.0, wall_z + 4.0))
-	for pn in 10:
-		box(Vector3(200.0, 200.0, 3.0), oak, Vector3(-1100.0 + float(pn) * 250.0, -30.0, wall_z + 11.0))
-	box(Vector3(3000.0, 12.0, 18.0), oak, Vector3(0.0, 124.0, wall_z + 8.0))
-	# the bookcase: sides, a cornice, a back, shelves, and the books on them -- each its own height, thickness and
-	# leather, gilt bands across its spine, now and then one leaning
-	var bc_z: float = wall_z + 60.0
-	for sx in [-1.0, 1.0]:
-		box(Vector3(24.0, 720.0, 110.0), oak, Vector3(sx * 380.0, 180.0, bc_z))
-	box(Vector3(800.0, 30.0, 124.0), oak, Vector3(0.0, 550.0, bc_z + 4.0))
-	box(Vector3(736.0, 700.0, 6.0), oak, Vector3(0.0, 180.0, bc_z - 52.0))
-	var leathers: Array = [Color(0.36, 0.08, 0.07), Color(0.10, 0.20, 0.14), Color(0.10, 0.12, 0.24), Color(0.42, 0.26, 0.12), Color(0.12, 0.09, 0.08), Color(0.30, 0.22, 0.16)]
-	var gilt: StandardMaterial3D = mat(Color(0.85, 0.66, 0.30), 0.35, 0.7)
-	var shelf_ys: Array = [-160.0, 10.0, 180.0, 350.0]
-	for si in shelf_ys.size():
-		var sy: float = float(shelf_ys[si])
-		box(Vector3(736.0, 14.0, 104.0), oak, Vector3(0.0, sy - 7.0, bc_z))
-		var x: float = -360.0
-		var k: int = si * 50
-		while x < 350.0:
-			k += 1
-			# room left on two shelves for a specimen
-			if (si == 1 and x > -80.0 and x < 80.0) or (si == 2 and x > 150.0 and x < 300.0):
-				x += 20.0
-				continue
-			var th: float = 16.0 + 16.0 * h01(k * 3)
-			var hh: float = 100.0 + 50.0 * h01(k * 3 + 1)
-			var lean: float = 8.0 if h01(k * 3 + 2) > 0.93 else 0.0
-			var col: Color = leathers[int(h01(k * 5 + 7) * float(leathers.size())) % leathers.size()]
-			var bm: StandardMaterial3D = mat(col.lightened(0.08 * h01(k * 11)), 0.65)
-			box(Vector3(th - 1.5, hh, 86.0), bm, Vector3(x + th * 0.5, sy + hh * 0.5, bc_z + 6.0), Vector3(0.0, 0.0, -lean))
-			for gb in [0.18, 0.82]:
-				box(Vector3(th - 1.0, 3.0, 1.0), gilt, Vector3(x + th * 0.5, sy + hh * float(gb), bc_z + 49.5), Vector3(0.0, 0.0, -lean))
-			x += th + (6.0 if lean > 0.0 else 0.5)
-	# a fossil skull on the second shelf on its plinth: a long snout, the eye's hollow, a row of teeth
-	var bone: StandardMaterial3D = mat(Color.WHITE, 0.85, 0.0, tex_speckle(64, Color(0.70, 0.60, 0.46), 0.3, 21))
-	var sk: Node3D = Node3D.new()
-	root.add_child(sk)
-	sk.position = Vector3(0.0, 10.0, bc_z + 10.0)
-	sk.rotation_degrees = Vector3(0.0, -18.0, 0.0)
-	box(Vector3(130.0, 8.0, 60.0), oak, Vector3(0.0, 4.0, 0.0), Vector3.ZERO, sk)
-	cyl(26.0, 34.0, 70.0, bone, Vector3(-20.0, 42.0, 0.0), Vector3(0.0, 0.0, 90.0), sk, 20)
-	cyl(14.0, 24.0, 60.0, bone, Vector3(42.0, 32.0, 0.0), Vector3(0.0, 0.0, 90.0), sk, 20)
-	sphere(12.0, mat(Color(0.12, 0.09, 0.07), 0.9), Vector3(-26.0, 52.0, 22.0), sk)
-	for tk in 6:
-		cyl(0.5, 2.6, 9.0, mat(Color(0.86, 0.80, 0.66), 0.6), Vector3(22.0 + float(tk) * 8.0, 17.0, 14.0), Vector3(180.0, 0.0, 0.0), sk, 8)
-	# a globe on the third shelf in its brass meridian, on a brass foot
-	var gc: Vector3 = Vector3(225.0, 180.0 + 84.0, bc_z + 6.0)
-	sphere(52.0, mat(Color.WHITE, 0.55, 0.0, tex_speckle(64, Color(0.62, 0.55, 0.36), 0.35, 33)), gc)
-	var mer: PackedVector3Array = PackedVector3Array()
-	for k2 in 33:
-		var a2: float = TAU * float(k2) / 32.0
-		mer.append(gc + Vector3(cos(a2) * 58.0, sin(a2) * 58.0, 0.0).rotated(Vector3(0, 0, 1), 0.4))
-	put(tube_mesh(mer, 2.5, 8), brass, Vector3.ZERO)
-	cyl(4.0, 4.0, 22.0, brass, gc + Vector3(0.0, -62.0, 0.0), Vector3.ZERO, null, 12)
-	cyl(18.0, 26.0, 10.0, brass, gc + Vector3(0.0, -79.0, 0.0), Vector3.ZERO, null, 24)
-	# the sconces either side
-	for sx2 in [-1.0, 1.0]:
-		var sc: Vector3 = Vector3(sx2 * 560.0, 300.0, wall_z + 10.0)
-		cyl(10.0, 10.0, 4.0, brass, sc, Vector3(90.0, 0.0, 0.0), null, 20)
-		cyl(16.0, 9.0, 30.0, glow(Color(1.0, 0.82, 0.55)), sc + Vector3(0.0, 24.0, 26.0), Vector3.ZERO, null, 20)
-		light(sc + Vector3(0.0, 30.0, 70.0), Color(1.0, 0.80, 0.55), 1.4, 420.0)

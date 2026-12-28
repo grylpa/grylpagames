@@ -54,7 +54,6 @@ signal sig_level_is_done(didwin: bool)
 # What the score was when this level began. A level that misses the gate gives its points
 # back (see the level-done function): without that, failing forever is a way to earn forever
 # — every attempt banked its points and the retry cost nothing.
-var _board: ColorRect = null
 
 var _score_at_level_start: int = 0
 var _rollback_score_on_next_level: bool = false
@@ -81,24 +80,16 @@ func _ready() -> void:
 # game's own green, in place of the tiled `res://art/grass.png` every screen used to wear, and the
 # labels set in the app's prose face.
 func _apply_look() -> void:
-	# THE CORKBOARD (cork.gdshader) the photos are pinned to; it was the shared green backdrop
+	# THE POSTER'S GALLERY WALL (2026-12-28, devtools/make_behind.py weris: green damask over a walnut rail), dim, so that the faces are the brightest thing on it; a corkboard before
 	var ground: TextureRect = $TextureRect
-	ground.texture = null
-	if _board == null:
-		_board = ColorRect.new()
-		_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_board.set_anchors_preset(Control.PRESET_FULL_RECT)
-		var mat: ShaderMaterial = ShaderMaterial.new()
-		mat.shader = preload("res://weris/scripts/cork.gdshader")
-		_board.material = mat
-		ground.add_child(_board)
-		var fit: Callable = func() -> void: mat.set_shader_parameter("size", _board.size)
-		_board.resized.connect(fit)
-		fit.call()
+	ground.texture = load("res://weris/art/wall_%s.webp" % ("m" if MainGlobals.is_mobile() else "d"))
+	ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ground.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	ground.set_anchors_preset(Control.PRESET_FULL_RECT)
 	set_process(true)
 	for label: Label in [%InstructionsLabel, %FindLabel, %FeedbackLabel]:
 		label.add_theme_font_override("font", MainGlobals.get_text_font())
-	# the captions in a warm cream with a shadow, so they read on the cork
+	# the captions in a warm cream with a shadow, so they read on the wall
 	for label: Label in [%InstructionsLabel, %FindLabel, %CountdownLabel]:
 		label.add_theme_color_override("font_color", Color(1.0, 0.91, 0.72))
 		label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))

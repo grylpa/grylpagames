@@ -1,28 +1,60 @@
-extends "res://scripts/menu_poster.gd"
+extends "res://scripts/scene_poster.gd"
 
-# WERIS' OPENING POSTER (main.gd menu_backdrop(); see scripts/menu_poster.gd): A WALL OF PORTRAITS AND A MAGNIFYING
-# GLASS. A museum wall in deep green damask, hung edge to edge with small portraits in gilt frames -- the game's own
-# people -- under a gallery light; a brass-rimmed magnifying glass glides over them, the faces under it truly
-# enlarged (the wall drawn again inside the lens, clipped to the glass), searching, and comes to rest on ONE face:
-# the person on the card pinned at the corner ("Find"), and a green ring shows it found. Then the card changes and
-# the search goes on. The wall is a still layer (baked: menu_still_0_<m|d>.webp); the lens and the card are live,
-# their photos loaded on threads (the lens fades in when they are). Made up, never the board.
+# WERIS' OPENING POSTER (main.gd menu_backdrop()): A GALLERY WALL SEARCHED WITH A MAGNIFYING GLASS (2026-12-28; the same wall was drawn flat before). The game's own people hang in carved
+# gilt, walnut and black frames on green damask; the big one in the middle, under its brass lamp, is WHO IS LOOKED FOR, the name on a plate. The glass goes from face to face, stops at a few, and at
+# the right one its frame lights up; then the big portrait gives way to the next. Never the same way twice in a row.
+# THE WALL IS A RAY-MARCHED PICTURE with its lamps apart (devtools/scenes/weris.glsl; scripts/scene_poster.gd). The photos are laid over the frames' white insides by multiplying (menu_photos.gdshader),
+# so the light and the shadows of the frames lie on them too; in the glass the wall and its photos are drawn once more, larger. MADE UP, NEVER THE BOARD.
 
-const CARD: GDScript = preload("res://shared/scripts/card.gd")
-const CYCLE: float = 7.0
-const ZOOM: float = 1.9
-const ASPECT: float = 288.0 / 224.0
+const PHOTOS: Shader = preload("res://weris/scripts/menu_photos.gdshader")
+const LENS: Shader = preload("res://weris/scripts/menu_lens.gdshader")
+const ZOOM: float = 1.75
+const GLASS_PIC: Rect2 = Rect2(512.0, 456.0, 308.0, 335.33)          # (make_scene.py prints it)
+const GLASS_MADE: Vector3 = Vector3(0.0, 4.6, 0.9)
+const GLASS_R: float = 95.0              # its glass, in the picture's units
+const CYCLE: float = 7.4
+const FOUND: float = 4.55                # when in a search the glass is over the right one, and
+const GOES: float = 6.75                 # when it leaves
+
+# WHERE THE PORTRAITS HANG, as in weris.glsl `hung`: x, y, half a photo's width (its height 1.286 of that), kind (+ 4: an oval)
+const WALL: Array = [Vector4(0.0, 2.42, 0.90, 0.0), Vector4(-3.16, 7.72, 0.53, 1.0), Vector4(-1.12, 7.88, 0.46, 4.0), Vector4(0.86, 7.66, 0.57, 2.0), Vector4(3.00, 7.84, 0.50, 0.0),
+	Vector4(-3.02, 5.66, 0.50, 0.0), Vector4(-1.00, 5.74, 0.57, 2.0), Vector4(1.06, 5.60, 0.50, 5.0), Vector4(3.12, 5.70, 0.55, 1.0), Vector4(-3.06, 3.62, 0.55, 6.0), Vector4(2.98, 3.60, 0.51, 0.0),
+	Vector4(-2.88, 1.58, 0.51, 1.0), Vector4(3.08, 1.52, 0.55, 4.0), Vector4(-5.16, 7.60, 0.56, 0.0), Vector4(5.04, 7.70, 0.54, 2.0), Vector4(-5.02, 5.56, 0.50, 5.0), Vector4(5.14, 5.62, 0.50, 4.0),
+	Vector4(-5.12, 3.56, 0.54, 2.0), Vector4(5.00, 3.58, 0.55, 1.0), Vector4(-4.96, 1.56, 0.50, 0.0), Vector4(5.12, 1.54, 0.50, 2.0)]
+# the faces the glass goes to, one after another: those every screen shows, and none of the lowest row (its handle would hang over the menu's controls)
+const SEARCH: Array = [7, 9, 4, 5, 3, 10, 1, 8, 6, 2]
 
 var _people: Array = []
-var _tex: Dictionary = {}                 # person -> Texture2D (the lens and the card; loaded on threads)
-var _lens: Control = null                 # clips to the glass
-var _inner: Control = null                # the wall again, enlarged, inside it
+var _tex: Dictionary = {}                # person -> its photo (loaded on threads)
+var _came: Dictionary = {}               # person -> how far it has come up on the paper
+var _photos: Control = null
+var _shine: Control = null
+var _shadow: Control = null
+var _lens: Control = null                # clips to the glass
+var _far: TextureRect = null             # the wall again, in it
+var _far_photos: Control = null
+var _far_shine: Control = null
+var _pane: ColorRect = null
 var _rim: Control = null
-var _find: Node2D = null
-var _find_for: int = -1
-var _lens_a: float = 0.0
+var _glass: Texture2D = null
+var _c: Vector2 = Vector2.ZERO           # the glass's middle on the screen now
+var _tilt: float = 0.0
+var _there: float = 0.0
 
-func _setup() -> void:
+
+func _scene() -> void:
+	folder = "weris"
+	pic = Vector2(1240.0, 1240.0)
+	eye = Vector3(0.0, 4.0, 12.0)
+	pitch = 0.0
+	focal = 1000.0
+	near_by = 6.0
+	colors = [Color(1.0, 0.90, 0.72), Color(1.0, 0.76, 0.46), Color(1.0, 0.78, 0.52), Color(1.0, 0.78, 0.52)]
+	horizon = 178.0
+	foot = 905.0
+
+
+func _more_setup() -> void:
 	var dir: DirAccess = DirAccess.open("res://art/people")
 	if dir != null:
 		for f in dir.get_files():
@@ -30,33 +62,57 @@ func _setup() -> void:
 			if fn.ends_with(".jpg") and not _people.has(fn.get_basename()):
 				_people.append(fn.get_basename())
 	_people.sort()
-	add_still(func(d: Control) -> void: _draw_wall(d, Vector2.ZERO, 1.0, Rect2(), false))
+	_glass = load("res://weris/art/part_glass.webp")
+	_photos = _multiplied(_draw_photos.bind(false))
+	_shine = _layer(_draw_found.bind(false), true)
+	_shadow = _layer(_draw_shadow, false)
 	_lens = Control.new()
 	_lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lens.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
-	_lens.draw.connect(func() -> void:
-		var r: float = _lens.size.x * 0.5
-		_lens.draw_circle(Vector2(r, r), r, Color.WHITE))
+	_lens.draw.connect(func() -> void: _lens.draw_circle(_lens.size * 0.5, _lens.size.x * 0.5, Color.WHITE, true, -1.0, true))
 	add_child(_lens)
-	_inner = Control.new()
-	_inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_inner.draw.connect(func() -> void: _draw_inner(_inner))
-	_lens.add_child(_inner)
-	_rim = Control.new()
-	_rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_rim.draw.connect(func() -> void: _draw_rim(_rim))
-	add_child(_rim)
-	_find = CARD.new()
-	add_child(_find)
-	_find.call("set_photo", true)
-	_find.visible = false
-	for k in _cells_n():
-		_request(_who(k))
+	_far = TextureRect.new()
+	_far.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_far.texture = _pic.texture
+	_far.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_far.material = _pic.material
+	_lens.add_child(_far)
+	_far_photos = _multiplied(_draw_photos.bind(true))
+	_far_photos.reparent(_lens, false)
+	_far_shine = _layer(_draw_found.bind(true), true)
+	_far_shine.reparent(_lens, false)
+	_pane = ColorRect.new()
+	_pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = LENS
+	_pane.material = m
+	add_child(_pane)
+	_rim = _layer(_draw_rim, false)
+	for i in WALL.size():
+		_ask(_who(i))
 
-func _request(person: String) -> void:
+
+func _multiplied(fn: Callable) -> Control:
+	var c: Control = _layer(fn, false)
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = PHOTOS
+	c.material = m
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return c
+
+
+# --- who hangs where, and who is looked for ----------------------------------------------------------------------------------------------
+
+func _who(i: int) -> String:
+	return _people[posmod(i * 11 + 4, _people.size())] if not _people.is_empty() else ""
+
+# the portrait that search n finds
+func _target(n: int) -> int:
+	return SEARCH[posmod(n, SEARCH.size())]
+
+func _ask(person: String) -> void:
 	var path: String = "res://art/people/%s.jpg" % person
-	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not _tex.has(person):
+	if not _tex.has(person) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(path)
 
 func _photo(person: String) -> Texture2D:
@@ -65,355 +121,202 @@ func _photo(person: String) -> Texture2D:
 	var path: String = "res://art/people/%s.jpg" % person
 	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
 		_tex[person] = ResourceLoader.load_threaded_get(path)
+		_came[person] = 0.0
 		return _tex[person]
 	return null
 
-# --- the wall's layout ------------------------------------------------------------------------------------------
 
-func _cols() -> int:
-	return 5 if mobile else 7
+# --- the search ----------------------------------------------------------------------------------------------------------------------------
 
-func _box(full: Vector2, bottom: float) -> Rect2:
-	var top: float = 220.0 if mobile else 132.0
-	# down to the paneling's rail and no further (2026-12-24): the portraits ran on behind the level bar and the buttons
-	return Rect2(Vector2(14.0, top), Vector2(full.x - 28.0, bottom - top - 8.0))
+func _spot_of(i: int) -> Vector2:
+	return Vector2(WALL[i].x, WALL[i].y)
 
-func _cell_size(full: Vector2, bottom: float) -> Vector2:
-	var cw: float = _box(full, bottom).size.x / float(_cols())
-	# whole rows only: the rows share the wall's height
-	return Vector2(cw, _box(full, bottom).size.y / float(_rows(full, bottom)))
+# where the glass is on the wall, `u` seconds into search n: from the last one found by way of two other faces, a look at each
+func _searching(n: int, u: float) -> Vector2:
+	var stops: Array = [_spot_of(_target(n - 1)), _spot_of(_other(n, 0)), _spot_of(_other(n, 1)), _spot_of(_target(n))]
+	var sets: Array = [0.0, 1.5, 3.0]              # when it sets off from each
+	var p: Vector2 = stops[0]
+	for k in 3:
+		var q: float = clampf((u - float(sets[k])) / 1.45, 0.0, 1.0)
+		if q > 0.0:
+			var a: Vector2 = stops[k]
+			var b: Vector2 = stops[k + 1]
+			var s: float = q * q * q * (q * (q * 6.0 - 15.0) + 10.0)
+			# (in an arc, as a hand moves)
+			p = a.lerp(b, s) + (b - a).orthogonal() * 0.16 * sin(PI * s) * (1.0 if (n + k) % 2 == 0 else -1.0)
+	return p + Vector2(sin(t * 1.3), cos(t * 1.7)) * 0.030
 
-func _rows(full: Vector2, bottom: float) -> int:
-	var box: Rect2 = _box(full, bottom)
-	return maxi(2, roundi(box.size.y / (box.size.x / float(_cols()) * ASPECT)))
+# a face it stops at on the way, none of the two it goes between
+func _other(n: int, k: int) -> int:
+	var i: int = SEARCH[posmod(n * 3 + 4 + k * 4, SEARCH.size())]
+	while i == _target(n) or i == _target(n - 1) or (k == 1 and i == _other(n, 0)):
+		i = SEARCH[posmod(SEARCH.find(i) + 1, SEARCH.size())]
+	return i
 
-func _cells_n() -> int:
-	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
-	var bottom: float = scene_bottom if scene_bottom > 0.0 else full.y * 0.62
-	return _cols() * _rows(full, bottom)
+func _found(u: float) -> float:
+	return smoothstep(FOUND - 0.1, FOUND + 0.25, u) * (1.0 - smoothstep(GOES - 0.1, GOES + 0.45, u))
 
-func _who(k: int) -> String:
-	return _people[posmod(k * 11 + 4, _people.size())] if not _people.is_empty() else ""
 
-# a portrait's frame: its cell, a little smaller, a little offset (hung by hand)
-func _frame_rect(k: int, full: Vector2, bottom: float) -> Rect2:
-	var box: Rect2 = _box(full, bottom)
-	var cs: Vector2 = _cell_size(full, bottom)
-	var col: int = k % _cols()
-	var row: int = k / _cols()
-	# SALON HANGING (a regular grid of faces read like the game's board): sizes from small to large, every other
-	# row shifted half a frame, each hung a little off its place
-	var shrink: float = 0.62 + 0.30 * h01(k + 20)
-	var fit: float = minf(cs.x, cs.y / ASPECT)          # a portrait keeps its shape whatever the row's height
-	var sz: Vector2 = Vector2(fit, fit * ASPECT) * shrink
-	var c: Vector2 = box.position + Vector2((float(col) + 0.5 + (0.5 if row % 2 == 1 else 0.0) - 0.25) * cs.x, (float(row) + 0.5) * cs.y)
-	c += Vector2(h01(k + 40) - 0.5, h01(k + 60) - 0.5) * cs * (1.0 - shrink) * 0.9
-	return Rect2(c - sz * 0.5, sz)
-
-# the frame's kind: 0 gilt, 1 walnut, 2 black; and whether the portrait is an oval
-func _frame_kind(k: int) -> int:
-	return int(h01(k + 80) * 3.0) % 3
-
-func _oval(k: int) -> bool:
-	return h01(k + 90) < 0.34
-
-# THE WALL: the damask, a gallery light, and every portrait in its gilt frame. Drawn once as the still layer, and
-# again inside the lens -- enlarged about the lens's center, and only the frames the lens can see
-func _draw_wall(d: Control, lens_c: Vector2, zoom: float, view: Rect2, in_lens: bool) -> void:
-	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
-	var bottom: float = scene_bottom if scene_bottom > 0.0 else full.y * 0.62
-	if not in_lens:
-		d.draw_rect(Rect2(Vector2.ZERO, full), Color(0.05, 0.11, 0.09))
-		# the damask: a soft repeating medallion, a shade lighter
-		var step: float = 64.0
-		var yy: float = 0.0
-		var row_i: int = 0
-		while yy < full.y + step:
-			var xx: float = (step * 0.5 if row_i % 2 == 1 else 0.0)
-			while xx < full.x + step:
-				d.draw_set_transform(Vector2(xx, yy), 0.0, Vector2(1.0, 1.5))
-				d.draw_circle(Vector2.ZERO, 12.0, Color(0.10, 0.20, 0.16, 0.6))
-				d.draw_circle(Vector2.ZERO, 6.0, Color(0.05, 0.11, 0.09, 0.8))
-				xx += step
-			yy += step * 0.75
-			row_i += 1
-		d.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		# the gallery light: a warm wash from above
-		for k in 14:
-			d.draw_set_transform(Vector2(full.x * 0.5, _box(full, bottom).position.y), 0.0, Vector2(1.6, 1.0))
-			d.draw_circle(Vector2.ZERO, full.y * 0.6 * (1.0 - float(k) / 14.0), Color(1.0, 0.85, 0.60, 0.02))
-		d.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	else:
-		d.draw_set_transform(-lens_c * zoom + view.size * 0.5, 0.0, Vector2(zoom, zoom))
-		var seen: Rect2 = Rect2(lens_c - view.size * 0.5 / zoom, view.size / zoom)
-		d.draw_rect(seen, Color(0.06, 0.12, 0.10))
-		var st: float = 64.0
-		for ry in range(int(floor(seen.position.y / (st * 0.75))) - 1, int(ceil(seen.end.y / (st * 0.75))) + 1):
-			var off: float = st * 0.5 if posmod(ry, 2) == 1 else 0.0
-			for rx in range(int(floor((seen.position.x - off) / st)) - 1, int(ceil((seen.end.x - off) / st)) + 1):
-				var mc: Vector2 = Vector2(float(rx) * st + off, float(ry) * st * 0.75)
-				var m_pts: PackedVector2Array = PackedVector2Array()
-				for j2 in 16:
-					var an2: float = TAU * float(j2) / 16.0
-					m_pts.append(mc + Vector2(cos(an2) * 12.0, sin(an2) * 18.0))
-				d.draw_colored_polygon(m_pts, Color(0.10, 0.20, 0.16, 0.6))
-	var reach: Rect2 = Rect2(lens_c - view.size * 0.5 / zoom, view.size / zoom).grow(10.0)
-	for k in _cells_n():
-		var fr: Rect2 = _frame_rect(k, full, bottom)
-		if fr.size.x <= 0.0 or fr.size.y <= 0.0 or (in_lens and not reach.intersects(fr)):      # (a window too small for a wall)
-			continue
-		var person: String = _who(k)
-		var tex: Texture2D = null
-		if in_lens:
-			tex = _tex.get(person)
+func _live(delta: float) -> void:
+	if _plate != null:
+		_plate.queue_redraw()
+	var n: int = floori(t / CYCLE)
+	var u: float = t - float(n) * CYCLE
+	var all: bool = true
+	for i in WALL.size():
+		var person: String = _who(i)
+		if _photo(person) == null:
+			all = false
 		else:
-			var path: String = "res://art/people/%s.jpg" % person
-			tex = load(path) if ResourceLoader.exists(path) else null
-		# shadow, the frame (its own wood or gilt, a lit edge, a dark edge), a cream mat, the portrait -- some oval
-		var kind: int = _frame_kind(k)
-		var base: Color = [Color(0.62, 0.46, 0.18), Color(0.30, 0.17, 0.08), Color(0.08, 0.07, 0.07)][kind]
-		var lit: Color = [Color(0.95, 0.80, 0.45), Color(0.52, 0.32, 0.16), Color(0.30, 0.28, 0.26)][kind]
-		d.draw_rect(Rect2(fr.position + Vector2(4, 6), fr.size), Color(0, 0, 0, 0.45))
-		d.draw_rect(fr, base)
-		d.draw_rect(Rect2(fr.position, Vector2(fr.size.x, 3.0)), lit)
-		d.draw_rect(Rect2(fr.position, Vector2(3.0, fr.size.y)), lit.darkened(0.08))
-		d.draw_rect(Rect2(fr.position + Vector2(0, fr.size.y - 3.0), Vector2(fr.size.x, 3.0)), base.darkened(0.5))
-		var mat: Rect2 = fr.grow(-fr.size.x * 0.07)
-		d.draw_rect(mat, Color(0.88, 0.84, 0.74) if kind != 2 else Color(0.80, 0.76, 0.68))
-		var inner: Rect2 = mat.grow(-fr.size.x * 0.06)
-		if _oval(k):
-			var pts: PackedVector2Array = PackedVector2Array()
-			var uvs: PackedVector2Array = PackedVector2Array()
-			for j in 40:
-				var an: float = TAU * float(j) / 40.0
-				var uv: Vector2 = Vector2(0.5 + 0.5 * cos(an), 0.5 + 0.5 * sin(an))
-				pts.append(inner.position + uv * inner.size)
-				uvs.append(uv)
-			d.draw_colored_polygon(pts, Color(0.30, 0.20, 0.08))
-			var pts2: PackedVector2Array = PackedVector2Array()
-			for pp in pts:
-				pts2.append(inner.get_center() + (pp - inner.get_center()) * 0.96)
-			if tex != null:
-				d.draw_polygon(pts2, PackedColorArray([Color(0.92, 0.90, 0.86)]), uvs, tex)
-			else:
-				d.draw_colored_polygon(pts2, Color(0.30, 0.28, 0.26))
-		else:
-			d.draw_rect(inner.grow(1.0), Color(0.30, 0.20, 0.08))
-			if tex != null:
-				d.draw_texture_rect(tex, inner, false, Color(0.92, 0.90, 0.86))
-			else:
-				d.draw_rect(inner, Color(0.30, 0.28, 0.26))
-	d.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if not in_lens:
-		_draw_paneling(d, full, bottom)
-
-# THE PANELING under the portraits (2026-12-24, the author: the poster made the level bar and what is below it hard to see):
-# dark walnut below a molded rail, raised panels, nothing bright or busy -- the menu's controls stand on it.
-func _draw_paneling(d: Control, full: Vector2, bottom: float) -> void:
-	# (brighter than it looks here: the menu lays its dark fade over it)
-	var wood: Color = Color(0.25, 0.15, 0.095)
-	var rail_h: float = 18.0 if mobile else 13.0
-	var y0: float = bottom + 2.0
-	d.draw_rect(Rect2(0.0, y0, full.x, full.y - y0 + 12.0), wood)
-	# the grain: long thin streaks, hardly lighter or darker than the wood
-	for k in 150:
-		var gy: float = y0 + h01(k * 7 + 900) * (full.y - y0)
-		var gx: float = h01(k * 7 + 901) * full.x
-		var gl: float = 60.0 + 220.0 * h01(k * 7 + 902)
-		var gc: Color = Color(0.0, 0.0, 0.0, 0.16) if k % 2 == 0 else Color(0.55, 0.34, 0.20, 0.07)
-		var pts: PackedVector2Array = PackedVector2Array()
-		for j in 7:
-			pts.append(Vector2(gx - gl * 0.5 + gl * float(j) / 6.0, gy + sin(float(j) * 0.9 + float(k)) * 1.6))
-		d.draw_polyline(pts, gc, 1.4, true)
-	# raised panels: a groove, bevels lit from above, a field a shade lighter toward its top
-	var n: int = 4 if mobile else 5
-	var gap: float = 20.0
-	var pw: float = (full.x - gap * float(n + 1)) / float(n)
-	var top: float = y0 + rail_h + 22.0
-	var ph: float = full.y - top - 14.0
-	for k in n:
-		var r: Rect2 = Rect2(gap + float(k) * (pw + gap), top, pw, ph)
-		d.draw_rect(r.grow(3.0), Color(0.03, 0.018, 0.012, 0.75))
-		var b: float = 12.0
-		var i: Rect2 = r.grow(-b)
-		var tr0: Vector2 = Vector2(r.end.x, r.position.y)
-		var bl0: Vector2 = Vector2(r.position.x, r.end.y)
-		var tr1: Vector2 = Vector2(i.end.x, i.position.y)
-		var bl1: Vector2 = Vector2(i.position.x, i.end.y)
-		d.draw_colored_polygon(PackedVector2Array([r.position, tr0, tr1, i.position]), Color(0.50, 0.32, 0.20))
-		d.draw_colored_polygon(PackedVector2Array([r.position, i.position, bl1, bl0]), Color(0.36, 0.22, 0.14))
-		d.draw_colored_polygon(PackedVector2Array([tr0, r.end, i.end, tr1]), Color(0.20, 0.12, 0.075))
-		d.draw_colored_polygon(PackedVector2Array([bl0, bl1, i.end, r.end]), Color(0.11, 0.065, 0.042))
-		var hi: Color = Color(0.34, 0.21, 0.135)
-		var lo: Color = Color(0.25, 0.15, 0.095)
-		d.draw_polygon(PackedVector2Array([i.position, tr1, i.end, bl1]), PackedColorArray([hi, hi, lo, lo]))
-		for g in 9:
-			var y1: float = i.position.y + i.size.y * (0.04 + 0.92 * h01(k * 31 + g + 700))
-			d.draw_line(Vector2(i.position.x + 4.0, y1), Vector2(i.end.x - 4.0, y1 + 3.0 * (h01(k * 31 + g + 730) - 0.5)), Color(0.0, 0.0, 0.0, 0.13), 1.3, true)
-	# the rail: a molding with a rounded top that catches the gallery light, a brass bead, and its shade on the wood
-	for k in 10:
-		d.draw_rect(Rect2(0.0, y0 + rail_h + float(k) * 1.6, full.x, 1.6), Color(0.0, 0.0, 0.0, 0.42 * (1.0 - float(k) / 10.0)))
-	for k in int(rail_h):
-		var v: float = float(k) / rail_h
-		var shine: float = exp(-pow((v - 0.22) / 0.20, 2.0))
-		d.draw_rect(Rect2(0.0, y0 + float(k), full.x, 1.0), Color(0.30, 0.18, 0.11).lerp(Color(0.86, 0.58, 0.35), shine).darkened(0.45 * v))
-	d.draw_rect(Rect2(0.0, y0 + rail_h - 4.0, full.x, 2.0), Color(0.98, 0.78, 0.40, 0.9))
-	# the ends fall away from the light
-	for k in 10:
-		var w: float = full.x * 0.02
-		var sh: Color = Color(0.0, 0.0, 0.0, 0.30 * (1.0 - float(k) / 10.0))
-		d.draw_rect(Rect2(float(k) * w, y0, w, full.y - y0 + 12.0), sh)
-		d.draw_rect(Rect2(full.x - float(k + 1) * w, y0, w, full.y - y0 + 12.0), sh)
-
-# --- the search ---------------------------------------------------------------------------------------------------
-
-# the face searched for in cycle `cyc` -- NEVER THE PERSON OF THE CYCLE BEFORE (the author, 2026-11-19; the wall hangs
-# some people twice, so two different cells could be the same face): worked out cycle by cycle from the first, kept
-var _targets: Array = []
-var _targets_n: int = -1                 # the wall's cell count they were worked out for (it changes once the menu lays out)
-
-func _target(cyc: int) -> int:
-	if cyc < 0:
-		return _target_raw(cyc)          # (the lens glides in from "the cycle before the first")
-	if _cells_n() != _targets_n:
-		_targets_n = _cells_n()
-		_targets.clear()
-	while _targets.size() <= cyc:
-		var c: int = _targets.size()
-		var k: int = _target_raw(c)
-		if c > 0:
-			var prev: String = _who(int(_targets[c - 1]))
-			var tries: int = 0
-			while _who(k) == prev and tries < 40:
-				k = _target_raw(c * 131 + 7 + tries * 17)
-				tries += 1
-		_targets.append(k)
-	return int(_targets[cyc])
-
-func _target_raw(cyc: int) -> int:
-	# a face well inside the wall (not under the pinned card, not at the very edge)
-	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
-	var bottom: float = scene_bottom if scene_bottom > 0.0 else full.y * 0.62
-	var w: float = 128.0 if mobile else 96.0            # the pinned card's width
-	var n: int = _cells_n()
-	var cols: int = _cols()
-	var k: int = int(h01(cyc * 17 + 3) * float(n))
-	for _i in n:
-		var col: int = k % cols
-		var row: int = k / cols
-		var rows: int = n / cols
-		if col >= 1 and col <= cols - 2 and row >= 1 and row <= rows - 2:
-			# the whole glass on the screen, and clear of the card
-			var c: Vector2 = _frame_rect(k, full, bottom).get_center()
-			var far: Vector2 = c + Vector2(_lens_r(), _lens_r())
-			if far.x <= full.x - 10.0 and (far.x <= full.x - w - 34.0 or far.y <= bottom - w * 1.45 - 40.0):
-				return k
-		k = (k + 1) % n          # (7 never left its column on the desktop wall, 7 columns wide)
-	return k
-
-func _lens_r() -> float:
-	return 92.0 if mobile else 70.0
-
-func _lens_at(full: Vector2, bottom: float) -> Vector2:
-	var cyc: int = int(floor(t / CYCLE))
-	var u: float = fmod(t, CYCLE)
-	var a: Vector2 = _frame_rect(_target(cyc - 1), full, bottom).get_center()
-	var b: Vector2 = _frame_rect(_target(cyc), full, bottom).get_center()
-	var box: Rect2 = _box(full, bottom)
-	# by way of somewhere else on the wall: the search, not a straight line
-	var via: Vector2 = box.position + box.size * Vector2(0.2 + 0.6 * h01(cyc * 5 + 1), 0.15 + 0.6 * h01(cyc * 5 + 2))
-	var s: float = smoothstep(0.3, 4.2, u)
-	var p: Vector2 = a.lerp(via, s).lerp(via.lerp(b, s), s)
-	return p + Vector2(sin(t * 0.9), cos(t * 0.7)) * 3.0 * (1.0 - smoothstep(3.8, 4.4, u))
-
-func _tick(delta: float) -> void:
-	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
-	var bottom: float = scene_bottom if scene_bottom > 0.0 else full.y * 0.62
-	var _loaded: bool = true
-	for k in _cells_n():
-		if _photo(_who(k)) == null:
-			_loaded = false
-			# (asked for HERE too: the cells are counted again once the menu says where its panel is -- on a phone
-			# the wall grew rows whose photos _setup never asked for, and the lens waited for them forever)
-			_request(_who(k))
-	_lens_a = fade_in(_loaded, _lens_a, delta)
-	var r: float = _lens_r()
-	var c: Vector2 = _lens_at(full, bottom)
-	_lens.position = c - Vector2(r, r)
+			_came[person] = minf(1.0, float(_came[person]) + delta / 0.35)
+	_there = move_toward(_there, 1.0 if all else 0.0, delta / 0.4)
+	lamp(0, 0.66 + 0.012 * sin(t * 0.9))
+	lamp(1, 1.0 + 0.03 * sin(t * 1.7) + 0.55 * _found(u))
+	lamp(2, 0.55 + 0.05 * sin(t * 1.1 + 1.0))
+	lamp(3, 0.55 + 0.05 * sin(t * 1.3 + 2.0))
+	var w: Vector2 = _searching(n, u)
+	var before: Vector2 = _searching(n, maxf(u - 0.08, 0.0))
+	_tilt = lerpf(_tilt, clampf((w.x - before.x) * 0.55, -0.14, 0.14), 1.0 - exp(-delta * 7.0))
+	_c = at(Vector3(w.x, w.y, 0.06))
+	var r: float = GLASS_R * _s
+	_lens.position = _c - Vector2(r, r)
 	_lens.size = Vector2(r, r) * 2.0
-	_inner.size = _lens.size
-	_lens.modulate.a = _lens_a
-	_lens.visible = _lens_a > 0.0
-	_lens.queue_redraw()
-	_inner.queue_redraw()
-	_rim.queue_redraw()
-	# THE CARD pinned at the corner: who to find; it changes while it is faded out between searches
-	var cyc: int = int(floor(t / CYCLE))
-	var u: float = fmod(t, CYCLE)
-	var who: String = _who(_target(cyc))
-	var tex: Texture2D = _photo(who)
-	if tex != null and _find_for != cyc and u < 0.35:
-		_find_for = cyc
-		_find.call("setup", tex, Color(1, 1, 1))
-		_find.call("set_label", who.replace("_", " ").split(" ")[0])
-	_find.visible = _find_for >= 0
-	var fade: float = minf(smoothstep(0.0, 0.35, u) if _find_for == cyc else 0.0, 1.0 - smoothstep(6.6, 7.0, u))
-	_find.modulate.a = fade * _lens_a
-	var w: float = 128.0 if mobile else 96.0
-	_find.call("set_width", w)
-	var h: float = float(_find.call("card_height"))
-	_find.rotation = deg_to_rad(5.0)
-	_find.position = Vector2(full.x - w * 0.5 - 22.0, bottom - h - 16.0)
+	_pane.position = _lens.position
+	_pane.size = _lens.size
+	_far.position = Vector2(r, r) + (_o - _c) * ZOOM
+	_far.size = pic * _s * ZOOM
+	for c: Control in [_far_photos, _far_shine]:
+		c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		c.position = Vector2.ZERO
+		c.size = _lens.size
+	for c: Control in [_lens, _pane]:
+		c.modulate.a = _there
+		c.visible = _there > 0.0
+	(_pane.material as ShaderMaterial).set_shader_parameter("there", _there)
+	for c: Control in [_photos, _shine, _shadow, _lens, _far_photos, _far_shine, _rim]:
+		c.queue_redraw()
 
-func _draw_inner(d: Control) -> void:
-	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
-	var bottom: float = scene_bottom if scene_bottom > 0.0 else full.y * 0.62
-	_draw_wall(d, _lens_at(full, bottom), ZOOM, Rect2(Vector2.ZERO, _inner.size), true)
 
-# the brass rim, the handle, a glint on the glass; the green ring round the face found
-func _draw_rim(d: Control) -> void:
-	if _lens_a <= 0.0:
+# a point of the wall where a layer draws it: on the screen, or enlarged in the glass
+func _to(p: Vector3, in_glass: bool) -> Vector2:
+	return (at(p) - _c) * ZOOM + _lens.size * 0.5 if in_glass else at(p)
+
+# portrait i's outline, `more` out from the photo's edge: a few points for a square one, many for an oval
+func _outline(i: int, more: float, in_glass: bool) -> PackedVector2Array:
+	var w: Vector4 = WALL[i]
+	var half: Vector2 = w.z * Vector2(1.0, 1.286) + Vector2(more, more)
+	var turn: float = 0.0 if i == 0 else -0.009 * sin(float(i) * 2.7)
+	var out: PackedVector2Array = PackedVector2Array()
+	for q: Vector2 in _around(i):
+		var o: Vector2 = (q * half).rotated(turn)
+		out.append(_to(Vector3(w.x + o.x, w.y + o.y, 0.02), in_glass))
+	return out
+
+func _around(i: int) -> PackedVector2Array:
+	if WALL[i].w < 3.5:
+		return PackedVector2Array([Vector2(-1.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)])
+	var out: PackedVector2Array = PackedVector2Array()
+	for k in 40:
+		out.append(Vector2.from_angle(TAU * float(k) / 40.0))
+	return out
+
+func _picture(d: Control, i: int, person: String, how: float, in_glass: bool) -> void:
+	var tx: Texture2D = _photo(person)
+	if tx == null or how <= 0.0:
 		return
+	var uvs: PackedVector2Array = PackedVector2Array()
+	for q: Vector2 in _around(i):
+		uvs.append(Vector2(0.5 + 0.5 * q.x, 0.5 - 0.5 * q.y))
+	d.draw_polygon(_outline(i, 0.004, in_glass), PackedColorArray([Color(1.0, 1.0, 1.0, how * float(_came[person]))]), uvs, tx)
+
+func _draw_photos(d: Control, in_glass: bool) -> void:
+	var n: int = floori(t / CYCLE)
+	var u: float = t - float(n) * CYCLE
 	var full: Vector2 = Vector2(MainGlobals.full_screen_size)
-	var bottom: float = scene_bottom if scene_bottom > 0.0 else full.y * 0.62
-	var c: Vector2 = _lens_at(full, bottom)
-	var r: float = _lens_r()
-	var a: float = _lens_a
-	var u: float = fmod(t, CYCLE)
-	var found: float = smoothstep(4.2, 4.6, u) * (1.0 - smoothstep(6.4, 6.9, u))
-	var pulse: float = 0.75 + 0.25 * sin(t * 6.0)
-	# the handle, out to the lower right
-	var hd: Vector2 = Vector2(0.70, 0.72).normalized()
-	var h0: Vector2 = c + hd * (r + 6.0)
-	var h1: Vector2 = c + hd * (r + r * 1.25)
-	d.draw_line(h0 + Vector2(3, 5), h1 + Vector2(3, 5), Color(0, 0, 0, 0.35 * a), 22.0)
-	d.draw_line(h0, h0 + hd * 16.0, Color(0.80, 0.62, 0.28, a), 14.0)
-	d.draw_line(h0 + hd * 16.0, h1, Color(0.22, 0.10, 0.05, a), 18.0)
-	d.draw_line(h0 + hd * 18.0 + Vector2(-3, -3), h1 + Vector2(-3, -3), Color(0.45, 0.25, 0.12, a), 5.0)
-	# the rim: a dark outer edge, brass, a lit upper-left arc
-	d.draw_arc(c, r + 5.0, 0.0, TAU, 72, Color(0.20, 0.13, 0.04, a), 6.0, true)
-	d.draw_arc(c, r + 2.0, 0.0, TAU, 72, Color(0.82, 0.64, 0.30, a), 7.0, true)
-	# found: a green glow round the rim, pulsing
-	if found > 0.0:
-		for j in 4:
-			d.draw_arc(c, r + 8.0 + float(j) * 3.0, 0.0, TAU, 72, Color(0.35, 1.0, 0.45, 0.30 * found * pulse * a * (1.0 - float(j) * 0.22)), 4.0, true)
-		d.draw_arc(c, r + 2.0, 0.0, TAU, 72, Color(0.35, 1.0, 0.45, 0.85 * found * a), 4.0, true)
-	d.draw_arc(c, r + 3.0, PI * 1.05, PI * 1.55, 24, Color(1.0, 0.92, 0.65, a), 2.5, true)
-	# the glass: a soft glint
-	d.draw_arc(c, r * 0.78, PI * 1.12, PI * 1.38, 18, Color(1, 1, 1, 0.30 * a), 6.0, true)
+	for i in range(1, WALL.size()):
+		var mid: Vector2 = _to(Vector3(WALL[i].x, WALL[i].y, 0.0), in_glass)
+		var reach: float = unit_at(Vector3(0.0, 4.0, 0.0)) * (ZOOM if in_glass else 1.0) * 0.8
+		var room: Rect2 = Rect2(Vector2.ZERO, _lens.size if in_glass else full).grow(reach)
+		if room.has_point(mid):
+			_picture(d, i, _who(i), 1.0, in_glass)
+	# the one looked for: the last one goes, the next one comes
+	var turn: float = smoothstep(0.0, 0.75, u)
+	_picture(d, 0, _who(_target(n - 1)), 1.0 - turn, in_glass)
+	_picture(d, 0, _who(_target(n)), turn, in_glass)
+
+
+# the right one's frame, lit
+func _draw_found(d: Control, in_glass: bool) -> void:
+	var n: int = floori(t / CYCLE)
+	var u: float = t - float(n) * CYCLE
+	var how: float = _found(u) * _there
+	if how <= 0.0:
+		return
+	var k: float = unit_at(Vector3(0.0, 4.0, 0.0)) * (ZOOM if in_glass else 1.0)
+	for i: int in [_target(n), 0]:
+		var big: float = 1.55 if i == 0 else 1.0
+		var beat: float = 0.85 + 0.15 * sin(t * 5.0)
+		for lay: Array in [[0.30, 0.34, 0.10], [0.29, 0.20, 0.16], [0.28, 0.09, 0.34], [0.275, 0.030, 0.85]]:
+			var pts: PackedVector2Array = _outline(i, float(lay[0]) * big, in_glass)
+			pts.append(pts[0])
+			d.draw_polyline(pts, Color(0.40, 1.0, 0.42, float(lay[2]) * how * beat), float(lay[1]) * k, true)
+
+
+# --- the glass ----------------------------------------------------------------------------------------------------------------------------
+
+func _glass_rect() -> Rect2:
+	return Rect2((_o + GLASS_PIC.position * _s) - at(GLASS_MADE), GLASS_PIC.size * _s)
+
+func _draw_shadow(d: Control) -> void:
+	for k in 5:
+		var o: Vector2 = Vector2(9.0 + 2.6 * float(k), 17.0 + 4.0 * float(k)) * _s
+		d.draw_set_transform(_c + o, _tilt)
+		d.draw_texture_rect(_glass, _glass_rect(), false, Color(0.0, 0.0, 0.0, 0.17 * _there))
+	d.draw_set_transform(Vector2.ZERO)
+
+func _draw_rim(d: Control) -> void:
+	d.draw_set_transform(_c, _tilt)
+	d.draw_texture_rect(_glass, _glass_rect(), false, Color(1.0, 1.0, 1.0, _there))
+	d.draw_set_transform(Vector2.ZERO)
+
+
+# the glass itself lights up over the right one
+func _draw_over(d: Control) -> void:
+	var how: float = _found(fposmod(t, CYCLE)) * _there * (0.85 + 0.15 * sin(t * 5.0))
+	if how > 0.0:
+		for lay: Array in [[14.0, 26.0, 0.10], [12.0, 15.0, 0.18], [10.0, 5.0, 0.80]]:
+			d.draw_arc(_c, (GLASS_R + float(lay[0])) * _s, 0.0, TAU, 72, Color(0.40, 1.0, 0.42, float(lay[2]) * how), float(lay[1]) * _s, true)
+
+func _draw_under(_d: Control) -> void:
+	pass
+
+
+func _laid_out() -> void:
+	if _plate == null:
+		_plate = _layer(_draw_plate, false)
+		move_child(_plate, _photos.get_index() + 1)
+
+var _plate: Control = null
+
+# the name on the big one's plate
+func _draw_plate(d: Control) -> void:
+	var n: int = floori(t / CYCLE)
+	var u: float = t - float(n) * CYCLE
+	var turn: float = smoothstep(0.0, 0.75, u)
+	for e: Array in [[_target(n - 1), 1.0 - smoothstep(0.0, 0.5, turn)], [_target(n), smoothstep(0.5, 1.0, turn)]]:
+		if float(e[1]) <= 0.0:
+			continue
+		var named: String = _who(int(e[0])).replace("_", " ").split(" ")[0]
+		sign_at(d, Vector3(0.0, 0.768, 0.27), named, 0.205, 0.0, Color(1.0, 0.92, 0.66, 0.55 * float(e[1])))
+		sign_at(d, Vector3(0.0, 0.780, 0.27), named, 0.205, 0.0, Color(0.13, 0.06, 0.02, float(e[1])))
+
+
+# (for devtools/probe_motion.gd) what moves, as boxes: [what, where, half its size, what it may touch]
+func solids() -> Array:
+	var n: int = floori(t / CYCLE)
+	var w: Vector2 = _searching(n, t - float(n) * CYCLE)
+	return [["glass", Transform3D(Basis.IDENTITY, Vector3(w.x, w.y, 0.9)), Vector3(0.9, 0.9, 0.05), ""]]
+
 
 func _paint_top(_full: Vector2, _bottom: float) -> void:
-	# a pin through the card
-	if _find != null and _find.visible and _find.modulate.a > 0.0:
-		var pin: Vector2 = _find.position + Vector2(0.0, 8.0)
-		cv.draw_circle(pin + Vector2(2, 3), 7.0, Color(0, 0, 0, 0.35 * _find.modulate.a))
-		cv.draw_circle(pin, 7.0, Color(0.80, 0.12, 0.10, _find.modulate.a))
-		cv.draw_circle(pin + Vector2(-2, -2), 2.5, Color(1, 0.7, 0.6, _find.modulate.a))
-		var f: Font = MainGlobals.get_text_font()
-		var fsz: int = 26 if mobile else 20
-		var tw: float = f.get_string_size("FIND", HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
-		var tp: Vector2 = _find.position + Vector2(-tw * 0.5, -10.0)
-		cv.draw_string_outline(f, tp, "FIND", HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, 6, Color(0.05, 0.08, 0.06, _find.modulate.a))
-		cv.draw_string(f, tp, "FIND", HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(1.0, 0.86, 0.50, _find.modulate.a))
-	title("Weris", "Find people in a crowd", Color(1.0, 0.88, 0.60), Color(0.06, 0.12, 0.08),
-		Color(1.0, 0.85, 0.5, 0.22))
+	title("Weris", "Find people in a crowd", Color(1.0, 0.88, 0.60), Color(0.06, 0.12, 0.08), Color(1.0, 0.85, 0.5, 0.22))

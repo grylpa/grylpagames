@@ -80,11 +80,9 @@ func _build_ui() -> void:
 	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var wall: ShaderMaterial = ShaderMaterial.new()          # painted on an old wall, lit over the cards (2026-12-24)
-	wall.shader = preload("res://scripts/mural.gdshader")
-	wall.set_shader_parameter("plaster", preload("res://art/plaster.png"))
-	_bg.material = wall
-	_bg.resized.connect(func() -> void: wall.set_shader_parameter("wall", _bg.size))
+	# A PINBOARD the pictures are up on (2026-12-28; it was the wall Dino and Dino N-Back have too): a picture per platform, devtools/make_card_walls.py
+	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg.texture = load("res://couples/art/wall_%s.webp" % ("m" if MainGlobals.is_mobile() else "d"))
 	add_child(_bg)
 
 	_bar_track = ColorRect.new()
@@ -239,10 +237,6 @@ func _load_level(id: int) -> void:
 	_pace_streak = 0
 	gap_ms = float(def.get("gap_sec", 1.0)) * 1000.0
 	duration_sec = int(def.get("duration_sec", 40))
-
-	var bgpath: String = "res://art/dinos/bk1.jpg"
-	if ResourceLoader.exists(bgpath):
-		_bg.texture = load(bgpath)
 
 	game.set_reset_time_left(duration_sec)
 	game.set_time_left(0, 0, duration_sec)

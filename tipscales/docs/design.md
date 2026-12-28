@@ -52,7 +52,7 @@ Mor's screen put up to 216 candidate numbers, 18 px each, in a 6x6 grid beside a
 to 28 clue cards, played with left-click (place), right-click (cross out), hover (frame a clue's crates)
 and Space (hold). None of that works on a phone, and an Expert puzzle took tens of minutes. So:
 
-- **Short puzzles, more of them.** A level is `puzzles` (3) puzzles; the size grows with the level, from
+- **Short puzzles, more of them.** A level is `puzzles` puzzles: 3, but 2 at level 5 and 1 at levels 6 and 7 (2026-12-28: measured with the level bots, a puzzle there takes an average player 8 to 12 minutes, and three made a level of 25 to 38); the size grows with the level, from
   2 colors of 4 crates to 6 of 6 (`level_config.gd`), and the depth through the clue MIX (strong clues
   on the first levels, weak "tipping" ones later), the spare clues and `tries`.
 - **The WORKBENCH: one crate at a time.** The board only SHOWS the crates (each with a paper tag of the
@@ -210,33 +210,20 @@ tipscales` drives it through (`_act_tipscales`).
 
 ## The main menu's poster
 
-**Options on show (2026-11-19):** the menu shows this game's extra option beside the level row, with no settings cog (`main_menu.show_all_options(true)` in `main.gd`); the scene MOVES up to clear them -- the level list covered the weights under the right pan on a desktop. The COUNTER the balance stands on is just above the panel (`_counter_y`: 18 / 10 above it, was 70 / 34 -- an empty band the author asked to use), so the balance is taller.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters (`main/docs/pictures.md`; 2026-12-28, the same scene drawn flat before):
+THE WEIGH-HOUSE AT NIGHT with one big brass balance on the counter -- a fluted column on a stepped plinth, a pierced beam, a dial with its needle, bowls on three
+chains -- before a tall arched window over the town (`devtools/scenes/tipscales.glsl`). Made up, never the board.
 
-The shared menu (`main_menu.gd`, "THE POSTER") gives the screen to `scripts/menu_world.gd` (`main.gd`
-`menu_backdrop()`), with only a slim panel at the foot: "Tip the Scales" in cast brass at the top, the pitch
-between two short rules, and THE BALANCE -- a big brass weigh-house scale on the counter (plinth, column,
-a DIAL -- a cream enamel scale plate in a brass bezel, nine ticks with a red center one, held over the pivot on two brass arms (2026-11-22: a bare arc there read as nothing) -- whose needle stands up from the beam and sweeps its ticks, pans on chains) with ONE colorful cast weight on each pan, a single
-letter on it (2026-11-22, as the chooser tile; there were crates and a "2" weight), never at rest (drawn HEAVY -- a broad plinth, a thick column and
-beam, big alternating chain links, each part edged in dark (`EDGE`): thinner, it was lost on a phone against
-the engravings and the paneling). THE LOOP, with no pause anywhere (`CYCLE` 4 s per pair, `PAIRS`): the beam tips to
-the heavier weight -- the larger one, `LIGHT_SCALE` 0.76 for the other, heavier on the right and the left in turn -- and
-as each cycle starts the two weights MORPH into the next pair (`_morph`, over `MORPH` 0.9 s: the new weight's picture
-fades in over the old, both at the size between theirs, scaled about the foot, so the weight is whole at every moment)
-while the beam swings over (`_beam_angle`: each cycle adds a damped spring step that sets off at zero speed to what the
-earlier cycles are still doing, eased in over its first 0.6 s so it sets off without a kick -- no jump, no jerk, never
-still; 0.13 rad each way).
-Behind it THE WALL, in three layers under the balance (`_draw_wall_layer`; the papered wall and the
-dressing drawn once, the view every frame): olive-striped wallpaper with a small gilt motif, aged toward
-the corners, a picture rail, an oak chair rail and raised wainscot panels; a tall arched window centered
-behind the balance -- a moulded casing with a keystone, a deep reveal, a fanlight and small panes, faint
-reflections on the glass, a sill -- looking out on a night sky over a town's roofline (a spire, a few lit
-windows), two soft moonlit wisps of cloud drifting across a moon (`_draw_clouds`, a layer CLIPPED to the sky in the glass, 2026-11-22: unclipped blobs drifted out over the wallpaper and the lowest crossed the roofs like smoke) with a halo, a lit limb and its seas; velvet curtains in lit and
-shaded folds under a scalloped pelmet on a brass rod with finials, held back by gold cords with tassels;
-two engravings (a steelyard, a pair of scales: hatched sky, horizon, the subject in ink) in moulded gilt
-frames with a cream mat, hung a touch askew by a cord on two screw eyes from hooks on the picture rail,
-casting shadows. The house's brass standard weights stand on the counter, largest to smallest. (Earlier:
-the game's rack of crates behind it -- "we don't do that"; then a plain window and flat curtains, a
-moonlight slab across the glass, flat frames -- "strange and plain", the author.) Made up, never the board.
+- **The loop has no pause anywhere** (`CYCLE` 4 s a pair, `PAIRS`): one colorful cast weight with a single letter on each pan; the beam tips to the heavier one (the larger;
+  `LIGHT_SCALE` 0.76 for the other, heavier on the right and the left in turn), and as each cycle starts the two weights MORPH into the next pair (`MORPH` 0.9 s: the new one
+  comes up over the old, both at the size between theirs, scaled about the foot, so a weight is whole at every moment) while the beam swings over (`_beam_angle`: each cycle
+  adds a damped spring step that sets off at zero speed to what the earlier ones are still doing; 0.13 rad each way).
+- **What moves is a picture of its own**, ray-marched alone (`python3 devtools/make_scene.py tipscales parts` -> `art/part_<name>.webp`; `PARTS` says where each lies in the
+  scene): the beam with its needle turns about the knife-edge under the head's front cheek (`head`); from each end hang, drawn in this order, the bowl, the back chain, the weight, the front
+  chains. They hang upright, sway a little as the end moves, and the bowl opens a little as it goes down. Two draws a part: 17 in all, 1.2 ms a frame on a laptop.
+- The gas globes and the candle are lamps of the picture and burn a little unevenly; a cloud goes over the moon and its shaft of light on the counter dims with it; windows of the town go dark and
+  lit; the pans' shade on the counter darkens as they come down.
+- The menu shows "Show rules" beside the level row (`main_menu.show_all_options(true)`), no cog.
 
 ## Scoring and levels
 
@@ -248,7 +235,7 @@ moonlight slab across the glass, flat frames -- "strange and plain", the author.
 
 - +1 a crate, +10 a puzzle, both when it balances, +5 more if CLEAN (at most `CLEAN_MISTAKES` (1) mistake and no
   hint); -2 a mistake, -5 a hint (3 a level, and they do not make the move). Starts at 0. No session clock.
-- A level passes when `pass_pct` (66) of its puzzles were solved cleanly: 2 of 3.
+- A level passes when `pass_pct` of its puzzles were solved cleanly: 2 of 3, 1 of 2 at level 5, the one puzzle at levels 6 and 7.
 - Score row: `[didwin, aborted, level, mean seconds per puzzle, % clean]`; the puzzle times are recorded
   whole (`record_times(..., "puzzle")`), and mistakes, hints and puzzles solved are counted.
 
@@ -285,7 +272,7 @@ tipscales/
     ├── globals.gd          (TipscalesG: starting level; no session clock)
     ├── level_config.gd     (TipscalesLevelConfig: sizes, clue mixes, spare clues, puzzles, pass)
     ├── main.gd             (menu, instructions, scores)
-    ├── menu_world.gd       (the main menu's poster: the name in brass, a balance tipping between pairs of weights)
+    ├── menu_world.gd       (the main menu's poster: the weigh-house at night, a balance tipping between pairs of weights)
     ├── level.gd            (the screen, the rules of play, hints, the puzzle flow)
     ├── puzzle.gd           (generator, solver, depth, hint steps; pure logic, thread-safe)
     ├── puzzle_bank.gd      (draws a puzzle from the shipped bank, by depth; see "THE PUZZLE BANK")
@@ -313,19 +300,6 @@ its two lines and the "SCALES" header is lower; a DESKTOP shows THREE rules to a
 bottom for desktop, even for level 2") -- its rack packed tighter for it (gaps 4, the message band 28, crates down
 to 30 tall; the bench stays 64: its type is sized to its height, and at 56 its second line was too small); a phone shows at least 2.2 rows. The crates give way below that. The list scrolls
 freely (snapping to rows was tried the same day and turned down: "very confusing").
-
-## Menu poster frame rate (2026-11-19)
-
-To hold 60 fps on a mid-range phone: the weighhouse backdrop shader (no TIME) is rendered once (a DrawnOnce with `inner_material`); the papered wall and the window dressing with the pictures are drawn once; the foreground is three layers -- the standard weights (once), the balance (live, `_cv = _fg`), the name (once). Only the view through the window and the balance are drawn every frame.
-The balance's shadow, plinth, column and dial face are drawn once with the weights (`_draw_balance(full, true)` in `_fg_back`); only the needle is live (`_balance_live`, antialiased); the BEAM is drawn once, level, and turned as a picture about the pivot (`_beam_hold` / `_beam_draw`, 2026-11-20: drawn live its long edges stepped as it rocked), the round cap a still picture over it (`_cap`).
-The pans are drawn once each AT REST (`_pan_draw`: a DrawnOnce per pan in a holder NODE2D -- a Control holder is
-snapped to whole pixels while unturned, so at the slow end of a swing the pans stepped a pixel at a time against the
-smoothly turning beam (2026-11-22); under a Node2D a Control's anchors give it no size, so `_layout` sizes each picture
-to the screen (a zero-sized picture never shows) -- in two parts round its weights: the middle chain behind (`_pan_draw`), the two outer chains and the bowl in front, over
-the weight (`_pan_front`); each pair's weight is its own DrawnOnce (`_weights`, `render_scale` 1), faded by `_morph` and
-scaled about its foot by a Node2D around it (a Control's scaling is snapped too) -- ALWAYS visible, a weight not in use fully transparent: hidden and shown again, a picture is drawn again, and
-re-rendered at its scaled size it flickered for a frame at each change of pair, the "jitter" the author saw) and carried
-each frame to where the beam's ends hang (`_place_pans()` from `_process`, `_pan_rest` / `_pan_hang` set in `_layout`, `_balance_geom(full)` -> pivot, half length, hang). They are redrawn on a layout change (no crate pictures are baked for the poster any more). Up close they are a hair softer than drawn live.
 
 ## What the screen shows is drawn once (2026-12-24)
 

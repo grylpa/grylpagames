@@ -95,16 +95,17 @@ An **empty** `rules` list means "use every rule". Overlapping rules may safely s
 | ID | Rules pool | Hide after | Rounds | Roll time | Preview | Pass |
 |----|-----------|-----------|--------|-----------|---------|------|
 | 1 | digit, square | 11 | 10 | 5.5 s | 4 s | 60% |
-| 2 | color_shape, digit | 6 | 10 | 3.5 s | 4 s | 65% |
-| 3 | even_odd, vowel, hollow | 5 | 12 | 3.0 s | 4 s | 70% |
-| 4 | hollow, even_odd, vowel, square | 4 | 12 | 3.5 s | 3 s | 70% |
-| 5 | prime, filled, vowel, lines, color_shape | 3 | 15 | 2.8 s | 3 s | 75% |
-| 6 | lines, hollow, prime, color_shape, stroop, vowel | 2 | 15 | 2.5 s | 2 s | 75% |
-| 7 | every rule | 2 | 15 | 2.0 s | 2 s | 80% |
+| 2 | color_shape, digit | 6 | 10 | 4.2 s | 4 s | 65% |
+| 3 | even_odd, vowel, hollow | 5 | 12 | 3.8 s | 4 s | 70% |
+| 4 | hollow, even_odd, vowel, square | 4 | 12 | 3.8 s | 3 s | 70% |
+| 5 | prime, filled, vowel, lines, color_shape | 3 | 15 | 4.2 s | 3 s | 75% |
+| 6 | lines, hollow, prime, color_shape, stroop, vowel | 2 | 15 | 3.7 s | 2 s | 75% |
+| 7 | every rule | 2 | 15 | 3.0 s | 2 s | 75% |
 
-**Level 7's roll is 2.0 s** (2026-12-05; it was 1.5). Measured with a person's timings -- read the ball, recall the hidden
-rules, pick a pocket, swipe; answer times spread 30% around their mean: at 1.5 s a player answering in ~1.3 s passed 28%
-of the time and a careful one (~1.5 s) 3%; at 2.0 s, 93% and 71%. A fast one (~0.9 s) passes either way.
+**The roll time is where a player STARTS; it adapts** (2026-12-28, `level.gd` `_adapt_pace`, as in Dino but gentler): four right in a row make the next ball 5% quicker (down to 0.75 of the
+level's time), a miss 12% slower (up to 1.35). Not in the tutorial. The times themselves were too short from level 5 on (2.8, 2.5 and 2.0 s): two rules to ask of a ball from memory, "is it prime?" among
+them, take a person 2-3 s, and a simulated average player passed levels 5-7 56%, 38% and 19% of the time, now about 80% (`devtools/bots/people_sim.py`). Plays from before are not
+compared with the new ones (`StatsBaseline.NEW_RULE_SETTINGS`, "pace" in the task signature).
 
 **Repeating the last level.** `LEVEL_PROGRESSION_ORDER` normally cycles back to its first entry once exhausted. Ending it with `-1` (`REPEAT_LAST`) instead makes the run **hold on the last level forever** — e.g. `[1, 2, 3, 4, 5, -1]` plays 1..5 then stays on 5. With the sentinel present `reset_queue_from` does **not** wrap the tail around, so picking a mid-list starting level still ends on the final level rather than making an earlier one repeat. `-1` is only a sentinel and is never handed out as a level id. Since the rules are re-picked on every level load (and the previous pair is avoided), a repeated level still plays different rules each time.
 
@@ -115,7 +116,7 @@ Below the level's pass mark the level is played again.
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`fall_duration` x0.95 a step (to 1.4). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+`fall_duration` x0.95 a step (to 1.8). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
 there says "This is the top level: the next one is a step harder."
 
 ## Modalities

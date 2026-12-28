@@ -59,6 +59,7 @@ var _drops: Array = []
 # them goes linearly with the flash, so they are drawn twice -- in the dark (_glass0) and at the flash's height
 # (_glass1) -- and the second is laid over the first by the flash's strength, which is the same picture. Children of
 # the top layer, so over its live parts (the rain outside, the street's glow, the beads that run).
+var _pictures: Dictionary = {}
 var _glass0: DrawnOnce = null
 var _glass1: DrawnOnce = null
 var _glass_for: Rect2 = Rect2()
@@ -705,22 +706,36 @@ func _wood(r: Rect2, vertical: bool, fl: float, seed_i: int) -> void:
 func _reveal(corners: Array, near: Color, far: Color) -> void:
 	cv.draw_polygon(PackedVector2Array(corners), PackedColorArray([near, near, far, far]))
 
+# (held here: a picture drawn once into a layer must live as long as the layer)
+func _picture(called: String) -> Texture2D:
+	if not _pictures.has(called):
+		_pictures[called] = load("res://didi/art/%s.webp" % called)
+	return _pictures[called]
+
 func _frame_fx(full: Vector2, view: Rect2, fl: float) -> void:
 	var plaster: Color = Color(0.045, 0.042, 0.050).lerp(Color(0.30, 0.32, 0.40), 0.03 * fl)
 	var fw: float = 16.0
 	var outer: Rect2 = view.abs().grow(fw)        # (abs: on the first frames, before the layout settles, it can be negative)
 	var rv: float = 22.0
 	var opening: Rect2 = outer.grow(rv)
-	# the wall round it, a faint mottle
-	cv.draw_rect(Rect2(0.0, 0.0, full.x, opening.position.y), plaster)
+	# THE WALL OF OUR ROOM (2026-12-28, a ray-marched picture, devtools/make_card_walls.py; it was plain near-black): dark figured paper,
+	# the window's painted casing, its sill, boards below, all in the low light of a lamp somewhere behind us. The flash barely reaches it
+	var room: Texture2D = _picture("room_%s" % ("m" if mobile else "d"))
+	var tall: float = full.x * float(room.get_height()) / float(room.get_width())
+	var tone: Color = Color(1.0, 1.0, 1.0).lerp(Color(1.18, 1.22, 1.34), fl * 0.5)
+	# (the picture's own window is where this layout's is; should another layout differ, the parts over and under it slide to fit)
+	var had: Vector2 = Vector2(230.0, 880.0) if mobile else Vector2(150.0, 537.0)
+	var k: float = float(room.get_width()) / full.x
 	cv.draw_rect(Rect2(0.0, opening.end.y, full.x, full.y - opening.end.y), plaster)
-	cv.draw_rect(Rect2(0.0, opening.position.y, opening.position.x, opening.size.y), plaster)
-	cv.draw_rect(Rect2(opening.end.x, opening.position.y, full.x - opening.end.x, opening.size.y), plaster)
-	for k in 40:
-		var mp: Vector2 = Vector2(h01(k * 3 + 700) * full.x, h01(k * 3 + 701) * full.y)
-		if opening.has_point(mp):
-			continue
-		cv.draw_circle(mp, 20.0 + 40.0 * h01(k + 702), Color(0.0, 0.0, 0.0, 0.05))
+	for part in [[0.0, had.x, opening.position.y - had.x, 0.0, full.x], [had.y, tall, opening.end.y - had.y, 0.0, full.x], [had.x, had.y, -1.0, 0.0, opening.position.x], [had.x, had.y, -1.0, opening.end.x, full.x]]:
+		var y0: float = part[0]
+		var y1: float = part[1]
+		var x0: float = part[3]
+		var wide: float = float(part[4]) - x0
+		var to: Rect2 = Rect2(x0, y0 + float(part[2]), wide, y1 - y0)
+		if float(part[2]) == -1.0:
+			to = Rect2(x0, opening.position.y, wide, opening.size.y)
+		cv.draw_texture_rect_region(room, to, Rect2(x0 * k, y0 * k, wide * k, (y1 - y0) * k), tone)
 	# THE REVEAL: four trapezoids from the wall's face in to the frame, the upper and the sides lit by the street
 	var night: Color = Color(0.10, 0.10, 0.13)
 	var bolt: Color = Color(0.55, 0.60, 0.75)
@@ -744,3 +759,14 @@ func _frame_fx(full: Vector2, view: Rect2, fl: float) -> void:
 	_wood(Rect2(view.get_center().x - 5.5, view.position.y, 11.0, view.size.y), true, fl, 6)
 	# a soft shadow the bars cast on the glass's lower edge (inside), and a faint sheen across the panes
 	cv.draw_colored_polygon(PackedVector2Array([view.position + Vector2(view.size.x * 0.55, 0.0), view.position + Vector2(view.size.x * 0.75, 0.0), view.position + Vector2(view.size.x * 0.35, view.size.y), view.position + Vector2(view.size.x * 0.15, view.size.y)]), Color(0.75, 0.82, 1.0, 0.025))
+	# on the sill, before the window: what one who watches a street has by them
+	var stand: float = o.end.y + 7.0
+	for thing in [["sill_mug", 118.0, 80.0], ["sill_glasses", full.x - 142.0, 92.0]]:
+		var pic_of: Texture2D = _picture(String(thing[0]))
+		var size_of: Vector2 = Vector2(float(thing[2]) * float(pic_of.get_width()) / float(pic_of.get_height()), float(thing[2])) * (1.0 if mobile else 0.8)
+		var where_at: Vector2 = Vector2(float(thing[1]) - size_of.x * 0.5, stand - size_of.y)
+		for s_k in 6:
+			cv.draw_set_transform(Vector2(float(thing[1]) - 6.0, stand - 3.0), 0.0, Vector2(1.0, 0.16))
+			cv.draw_circle(Vector2.ZERO, size_of.x * (0.40 + 0.05 * float(s_k)), Color(0.0, 0.0, 0.0, 0.11))
+		cv.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		cv.draw_texture_rect(pic_of, Rect2(where_at, size_of), false, Color(0.86, 0.86, 0.90).lerp(Color(1.0, 1.02, 1.1), fl * 0.6))

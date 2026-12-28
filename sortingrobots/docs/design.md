@@ -28,6 +28,7 @@ sortingrobots/scripts/
 ├── level_config.gd   levels: the RULE POOL, hide_after, rounds, belt_spd, swap_sec, pass_pct
 ├── main.gd           orchestrator: menu, HUD, instructions
 ├── level.gd          belts, item generation per rule, the judging window, scoring
+├── tap_hint.gd       "Just tap the belt", for a player who swipes
 ├── tutorial.gd       the coached tutorial
 ```
 
@@ -62,6 +63,10 @@ and "is it filled?", so those two are never shown together. A pool may safely co
   resolves the live parcel on that belt as GRABBED; with nothing live there a tap costs nothing. The tap counts where and when the
   finger LANDS; what it does afterward does nothing: the "left" / "right" actions the app makes of a sideways slide are
   ignored (2026-12-27; a tap that slipped tapped the other belt too).
+- **"Just tap the belt"** (`tap_hint.gd`, 2026-12-28): the author had always SWIPED here and never knew it is taps (a swipe works: it is
+  a tap where the finger lands). A finger that goes 60 units or more brings up a small plate with those words under the gates for 2.2 s, at
+  most once in 6 s; after 4 clean taps in a row it never comes again (until the app is started anew). Whoever taps never sees it; not in
+  the tutorial, where the coach says it.
 - `_resolve(b, entry, tapped)`: the truth is the parcel's card for the rule THIS belt asks
   (`_truth_on`, through `_belt_rule`). A grab of a match: +10 and a speed bonus, the claw takes it
   (`_claw_pull`). A let-ride of a non-match: +`REJECT_POINTS`, with a small green "✓ +2" floating up from the
@@ -70,8 +75,8 @@ and "is it filled?", so those two are never shown together. A pool may safely co
   than a miss because about half the parcels earn one. A grab of a non-match or a
   let-ride of a match: a miss, stamped red on the parcel. Each counts toward `rounds`; the labels hide
   after `hide_after`; the level ends at `rounds`.
-- **The staircase** (`_adapt_speed`): three right in a row, the belts x`SPEED_UP`; a miss, x`SPEED_DOWN`;
-  between `SPEED_MIN` and `SPEED_MAX` times `belt_spd`, which is set for a desktop-sized parcel and
+- **The staircase** (`_adapt_speed`): `SPEED_STREAK` (4) right in a row, the belts x`SPEED_UP` (1.05); a miss, x`SPEED_DOWN` (0.88);
+  between `SPEED_MIN` (0.60) and `SPEED_MAX` (1.40) times `belt_spd`, which is set for a desktop-sized parcel and
   scaled by the parcel's height (`SPEED_REF_ITEM_H`), so a phone runs at the same pace.
 - **Spacing** is irregular (`QC_PITCH_MIN`..`QC_PITCH_MAX` parcel heights) and independent on the two
   belts, so calls sometimes come together.
@@ -79,7 +84,7 @@ and "is it filled?", so those two are never shown together. A pool may safely co
   banner, the signs up for `SWAP_SHOW_MS` and hidden again if they were.
 - **Grading is BALANCED accuracy** (`pct_correct`): the mean of matches grabbed and non-matches let ride.
   Plain accuracy gave a player who never tapped ~50% and random tapping 59% -- within reach of a pass;
-  balanced, both are 50% (chance). `pass_pct` is set against it (65 at levels 1-2).
+  balanced, both are 50% (chance). `pass_pct` is set against it (70 at level 1 to 80 at the top).
 - **Switch cost** (`switch_cost_ms`, on the level card): how much slower a right grab is just after a
   judgment on the other belt than after one on the same belt. Each trial records `belt`, `switch` and
   `go` beside `rule`, `right`, `hidden` and `ms`.
@@ -194,6 +199,27 @@ Symbols fallback is very tall. That nearly doubled the gap between the wrapped l
 They now take `MainGlobals.get_text_font()` (1.41x); only the ✓/✗ keeps the symbol face.
 The same trap applies to every wrapped label in the app.
 
+### How hard it is (2026-12-27; the author: "way too hard")
+
+Measured with a PLAYER WHO IS A PERSON (one parcel at a time, seconds to judge that depend on the rule, slower when the other belt asks, forgetting
+rules once the signs are dark, mixing the belts up after a swap; in three skills, the middle one fitted to real plays of level 1, which had 83-95%
+right and one match in five missed).
+
+| level | rules | signs dark after | belts | belts trade rules | to pass | passes, before -> now (slow / middle / sharp player) |
+|-------|-------|------------------|-------|-------------------|---------|---------------------------------------------|
+| 1 | 2 | never | 62 | no | 70% | 3 of 3 -> 5 of 5, for all three |
+| 2 | 3 | 20 of 30 | 62 | no | 75% | 3 of 3 -> 5 of 5, for all three |
+| 3 | 6 | 14 of 32 | 68 | no | 75% | slow 1 of 3, middle 2 of 3 -> all 5 of 5 |
+| 4 | 5 | 12 of 36 | 70 | no | 80% | slow 0 of 3, middle 2 of 3 -> 3 of 5, 5 of 5 |
+| 5 | 6 | 10 of 40 | 72 | every ~32 s | 80% | slow 0 of 3, middle 0 of 3 -> 1 of 5, 4 of 5 |
+| 6 | all 10 | 8 of 40 | 76 | every ~26 s | 80% | slow 0 of 3, middle 0 of 3 -> 0 of 5, 4 of 5 |
+
+What was wrong: the belts began at 95-130 and after every THREE right ran x1.12 faster, up to x2.1: whoever did well was driven until parcels went by
+unread, so a third of the matches were missed on level 1 and more than half on level 5, by a player who knew every answer. Now they begin slower, gain
+little (x1.05 after four right, to x1.4) and the marks to pass are higher: a level is lost by judging wrongly, not by running out of
+time. About thirty parcels a minute are judged, on every level. The sharp player passes everything: beyond them is the endless top level.
+"Your usual" is made of plays at the new pace only (the task signature's `pace`).
+
 ### Passing a level
 
 Each level carries a **`pass_pct`** — the accuracy needed to move on. Below it, the **same level is
@@ -220,7 +246,7 @@ Thresholds ramp with difficulty rather than sitting flat.
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`belt_spd` x1.05 a step (to 190), `swap_sec` x0.93 a step (to 10). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+`belt_spd` x1.05 a step (to 150), `swap_sec` x0.93 a step (to 10). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
 there says "This is the top level: the next one is a step harder."
 
 ## "complete!" only when it was
@@ -342,21 +368,22 @@ games): a soft latch and machine chime for an item sorted right, a low note for 
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: A ROBOT
-SORTING STATION (2026-11-18, a new concept: the crane swinging one parcel over a pile was "a bit boring"). In a lit
-depot -- pendant lamps, a tall corrugated wall with windows, pipes, BAY 3 painted on it, floor markings, a steel drain
-grate -- parcels come out through a strip curtain on a running belt (its surface's texture slides; rollers and bolts
-along its edge), each a taped cardboard box with a shipping label and two of the game's shapes on its lid in Sleek's
-colors; they pass under a SCANNER ARCH (hazard-striped posts, a lit scan window, status lights) whose red laser sweeps
-them; at the belt's end a ROBOT ARM picks each one up -- a turning base bolted to its plinth, two tapered links solved
-to fixed lengths (`_reach`, a two-bone solve), motor housings with end caps and bolt rings at the joints, cable hoses,
-an SR-7 plate, a wrist that keeps the suction gripper pointing down -- swings it round and sets it on one of two
-chutes side by side at its right, the green or the red, by a rule (a red shape on it goes green); it slides away down
-the chute (gathering speed, tilted with it) and through a HATCH in a low steel SORTING WALL -- hazard-striped frames, a
-lamp over each -- pushing the hatch's STRIP CURTAIN aside, the strips swinging and settling after it, and that chute's
-lamp flashes (2026-11-18: before, the parcels slid sideways off the chutes into the air). The chutes and the wall are
-built into the live view too, so a parcel passes behind their rails and the wall. Baked, one picture per platform (`menu_depot.webp`, `menu_depot_d.webp`);
-the belt surface, parcels, arm, laser and lamps are live. Made up, never the board.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`): THE HALL AT NIGHT, AT WORK (made anew 2026-12-27; the author thought the depot before it could be improved).
+The hall is a RAY-MARCHED PICTURE with its lamps apart on the shared `scripts/scene_poster.gd` (`main/docs/pictures.md`): a belt out of a plain tunnel, the
+scanner over it, two hatches with a lit sign each, a green check and a red X.
+- **One clock**: every `BEAT` (3) seconds the belt moves on by one parcel. One stops under the scanner, whose line goes over it and whose corner lamps say
+  green or red; the next stops at the belt's end, where the two robots take turns: each lifts its parcel, swings inward over the belt with its arm drawn
+  in, sets it on its hatch's rollers and it slides through the strips, the sign flaring. What an arm does is four short lists of times (`TURN`, `REACH`,
+  `RISE`, `TIP`); two links are laid out from the shoulder to the wrist, the elbow up.
+- **The scanner is ONE closed housing** (2026-12-28): a screen set in its front between two striped ends, a small round lamp on each front corner. It was two striped
+  bars with four lamps, a tunnel with stripes and a screen of its own right behind them: "some mess" (the author). Its line is drawn by the parcel's own shader (`scan`), over the lid and
+  down the front, and every glow lies in a layer UNDER the robots: drawn over them all, they crossed the arms.
+- **The arms are the game's own sculpted parts** (`art/robot/`), the parcels boxes whose cards a shader draws (`menu_parcel.gdshader`). Both are lit by the hall's
+  lamps one by one (`menu_hall.gdshaderinc`, the picture's own places and falloff): the shared light map is taken at the ground, and they are high over it.
+  `menu_shade.gdshader` is their shade on the floor and on the belt, and the wear on the rollers going round. A foot stands in the picture too, for its shade.
+- `devtools/probe_motion.gd -- sortingrobots` must pass: it takes every moving part as a box (`solids()`) and finds any inside another (with a tenth to
+  spare on 2026-12-27) and any that jumps.
+- Made up, never the board.
 
 ## Audio (2026-11-19)
 

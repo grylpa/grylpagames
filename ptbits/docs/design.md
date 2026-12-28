@@ -92,41 +92,35 @@ Specific to this game:
 
 ## The look (`ptbits/scripts/arena_art.gd`)
 
-**Inside the poster's cabinet** (2026-12-11; the author: "make the game as pretty as its poster"). The menu poster shows the
-game played inside an old arcade cabinet; the arena is now that cabinet's own playfield, the same parts in the same
-places. Before it was a cool machined chamber (perforated steel floor, neon wall strips, plastic tubs, gray wedges),
-and before that four flat fills. One light, as before: the funnel at the top center, where the balls come from.
+**THE POSTER'S OWN STAGE** (2026-12-28; the author: "i think we also need to improve the game not just the poster"). The board and everything on it are RAY-MARCHED PICTURES of one little
+theater, the menu poster's (`devtools/scenes/ptbits_board.glsl`, `devtools/make_nudge_board.py`): a violet back wall with a gold star chart laid in it, red curtains, a brass funnel
+under a walnut cornice, the bumpers, and the stage's front, behind which a missed ball drops. Before it they were drawn shape by shape (an arcade cabinet's playfield, glass cups).
 
 | Part | What it is |
 |---|---|
-| `field` (still) | the cabinet's varnished top rail behind the counters (wood grain, a brass strip); the deep violet board, lacquered (a fine mottle), printed with gold stars and faint cream guide arcs inside a CREAM PINSTRIPE with turned-in corners; the funnel's warm light falling on it; shade at its edges; the painted red band where a missed ball is lost |
-| `fixtures` (still) | steel side rails with brass rivets; the BRASS FUNNEL (a hopper in the rail, panels converging on a spout as wide as the band the balls fall in, a rolled lip, a collar, rivets); the bumpers; the baskets' backs |
-| `bumper` | a chamfered brushed-steel wedge (its collision triangle), a RED RUBBER band along its two sloped faces round three chrome posts (a pinball slingshot), an amber lamp in its middle that blazes when struck (`bumper_glow`, live) |
-| `basket_back` / `basket_front` | a round CUP OF COLORED GLASS seen a little from above (2026-12-24; its front was cut away and it read as a flat U): the back is the far wall through the mouth, a thick glass foot and the round floor exactly where a ball rests (the interior's bottom), standing on the TOP of a wooden shelf; the front, over the balls, is the thin near wall, two bowed gold bands, the foot's near edge and the near half of the rolled rim. Mouth (`MOUTH`) and foot (`FOOT`) are both ellipses -- a straight foot under a round mouth looked wrong |
-| `tool` | THE POSTER'S PADDLE: a thick glazed disc of its color (its edge showing below the face) with a lighter BOSS at its center and a brass rim, on a THIN brass rod through an all-brass loop and on below it -- every part centered on the rod's line; the disc TURNED ~30 degrees about the rod (`TOOL_YAW`) as the poster's are, its thickness a band on the right with the back face's brass rim at its edge, all inside the collision circle (a first version, a thick rod with its shine off to one side and a loop wrapped in color, looked off-center and "nothing like the bats in the poster", the author) |
-| balls (`globals.gd`) | GLASS MARBLES: darker at the rim, a bright caustic inside the lower right, a twisted vane through the middle; the sheen a small curved window of light, a second faint glint and a thin rim |
-| live (`level.gd` `_draw`, `_draw_basket_fronts`) | the lane chevrons' chase, each basket's breathing pool and halo, dust in the light, ball trails; over the balls a struck bumper's light and a basket's score flash |
+| `art/board_<m\|d>.webp` | the stage behind the play, for a phone and for a computer (`level.gd` `_dress_board`) |
+| `art/over_<m\|d>.webp` | what lies over the balls: the cornice, the funnel, the stage's front |
+| `art/pail_<k>.webp`, `front_<k>.webp` | a bucket, all of it and its NEAR HALF: a ball of its color goes down between them |
+| `art/paddle_<k>.webp`, `ball_<k>.webp` | a paddle, a ball (`k`: the game's colors in order) |
+| live (`arena_art.gd`) | only light, shade, dust, trails and stars: the chevrons' chase, a bucket's own light, everyone's shade on the wall, a struck bumper, the stars out of a bucket |
 
-**The still parts are drawn ONCE** (`level.gd` `_still_field` z -5, `_still_fixtures` z 0 before the tools and
-balls, `_still_fronts` z 19: three `DrawnOnce` layers, redrawn only when a board is laid out, `_redraw_stills`). The
-whole arena used to be redrawn every frame, some 1,400 perforations included; now ~6 ms of GPU time a frame on the
-laptop's Intel graphics.
+- **The great clock** (2026-12-28, `scripts/great_clock.gd`; the author: "the game screen is still quite boring"): a window in the back wall, and deep in it the works of a clock turning slowly, wheels of brass that never come near the balls' colors.
+- **Every bucket stands on two short SPRINGS over a shelf** that stays where it is: it gives under the ball and comes up again (`level.gd` `_shelves`).
+- **A struck ball takes the paddle's light with it**: the glow round a paddle used to stay behind on the wall when it nudged a ball (the author: "strange").
+- **What lies over what** (z): the board -5, the live light and shade 0, the buckets 1, a ball in its OWN bucket 18, the buckets' near halves 19, the paddles 21, every other ball 22, `over` 24,
+  stars and flashes 25. A bucket is nothing to a ball of another color: that one passes in front.
+- **One light, from above on the left**, on everything, so a ball's picture never turns with the ball (`_pose_ball`). It slides out of the funnel's mouth in its first half second (`SLIDE`).
+- **A ball is home as soon as it is out of sight** behind its bucket's near half. Until 2026-12-28 it had to come to rest first, which could be seen through the glass and would now be half a second of nothing.
+- **The pictures are made from `level.gd`'s own numbers** (the walls, the bumpers, a bucket's walls, a paddle's disc). Change one and make them again: `make_nudge_board.py board`, `pieces`.
 
 ### Rules that must not be broken here
 
-- **Every LIVE polygon is a convex quad or a triangle** (the still layers are drawn once, so they may have stars). `draw_polygon` triangulates its input EVERY
+- **Every LIVE polygon is a convex quad or a triangle.** `draw_polygon` triangulates its input EVERY
   frame, and a concave outline can triangulate differently frame to frame — that is what made
   mother's dune crests crawl. Convex input has exactly one triangulation, and per-vertex colors
   then give a real gradient in a single call instead of a stack of banded strips.
-- **The white highlight on a ball cannot live in the ball texture.** The texture is white and
-  tinted per ball with `modulate`, which MULTIPLIES: white times a saturated red is red, so a
-  specular baked into it is just a paler patch of the ball's own color. Each ball is therefore
-  three sprites — `glow_texture` halo behind, tinted `ball_texture` sphere, untinted
-  `ball_sheen_texture` in front.
-- **What is drawn is what the ball hits.** `tool_parts().disc_radius` IS the collision radius and
-  `basket_parts()` is laid out from the same interior polygon and half-wall-thickness as the
-  collision boxes. A disc drawn a few pixels off its shape makes pushes feel wrong for a reason the
-  player cannot see. The probe asserts both.
+- **What is seen is what a ball hits.** Only a bucket's rim and its shelf reach a little past its wall, outward. A disc or a wall drawn a few pixels off its shape makes pushes
+  feel wrong for a reason the player cannot see.
 
 ### The grab hint
 
@@ -186,9 +180,10 @@ Response times are handed to the shared session record as a whole distribution, 
 
 ## The chooser tile
 
-`art/game_screen_200.png` (200 x 200) is **drawn** (`devtools/make_thumbs.py`, `nudge()`): two coiled baskets, red
-and blue, and above each a ball of its color with a paddle of that color pushing it up, on a plain blue gradient.
-**The chooser tile** (2026-12-11, installed): a CONCEPT ICON, not the game's look (the author: "concept. try to not think
+`art/game_screen_200.png` (200 x 200), since 2026-12-28 (`devtools/make_tiles.py ptbits`, `devtools/scenes/tiles/ptbits.glsl` and `ptbits.py`): THE FLICK, a finger curled behind its thumb about to send a red ball off the rim into
+the game's own red bucket with its gold bands, before the stage's violet wall. The scene is ray-marched; the hand is the one of the tile before (the author: "I still want to keep the hand gesture we have now"), rendered alone by
+`probe_nudge_tile.gd` with `NUDGE_HAND=1` and laid over it. How that hand came to be, with the ceramic cup it then stood by:
+**The tile before** (2026-12-11): a CONCEPT ICON, not the game's look (the author: "concept. try to not think
 about what we have from the game"). Turned down on the way: the game's cups, paddles and cabinet (drawn in 2-D, built in
 3-D, cut from the poster), a fingertip nudging a marble on a board, a marble run with a switch ("so bad"), a feather
 nudging the marble ("a knife edge", then "a banana" when small). THE FLICK: `devtools/probe_nudge_tile.gd` renders in
@@ -203,7 +198,7 @@ index's left out -- it lies under the thumb and only glinted). The thumb's nail 
 where it sank into the skin), runs to the real fingertip (the model's last joint stops short of it), and faces down:
 from the camera it shows only as its edge, as in a real flick. The colors are sRGB vertex colors (`vertex_color_is_srgb`;
 read as linear they were washed out) -- hands built from tubes or a distance field looked like
-clay. Rendered into `devtools/thumb_preview/nudge.png` and installed as `art/game_screen_200.png`; the hand is credited in
+clay. The hand is credited in
 the About screen and the README.
 
 ## Sounds
@@ -213,33 +208,15 @@ The physical sounds (`devtools/make_action_sounds.py`, wired in `level.gd`): `gr
 Made for this game by `devtools/make_answer_sounds.py` (synthesized, seeded; one timbre per family of
 games): a wooden chime for a ball in the right basket, a low wooden note for wrong. They replaced an arcade coin and a swoosh shared by nearly every game in the app.
 
-## The basket's mouth (2026-11-12)
-
-The dark cup interior (`arena_art.gd` `basket_parts` "cavity") starts AT the mouth. It was carried 30 px
-above it "so the cup is open at the top", which stood a black upside-down trapezoid up out of every
-basket into the arena; the dark interior and the shade under the rim already read as an open cup.
-
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: AN OLD
-ARCADE CABINET in an arcade at night -- a varnished wooden case on turned legs, a brass coin plate and slot -- among
-its NEIGHBORS (2026-11-18; the scene "occupies too little of the screen ... empty"): a CLAW MACHINE at the left (red
-lacquer, a lit glass box full of plush toys, the gantry and claw, chasing bulbs, PRIZES) and an upright at the right
-with its glowing backglass of rays and stars (its emission texture MULTIPLIES: added, it washed white); an arcade
-CARPET of neon shapes on navy, a plum damask wall, NEON SIGNS on brackets (ARCADE, PLAY; on a desktop only -- on a
-phone they ran into the title, their glow stays). The phone's camera stands closer. Behind its glass
-(soft streaks of light), the game in the cabinet's own world: the game's deep violet field with faint seams and
-guide arcs, steel side walls, a BUMPER in each lower corner as in the game (`_bumper`: a chamfered brushed-steel wedge, a red rubber ring round two chrome posts along its slope, an amber lamp; it was a flat red box, "what are those flat red things?"), a brass funnel at the top dropping glass
-marbles one at a time -- each starts INSIDE it, hidden by its walls, and drops out of its open spout's foot (the spout
-is wider than a marble: narrower, the marble showed through it, in front of it and too early, the author) -- four glazed cups in the game's colors on brackets on the side walls, and at the foot the
-four TOOLS -- a colored disc (turned a little so it reads as a disc, with a brass ring) on a neck to its loop and a
-rod into the slot. As each marble falls, the tool of its color rises to meet it, lofts it up and over into its
-cup (the marble goes INTO the cup, which is open at the top), the cup's rim lights, and the tool sinks back
-(`PERIOD` 2.7 s). The case, room and field are baked (`ptbits/art/menu_cabinet.webp`); the marbles, tools, cups,
-funnel, glass and the panel under the glass (the rods vanish into it) are live. Made up, never the board: a
-physical cabinet, not the arena.
-
-**2026-11-18:** the whole glass fits above the menu card; the paddles' brass rims on BOTH faces (the back had none); each cup stands on a wooden SHELF with a rounded lip on brass gusset brackets screwed to the wall (plain brass slabs before); brass rivets down the steel walls; the field printed with gold stars and a cream pinstripe border.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; 2026-12-28, an old arcade cabinet before):
+NUDGE'S OWN WORLD ON A LITTLE STAGE (`devtools/scenes/ptbits.glsl`). A brass funnel lets one ball fall after another; the paddle of its color slides along its slot, rises and knocks it up
+and over into its own bucket -- red and blue on the upper shelves, green and yellow under them. Never a pause: the next ball leaves as the last one lands (`EVERY` 2.05 s).
+- **The buckets bounce, as in the game** (2026-12-28, the author: "why no bounce and springs in the poster?"): each is a picture of its own (`art/part_pail_<0..3>.webp`) on two steel springs (`art/spring.webp`, the game's too) over a bracketed shelf; a ball dropping in pushes it down (`_dip`) and it swings back.
+- Each bucket has a lamp of its own, bright as a ball drops in. Paddles and balls are pictures of their own (`make_scene.py ptbits parts`: `art/part_*.webp`); a ball turns in `menu_ball.gdshader`.
+- **Moved by real sums**: a ball falls under `GRAVITY`, and the knock is what turns the speed it has into the one that carries it to its bucket, given along the line from the paddle to the ball.
+- Made up, never the board: the menu also opens mid-game.
 
 ## Audio (2026-11-19)
 

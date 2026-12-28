@@ -594,7 +594,7 @@ size: it still reads as four colored towers.
 
 `scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd` since
 2026-11-17 (the front-on drawing was "flat"): a palace of the mind floating in the game's night sky. Behind it in
-2-D: the sky shader (palace_sky.gdshader) in its STARRY style (`style` 0; the game's dark hall, style 3, read as a
+2-D: a starry sky (`poster_sky.gdshader`; the game's dark hall read as a
 grid of squares), slowly twinkling stars and a few bright ones that FLARE now and then, their four rays reaching out
 and drawing back, a moon beside the central tower and a violet glow. Its flags are cloth PENNANTS rippling in the wind
 (a vertex shader: tapering, a wave running out along them, shaded by their folds; 2026-11-18, stiff boxes before).
@@ -615,6 +615,10 @@ its menu was SILENT -- the loop is registered as "motor", which `globals.gd` now
 ## Menu poster frame rate (2026-11-19)
 
 To hold 60 fps on a mid-range phone: the 110 faint stars are one batched draw (`sprinkle`); the 14 flaring stars stay live (`_draw_back`); the moon and the violet glow are drawn once (`_moon_glow`, `_draw_moon`).
+
+Measured again on the phone at its own sharpness on 2026-12-28 (28 ms a frame then, 60 fps now): the drifting clouds are worked out at a third of the sharpness -- they have no
+edge to lose -- in a small view of their own (`poster_haze.gdshader`, its light kept as square roots so that no steps show), and `poster_sky.gdshader` puts them behind the stars.
+The sky is the same within 1 of 255. (`palace_sky.gdshader` is the level's.)
 
 ## Animations bound to their node (2026-12-06)
 

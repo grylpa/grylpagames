@@ -241,6 +241,8 @@ scoreboard's figures are live. ONE PICTURE PER PLATFORM (`menu_booth.webp` for a
 poster a short band, so its camera stands further back and sees the whole stall -- with the phone's camera the
 panel hid the table. Made up, never the board.
 
+**The Ferris wheel stands clear of the words** (2026-12-28): it turned right behind the name; it is lower, at the left (`WHEEL_C`), and a soft dark lies behind the name and the line under it.
+
 ## The chooser tile
 
 **The tile is drawn in real 3-D since 2026-12-11** (the author: the old one was "unimaginative ... one ball and a hammer both
@@ -605,10 +607,15 @@ whatever the coach asked for: all 13 steps still complete, longest step 4.0 s.
 `whack/scripts/board_backdrop.gd` (`WhackBoardBackdrop`), attached to the level's `Background` node
 in place of the tiled `res://art/grass.png` that every screen in the app used to wear.
 
-It is a **fairground whack-a-mole box looked down into** (`board.gdshader`, one shader drawn ONCE by `StillGround`, 2026-12-24; it
-was shapes): mown turf in two tones, blade over blade, combed one way and then the other as a mower leaves it, and round it a
-stuffed BOLSTER of red and cream cloth, tied in at every stripe, its shade on the grass. The stall lamp's pool of light breathes
-over it, live. The targets' holes stay `SIDE_MARGIN` (36) clear of the bolster (`level.gd`).
+It is a **fairground whack-a-mole box looked down into at night**, a RAY-MARCHED PICTURE since 2026-12-28 (`art/board_m.webp`, `board_d.webp`, `devtools/make_whack_board.py`, `devtools/scenes/whack_board.glsl`; the author: "can we improve
+the game board?"; it was a shader's painted turf in a padded bolster): grass of real blades, mown in stripes, a barber's roll of red and cream round it with brass and bulbs, a star in each corner, and what a fair drops lying along
+the edges only: daisies, popcorn, confetti, two torn tickets. The counters and the level's name stand on the stall's front board above the box (`TOP_M` / `TOP_D`). Live over it (`draw`): THE BULBS' LIGHT goes slowly round, and runs once
+after a hit (`cheer`); the bulbs' places follow the picture's own rule (`_place`), so the rail's width, the bulbs' step and the top are the same numbers in both files.
+
+**The mallet** (`draw_area.gd` `swing`, `art/mallet.webp`, 8 frames) comes down on whatever is tapped, stars fly off a right one, and targets that go SINK back into their burrows (`SINKS` 0.24 s) instead of vanishing. All of it is over
+before the next round, and none of it changes when a target can be hit.
+
+The targets' holes stay `SIDE_MARGIN` (36) clear of the rail (`level.gd`).
 
 **No earth patches** (2026-11-12): scattered over the turf with nothing ever coming out of them, they read
 as "strange unrelated rocks" and were removed. The soil is now THROWN UP BY EACH TARGET as it appears

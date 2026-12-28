@@ -125,10 +125,6 @@ func default_border(category: String) -> Color:
 		return CARD_WHITE
 	return CARD_YELLOW
 
-func background_for(_categories: Array) -> String:
-	# the dino background for every level, drawn or photographic, so the game reads as one place
-	return "res://art/dinos/bk1.jpg"
-
 # --- settings -----------------------------------------------------------------------------------
 
 func save_settings() -> void:

@@ -50,7 +50,7 @@ static func get_level(id: int) -> Dictionary:
 static func level_names() -> Array:
 	var names: Array = []
 	for lvl in LEVELS:
-		names.append("Level %d" % lvl["id"])
+		names.append(str(lvl["id"]))
 	return names
 
 static func id_to_index(id: int) -> int:

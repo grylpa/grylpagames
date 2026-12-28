@@ -9,7 +9,8 @@ extends "res://scripts/menu_poster.gd"
 # lights up and goes dark, its color falling on the balcony, the terrace, the trees -- rooms remembered and forgotten -- and all it
 # costs a phone is one picture. Flags, drifting lights, clouds and stars are 2-D. Made up, never the board.
 
-const SKY: Shader = preload("res://mmm/scripts/palace_sky.gdshader")
+const SKY: Shader = preload("res://mmm/scripts/poster_sky.gdshader")
+const HAZE: Shader = preload("res://mmm/scripts/poster_haze.gdshader")
 const PALACE: Shader = preload("res://mmm/scripts/palace.gdshader")
 const CLOUDS: Shader = preload("res://mmm/scripts/clouds.gdshader")
 const BASE: Texture2D = preload("res://mmm/art/palace_base.webp")
@@ -32,6 +33,8 @@ const HEARTHS: Array = [Vector3(-0.84, 0.6, 0.7), Vector3(0.0, 0.6, 0.9), Vector
 	Vector3(0.84, 1.5, 0.7), Vector3(-1.62, 2.6, 0.5), Vector3(1.62, 2.6, 0.5), Vector3(0.0, 4.2, 0.0), Vector3(-3.8, 1.1, 0.5)]
 
 var _sky: ColorRect = null
+var _haze: SubViewport = null
+var _haze_rect: ColorRect = null
 var _stars: MultiMeshInstance2D = null
 var _behind: Control = null
 var _moon: Control = null
@@ -59,7 +62,18 @@ func _setup() -> void:
 	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = SKY
-	m.set_shader_parameter("style", 0)
+	# the clouds, on a small canvas of their own
+	_haze = SubViewport.new()
+	_haze.disable_3d = true
+	_haze.size = Vector2i(170, 300)
+	_haze.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_haze_rect = ColorRect.new()
+	var hm: ShaderMaterial = ShaderMaterial.new()
+	hm.shader = HAZE
+	_haze_rect.material = hm
+	_haze.add_child(_haze_rect)
+	add_child(_haze)
+	m.set_shader_parameter("haze", _haze.get_texture())
 	_sky.material = m
 	add_child(_sky)
 	_stars = sprinkle(_star_list())
@@ -78,6 +92,12 @@ func _setup() -> void:
 	add_child(_palace)
 	_over = _layer(_draw_over)
 	_near = _cloud(Color(0.80, 0.78, 0.98, 0.94), 0.66)
+
+
+func _shown_changed(shown: bool) -> void:
+	super._shown_changed(shown)
+	if _haze != null:
+		_haze.render_target_update_mode = SubViewport.UPDATE_ALWAYS if shown else SubViewport.UPDATE_DISABLED
 
 
 func _layer(fn: Callable) -> Control:
@@ -142,6 +162,10 @@ func _lay_out(full: Vector2) -> void:
 	_palace.size = PIC.size * _s
 	_sky.position = Vector2.ZERO
 	_sky.size = full
+	# (a pixel for every three units, about a fifth of a phone's own each way)
+	_haze.size = Vector2i(ceili(full.x / 3.0), ceili(full.y / 3.0))
+	_haze_rect.size = Vector2(_haze.size)
+	(_haze_rect.material as ShaderMaterial).set_shader_parameter("full", full)
 	var sea: float = _c.y + 205.0 * _s
 	_far.position = Vector2(0.0, sea - 60.0 * _s)
 	_far.size = Vector2(full.x, maxf(230.0, full.y - sea + 60.0 * _s))

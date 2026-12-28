@@ -83,10 +83,11 @@ var _shade: Node2D = null    # the evening: darker toward the edges of the scree
 var _tags: Node2D = null     # the answer's tags, over everything (passerby.draw_tag_to)
 var _catcher: Control = null
 var _prompt: Label = null
-var _prompt_plain: StyleBoxFlat = null
-var _prompt_question: StyleBoxFlat = null
 var _prompt_tween: Tween = null
-var _prompt_is_question: bool = false
+var _card: Control = null                        # the lit card under the words
+var _card_tone: Color = ResultCard.ACCENT
+var _prompt_fs: int = 30
+var _prompt_box: Vector2 = Vector2.ZERO          # as large as it is about to be (the label itself takes a frame to shrink)
 var _noone_btn: Button = null
 var _people: Array = []
 
@@ -186,58 +187,35 @@ func _build() -> void:
 	# the app's reading face, as the HUD's level label -- the theme's display face (capitals) was
 	# harder to read in a sentence
 	_prompt.add_theme_font_override("font", MainGlobals.get_text_font())
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.07, 0.12, 0.86)
-	sb.set_corner_radius_all(16)
-	sb.content_margin_left = 22
-	sb.content_margin_right = 22
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 8
-	_prompt.add_theme_stylebox_override("normal", sb)
-	_prompt_plain = sb
-	# A QUESTION wears more than a feedback line: a gold edge and a shadow on its pill, bigger type
-	# and a pop as it appears (_say). Plain, the two questions read like captions and were missed.
-	var qsb: StyleBoxFlat = sb.duplicate() as StyleBoxFlat
-	qsb.bg_color = Color(0.05, 0.06, 0.11, 0.94)
-	qsb.set_border_width_all(3)
-	qsb.border_color = Color(0.976, 0.792, 0.353, 0.95)
-	qsb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
-	qsb.shadow_size = 10
-	qsb.shadow_offset = Vector2(0, 4)
-	qsb.content_margin_top = 8
-	qsb.content_margin_bottom = 10
-	qsb.content_margin_left = 26
-	qsb.content_margin_right = 26
-	_prompt_question = qsb
+	_prompt.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_prompt.add_theme_constant_override("shadow_offset_y", 2)
+	# EVERYTHING IS SAID ON THE APP'S OWN LIT CARD (2026-12-28; a chalk slate with a board hanging under it was turned down), drawn behind the words, as large as they and "No one" need
+	var room: StyleBoxEmpty = StyleBoxEmpty.new()
+	room.content_margin_left = 30
+	room.content_margin_right = 30
+	room.content_margin_top = 14 if MainGlobals.is_mobile() else 9
+	room.content_margin_bottom = 16 if MainGlobals.is_mobile() else 11
+	_prompt.add_theme_stylebox_override("normal", room)
+	_card = Control.new()
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.show_behind_parent = true
+	_card.draw.connect(func() -> void: ResultCard._draw_card(_card, _card_tone))
+	_card.resized.connect(_card.queue_redraw)
+	_prompt.add_child(_card)
 	_prompt.hide()
 	add_child(_prompt)
 
-	_noone_btn = Button.new()
+	var pill: ResultCard.CardButton = ResultCard.CardButton.new()
+	pill.tone = ResultCard.ACCENT
+	pill.add_theme_font_override("font", MainGlobals.get_text_font())
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		pill.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	for col: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		pill.add_theme_color_override(col, Color(0, 0, 0, 0))          # (it draws its own words)
+	pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_noone_btn = pill
 	_noone_btn.text = "No one"
 	_noone_btn.focus_mode = Control.FOCUS_NONE
-	# A BUTTON, NOT A CAPTION (2026-11-12): it was a dark pill with a gold edge and gold letters --
-	# exactly the question's own pill beside it, so it read as one more line of text. Now it is solid
-	# app gold with dark ink, a deeper gold lip along its bottom and a shadow under it, and pressed it
-	# sinks onto its lip.
-	var mk = func(bg: Color, lip: float, shadow: int) -> StyleBoxFlat:
-		var s: StyleBoxFlat = StyleBoxFlat.new()
-		s.bg_color = bg
-		s.set_corner_radius_all(14)
-		s.set_content_margin_all(8)
-		s.content_margin_top = 8.0 + (5.0 - lip)
-		s.border_color = ScreenBackdrop.ACCENT.darkened(0.42)
-		s.border_width_bottom = int(lip)
-		s.shadow_color = Color(0, 0, 0, 0.55)
-		s.shadow_size = shadow
-		s.shadow_offset = Vector2(0, 3)
-		return s
-	_noone_btn.add_theme_stylebox_override("normal", mk.call(ScreenBackdrop.ACCENT, 5.0, 8))
-	_noone_btn.add_theme_stylebox_override("hover", mk.call(ScreenBackdrop.ACCENT.lightened(0.15), 5.0, 10))
-	_noone_btn.add_theme_stylebox_override("pressed", mk.call(ScreenBackdrop.ACCENT.darkened(0.10), 1.0, 3))
-	var ink: Color = Color(0.10, 0.09, 0.16)
-	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		_noone_btn.add_theme_color_override(key, ink)
-	_noone_btn.add_theme_font_override("font", MainGlobals.get_text_font())
 	_noone_btn.pressed.connect(_on_noone_pressed)
 	_noone_btn.hide()
 	add_child(_noone_btn)
@@ -286,13 +264,11 @@ func _layout() -> void:
 	_prompt_y = table_y + cup_h * 0.65 + 6.0
 	_catcher.position = Vector2.ZERO
 	_catcher.size = Vector2(sw, sh)
-	MainGlobals.set_font_size(_prompt, QUESTION_FS if _prompt_is_question else 30)
+	MainGlobals.set_font_size(_prompt, _prompt_fs)
 	MainGlobals.set_font_size(_noone_btn, 26)
 	_place_prompt()
-	var bw: float = 220.0 if not mob else 300.0
-	var bh: float = 52.0 if not mob else 80.0
-	_noone_btn.position = Vector2((sw - bw) * 0.5, _top + 0.362 * a - bh * 0.5)
-	_noone_btn.size = Vector2(bw, bh)
+	_noone_btn.size = Vector2(170.0, 40.0) if not mob else Vector2(236.0, 72.0)
+	_place_noone()
 	for p in _people:
 		_fit_person(p)
 	_place_crowd()
@@ -321,6 +297,7 @@ func _place_prompt() -> void:
 	# a short one ran off a phone's screen ("Found the ball, missed t").
 	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var box: Vector2 = Vector2(text_w + mx + 2.0, text_h + my)
+	_prompt_box = box
 	_prompt.custom_minimum_size = Vector2.ZERO
 	_prompt.reset_size()
 	_prompt.size = box
@@ -328,25 +305,20 @@ func _place_prompt() -> void:
 	# last text's, and a size below that is not taken)
 	_prompt.set_deferred("size", box)
 	_prompt.position = Vector2((_w - box.x) * 0.5, _prompt_y)
+	_fit_card()
 
-# THE QUESTIONS ARE SET ON TWO LINES, a size smaller (2026-11-12): on one line at 36 the pill ran
-# across the onlookers at the table's front corners -- over their coats, near their back pockets --
-# on a phone. Two short lines at QUESTION_FS make a narrow pill that stands between them.
-const QUESTION_FS: int = 30
+# THE QUESTIONS are one line, small enough that the card stands between the onlookers at the table's front corners, clear of
+# their back pockets (at 36 it ran across their coats on a phone).
+const QUESTION_FS: int = 25
 
 # `question`: one of the two questions the player must answer -- bigger, framed in gold, popped in.
 func _say(text: String, col: Color = Color(1.0, 0.92, 0.62), question: bool = false) -> void:
 	_prompt.text = text
 	_prompt.add_theme_color_override("font_color", col)
-	# EVERY line is framed and popped now, not only the questions ("You missed..." read like a
-	# caption too): a result wears the same pill a step smaller, its edge in the line's own color.
-	var frame: StyleBoxFlat = _prompt_question
-	if not question:
-		frame = _prompt_question.duplicate() as StyleBoxFlat
-		frame.border_color = Color(col, 0.95)
-	_prompt.add_theme_stylebox_override("normal", frame)
-	_prompt_is_question = question
-	MainGlobals.set_font_size(_prompt, QUESTION_FS if question else 30)
+	_prompt_fs = QUESTION_FS if question else 30
+	_card_tone = ResultCard.ACCENT if question else col
+	_card.queue_redraw()
+	MainGlobals.set_font_size(_prompt, _prompt_fs)
 	_prompt.show()
 	_place_prompt()
 	if _prompt_tween != null and _prompt_tween.is_valid():
@@ -902,7 +874,7 @@ func _plan_crowd_theft(t0: float, tf: float) -> bool:
 # nobody to work with -- and the onlookers, the nearest and largest figures, were never robbed). It
 # comes FROM THE SIDE: an arm reaches in from beyond the screen's edge, behind the onlooker, to the
 # back pocket (which faces that edge), takes the wallet and is gone. Whose arm it is, nobody sees, so
-# the round is never "who was the pickpocket?". (A walker stepping down from the near sidewalk to the
+# the round is never "who was the thief?". (A walker stepping down from the near sidewalk to the
 # onlooker was tried first and turned down: someone coming forward to the table is far too easy to
 # notice.) _place_crowd keeps the pocket on screen.
 const THEFT_DONE_MS: float = 250.0   # every theft is over this long before the freeze (no getaway kept)
@@ -1391,51 +1363,41 @@ func _freeze(now: float) -> void:
 func _ask_cup() -> void:
 	phase = Phase.ASK_CUP
 	if not game.tutorial_mode:           # (its caption asks the same, and lay over this)
-		_say("Where is\nthe ball?", Color(1.0, 0.92, 0.62), true)
+		_say("Where is the ball?", Color(1.0, 0.92, 0.62), true)
 
 func _ask_person(now: float) -> void:
 	phase = Phase.ASK_PERSON
 	_ask_t0 = now
 	if not game.tutorial_mode:
-		_say("Who was the\npickpocket?" if _ask_thief else "Who was\nrobbed?", Color(1.0, 0.92, 0.62), true)
+		_say("Who was the thief?" if _ask_thief else "Who was robbed?", Color(1.0, 0.92, 0.62), true)
 	# "No one" is offered on EVERY level, also where no round is ever empty: a button that appeared
 	# only where it could be the answer would say something, and a round that came out empty by
 	# accident must still be answerable.
-	_noone_btn.visible = true
-	_place_noone()
+	_show_noone()
 
-# NEVER OVER ANYONE (2026-11-12): it stood at a fixed spot on the road, where the near sidewalk's
-# heads and hats reach up into it. The street is frozen while it is up, so the spot is chosen then:
-# the first of these that touches no one's body (passerby.body_rect, with a margin) -- the road, between
-# the two sidewalks, near where the player is looking; the band of shop fronts above the far sidewalk,
-# where nobody ever stands (taken whenever a near head reaches up into the road); under the question.
+# "NO ONE" STANDS ON THE QUESTION'S OWN CARD, under it: what it answers is right above it, and nobody ever stands there -- the table's front is between the onlookers.
+const NOONE_FOOT: float = 18.0
+
 func _place_noone() -> void:
-	var bs: Vector2 = _noone_btn.size
-	var a: float = _bottom - _top
-	var far_top: float = float(_lane_y[0]) - float(_lane_h[0]) * 1.08
-	var cands: Array = [
-		Vector2(_w * 0.5, _top + 0.362 * a),
-		Vector2(_w * 0.5, _top + (far_top - _top) * 0.5),
-		Vector2(_w * 0.5, _prompt.position.y + _prompt.size.y + 10.0 + bs.y * 0.5),
-	]
-	var bodies: Array = []
-	for p in _people + _crowd:
-		if is_instance_valid(p) and p.visible:
-			bodies.append((p.body_rect() as Rect2).grow(6.0))
-	var pick: Vector2 = cands[0]
-	for c in cands:
-		var r: Rect2 = Rect2(c - bs * 0.5, bs)
-		if r.position.y < _top or r.end.y > _bottom:
-			continue
-		var clear: bool = true
-		for b in bodies:
-			if r.intersects(b):
-				clear = false
-				break
-		if clear:
-			pick = c
-			break
-	_noone_btn.position = pick - bs * 0.5
+	_noone_btn.position = Vector2((_w - _noone_btn.size.x) * 0.5, _prompt_y + _prompt_box.y - 4.0)
+	_noone_btn.pivot_offset = _noone_btn.size * 0.5
+
+# the card is as large as what stands on it
+func _fit_card() -> void:
+	_card.position = Vector2.ZERO
+	_card.size = _prompt_box
+	if _noone_btn.visible:
+		_card.size.y += _noone_btn.size.y - 4.0 + (NOONE_FOOT if MainGlobals.is_mobile() else NOONE_FOOT - 6.0)
+
+func _show_noone() -> void:
+	_noone_btn.show()
+	_place_noone()
+	_fit_card()
+	_noone_btn.modulate.a = 0.0
+	_noone_btn.scale = Vector2(0.78, 0.78)
+	var tw: Tween = _noone_btn.create_tween().set_parallel(true)
+	tw.tween_property(_noone_btn, "modulate:a", 1.0, 0.16)
+	tw.tween_property(_noone_btn, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _on_cup_picked(c: int, now: float) -> void:
 	_picked_cup = c
@@ -1490,7 +1452,7 @@ func _resolve(person_right: bool, picked, now: float) -> void:
 	if _victim != null and is_instance_valid(_victim):
 		_victim.set_mark(PASSERBY.Mark.VICTIM, "Robbed")
 	if _thief_on_screen():
-		_thief.set_mark(PASSERBY.Mark.THIEF, "Pickpocket")
+		_thief.set_mark(PASSERBY.Mark.THIEF, "Thief")
 	if picked != null and not person_right:
 		if picked == _victim:
 			picked.set_mark(PASSERBY.Mark.PICKED_WRONG, "Robbed (your pick)")

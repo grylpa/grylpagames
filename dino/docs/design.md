@@ -25,22 +25,21 @@ dino/
 └── art/
     └── game_screen_200.png   # chooser tile (REQUIRED; see "Pending")
 ```
-Backgrounds are **shared** assets: `res://art/dinos/bk1.jpg` (used only when a level's
-source includes `dinos`) and `res://art/grass.png` (the weris background, used otherwise).
+The background is the game's own picture (`art/wall_<m|d>.webp`, see "Backgrounds").
 The card is the shared `res://shared/scripts/card.gd` in its photo style.
 
 ## Autoloads
 - `DinoG` (`dino/scripts/globals.gd`) — owns `game := GenericGameUtil.new("Dino","dino",0,2,0)`,
   loads image folders (export-safe: dinos probed as `dino1..N` via `ResourceLoader.exists`,
   people from an explicit shared name list — DirAccess can't enumerate res:// images in
-  exports), per-folder default border colors, background selection, settings save/load.
+  exports), per-folder default border colors, settings save/load.
 - `DinoLevelConfig` (`dino/scripts/level_config.gd`) — `LEVELS` array + helpers.
 
 ## Level config params (per LEVELS entry)
 | field | meaning |
 |-------|---------|
 | `name` | compact label ("5 DP") for the HUD, scores table and chart legend — all three are narrow |
-| `menu_name` | descriptive name for the level **dropdown** only, where there is room (" 5 Dinos+faces"). Ordered by difficulty so choosing a starting level does not mean decoding "6 D". Space-padded so the ids line up in the dropdown's mono font; `menu_names()` falls back to `name` |
+| `menu_name` | descriptive name for the level **dropdown** only, where there is room (" 5 • Dinos+faces"). Ordered by difficulty so choosing a starting level does not mean decoding "6 D". Space-padded so the ids line up in the dropdown (`main_menu.gd` `_option_text`); `menu_names()` falls back to `name` |
 | `card_size` | "small" \| "med" \| "big" — on-screen card size |
 | `card_time_sec` | seconds a card is shown before a non-answer = miss |
 | `gap_sec` | blank pause between cards |
@@ -55,12 +54,15 @@ card first picks a **folder with equal probability**, then a random unused image
 that folder. Each card carries its own border color (its folder's). Background = dino bg
 if any folder is `dinos`, else grass.
 
+**A card's time falls 6, 5, 4, 5, 4.5, 2, 2, 1.6, 1.4 s over the nine levels.** Levels 8 and 9 were 1.0 s until 2026-12-28, half of level 7's: an average player went from nearly always
+passing to about half the time; now 99% of the time (`devtools/bots/people_sim.py`).
+
 ### The top level is endless (2026-12-05)
 
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`card_time_sec` x0.94 a step (to 0.6), `gap_sec` x0.94 a step (to 0.3). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+`card_time_sec` x0.94 a step (to 0.7), `gap_sec` x0.94 a step (to 0.3). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
 there says "This is the top level: the next one is a step harder." Level 9 was a 30-minute level ("Dinos+faces, long"); it was then a 300 s level, like level 8; both are 120 s now (2026-12-05), as long as levels 6 and 7 -- what makes them harder is the 1 s a card stays up.
 
 ## Gameplay flow
@@ -101,7 +103,7 @@ there says "This is the top level: the next one is a step harder." Level 9 was a
 
 The level row's caption is **"Level"**, not "Starting level". The caption's minimum width is
 subtracted from the dropdown's, and at "Starting level" the dropdown got only 282 px of a 600 px
-row — 13 characters in the mono face the shared menu uses for numbered lists. "Level" leaves
+row — 13 characters in the mono face the shared menu then used for numbered lists. "Level" leaves
 **465 px**, enough for the widest `menu_name` (432 px) at the full theme font size.
 `main_menu._fit_option_font` shrinks the mono size only if a list still would not fit.
 
@@ -115,9 +117,9 @@ on the game chooser. Implemented in `scripts/bottom_option_buttons.gd` (`reverse
 `_apply_button_bg`, `_REV_*` colors).
 
 ## Backgrounds
-- **Always** `res://art/dinos/bk1.jpg` (`STRETCH_KEEP_ASPECT_COVERED`), for every source
-  including people-only levels (`DinoG.background_for` ignores the folders). The `_load_level`
-  code still picks `STRETCH_TILE` for a grass background, but grass is no longer selected.
+- **The poster's lagoon** from another place (2026-12-28), one finished picture for a phone and one for a computer: `art/wall_m.webp`, `wall_d.webp`, by `devtools/make_behind.py dino`,
+  darker where the card stands. Every source has it, people-only levels too. (Before: `res://art/dinos/bk1.jpg`, plain, then painted on an old wall.) The time bar is the shared `scripts/lit_bar.gd`.
+- **The answer buttons** are SLABS OF STONE, as unlike as can be (2026-12-28, the author: they "need to have some more apparent difference between them"): "New" red with a hatching egg, "Seen" green with an eye; plain faces both, without a hollow cut in them. The thing hops when the answer is given (`scripts/card_parts.gd` `answer_button`, `kick`; `devtools/make_answer_buttons.py`).
 
 ## Scoring & progression
 - Correct: `+10 + speed bonus`, `add_correct_or_mistake(1,0)`, "correct" sound.
@@ -245,13 +247,13 @@ The Recall tab is always present. It needs 3 sessions and at least two lag group
 ## The parts round the card (2026-12-25)
 
 From the shared `scripts/card_parts.gd` (`PARTS`, loaded by path; Dino and Dino N-Back use all of them, Couples and Weris some):
-- **The sign** (`Sign`, wood by `scripts/plank.gdshader`): a walnut board screwed to the wall with the question on it and, under it, how to
-  swipe, in the reading face. They were thin outlined words in the display face, straight on the picture.
-- **The rail** (`Rail`, `_lay_rail`): every card STANDS on one ledge, whatever its own shape, its foot behind the ledge's lip. The ledge is
+- **The sign** (`Sign`, "leaf"): one GREAT LEAF tied to two creepers that come down from the time bar, the question on it and, under it, how to swipe, in the reading face (2026-12-28; `art/answers/sign_leaf.webp`).
+  On a computer it is only as wide as its words need, and the picture's camera looks a little up (`make_behind.py`), so the MOUNTAINS stand clear under it: a screen-wide leaf hid them.
+  A walnut board was "foreign" to a lagoon and a slab of stone not "organic" enough (the author); before those, thin outlined words in the display face, straight on the picture.
+- **The rail** (`Rail`, `_lay_rail`): every card STANDS on one ledge, whatever its own shape, a fallen branch, longer than the screen is wide. The card is in FRONT of it, so all of its bottom edge shows (behind the branch's lip it was hidden). The ledge is
   laid once a level, where the level's tallest card ends: in the middle of its room on a phone, at the foot of it on a desktop. A card is
   set down on it from 16 units above as it fades in.
-- **The buttons** (`AnswerButton`): lit pills in red and green, each with an arrow the way its swipe goes. The words and the face are
-  drawn together from the button's draw mode, so they cannot part when the pointer is dragged off a held button.
+- **The buttons**: see "Backgrounds". The plate, the thing on it and the words are drawn together from the button's draw mode, so they cannot part when the pointer is dragged off a held button.
 - **The verdict** (`Verdict`): a round seal, a check or a cross, that pops in over the card's middle with the word under it. It was the word
   "Correct" 130 units tall across the board.
 
@@ -280,34 +282,14 @@ the game puts them.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd` (the
-shared `main_menu.gd` keeps only a slim panel at the foot): A TURNING WHEEL of the game's own dinosaur cards
-(`shared/scripts/card.gd`, 15 of them) round a great hub below the screen, its upper arc showing, turning steadily
-(0.32 rad/s); the card passing the top grows, lifts and brightens as it goes by. The cards are spaced (0.42 rad) so
-that no two ever overlap, so their stacking never changes and nothing pops -- a fan whose rising card snapped back
-under its neighbor made "disturbing jumps" and was "too slow and boring"; earlier a dealt-and-swiped card looked
-playable.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; `devtools/scenes/dino.glsl`): A TYRANT PLAYS THE GAME (2026-12-28; a wheel of cards over the
+lagoon before it was "just lazy", the author). In a clearing by the lagoon a card pops up on the log before him; he lowers his great head and studies it. New to him: a snort, and it goes to the row. Seen already: the same card in the row lights up, he
+throws up his head and roars, and it goes to the pile on the right. When the row is full it is cleared and he begins again (`BEAT` 3.3 s a card, `STREAM`).
 
-Behind them, A PREHISTORIC LAGOON AT SUNSET (2026-11-18; the darkened backdrop photo, then a painted 2-D lagoon,
-read flat): dark water rippled by a normal map, the low sun's glint path running down it toward you off its
-specular (the sun light and the sun painted in the sky line up); a volcano with a glowing crater, lava down its
-flank and a soft plume of many faint smoke puffs (a few big ones showed their edges); hazy ranges, each with a
-shoulder so the ridgeline is broken; a long-necked dinosaur wading in the shallows with ripple rings round it;
-palms with ringed, curving trunks and drooping V-section fronds; ferns framing the foot; warm depth fog. The sky's
-own top color is the background, so the sky panel's edge never shows. The lagoon is baked, one picture per platform
-(`art/menu_lagoon.webp`, `art/menu_lagoon_d.webp`); a light vignette and the cards are live.
-Made up, never the board: the menu also opens mid-game.
-
-FAST TO OPEN (2026-11-17): the photos load on threads and the cards are made three a frame (each card cost ~7 ms to
-create); each card fades in as its photo arrives. First frame ~38 ms.
+HE IS ONE REAL 3-D BODY over a skeleton of 22 bones (`tyrant.gd`, `tyrant.gdshader`; `devtools/make_tyrant.py` -> `art/dino_tyrant.res` and `hide.webp`), lit by the picture's sun with his own shadow on him. His feet never leave their places: whatever his hips do, his
+knees bend for it, and his spine bends along its whole length. Everything about him eases (`_is`). For a day he was cut-out parts turning about pins, holding the cards in his arms: "very childishly drawn. like a child would. nothing there seems to be connected right or
+move right" (the author). Also live: pterosaurs behind the volcano, the falls' shimmer, the water. Made up, never the board. The photos load on threads.
 
 ## Audio (2026-11-19)
 
 new action sounds (`devtools/make_game_sounds.py`): `swipe` as a card is thrown off, `deal` as the next lands.
-
-## The wall behind the cards
-
-**Painted on an old wall** (2026-12-24, `scripts/mural.gdshader`, shared by Dino, Dino N-Back and Couples): the same picture, now as
-paint on plaster (`art/plaster.png`, `devtools/make_plaster.py`), worn, cracked and flaked off in places, lit by one warm lamp over the
-cards and dark toward the edges. At full strength the cartoon fought the cards and the white words. The time bar is the shared
-`scripts/lit_bar.gd`: a groove with a rounded, shaded filling.

@@ -15,12 +15,14 @@ const NOWHERE: Vector2 = Vector2(-9999.0, -9999.0)
 
 # --- what `_scene()` sets, all as in the scene's file ---
 var folder: String = ""
+var stem: String = "scene"                      # what its pictures are called (a game with two scenes: Friends' "park")
 var pic: Vector2 = Vector2(920.0, 1240.0)       # the picture, in its own units
 var eye: Vector3 = Vector3.ZERO
 var pitch: float = 0.0
 var focal: float = 600.0
 var near_by: float = 4.0                        # CAM_NEAR
 var colors: Array = []                          # a color a lamp
+var water: float = 0.0                          # the picture's own water moves (1: as a pond on a still night); its plane is y 0
 var haze: Color = Color(0.5, 0.35, 0.3)         # what far movers fade into
 var haze_from: float = 14.0
 var haze_far: float = 34.0
@@ -80,28 +82,34 @@ func _setup() -> void:
 	_soft.gradient = Gradient.new()
 	_soft.gradient.offsets = PackedFloat32Array([0.0, 0.18, 0.45, 1.0])
 	_soft.gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.14), Color(1, 1, 1, 0)])
-	_near = load("res://%s/art/scene_near.webp" % folder)
+	_near = load("res://%s/art/%s_near.webp" % [folder, stem])
 	_on.resize(12)
 	_on.fill(0.0)
 	for i in colors.size():
 		_on[i] = 1.0
 	_pic = TextureRect.new()
 	_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pic.texture = load("res://%s/art/scene_base.webp" % folder)
+	_pic.texture = load("res://%s/art/%s_base.webp" % [folder, stem])
 	_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = SHADE
 	for k in ceili(float(colors.size()) / 3.0):
-		m.set_shader_parameter("light_%d" % (k + 1), load("res://%s/art/scene_light_%d.webp" % [folder, k + 1]))
-	if ResourceLoader.exists("res://%s/art/scene_skin.webp" % folder):
-		m.set_shader_parameter("skin", load("res://%s/art/scene_skin.webp" % folder))
-		m.set_shader_parameter("turn_pic", load("res://%s/art/scene_turn.webp" % folder))
-		m.set_shader_parameter("solid", load("res://%s/art/scene_solid.webp" % folder))
+		m.set_shader_parameter("light_%d" % (k + 1), load("res://%s/art/%s_light_%d.webp" % [folder, stem, k + 1]))
+	if ResourceLoader.exists("res://%s/art/%s_skin.webp" % [folder, stem]):
+		m.set_shader_parameter("skin", load("res://%s/art/%s_skin.webp" % [folder, stem]))
+		m.set_shader_parameter("turn_pic", load("res://%s/art/%s_turn.webp" % [folder, stem]))
+		m.set_shader_parameter("solid", load("res://%s/art/%s_solid.webp" % [folder, stem]))
 		m.set_shader_parameter("plan", Vector4(plan.position.x, plan.position.y, plan.size.x, plan.size.y))
 		m.set_shader_parameter("cam", eye)
 		m.set_shader_parameter("cam_view", Vector4(sin(pitch), cos(pitch), focal, 0.0))
 		m.set_shader_parameter("pic", pic)
 		m.set_shader_parameter("fog", Vector2(haze_from, haze_far))
+	if water > 0.0:
+		m.set_shader_parameter("water", water)
+		m.set_shader_parameter("near_pic", _near)
+		m.set_shader_parameter("cam", eye)
+		m.set_shader_parameter("cam_view", Vector4(sin(pitch), cos(pitch), focal, 0.0))
+		m.set_shader_parameter("pic", pic)
 	_pic.material = m
 	add_child(_pic)
 	_under = _layer(_draw_under, true)
@@ -248,12 +256,12 @@ func sign_at(d: Control, p: Vector3, text: String, high: float, yaw: float, col:
 
 
 # a vehicle or an animal, in real 3-D (scripts/scene_body.gd): "car", "cab", "truck", "cart", "boat", "sheep", "collie", "wolf"
-func new_body(kind: String, tint: Color = Color.WHITE) -> RefCounted:
+func new_body(kind: String, tint: Color = Color.WHITE, own: Dictionary = {}) -> RefCounted:
 	if bodies == null:
 		bodies = BODIES.new()
 		bodies.setup(self)
 		add_child(bodies)
-	return bodies.body(kind, tint)
+	return bodies.body(kind, tint, own)
 
 
 # Its headlamps' real light on the world, this frame: call it for each vehicle in _live(). `strong`: 11 on a dark road, 4 in a lit street

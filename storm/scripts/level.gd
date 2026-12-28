@@ -214,11 +214,14 @@ func reset():
 	for c in doors:
 		c.queue_free()
 	pipes.clear()
+	_leaking.clear()
 	doors.clear()
 	# The last board's walls, their shade and its water go WITH its tiles (2026-11-12). They were only
 	# replaced at the end of the next build, so on every level after the first the old walls stood over
 	# the new rooms going up, then jumped to the new layout ("the walls show in a delay").
-	for n in [_house_walls, _house_shadow, _house_windows, _wall_shade, _flood, _floors]:
+	if _yard != null and is_instance_valid(_yard):
+		_yard.release()
+	for n in [_house_walls, _house_shadow, _house_windows, _wall_shade, _flood, _floors, _garden]:
 		if n != null and is_instance_valid(n):
 			n.queue_free()
 	_floors = null
@@ -228,6 +231,7 @@ func reset():
 	_window_list = []
 	_wall_shade = null
 	_flood = null
+	_garden = null
 
 	time_started_level_ms = 0
 
@@ -338,6 +342,11 @@ func _start_playing():
 
 func _process(delta: float) -> void:
 	_follow_player_room(delta)
+	if _house_windows != null and is_instance_valid(_house_windows):
+		var lit: float = _lightning_flash()
+		if lit != _windows_lit:
+			_windows_lit = lit
+			_house_windows.queue_redraw()
 	if _rain_mat != null and game.playing and not game.paused():
 		_rain_mat.set_shader_parameter("t", game.game_time / 1000.0)
 		_rain_mat.set_shader_parameter("wind", _wind_at(game.game_time / 1000.0))
@@ -1305,7 +1314,7 @@ func _redraw_house() -> void:
 	for n in [_house_walls, _house_shadow, _wall_shade]:
 		if n != null and is_instance_valid(n):
 			n.queue_redraw()
-	# (the windows redraw every frame on their own: _draw_house_windows)
+	# (the windows follow the walls: _draw_house_walls lists them anew)
 
 # During play: glide to the room the player has walked into; in a corridor, keep them in view.
 func _follow_player_room(delta: float) -> void:
@@ -1721,6 +1730,7 @@ func _add_flood_layer() -> void:
 		_flood.queue_free()
 	_add_wall_shade()
 	_add_house_walls()
+	_plant_garden.call_deferred()
 	_flood = StormFloodLayer.new()
 	add_child(_flood)
 	var top_left: Vector2 = game.board_to_px(Vector2i.ZERO) - Vector2.ONE * float(game.tile_size) * 0.5
@@ -1747,10 +1757,49 @@ var _wall_shade: Node2D = null
 # lines, so a corner never loses a stretch of its line; a wall runs on past an OUTSIDE corner, stops at
 # a straight joint, and its outer line stops a wall's width short at an INSIDE corner. The rooms used to
 # lie on the rainy ground like rugs.
+const GARDEN: GDScript = preload("res://storm/scripts/garden.gd")
+var _garden: Node2D = null
+
+# the garden, once the house stands as it will be (the windows are listed as the walls are drawn, a frame later)
+func _plant_garden() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var bg: Node = get_node_or_null("BgLayer")
+	var field: Control = bg.get_node_or_null("GrassField") as Control if bg != null else null
+	if field == null or _rain == null or not is_inside_tree():
+		return
+	if _garden != null and is_instance_valid(_garden):
+		_garden.queue_free()
+	if _yard != null and is_instance_valid(_yard):
+		_yard.release()
+	_garden = GARDEN.new()
+	bg.add_child(_garden)
+	bg.move_child(_garden, _rain.get_index())
+	var wide: float = float(game.tile_size) * 6.0
+	_garden.plant(Rect2(field.position, field.size).grow(-1.0) if field.size.x > wide else Rect2(field.position, field.size),
+		Vector2i(board[0].size(), board.size()), _is_house_floor, func(c: Vector2i) -> Vector2: return game.board_to_px(c), float(game.tile_size), _window_list)
+	_garden.modulate.a = 0.0
+	var grow: Tween = MainGlobals.make_tween().bind_node(_garden)
+	grow.tween_property(_garden, "modulate:a", 1.0, 0.6)
+	grow.tween_callback(_bake_yard)
+
+# THE YARD, DRAWN ONCE (2026-12-28): the lawn and the garden under the live rain, 5 ms of a phone's frame. While the view glides between rooms it is live.
+# (The house is in front of the rain, so it cannot be in the same picture.)
+var _yard: StillGround = null
+
+func _bake_yard() -> void:
+	if not is_inside_tree() or _garden == null or not is_instance_valid(_garden):
+		return
+	if _yard == null or not is_instance_valid(_yard):
+		_yard = StillGround.attach(self)
+		_yard.stretch_to = 2.0
+	_yard.bake([_garden.get_parent().get_node_or_null("GrassField"), _garden])
+
 const HOUSE_WALL: float = 0.18          # thickness, in tiles (0.16 "a thin white frame", 0.24 "too thick")
 var _house_walls: Node2D = null
 var _house_shadow: Node2D = null
-var _house_windows: Node2D = null       # the windows: their own node, redrawn every frame (the storm)
+var _house_windows: Node2D = null       # the windows: their own node, redrawn when the lightning on them changes
+var _windows_lit: float = 0.0
 var _window_list: Array = []            # [center, along, out], filled by _draw_house_walls
 
 const HEAP: GDScript = preload("res://scripts/shape_heap.gd")      # the walls, their shade and the windows: a draw each, not thousands
@@ -1807,7 +1856,6 @@ func _add_house_walls() -> void:
 	_house_windows.z_index = 1
 	_house_windows.draw.connect(_draw_house_windows.bind(_house_windows))
 	add_child(_house_windows)
-	get_tree().process_frame.connect(_house_windows.queue_redraw)
 
 func _is_house_floor(q: Vector2i) -> bool:
 	if q.y < 0 or q.y >= board.size() or q.x < 0 or q.x >= board[q.y].size():
@@ -1872,8 +1920,10 @@ func _draw_house_walls(shadow: bool, node: Node2D) -> void:
 	if shadow:
 		return
 	_window_list = windows
+	if _house_windows != null and is_instance_valid(_house_windows):
+		_house_windows.queue_redraw()
 
-# THE WINDOWS, AND THE STORM THROUGH THEM (2026-11-12; "no storm feeling inside"): redrawn every frame.
+# THE WINDOWS, AND THE STORM THROUGH THEM (2026-11-12; "no storm feeling inside"): redrawn while lightning lights them.
 # Each is a deep frame across the wall with a light sill on the inside, its glass the dark stormy sky
 # with a sheen sliding along it, and a cool wash of daylight falling onto the floor in front of it. Every
 # few seconds LIGHTNING: a double flash that lights every pane and throws a bright burst of light in
@@ -1910,11 +1960,11 @@ func _draw_house_windows(node: Node2D) -> void:
 		var inner: Vector2 = at - n2 * hw
 		# the light on the floor in front of it
 		var reach: float = t * (1.2 + 1.3 * flash)
-		var a0: float = 0.14 + 0.45 * flash
-		var spill: PackedVector2Array = PackedVector2Array([inner + side2 * half_len, inner - side2 * half_len,
-			inner - side2 * half_len * 1.6 - n2 * reach, inner + side2 * half_len * 1.6 - n2 * reach])
-		var lc: Color = Color(0.78, 0.86, 0.98)
-		heap.quad(spill, PackedColorArray([Color(lc, a0), Color(lc, a0), Color(lc, 0.0), Color(lc, 0.0)]))
+		var a0: float = 0.34 + 0.40 * flash
+		_window_light(heap, inner, side2 * half_len, -n2, reach, Color(0.78, 0.86, 0.98, a0))
+		# and the rooms' own warm light, out over the wet hedge and grass
+		var outer: Vector2 = at + n2 * hw
+		_window_light(heap, outer, side2 * half_len, n2, t * 1.5, Color(1.0, 0.72, 0.40, 0.30))
 		# the pane, set WITHIN the wall (a dark frame standing out of it read as "strange"): pale glass the
 		# color of the overcast sky, lit by the lightning, a thin frame, a mullion (a sheen sliding along it was
 		# "some strange animation": the panes are still but for the lightning)
@@ -1928,6 +1978,23 @@ func _draw_house_windows(node: Node2D) -> void:
 		heap.line(at - n2 * hw2, at + n2 * hw2, Color(0.45, 0.47, 0.50), 1.0)
 	heap.send(node)
 
+# light through a window onto what lies before it: strongest at the sill, gone at `reach`, and soft at its sides (a plain slanted square of it
+# had two hard edges)
+const LIGHT_ACROSS: Array = [[-1.0, 0.0], [-0.55, 0.75], [0.0, 1.0], [0.55, 0.75], [1.0, 0.0]]
+const LIGHT_OUT: Array = [[0.0, 1.0], [0.35, 0.52], [0.7, 0.16], [1.0, 0.0]]
+
+func _window_light(heap: RefCounted, sill: Vector2, half: Vector2, out: Vector2, reach: float, col: Color) -> void:
+	for j in LIGHT_OUT.size() - 1:
+		for i in LIGHT_ACROSS.size() - 1:
+			var quad: PackedVector2Array = PackedVector2Array()
+			var tone: PackedColorArray = PackedColorArray()
+			for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var u: Array = LIGHT_ACROSS[i + o.x]
+				var v: Array = LIGHT_OUT[j + o.y]
+				quad.append(sill + half * float(u[0]) * (1.12 + 0.75 * float(v[0])) + out * reach * float(v[0]))
+				tone.append(Color(col, col.a * float(u[1]) * float(v[1])))
+			heap.quad(quad, tone)
+
 func _add_wall_shade() -> void:
 	if _wall_shade != null and is_instance_valid(_wall_shade):
 		_wall_shade.queue_free()
@@ -1935,6 +2002,55 @@ func _add_wall_shade() -> void:
 	_wall_shade.z_index = -1
 	_wall_shade.draw.connect(_draw_wall_shade.bind(_wall_shade))
 	add_child(_wall_shade)
+
+# THE ROOMS ARE LIT BY THEIR LAMPS (2026-12-28; every floor was one even brightness from wall to wall): a warm pool under each ceiling lamp --
+# one to every seven tiles or so -- falling off toward the walls and corners. Under the water, which stays as easy to see everywhere.
+func _draw_lamplight(heap: RefCounted, t: float) -> void:
+	var lo: Dictionary = {}
+	var hi: Dictionary = {}
+	for y in board.size():
+		for x in board[y].size():
+			var cell: OneCell = board[y][x]
+			if cell == null or not cell.ispipe or cell.room_id < 0:
+				continue
+			var p: Vector2i = Vector2i(x, y)
+			lo[cell.room_id] = p if not lo.has(cell.room_id) else (lo[cell.room_id] as Vector2i).min(p)
+			hi[cell.room_id] = p if not hi.has(cell.room_id) else (hi[cell.room_id] as Vector2i).max(p)
+	var lamps: Dictionary = {}
+	for id: int in lo:
+		var a: Vector2 = game.board_to_px(lo[id]) - Vector2(t, t) * 0.5
+		var size_px: Vector2 = game.board_to_px(hi[id]) + Vector2(t, t) * 0.5 - a
+		var n: Vector2i = Vector2i(maxi(1, roundi(size_px.x / t / 7.0)), maxi(1, roundi(size_px.y / t / 7.0)))
+		var each: Array = []
+		for j in n.y:
+			for i in n.x:
+				each.append(a + size_px * Vector2((float(i) + 0.5) / float(n.x), (float(j) + 0.5) / float(n.y)))
+		lamps[id] = [each, clampf(maxf(size_px.x / float(n.x), size_px.y / float(n.y)) * 0.62, t * 2.6, t * 5.0)]
+	const CUT: int = 3
+	for y in board.size():
+		for x in board[y].size():
+			var cell: OneCell = board[y][x]
+			if cell == null or not cell.ispipe or cell.room_id < 0:
+				continue
+			var a: Vector2 = game.board_to_px(Vector2i(x, y)) - Vector2(t, t) * 0.5
+			for j in CUT:
+				for i in CUT:
+					var quad: PackedVector2Array = PackedVector2Array()
+					var tone: PackedColorArray = PackedColorArray()
+					for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+						var p: Vector2 = a + Vector2(float(i + o.x), float(j + o.y)) * t / float(CUT)
+						quad.append(p)
+						tone.append(_lamp_tone(p, lamps[cell.room_id][0], float(lamps[cell.room_id][1])))
+					heap.quad(quad, tone)
+
+func _lamp_tone(p: Vector2, each: Array, reach: float) -> Color:
+	var light: float = 0.0
+	for l: Vector2 in each:
+		light = maxf(light, 1.0 / (1.0 + 1.6 * p.distance_squared_to(l) / (reach * reach)))
+	# from a warm lift under the lamp, through nothing, to a cool dusk in the corners
+	if light > 0.72:
+		return Color(1.0, 0.86, 0.58, (light - 0.72) / 0.28 * 0.20)
+	return Color(0.07, 0.05, 0.14, clampf((0.72 - light) / 0.45, 0.0, 1.0) * 0.40)
 
 func _shade_color(a: float) -> Color:
 	return Color(0.0, 0.0, 0.05, WALL_SHADE_ALPHA * clampf(a, 0.0, 1.0))
@@ -1945,6 +2061,7 @@ func _draw_wall_shade(node: Node2D) -> void:
 	var heap: RefCounted = HEAP.new()
 	var cols: PackedColorArray = PackedColorArray([_shade_color(1.0), _shade_color(1.0), _shade_color(0.0),
 		_shade_color(0.0)])
+	_draw_lamplight(heap, t)
 	# over the board array itself, not game.board_size: during a rebuild the size changes first
 	for y in board.size():
 		for x in board[y].size():
@@ -2075,9 +2192,15 @@ func _soak_towels(now: float) -> void:
 
 # Every puddle: {center (tiles), r (tiles), room, drip}. The one source for the drawing and the
 # rules alike, so what counts is exactly what is shown.
+var _leaking: Array = []          # the tiles with a leak, as each begins: the flood layer asks for the puddles every frame
+
+func leak_started(pipe: Node) -> void:
+	if not _leaking.has(pipe):
+		_leaking.append(pipe)
+
 func puddles() -> Array:
 	var out: Array = []
-	for p in pipes:
+	for p in _leaking:
 		if p == null or not is_instance_valid(p) or not p.water_active or p.floored_total <= 0.0:
 			continue
 		var bp: Vector2i = p.board_pos
@@ -2119,9 +2242,19 @@ func on_time_over():
 # holds FILM of water, and in part below that -- the same measure the water is drawn by. Walls,
 # bricks, drains and doors are not floor and do not count either way.
 func room_flood() -> Array:
-	var pds: Array = puddles()
+	# (only where there is water: a dry room's share is 0, and a tile no puddle reaches adds nothing -- every tile of the house tried against
+	# every puddle took a phone 40 ms, a stutter several times a second)
+	var pools: Dictionary = {}          # room id -> its puddles: center, radius
+	for pd: Dictionary in puddles():
+		var id: int = int(pd["room"])
+		if not pools.has(id):
+			pools[id] = []
+		(pools[id] as Array).append(Vector3(pd["center"].x, pd["center"].y, pd["r"]))
 	var out: Array = []
 	for i in rooms.size():
+		if pools.is_empty():
+			out.append(0.0)
+			continue
 		var r: Rect2i = rooms[i]
 		var covered: float = 0.0
 		var n: int = 0
@@ -2130,7 +2263,23 @@ func room_flood() -> Array:
 				if not _is_floor(board[row][col]):
 					continue
 				n += 1
-				covered += tile_coverage(col, row, pds)
+				var pool: Array = pools.get(int(board[row][col].room_id), [])
+				if pool.is_empty():
+					continue
+				var mid: Vector2 = Vector2(float(col) + 0.5, float(row) + 0.5)
+				var near: bool = false
+				for c: Vector3 in pool:
+					if mid.distance_to(Vector2(c.x, c.y)) < c.z + 0.4:
+						near = true
+						break
+				if not near:
+					continue
+				for sp: Vector2 in _SAMPLES:
+					var pt: Vector2 = Vector2(col, row) + sp
+					for c: Vector3 in pool:
+						if pt.distance_to(Vector2(c.x, c.y)) < c.z:
+							covered += 1.0 / float(_SAMPLES.size())
+							break
 		out.append(covered / float(n) if n > 0 else 0.0)
 	return out
 

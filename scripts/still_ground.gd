@@ -225,6 +225,7 @@ func _place_picture(main: Viewport) -> void:
 		parent.add_child(_shown)
 		parent.move_child(_shown, 0)
 	_shown.texture = _vp.get_texture()
+	_shown.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var xf: Transform2D = main.get_canvas_transform()
 	if layer_node != null:
 		xf = (layer_node as CanvasLayer).get_final_transform()
@@ -325,6 +326,13 @@ func _watch_view() -> void:
 	var now: Transform2D = _view_now()
 	if now.is_equal_approx(_baked_view):
 		return
+	if stretch_to > 1.0 and _still_covers(now):
+		# (a glide in from a wide view: the picture, stretched a little, until the live ground is cheap)
+		_shown.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		if not now.is_equal_approx(_last_view):
+			_view_still = 0
+			_last_view = now
+			return
 	var main: Viewport = get_viewport()
 	if _view_still == 0 or not now.is_equal_approx(_last_view):
 		main.canvas_cull_mask = main.canvas_cull_mask | BIT      # live while it moves
@@ -338,6 +346,17 @@ func _watch_view() -> void:
 		bake(_nodes.duplicate())
 
 var _last_view: Transform2D = Transform2D.IDENTITY
+
+# A CAMERA THAT ZOOMS IN (Storm's opening glide, 2026-12-28): live, the whole lawn was drawn in the wide view's first ten frames, 100 ms each on a phone. With this over 1 the
+# picture stays up while the view moves INSIDE it, until it is stretched by this much; then the ground is live to the glide's end.
+var stretch_to: float = 1.0
+
+func _still_covers(now: Transform2D) -> bool:
+	if _shown == null or not is_instance_valid(_shown) or not _shown.visible or _shown.texture == null:
+		return false
+	var move: Transform2D = _baked_view * now.affine_inverse()          # the screen now, in the picture's own pixels
+	var px: Vector2 = Vector2(_vp.size)
+	return move.get_scale().x * stretch_to >= 1.0 and Rect2(Vector2.ZERO, px).grow(1.0).encloses(move * Rect2(Vector2.ZERO, px))
 
 func _process(_delta: float) -> void:
 	if _nodes.is_empty() or not is_instance_valid(_nodes[0]):

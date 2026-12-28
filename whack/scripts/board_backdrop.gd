@@ -5,9 +5,11 @@ class_name WhackBoardBackdrop
 # lying on a surface with a countdown ring around each; there is no horizon and no depth in this
 # game, so a backdrop with a horizon in it is a different picture from the one being played.
 #
-# It is a fairground whack-a-mole box looked down into: a striped fairground rail around the four
-# sides, mown turf inside it, scattered earth where things have been coming up, and the stall lamp
-# overhead as a pool of light on the grass.
+# It is a fairground whack-a-mole box looked down into at night: a barber's roll of red and cream
+# around the four sides with bulbs along it, mown grass inside, and what a fair drops -- daisies aside,
+# popcorn, confetti, two torn tickets -- along the edges. Since 2026-12-28 a ray-marched picture, one for
+# a phone and one for a computer (devtools/make_whack_board.py; a shader's painted turf before it), and
+# the bulbs' light RUNS round it.
 #
 # Two earlier attempts, both worth not repeating:
 #
@@ -20,85 +22,96 @@ class_name WhackBoardBackdrop
 #
 # What keeps it clear of the game is placement and shape, not faintness:
 #
-#  - **Nothing filled and circular.** A filled circle on this board is a target and the player is
-#    being timed against it. The earth is drawn as irregular polygons, the lamp is a soft texture.
-#  - **The middle is the quietest part.** The rail is at the edges, the earth patches hug them, and
-#    the center carries the lamp pool and the mown bands and nothing else.
-#  - **Nothing moves fast.** The lamp breathes over five seconds and the pollen drifts. A sweep or
-#    a flash would pull the eye at exactly the moment the game is measuring where it went.
+#  - **Nothing filled and circular on the grass.** A filled circle on this board is a target and the
+#    player is being timed against it.
+#  - **The middle is the quietest part**: the mown bands and nothing else.
+#  - **Nothing moves fast.** The light on the bulbs goes round slowly and softly, on the rail alone. A
+#    flash would pull the eye at exactly the moment the game is measuring where it went. (After a hit
+#    the bulbs do run: nothing is being asked then.)
 
-const BOARD: Shader = preload("res://whack/scripts/board.gdshader")
-const LAMP: Color = Color(1.0, 0.87, 0.58)
-const RAIL_W: float = 20.0       # the fairground rail around the box, on desktop
-const RAIL_SEG: float = 44.0     # one painted segment of it
-const MOWN_H: float = 56.0       # a mower's width
+# (the rail's width and the bulbs' step in the two pictures: make_whack_board.py)
+const RAIL_M: float = 35.0
+const RAIL_D: float = 20.0
+const STEP_M: float = 56.0
+const STEP_D: float = 40.0
+const TOP_M: float = 94.0            # the box begins under the counters and the level's name, which stand on the stall's front board
+const TOP_D: float = 90.0
+const WARM: Color = Color(1.0, 0.72, 0.36)
 
-# Every number in this file is in the project's own units, not device pixels: the window stretches
-# `canvas_items` (aspect `keep`) so nothing here needs to know what it is being drawn on.
-#
-# The canvas is 680 units WIDE on both platforms, but it is NOT the same shape: MainGlobals._ready()
-# sets content_scale_size to 680x1200 on mobile against the project's 680x788. So a fixed number of
-# units is the same share of the WIDTH everywhere and a smaller share of the HEIGHT on a phone —
-# which is the same reason every font in this app carries a mobile variant (`36 if is_mobile() else
-# 22`, a ratio of 1.6 against the 1200/788 = 1.52 the canvas grew by).
-#
-# `_k()` is that adjustment applied to scenery instead of type, plus a little for apparent size: a
-# phone is a physically smaller piece of glass than a maximized desktop window, so matching the
-# share of the screen is not the same as matching what the eye sees.
-static func _k() -> float:
-	return 1.75 if MainGlobals.is_mobile() else 1.0
+static var _bulbs: PackedVector2Array = PackedVector2Array()
+static var _bulbs_for: Vector2 = Vector2.ZERO
+static var _cheer: float = -9.0              # when the last hit was, on the backdrop's own clock
+static var _now: float = 0.0
 
-# The turf and the bolster never change: drawn once (StillGround; thousands of blades and the rail's polygons were sent to the
-# screen every frame). The control returned draws only what moves over them: the lamp's breath, the pollen.
+
 static func attach(parent: Control) -> Control:
 	var bg: Control = parent.get_node_or_null("BoardBackdrop") as Control
 	if bg != null:
 		return bg
-	var board: ColorRect = ColorRect.new()
+	var board: TextureRect = TextureRect.new()
 	board.name = "Board"
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	board.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var look: ShaderMaterial = ShaderMaterial.new()
-	look.shader = BOARD
-	board.material = look
+	board.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	board.stretch_mode = TextureRect.STRETCH_SCALE
+	board.texture = load("res://whack/art/board_%s.webp" % ("m" if MainGlobals.is_mobile() else "d"))
 	parent.add_child(board)
 	parent.move_child(board, 0)
 	bg = Control.new()
 	bg.name = "BoardBackdrop"
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var light: CanvasItemMaterial = CanvasItemMaterial.new()
+	light.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	bg.material = light
 	parent.add_child(bg)
 	parent.move_child(bg, 1)
-	var still: StillGround = StillGround.attach(parent)
-	var lay: Callable = func() -> void:
-		if board.size.x < 4.0 or board.size.y < 4.0:
-			return
-		var k: float = _k()
-		look.set_shader_parameter("size", board.size)
-		look.set_shader_parameter("rail", RAIL_W * k)
-		look.set_shader_parameter("seg", board.size.x / roundf(board.size.x / (RAIL_SEG * k)))
-		look.set_shader_parameter("mown", MOWN_H * k)
-		still.bake([board])
-	board.resized.connect(lay)
-	lay.call_deferred()
 	return bg
 
 
+# a hit: the bulbs run round once
+static func cheer() -> void:
+	_cheer = _now
+
+
+# the bulbs in order round the box, by the picture's own rule (scenes/whack_board.glsl)
+static func _place(sz: Vector2) -> void:
+	_bulbs_for = sz
+	_bulbs.clear()
+	var phone: bool = MainGlobals.is_mobile()
+	var rail: float = RAIL_M if phone else RAIL_D
+	var step: float = STEP_M if phone else STEP_D
+	var far_in: float = 16.0 * rail / 35.0
+	var top: float = TOP_M if phone else TOP_D
+	var high: float = sz.y - top
+	var across: int = maxi(floori((sz.x - rail * 2.4) / step + 0.5), 1)
+	var down: int = maxi(floori((high - rail * 2.4) / step + 0.5), 1)
+	for i in across:
+		_bulbs.append(Vector2(rail * 1.2 + (float(i) + 0.5) * (sz.x - rail * 2.4) / float(across), top + far_in))
+	for i in down:
+		_bulbs.append(Vector2(sz.x - far_in, top + rail * 1.2 + (float(i) + 0.5) * (high - rail * 2.4) / float(down)))
+	for i in across:
+		_bulbs.append(Vector2(sz.x - rail * 1.2 - (float(i) + 0.5) * (sz.x - rail * 2.4) / float(across), sz.y - far_in))
+	for i in down:
+		_bulbs.append(Vector2(far_in, sz.y - rail * 1.2 - (float(i) + 0.5) * (high - rail * 2.4) / float(down)))
+
+
 static func draw(bg: Control, t: float) -> void:
-	var w: float = bg.size.x
-	var h: float = bg.size.y
-	if w < 4.0 or h < 4.0:
+	_now = t
+	if bg.size.x < 4.0 or bg.size.y < 4.0:
 		return
-	var breath: float = 0.5 + 0.5 * sin(t * TAU / 5.0)
+	if bg.size != _bulbs_for:
+		_place(bg.size)
 	var glow: Texture2D = MainGlobals.menu_glow_texture()
-	if glow != null:
-		var d: float = maxf(w, h) * 1.35
-		bg.draw_texture_rect(glow, Rect2(w * 0.5 - d * 0.5, h * 0.5 - d * 0.5, d, d), false,
-			Color(LAMP.r, LAMP.g, LAMP.b, 0.05 + 0.035 * breath))
-	# Pollen over the grass. Few, small, slow.
-	for i in 11:
-		var seed_f: float = float(i) * 1.6180339
-		var speed: float = 6.0 + fmod(seed_f * 29.0, 7.0)
-		var y: float = h - fposmod(fmod(seed_f * 173.0, h) + t * speed, h)
-		var x: float = fmod(seed_f * 401.0, w) + sin(t * 0.28 + seed_f * 5.0) * 22.0
-		bg.draw_circle(Vector2(x, y), 1.5, Color(LAMP.r, LAMP.g, LAMP.b, 0.14 + 0.10 * breath))
+	if glow == null:
+		return
+	var one: float = 1.0 if MainGlobals.is_mobile() else 0.66
+	var joy: float = clampf(1.0 - (t - _cheer) / 1.1, 0.0, 1.0)
+	var n: int = _bulbs.size()
+	for i in n:
+		var u: float = float(i) / float(n)
+		var slow: float = pow(0.5 + 0.5 * sin(TAU * (u * 5.0 - t * 0.16)), 3.0)
+		var fast: float = pow(0.5 + 0.5 * sin(TAU * (u * 6.0 - t * 1.3)), 3.0)
+		var how: float = 0.16 + 0.34 * slow + 0.75 * fast * joy
+		var r: float = 44.0 * one
+		bg.draw_texture_rect(glow, Rect2(_bulbs[i] - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(WARM, how))

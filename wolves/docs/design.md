@@ -479,11 +479,10 @@ yellow fences, brick blocks and a plain dark lawn):
   (and long before, mowing stripes, which read as bands across the board).
 - **Farm props** (`farm_prop.gd`, `WolvesFarmProp`): a "brick" is a HAY BALE, a BOULDER or a WATER TROUGH,
   seen from above on a soft shadow, sculpted like the animals (2026-12-24, the same picture). Still a brick to the game.
-- **The woods** (`forest.gdshader`, `level._plant_forest` from `_fit_ground_to_board`): the lawn runs on
-  past the fence and DARKENS into the trees' shade, the canopy closing in further out as soft irregular
-  masses -- no single trees. RENDERED ONCE per board into a texture at a third of the resolution (it is
-  many noise lookups a pixel; run every frame over the whole screen it cost a phone its frame rate), drawn
-  with premultiplied alpha. Round tree crowns were tried first: on a phone, a children's playground.
+- **The woods** (2026-12-28, `level.gd`, the node `Wood`): firs and broad crowns seen from above, the app's own sculpted ones (`scripts/nature.gd`), standing close from a tile and a half outside the fence, smaller
+  and lighter where the wood begins, bigger and sunk in the dark behind; the far ones first, every shadow under every tree. Nothing stands within a tile of the fence, so a wolf at it is always in the open. Part
+  of the still ground. Under them `forest.gdshader` darkens the lawn. (Before: soft dark masses with no single trees; plain round crowns, before that, looked like a playground.)
+- **The pasture has grass in it** (2026-12-28, `pasture.gdshader`): blades, clover and worn patches lit from the upper left, still quieter than the animals.
 
 ## To the screen's foot (2026-11-11)
 
@@ -503,6 +502,8 @@ WORLD IS A RAY-MARCHED PICTURE (devtools/scenes/wolves.glsl; scripts/scene_poste
 every foot standing still on the ground until it is lifted. **THEIR ROUNDS ARE LAID SO THAT NOTHING MEETS**: they share one clock (ROUND),
 so the wolf and the dog are always on opposite sides; devtools/probe_motion.gd measures it. (Pictures from 24 directions before: "the dogs
 and wolves turn sharply, and they pass through trees and sheep", the author.) Made up, never the board.
+
+**Birds cross the empty sky** now and then (2026-12-28, the author's wish; `_draw_birds`, `_bird`): a small flock, wings beating and gliding, behind the hills and firs (`veiled`), never over the name.
 
 ## Audio (2026-11-19)
 

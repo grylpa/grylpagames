@@ -57,7 +57,11 @@ void fragment() {
 	vec3 leaf = mix(vec3(0.035, 0.10, 0.05), vec3(0.08, 0.18, 0.08), tone);
 	float rise = canopy_at(p + vec2(4.0, 5.0), d) - cov;
 	leaf *= 1.0 - 0.25 * clamp(rise, 0.0, 1.0);
+	// (the shade is a brownish one, 2026-12-28: under a black one the lawn round the pasture stayed a cold emerald beside it)
+	float warm = d > 0.0 ? 0.42 : 0.0;
+	shade = max(shade, warm);
 	float a = shade + (1.0 - shade) * cov;
-	vec3 rgb = leaf * cov / max(a, 0.001);
+	vec3 under = mix(vec3(0.17, 0.19, 0.055), vec3(0.03, 0.045, 0.02), smoothstep(0.3 * tile, 4.0 * tile, d));
+	vec3 rgb = (leaf * cov + under * shade * (1.0 - cov)) / max(a, 0.001);
 	COLOR = vec4(rgb, a);
 }

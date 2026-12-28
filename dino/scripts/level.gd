@@ -64,8 +64,8 @@ var _hint: Label = null
 var _feedback: PARTS.Verdict = null
 var _sign: PARTS.Sign = null
 var _rail: PARTS.Rail = null
-var _btn_new: PARTS.AnswerButton = null
-var _btn_seen: PARTS.AnswerButton = null
+var _btn_new: Button = null
+var _btn_seen: Button = null
 const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
 const PARTS: GDScript = preload("res://scripts/card_parts.gd")   # the sign, the rail, the buttons, the seal
 var _bar_track: ColorRect = null   # per-card timeout bar (track)
@@ -115,11 +115,9 @@ func _build_ui() -> void:
 	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var wall: ShaderMaterial = ShaderMaterial.new()          # painted on an old wall, lit over the cards (2026-12-24)
-	wall.shader = preload("res://scripts/mural.gdshader")
-	wall.set_shader_parameter("plaster", preload("res://art/plaster.png"))
-	_bg.material = wall
-	_bg.resized.connect(func() -> void: wall.set_shader_parameter("wall", _bg.size))
+	# the poster's lagoon, seen from the bank (2026-12-28, devtools/make_behind.py; a painting on an old wall before it fought with the cards)
+	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg.texture = load("res://dino/art/wall_%s.webp" % ("m" if MainGlobals.is_mobile() else "d"))
 	add_child(_bg)
 
 	# per-image timeout bar (below the header, above the level number)
@@ -138,7 +136,7 @@ func _build_ui() -> void:
 	_bar_fill.visibility_changed.connect(_bar_track.queue_redraw)
 	add_child(_bar_fill)
 
-	_sign = PARTS.Sign.new()
+	_sign = PARTS.Sign.new("leaf")
 	add_child(_sign)
 	_instruction = _make_label(34, PARTS.CREAM)
 	_instruction.text = "Seen this card already?"
@@ -148,17 +146,17 @@ func _build_ui() -> void:
 	_hint.text = "Swipe right = seen, left = new"
 	add_child(_hint)
 
-	_rail = PARTS.Rail.new()
+	_rail = PARTS.Rail.new("branch")
 	add_child(_rail)
 
 	_feedback = PARTS.Verdict.new()
 	add_child(_feedback)
 
-	_btn_new = PARTS.AnswerButton.new("New", Color(0.84, 0.30, 0.25), -1)
+	_btn_new = PARTS.answer_button("New", "red_stone", "egg_seen", -1)
 	_btn_new.pressed.connect(_on_new_pressed)
 	add_child(_btn_new)
 
-	_btn_seen = PARTS.AnswerButton.new("Seen", Color(0.18, 0.60, 0.30), 1)
+	_btn_seen = PARTS.answer_button("Seen", "green_stone", "eye", 1)
 	_btn_seen.pressed.connect(_on_seen_pressed)
 	add_child(_btn_seen)
 
@@ -187,7 +185,7 @@ func _layout() -> void:
 	var btn_y: float = sh - btn_h - btn_margin_bottom
 
 	# fonts scale up on mobile
-	MainGlobals.set_font_size(_instruction, 30)
+	MainGlobals.set_font_size(_instruction, 28)
 	MainGlobals.set_font_size(_hint, 22)
 	for b in [_btn_new, _btn_seen]:
 		MainGlobals.set_font_size(b, 32)
@@ -206,7 +204,10 @@ func _layout() -> void:
 	var hint_line: float = 42.0 if mob else 30.0
 	var text_top: float = hh + (78.0 if mob else 72.0)
 	var pad: float = 14.0 if mob else 9.0
-	_sign.hang(Rect2(18.0, text_top, sw - 36.0, instr_line + hint_line + pad * 2.0))
+	_sign.roof = bar_y + _bar_h - 4.0          # (its creepers come down from the time bar, not across the clock)
+	# (as wide as its words need: wider, on a computer it hid the mountains)
+	var leaf_w: float = sw - 36.0 if mob else 470.0
+	_sign.hang(Rect2((sw - leaf_w) * 0.5, text_top, leaf_w, instr_line + hint_line + pad * 2.0))
 	text_top += pad
 	_place(_instruction, 0.0, text_top, sw, instr_line)
 	_place(_hint, 0.0, text_top + instr_line, sw, hint_line)
@@ -256,7 +257,7 @@ func _lay_rail() -> void:
 		tall = maxf(tall, maxf(minf(_card_avail_w, _card_avail_h / asp) * _card_frac, 60.0) * asp)
 	# in the middle of its room on a phone; at the foot of it on a desktop, by the buttons
 	_rail_y = _card_area_top + ((_card_avail_h + tall) * 0.5 if MainGlobals.is_mobile() else _card_avail_h)
-	_rail.lay(Vector2(8.0, _rail_y - 9.0), float(MainGlobals.screen_size.x) - 16.0, RAIL_H)
+	_rail.lay(Vector2(-26.0, _rail_y - 9.0), float(MainGlobals.screen_size.x) + 52.0, RAIL_H)          # (a fallen branch, longer than the screen is wide)
 	_place(_feedback, 0.0, _rail_y - tall * 0.5 - 160.0, float(MainGlobals.screen_size.x), 320.0)     # over the card's middle
 
 func _aspects() -> Array:
@@ -419,15 +420,6 @@ func _load_level(id: int) -> void:
 	else:
 		for f in _folders:
 			_folder_colors.append(DinoG.default_color(f))
-
-	var bgpath: String = DinoG.background_for(_folders)
-	if ResourceLoader.exists(bgpath):
-		_bg.texture = load(bgpath)
-		# grass is a small tile (weris TILES it, stretch_mode 1); bk1 is a full image (cover).
-		if bgpath.ends_with("grass.png"):
-			_bg.stretch_mode = TextureRect.STRETCH_TILE
-		else:
-			_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 
 	# per-level time budget: the clock is (re)set to duration each level. Runs after
 	# game.reset() in main.new_game, so it takes precedence.
@@ -632,6 +624,8 @@ func _register_answer(said_seen) -> void:
 	if not timed_out and (game.game_time - _show_start_ms) < 150.0:
 		return
 	_answered = true
+	if not timed_out:
+		PARTS.kick(_btn_seen if bool(said_seen) else _btn_new)          # (also for a swipe or a key)
 	var correct: bool = (not timed_out) and (bool(said_seen) == _cur_was_seen)
 	# Four counts, not one percentage: saying "seen" more often as recognition slips would keep
 	# the percentage flat while the hits and false alarms both climbed.

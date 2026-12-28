@@ -125,7 +125,9 @@ static func derived_pct(rec: Dictionary) -> int:
 # PLAYS FROM BEFORE A GAME'S RULES CHANGED (2026-12-26): Weris looks for each person several times now, so its times and shares are not
 # those of the plays before. Once there is a play under the new rules (its task names the setting), "your usual" and "then against
 # now" are worked out from such plays alone. The old ones keep their place in the scores and on the ladder of levels.
-const NEW_RULE_SETTINGS: Array = ["rounds_per_person"]
+# "pace" (2026-12-27): Friends (people come along the path from a size a face can be told at) and Sorting Robots (slower belts).
+# 2026-12-28: Pockets (more time for a ball) and Polka Dots (the choices fade before the round is over).
+const NEW_RULE_SETTINGS: Array = ["rounds_per_person", "pace"]
 
 static func same_rules(sessions: Array) -> Array:
 	for setting: String in NEW_RULE_SETTINGS:

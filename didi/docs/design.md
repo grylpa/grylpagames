@@ -380,6 +380,9 @@ along the pavement, the coat faced us and the feet went sideways: "like egyptian
 - Each has a shade on the ground away from the lamp (`street_shade.gdshader`). No shadow map in the live view.
 - **After changing the street, the lamp or the curb, bake both pictures again** (`devtools/make_menu_bake.gd`).
 
+**The room we look out of is a picture** (2026-12-28; flat paint before): old plaster round the window (`art/room_m.webp`, `room_d.webp`), and on the sill a mug and a pair of field glasses (`sill_mug.webp`, `sill_glasses.webp`), ray-marched by
+`devtools/make_card_walls.py room` and `things`; drawn in `_frame_fx`. The script holds them in `_pictures`: a picture drawn once and let go is freed and comes out white.
+
 ## Audio (2026-11-19)
 
 the MENU has its own loop (`art/sounds/didi_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `didi_menu`): the game's music with the poster's world in front -- rain on the window, thunder far off, wet steps, a car through puddles; the GAME loop carries its world too, gentler (`GAME_WORLDS`): rain on the glass, wet steps far off (no thunder: the lightning brings its own); new action sounds (`devtools/make_game_sounds.py`): `thunder` / `thunder2` 0.1-0.5 s after each lightning (Storm's recordings, two players in turn).

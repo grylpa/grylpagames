@@ -3,8 +3,6 @@ extends CanvasLayer
 signal sig_level_is_done(level_id: int, avg_time_ms: int, pct_correct: int)
 signal update_score(delta: int)
 
-const _FEEDBACK_OK_COLOR: Color = Color(0.25, 1.0, 0.35, 1.0)
-const _FEEDBACK_BAD_COLOR: Color = Color(1.0, 0.38, 0.38, 1.0)
 
 # Characters available — uppercase letters and digits
 const CHARSET: Array = [
@@ -25,10 +23,10 @@ const CONFUSABLE_GROUPS: Array = [
 
 var _level: int = 1
 var _cfg: Dictionary = {}
-var _panels_bk_color: Color = Color.ORANGE
-var _dots_color: Color = Color.BLACK
-var _letters_color: Color = Color.BLACK
-var _timeout_bar: Control = null        # the round's time left, over the tray (LIT_BAR)
+const LETTERS: Color = Color(0.98, 0.96, 0.86)
+const MOONLIGHT: Color = Color(0.56, 0.76, 1.0)       # the letter, as it comes up behind its fireflies
+var _glow: Color = Color(1.0, 0.80, 0.30)             # the level's fireflies
+var _timeout_bar: Control = null        # the round's time left, over them all (LIT_BAR)
 var _time_left: float = 1.0
 var _timeout_duration: float = 0.0
 
@@ -47,25 +45,28 @@ var _can_click: bool = false
 var _round_id: int = 0
 var _first_round: bool = true
 
-# THE BOARD (2026-12-25): a big enameled tray on a blue tablecloth, the dots painted on it wherever the round puts them; under it a saucer of the same
-# set for each letter to choose from (enamel_dish.gd). The same arrangement on a phone and on a computer.
-const DISH: GDScript = preload("res://polkadots/scripts/enamel_dish.gd")
+# THE POND (2026-12-28): fireflies hang over the water in the poster's own night, wherever the round puts them, and the choices float below on lily pads (lily_pad.gd). A big enameled
+# board held the dots before ("let go of the big board completely", the author). The same arrangement on a phone and on a computer.
+const PAD: GDScript = preload("res://polkadots/scripts/lily_pad.gd")
+const CARD_PARTS: GDScript = preload("res://scripts/card_parts.gd")
 const LIT_BAR: GDScript = preload("res://scripts/lit_bar.gd")
-# the letter fills the tray (it took under a third of its width): LETTER_K times as large as the levels were tuned at, and so are its dots; as many of them
+# the letter is big (it took under a third of the width): LETTER_K times as large as the levels were tuned at, and so are its dots; as many of them
 const LETTER_K: float = 1.38
 const LETTER_PX: int = int(200.0 * LETTER_K)
-const TRAY_RIM: float = 17.0
-const TRAY_WALL: float = 20.0
+const EDGE: float = 41.0                 # the fireflies' own ground is this much smaller each way than the room for it (the board's rim: the levels were tuned at that size)
 const BAR_H: float = 14.0
 const GAP: float = 16.0
-const SAUCER_MAX: float = 168.0
-var _tray: Node2D = null
+const PAD_MAX: float = 168.0
+var _verdict: CARD_PARTS.Verdict = null
+var _letter_top: float = 0.0          # where the round's letter begins, in the dots' own units
+var _field: Rect2 = Rect2()             # where the fireflies hang
 
 func _ready() -> void:
 	$CharViewport.size = Vector2i(256, 256)
 	$CharViewport.transparent_bg = true
 	$CharViewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	%CharLabel.add_theme_font_override("font", MainGlobals.get_system_sans_font())
+	%CharLabel.add_theme_color_override("font_color", Color.WHITE)          # (tinted as it is shown)
 	var root_ctrl: Control = $"Root"
 	root_ctrl.offset_left = 10.0
 	root_ctrl.offset_top = 100.0
@@ -148,10 +149,10 @@ func _apply_layout() -> void:
 	var root_ctrl: Control = $"Root"
 	room.y = float(MainGlobals.full_screen_size.y) + root_ctrl.offset_bottom - root_ctrl.offset_top
 	var n: int = int(_cfg["num_options"])
-	# five saucers in one row are small under a thumb: on a phone they stand in two
+	# five pads in one row are small under a thumb: on a phone they stand in two
 	var rows: int = 2 if n > 4 and room.y > room.x * 1.3 else 1
 	var in_row: int = ceili(float(n) / float(rows))
-	var across: float = minf(minf((room.x - GAP * float(in_row - 1)) / float(in_row), SAUCER_MAX), room.y * (0.21 if rows == 1 else 0.145))
+	var across: float = minf(minf((room.x - GAP * float(in_row - 1)) / float(in_row), PAD_MAX), room.y * (0.21 if rows == 1 else 0.145))
 	var below: float = across * float(rows) + GAP * 0.7 * float(rows - 1)
 	var tray: Vector2 = Vector2(room.x, room.y - BAR_H - below - GAP * 2.6)
 	tray.y = minf(tray.y, tray.x * 1.12)
@@ -159,16 +160,13 @@ func _apply_layout() -> void:
 	var top: float = maxf((room.y - (BAR_H + GAP + tray.y + GAP * 1.6 + below)) * 0.4, 0.0)
 	_timeout_bar.position = Vector2((room.x - tray.x) * 0.5 + 24.0, top)
 	_timeout_bar.size = Vector2(tray.x - 48.0, BAR_H)
-	if _tray == null:
-		_tray = DISH.new()
-		$"Root/GameArea".add_child(_tray)
-		$"Root/GameArea".move_child(_tray, 0)
 	var middle: Vector2 = Vector2(room.x * 0.5, top + BAR_H + GAP + tray.y * 0.5)
-	_tray.lay(middle, tray, 66.0, TRAY_RIM, TRAY_WALL, _panels_bk_color, float(_level))
-	var floor_: Vector2 = tray - Vector2.ONE * 2.0 * (TRAY_RIM + TRAY_WALL + 4.0)
-	%DotsDisplay.position = middle - floor_ * 0.5
-	%DotsDisplay.size = floor_
-	%DotsDisplay.letter_color = _dots_color
+	_field = Rect2(middle - tray * 0.5, tray).grow(-EDGE)
+	%DotsDisplay.position = _field.position
+	%DotsDisplay.size = _field.size
+	%DotsDisplay.letter_color = MOONLIGHT
+	# (the water's edge, where their light begins to lie on it: main.gd's picture and pond.gdshader)
+	%DotsDisplay.shore = float(MainGlobals.full_screen_size.y) * (0.545 if MainGlobals.is_mobile() else 0.565) - root_ctrl.offset_top - _field.position.y
 	_ensure_option_buttons_count(n)
 	for i in n:
 		var row: int = i / in_row
@@ -178,16 +176,16 @@ func _apply_layout() -> void:
 		var btn: Button = _option_buttons[i]
 		btn.size = Vector2(across, across)
 		btn.position = Vector2(left + (across + gap) * float(i - row * in_row), middle.y + tray.y * 0.5 + GAP * 1.6 + (across + GAP * 0.7) * float(row))
-		(btn.get_meta("dish") as Node2D).call("lay", btn.size * 0.5, btn.size, across * 0.5, maxf(across * 0.062, 7.0), across * 0.10, _panels_bk_color, float(i) + 11.0)
+		(btn.get_meta("pad") as Node2D).call("lay", btn.size * 0.5, across, i)
 
 func _load_cfg() -> void:
 	var diff: int = clamp(_level - 1, 0, PolkadotsLevelConfig.LEVELS.size() - 1)
 	_cfg = PolkadotsG.game.endless_cfg(PolkadotsLevelConfig.LEVELS[diff], PolkadotsLevelConfig.LEVELS, PolkadotsLevelConfig.ENDLESS)	
+	# (since 2026-12-28 the choices really fade: not the times of the plays before, StatsBaseline.NEW_RULE_SETTINGS)
+	PolkadotsG.game.set_task_signature({"level": int(_cfg["level"]), "pace": 2})
 	_pace = 1.0                       # the adaptive pace starts afresh with every level
 	_pace_streak = 0
-	_panels_bk_color = _cfg.get("bk_color", PolkadotsLevelConfig.default_bk_color)
-	_letters_color = _cfg.get("letter_color", PolkadotsLevelConfig.default_letters_color)
-	_dots_color = _cfg.get("dot_color", PolkadotsLevelConfig.default_dots_color)
+	_glow = _cfg["glow"]
 
 func _start_round() -> void:
 	_round_id += 1
@@ -260,7 +258,7 @@ func _start_round() -> void:
 	_timeout_bar.queue_redraw()
 	_show_bar(true)
 
-	var opt_sec: float = float(_cfg["option_display_sec"])
+	var opt_sec: float = float(_cfg["option_display_sec"]) * _pace   # (the same share of a round at any pace)
 	if opt_sec > 0.0:
 		$HideOptionsTimer.wait_time = opt_sec
 		$HideOptionsTimer.start()
@@ -338,6 +336,7 @@ func _generate_and_show_dots(rid: int, force: bool = false) -> bool:
 	var iw: int = img.get_width()
 	var ih: int = img.get_height()
 
+	var ink_top: float = float(img.get_used_rect().position.y) / float(ih)
 	var display_size: Vector2 = %DotsDisplay.size
 	if display_size.x < 10.0 or display_size.y < 10.0:
 		display_size = Vector2(500.0, 460.0)
@@ -494,7 +493,8 @@ func _generate_and_show_dots(rid: int, force: bool = false) -> bool:
 		return true
 
 	var tex: Texture2D = $CharViewport.get_texture()
-	%DotsDisplay.set_dots(positions, dot_radius, tex, Rect2(inner_origin, inner_size), _dots_color)
+	_letter_top = inner_origin.y + ink_top * inner_size.y
+	%DotsDisplay.set_dots(positions, dot_radius, tex, Rect2(inner_origin, inner_size), _glow)
 	PolkadotsG.game.play_sound("dots")
 	return true
 
@@ -509,12 +509,12 @@ func _ensure_option_buttons_count(n: int) -> void:
 		var btn: Button = Button.new()
 		for look: String in ["normal", "hover", "pressed", "focus"]:
 			btn.add_theme_stylebox_override(look, StyleBoxEmpty.new())
-		var dish: Node2D = DISH.new()
-		btn.add_child(dish)
-		btn.button_down.connect(dish.press.bind(true))
-		btn.button_up.connect(dish.press.bind(false))
-		btn.set_meta("dish", dish)
-		# the letter stands on the saucer and goes down with it
+		var pad: Node2D = PAD.new()
+		btn.add_child(pad)
+		btn.button_down.connect(pad.press.bind(true))
+		btn.button_up.connect(pad.press.bind(false))
+		btn.set_meta("pad", pad)
+		# the letter stands on the leaf and goes down with it
 		var glyph: Label = Label.new()
 		glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -523,7 +523,7 @@ func _ensure_option_buttons_count(n: int) -> void:
 		glyph.add_theme_constant_override("shadow_offset_x", 1)
 		glyph.add_theme_constant_override("shadow_offset_y", 2)
 		glyph.modulate.a = 0.0
-		dish.add_child(glyph)
+		pad.add_child(glyph)
 		btn.set_meta("glyph", glyph)
 		$"%Options".add_child(btn)
 		_option_buttons.append(btn)
@@ -538,13 +538,16 @@ func _configure_option_buttons() -> void:
 		var btn: Button = _option_buttons[i]
 		var glyph: Label = btn.get_meta("glyph")
 		glyph.text = _option_chars[i]
-		glyph.add_theme_font_size_override("font_size", int(btn.size.y * 0.60))
-		glyph.add_theme_color_override("font_color", _letters_color)
-		glyph.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
+		glyph.add_theme_font_size_override("font_size", int(btn.size.y * 0.52))
+		glyph.add_theme_color_override("font_color", LETTERS)
+		glyph.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+		glyph.add_theme_color_override("font_outline_color", Color(0.010, 0.060, 0.035, 0.85))
+		glyph.add_theme_constant_override("outline_size", int(btn.size.y * 0.075))
 		glyph.reset_size()
 		glyph.size = Vector2.ZERO
-		glyph.position = -glyph.get_combined_minimum_size() * 0.5 - Vector2(0.0, btn.size.y * 0.02)
+		glyph.position = -glyph.get_combined_minimum_size() * 0.5 - Vector2(0.0, btn.size.y * 0.005)
 		_fade_letter(btn, 1.0, 0.12)
+		(btn.get_meta("pad") as Node2D).call("verdict", 0)
 		for conn in btn.pressed.get_connections():
 			btn.pressed.disconnect(conn["callable"])
 		btn.pressed.connect(_on_option_pressed.bind(i))
@@ -577,26 +580,21 @@ func _on_option_pressed(idx: int) -> void:
 	# spread from. Keeping the individual times is what makes consistency available here at all.
 	PolkadotsG.game.record_list("resp_ms", int(response_ms))
 
-	var btn: Button = _option_buttons[idx]
-	var btn_center: Vector2 = btn.global_position + btn.size * 0.5
-
-	%DotsDisplay.reveal_letter()
-
 	_adapt_pace(correct)
 	if correct:
 		_rounds_correct += 1
 		update_score.emit(10)
 		PolkadotsG.game.play_sound("correct")
-		_show_feedback_popup(btn_center, "+10", true)
 	else:
 		update_score.emit(0)
 		PolkadotsG.game.play_sound("wrong")
-		_show_feedback_popup(btn_center, "→ " + _correct_char, false)
+	_show_result(idx, "+10" if correct else "It was " + _correct_char)
 
 	var rid: int = _round_id
 	await %DotsDisplay.reveal_finished
 	if _round_id != rid or not is_inside_tree():
 		return
+	_hide_result()
 	_next_or_finish()
 
 func _on_timeout_timer_timeout() -> void:
@@ -612,15 +610,13 @@ func _on_timeout_timer_timeout() -> void:
 
 	update_score.emit(0)
 	PolkadotsG.game.play_sound("wrong")
-	%DotsDisplay.reveal_letter()
-
-	var opts_center: Vector2 = _tray.global_position + Vector2(0.0, _tray.size.y * 0.42)
-	_show_feedback_popup(opts_center, "→ " + _correct_char, false)
+	_show_result(-1, "Too slow")
 
 	var rid: int = _round_id
 	await %DotsDisplay.reveal_finished
 	if _round_id != rid or not is_inside_tree():
 		return
+	_hide_result()
 	_next_or_finish()
 
 func _on_hide_options_timer_timeout() -> void:
@@ -628,30 +624,32 @@ func _on_hide_options_timer_timeout() -> void:
 	for btn: Button in _option_buttons:
 		_fade_letter(btn, 0.0, 0.25)
 
-func _show_feedback_popup(screen_pos: Vector2, text: String, is_correct: bool) -> void:
-	var font_size: int = 44 if is_correct else 60
-	var travel: float = 100.0 if is_correct else 130.0
-	var duration: float = 0.8 if is_correct else 1.1
-	var label: Label = Label.new()
-	label.text = text
-	label.add_theme_font_override("font", MainGlobals.get_system_sans_font())
-	label.add_theme_color_override("font_color", _FEEDBACK_OK_COLOR if is_correct else _FEEDBACK_BAD_COLOR)
-	label.add_theme_font_size_override("font_size", font_size)
-	# a thick dark outline: it rises over panels of any color (red on a red panel was invisible)
-	label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.03, 0.9))
-	label.add_theme_constant_override("outline_size", 12)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.custom_minimum_size = Vector2(200, 0)
-	label.pivot_offset = Vector2(100, 0)
-	label.position = screen_pos - Vector2(100, font_size)
-	label.z_index = 20
-	add_child(label)
-	var tween: Tween = create_tween()
-	tween.tween_property(label, "scale", Vector2(1.25, 1.25), 0.08)
-	tween.tween_property(label, "scale", Vector2(1.0, 1.0), 0.08)
-	tween.parallel().tween_property(label, "position:y", screen_pos.y - travel, duration)
-	tween.parallel().tween_property(label, "modulate:a", 0.0, duration)
-	tween.tween_callback(label.queue_free)
+# RIGHT OR WRONG IS SAID IN BOTH PLACES A PLAYER MAY BE LOOKING AT (2026-12-28, the author: "i can't see now when i'm right or wrong. the rising score is at the bottom while i am looking at the
+# result in the center. though some ppl might be looking at the buttons"): over the pond the letter lights up green or red, a check or a cross just over it with the points; below, the pad
+# that was picked has its ring of light, and after a miss the right one a green one. `picked`: -1 for none (too slow).
+func _show_result(picked: int, words: String) -> void:
+	var right: bool = picked >= 0 and _option_chars[picked] == _correct_char
+	%DotsDisplay.reveal_letter(PAD.GOOD if right else PAD.BAD, 0.75 if right else 1.15)
+	if _verdict == null:
+		_verdict = CARD_PARTS.Verdict.new()
+		_verdict.r = 33.0 if MainGlobals.is_mobile() else 23.0
+		_verdict.beside = true
+		%DotsDisplay.get_parent().add_child(_verdict)
+	# JUST OVER THE LETTER, wherever its top is, never on it: at its foot it hid part of the answer (the author)
+	_verdict.size = Vector2(_verdict.r * 12.0, _verdict.r * 2.0)
+	var over: float = %DotsDisplay.position.y + _letter_top - _verdict.r * 1.45
+	_verdict.position = Vector2(_field.get_center().x, maxf(over, _timeout_bar.position.y + BAR_H * 0.5)) - _verdict.size * 0.5
+	_verdict.say(words, right)
+	for i in _option_buttons.size():
+		var is_right: bool = _option_chars[i] == _correct_char
+		(_option_buttons[i].get_meta("pad") as Node2D).call("verdict", 1 if is_right else (-1 if i == picked else 0))
+		_fade_letter(_option_buttons[i], 1.0 if is_right or i == picked else 0.45, 0.15)
+
+func _hide_result() -> void:
+	if _verdict != null:
+		_verdict.leave()
+	for btn: Button in _option_buttons:
+		(btn.get_meta("pad") as Node2D).call("verdict", 0)
 
 func pause_round(paused: bool) -> void:
 	$TimeoutTimer.paused = paused

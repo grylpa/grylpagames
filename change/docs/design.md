@@ -18,11 +18,15 @@ change/
 │   ├── coin.gd          # a single struck coin (one relief picture for all, art/coins.png)
 │   ├── level.gd         # gameplay: pile build, drag, tray, pay check, phases, scoring
 │   ├── round_card.gd    # the round's verdict card (drawn)
+│   ├── menu_world.gd    # the menu's poster; menu_coin.gdshader: one of its coins
 │   └── main.gd          # orchestrator: menu, HUD, help, scores (mirrors couples/main.gd)
 ├── scenes/
 │   ├── level.tscn       # CanvasLayer + level.gd (UI built in code)
 │   └── main.tscn        # Main + Level + HUD + GameTick + Help
 └── art/
+    ├── coins.png             # the coins' relief pictures
+    ├── board_<m|d>.webp      # the counter and its tray, a phone's and a computer's
+    ├── scene_*.webp          # the poster's shop, its lamps, how near things stand
     └── game_screen_200.png   # chooser tile (a ray-marched cash register)
 ```
 **The coins are STRUCK** (`coin.gd`, 2026-12-24, `devtools/make_coins.py`; they were shaded circles with embossed text): each has a
@@ -30,11 +34,14 @@ real height -- a raised beaded rim, a branch of leaves, the value cut into the m
 (`art/coins.png`) that `scripts/relief.gd` lights from the upper left, even as the poster turns them; copper, silver and gold.
 A coin is positioned at its **center**; the level moves it by setting `position`.
 
-**The table** is the poster's SHOP COUNTER seen from above (`counter.gdshader`, 2026-12-24; it was a green cloth under a lamp,
-which had a card table's look): long boards of polished walnut, each its own cathedral grain and tone, pores, a knot here and there, old
-scratches under the varnish, the lamp's warm pool and, since 2026-12-26, the shop window's light lying across them, soft and pale so the coins stay the
-brightest things. **The tray** (`tray.gdshader`) is a turned wooden frame, mitred at its corners, round a sunk bed of one even hide of dark
-leather, rubbed paler in the middle, with a waxed seam round it (big blotches of wear and a thin gold line before). Both are drawn once (`StillGround`).
+**Each has its own metal** (2026-12-28; four silver ones looked alike in a pile): 1¢ copper, 5¢ a warm nickel, 10¢ bright silver, 25¢ silver, 50¢ silver in a brass ring, $1 gold.
+
+**The board** is the poster's SHOP COUNTER from straight above, one ray-marched picture a platform (`art/board_m.webp`, `board_d.webp`; 2026-12-28, `devtools/make_change_board.py`, `devtools/scenes/change_board.glsl`): deep blue MARBLE with gold and pale veins
+and a brass line let into it, a glass case of sweets in wooden boxes along the top behind a brass bar (kept dim: the clock and the score stand over it), the tray (a honey walnut frame with a strip of BRASS round its outer and its inner edge,
+so its straight sides are clear, a sunk bed of red-brown leather with a waxed seam, its name on a brass plate), and at the edges, where no coin goes, a ball of string that the price tag hangs from,
+a jar of sweets, two wrapped sweets, a bill and a pencil. **It is made for the layout's own numbers**: change the tray or the Pay button in `_layout` and it must be made again (`LAY` in the tool). Before: for a day brown boards, on
+which a walnut tray's edges were lost ("the whole background is lacking", the author); two shaders, a plain
+counter and a tray (from 2026-12-24), and a green cloth before that, which had a card table's look.
 
 **Sounds** (`devtools/make_change_sounds.py`, synthesized): `pick` (a light metallic tick, -8 dB)
 when a coin is picked up, `felt` (a soft tap, -6 dB) when it is set down outside the tray, `tray` (a
@@ -55,7 +62,7 @@ copper, silver and gold coins. They wear a STAR instead of a value: a tile carri
 ## Coin denominations
 `DENOMS = [0.01, 0.05, 0.10, 0.25, 0.50, 1.00]` (money value). Each has a **relative physical
 size** `DENOM_REL` (a dime is smaller than a quarter, etc.) and a picking weight `DENOM_WEIGHT`
-(fewer pennies/dollars). Color by kind: copper (1¢), silver (5/10/25/50¢), gold ($1). The
+(fewer pennies/dollars). Color by kind: see "Each has its own metal". The
 denomination is drawn **stacked** — big numeral with the unit symbol on its own line below it
 (coin convention, like Euro coins): `5` over `¢`, `1` over `$`. Written amounts (the Pay target)
 stay inline: `$1.35`. Actual drawn diameter = `coin_base * DENOM_REL[i]`, where `coin_base`
@@ -122,6 +129,8 @@ Header → timeout bar → target amount + instruction → **pile** (top) → **
 button → app bottom bar. The app bottom bar is anchored to the full-canvas bottom and is taller
 on mobile (~70px) than `MainGlobals.footer_height` (40), so `bottom_reserve = max(20, bar_h −
 footer + 10)` is subtracted; the Pay button sits just above it and the tray/pile fill the rest.
+The Pay button is a KEY (2026-12-28, `scripts/card_parts.gd` `dress(b, "key", "")`): a high, round-edged, polished green cap standing 6 units up out of the counter on its own dark side (the button's `deep`), which goes down under the
+finger. A flat plate with a bell on it "doesn't look like a button" (the author).
 Coin base diameter is a fraction of screen width, so sizes scale with the screen; off mobile
 (wider/shorter screens) all coins are scaled by an extra ×0.70 so they don't dominate.
 
@@ -238,26 +247,19 @@ bar (it stopped 40 units short, at the footer, and the clear color showed there)
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd` (the
-shared `main_menu.gd` keeps only a slim panel at the foot): AT A CORNER SHOP'S COUNTER (2026-11-18; the plain felt
-behind the coins was "flat"). A mahogany counter with moulded panels, a rounded clear-coated top and a brass foot
-rail; a National-style brass CASH REGISTER (2026-11-18; the first was "very poorly executed", `_register`): a mahogany
-cash drawer on ball feet with a brass pull and keyhole, a brass case with beaded edges and scrolled relief on its
-flanks, a stepped keyboard of enamel-faced keys on stems with their figures, a display tower with the sale's tabs
-($ 2 . 8 5) in a glass window under an arched crest (AMOUNT PURCHASED) and a finial, the crank on its side, lit by
-its own spot; a glass jar of coins, a bell, a receipt spike; behind, a wall papered in a deep green DAMASK (a mirrored medallion with a gold line, a fine weave, foxing) over a
-wainscot under a dado rail, brass SCONCES throwing scallops of light up and down it, and shelves on
-brass brackets carrying jars of sweets, tins, boxes with labels and bottles, under the warm light of a pendant lamp
-hanging out of frame and a cool fill from the shop's window. The shop is baked, one picture per platform
-(`art/menu_shop.webp`, `art/menu_shop_d.webp`; `devtools/make_menu_bake.gd ... mobile|desktop`).
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; 2026-12-28): THE CORNER SHOP, PAYING EXACTLY (`devtools/scenes/change.glsl`). An old brass
+register, its till open, on a counter of deep blue marble (the board's own stone; on brown boards its wooden drawer was lost), its drawer's front framed in brass, its top a stepped cornice with a crest as wide as the
+machine (it had a small half disc with loose balls beside it), jars of sweets at both sides, shelves of tins behind, the late sun through the shop's window.
 
-In front of it, live: the game's own coins in a slow-motion SHOWER in three depths (small and dim far back, big and
-sharp in front), each turning as it falls (never edge-on), past a large shop PRICE TAG hanging in the foreground --
-manila, cut to a point at a brass-ringed eyelet, a twisted red-and-white string running on up from the knot and
-fading into the dark, shaded paper with a ruled border, "PAY EXACTLY" over $2.85 in deep red ink -- a touch askew
-and barely stirring. The name is drawn after the tag, so the string passes behind it. A tray with coins dropping
-into it was "too much like something that is playable" (the author); a plain cream card swinging on a white thread
-was "a bit ugly". Made up, never the board: the menu also opens mid-game.
+A price comes up on an enameled plate in the register's window. Coins ROLL in over the counter from both sides, one every `EVERY` 0.78 s, lean, run round and spin down flat on the leather mat until they make just that much; the till rings
+(gold light in it, stars off its crest), and they flip over into its drawer, a bay each in the order they lie so no two cross, while the next price comes up. Never a pause.
+
+- **They roll by real sums** (`_way_of`, worked out once a size): a leaning coin turns the way it leans, faster the slower it goes, and its rim lays down on the counter exactly the way it goes along. The way is worked out from its start
+  and then moved so that it ends where the coin is wanted. The first lies in the middle and the others beside it by turns, left ones from the left, so none ever rolls through one that lies there.
+- **Each is a real disc** seen by the picture's own camera (`menu_coin.gdshader`): every pixel looks for the coin, reads the game's own struck face or its reeded edge, and is lit by the shop's lamps. The till's front hides it as it falls in.
+- `solids()` is for `devtools/probe_motion.gd`, which must pass.
+
+Before: a slow shower of coins and a big price tag before a shop drawn in the engine (2026-11-18). Made up, never the board: the menu also opens mid-game.
 
 ## Audio (2026-11-19)
 

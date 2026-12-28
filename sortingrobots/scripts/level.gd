@@ -10,6 +10,7 @@ var scroll_speed: float = 75.0
 
 # Scoring / progress
 var labels_hidden: bool = false
+var _tap_hint: Control = load("res://sortingrobots/scripts/tap_hint.gd").new()          # for a player who swipes
 var rounds_done: int = 0
 var total_rounds: int = 0
 var total_corrects: int = 0
@@ -85,11 +86,11 @@ const HALL: GDScript = preload("res://sortingrobots/scripts/hall.gd")
 const ROBOTS: GDScript = preload("res://sortingrobots/scripts/robots.gd")
 const QC_PITCH_MIN: float = 1.15          # x item_h: parcel spacing on a belt, irregular
 const QC_PITCH_MAX: float = 2.70
-const SPEED_UP: float = 1.12              # the staircase on the belts' speed
+const SPEED_UP: float = 1.05              # the staircase on the belts' speed (gentle: it follows the player, it must not drive them to failing)
 const SPEED_DOWN: float = 0.88
-const SPEED_STREAK: int = 3
-const SPEED_MIN: float = 0.65             # x the level's belt_spd
-const SPEED_MAX: float = 2.10
+const SPEED_STREAK: int = 4
+const SPEED_MIN: float = 0.60             # x the level's belt_spd
+const SPEED_MAX: float = 1.40
 const SWAP_SHOW_MS: float = 2200.0        # the signs come back up this long after a swap
 const SPEED_REF_ITEM_H: float = 140.0     # belt_spd is set for a parcel this tall (desktop)
 const REJECT_POINTS: int = 2              # letting a non-matching parcel ride: right, but a quiet one
@@ -164,6 +165,11 @@ func _dress() -> void:
 	_robots.setup(_hall)
 	_robots.z_index = 60
 	add_child(_robots)
+	# over both belts, under their gates: the parcels in question stay in sight
+	var belts: Rect2 = _hall.belt_rect(0).merge(_hall.belt_rect(1))
+	_tap_hint.z_index = 70
+	add_child(_tap_hint)
+	_tap_hint.place(Vector2(belts.get_center().x, belts.position.y + belts.size.y * 0.80))
 
 # out of the scene's columns, to its own place on the picture
 func _place(c: Control, r: Rect2) -> void:
@@ -564,6 +570,8 @@ func _load_level(id: int) -> void:
 	num_rounds_per_level = def.get("rounds", 12)
 	scroll_speed = float(def.get("belt_spd", 75))
 	_swap_ms = float(def.get("swap_sec", 0.0)) * 1000.0
+	# (slower belts since 2026-12-27: these times are not those of the plays before, StatsBaseline.NEW_RULE_SETTINGS)
+	game.set_task_signature({"level": id, "pace": 2})
 	_level_rules_pool = def.get("rules", ["digit", "square"]).duplicate()
 	_pick_pair_from_pool()
 	if game.tutorial_mode:
@@ -670,6 +678,8 @@ func _input(event: InputEvent) -> void:
 	# action (scripts/main.gd, for the games that are steered), so a tap that slipped 3 mm tapped the OTHER belt as well.
 	if event is InputEventAction:
 		return
+	if not game.tutorial_mode:          # (there the coach says it)
+		_tap_hint.watch(event)
 	if event is InputEventScreenTouch and event.pressed:
 		var b: int = _belt_at(event.position)
 		if b >= 0:
@@ -894,7 +904,7 @@ func _resolve(b: int, entry: Dictionary, tapped: bool) -> void:
 	if rounds_done >= num_rounds_per_level:
 		_level_done()
 
-# The STAIRCASE on the belts: three right in a row, faster; any miss, slower.
+# The STAIRCASE on the belts: four right in a row, a little faster; any miss, slower.
 func _adapt_speed(right: bool) -> void:
 	if game.tutorial_mode:
 		return

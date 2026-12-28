@@ -5,7 +5,11 @@ class_name PolkadotsLevelConfig
 # dot_radius         : radius of each dot in pixels
 # timeout_sec        : auto-advance as wrong after this many seconds
 # rounds_per_level   : rounds before session ends
-# option_display_sec : 0 = always visible; >0 = hide after N sec, show index numbers
+# option_display_sec : 0 = always visible; >0 = the choices' letters fade after N sec, and the tap is from memory of where each was. It
+#                      follows the round's own pace (level.gd). ALWAYS WELL UNDER timeout_sec, AND SHORT: until 2026-12-28 it was 5-2.5 s
+#                      in rounds of 3-2 s, so the letters never faded for anyone and levels 5-8 were all the same level. Now each level
+#                      up gives less time to learn the choices (devtools/bots/people_sim.py)
+# glow               : the level's fireflies (bright: they are all there is to see)
 # letter_size        : font size of options
 # pass_pct           : accuracy (%) needed to move on. Below it the SAME level is played again.
 #                      A level is `rounds_per_level` rounds long, so only a few percentages are
@@ -22,30 +26,27 @@ class_name PolkadotsLevelConfig
 # exactly where the game puts them.
 const LEVELS: Array = [
 	{"level": 1, "num_options": 3, "dot_density": 1.5, "dot_radius": 16.0, "timeout_sec": 4.0, "rounds_per_level": 10, "option_display_sec": 0.0, "letter_size": 120, "pass_pct": 60,
-	"bk_color": Color(0.62, 0.030, 0.035), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
+	"glow": Color(1.00, 0.80, 0.26)},
 	{"level": 2, "num_options": 3, "dot_density": 0.9, "dot_radius": 16.0, "timeout_sec": 4.0, "rounds_per_level": 10, "option_display_sec": 0.0, "letter_size": 110, "pass_pct": 60,
-	"bk_color": Color(0.02, 0.30, 0.13), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
+	"glow": Color(0.80, 1.00, 0.34)},
 	{"level": 3, "num_options": 4, "dot_density": 0.5, "dot_radius": 12.0, "timeout_sec": 4.0, "rounds_per_level": 10, "option_display_sec": 0.0, "letter_size": 100, "pass_pct": 70,
-	"bk_color": Color(0.03, 0.13, 0.52), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
-	{"level": 4, "num_options": 4, "dot_density": 0.5, "dot_radius": 12.0, "timeout_sec": 3.0, "rounds_per_level": 10, "option_display_sec": 5.0, "letter_size": 100, "pass_pct": 70,
-	"bk_color": Color(0.92, 0.55, 0.05), "dot_color": Color(0.05, 0.045, 0.07), "letter_color": Color(0.05, 0.045, 0.07)},
-	{"level": 5, "num_options": 5, "dot_density": 0.4, "dot_radius": 10.0, "timeout_sec": 2.0, "rounds_per_level": 10, "option_display_sec": 4.0, "letter_size": 90, "pass_pct": 70,
-	"bk_color": Color(0.00, 0.33, 0.36), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
-	{"level": 6, "num_options": 5, "dot_density": 0.5, "dot_radius":  9.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 3.5, "letter_size": 90, "pass_pct": 75,
-	"bk_color": Color(0.33, 0.05, 0.34), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
-	{"level": 7, "num_options": 5, "dot_density": 0.5, "dot_radius":  8.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 3.0, "letter_size": 80, "pass_pct": 75,
-	"bk_color": Color(0.80, 0.22, 0.02), "dot_color": Color(0.94, 0.92, 0.86), "letter_color": Color(0.94, 0.92, 0.86)},
-	{"level": 8, "num_options": 5, "dot_density": 0.5, "dot_radius":  8.0, "timeout_sec": 2.0, "rounds_per_level": 12, "option_display_sec": 2.5, "letter_size": 80, "pass_pct": 75,
-	"bk_color": Color(0.93, 0.66, 0.42), "dot_color": Color(0.05, 0.045, 0.07), "letter_color": Color(0.05, 0.045, 0.07)},
+	"glow": Color(1.00, 0.66, 0.24)},
+	{"level": 4, "num_options": 4, "dot_density": 0.5, "dot_radius": 12.0, "timeout_sec": 4.0, "rounds_per_level": 10, "option_display_sec": 2.6, "letter_size": 100, "pass_pct": 70,
+	"glow": Color(0.52, 1.00, 0.62)},
+	{"level": 5, "num_options": 5, "dot_density": 0.4, "dot_radius": 10.0, "timeout_sec": 3.8, "rounds_per_level": 10, "option_display_sec": 2.1, "letter_size": 90, "pass_pct": 70,
+	"glow": Color(1.00, 0.88, 0.48)},
+	{"level": 6, "num_options": 5, "dot_density": 0.5, "dot_radius":  9.0, "timeout_sec": 3.5, "rounds_per_level": 12, "option_display_sec": 1.7, "letter_size": 90, "pass_pct": 75,
+	"glow": Color(1.00, 0.58, 0.34)},
+	{"level": 7, "num_options": 5, "dot_density": 0.5, "dot_radius":  8.0, "timeout_sec": 3.2, "rounds_per_level": 12, "option_display_sec": 1.35, "letter_size": 80, "pass_pct": 75,
+	"glow": Color(0.68, 1.00, 0.46)},
+	{"level": 8, "num_options": 5, "dot_density": 0.5, "dot_radius":  8.0, "timeout_sec": 2.9, "rounds_per_level": 12, "option_display_sec": 1.0, "letter_size": 80, "pass_pct": 75,
+	"glow": Color(1.00, 0.76, 0.34)},
 ]
 
 # THE TOP LEVEL IS ENDLESS (2026-12-05, every game): each time the last level is passed in a play, the next one is a step
 # harder by these rules (GenericGameUtil.endless_cfg: ["mul", factor, limit] or ["add", per step, limit]).
-const ENDLESS: Dictionary = {"timeout_sec": ["mul", 0.94, 1.2], "option_display_sec": ["mul", 0.94, 1.5]}
+const ENDLESS: Dictionary = {"timeout_sec": ["mul", 0.95, 1.8], "option_display_sec": ["mul", 0.95, 0.6]}
 
-const default_bk_color: Color = Color(0.92, 0.55, 0.05)
-const default_letters_color: Color = Color(0.05, 0.045, 0.07)
-const default_dots_color: Color = Color(0.05, 0.045, 0.07)
 
 
 #   The agent icon sizes are in _cluster_agent_scale (line ~346):                                                                                                                                                                                                                               

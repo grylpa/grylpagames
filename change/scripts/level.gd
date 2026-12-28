@@ -63,15 +63,12 @@ const RoundCard = preload("res://change/scripts/round_card.gd")
 var _feedback: RoundCard = null   # the round's verdict card (round_card.gd)
 var _bar_track: ColorRect = null
 var _bar_fill: ColorRect = null
-var _basket_panel: ColorRect = null
-var _tray_mat: ShaderMaterial = null
 var _tag: Control = null            # the price tag that says what is owed
 var _tag_text: String = ""         # what is written on it (kept while it fades)
-var _still: StillGround = null
 var _basket_label: Label = null
+const CARD_PARTS: GDScript = preload("res://scripts/card_parts.gd")          # (the Pay button: a counter's plate and its bell)
 var _pay_btn: Button = null
-var _felt: ColorRect = null
-var _felt_mat: ShaderMaterial = null
+var _felt: TextureRect = null
 var _catcher: Control = null
 var _bar_full_w: float = 200.0
 var _bar_h: float = 14.0
@@ -113,13 +110,11 @@ func _ready() -> void:
 # --- UI construction --------------------------------------------------------
 
 func _build_ui() -> void:
-	# the shop's counter, behind everything (counter.gdshader; it was a green cloth, 2026-12-24). It and the tray are drawn
-	# once (StillGround) and shown as one picture
-	_felt = ColorRect.new()
+	# THE SHOP'S COUNTER FROM ABOVE, its tray and what lies at its edges: one ray-marched picture a platform (2026-12-28; devtools/make_change_board.py, made for this very layout)
+	_felt = TextureRect.new()
 	_felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_felt_mat = ShaderMaterial.new()
-	_felt_mat.shader = preload("res://change/scripts/counter.gdshader")
-	_felt.material = _felt_mat
+	_felt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_felt.texture = load("res://change/art/board_%s.webp" % ("m" if MainGlobals.is_mobile() else "d"))
 	add_child(_felt)
 	_bar_track = ColorRect.new()
 	_bar_track.color = Color(0, 0, 0, 0)
@@ -148,16 +143,18 @@ func _build_ui() -> void:
 		_instruction.text = "Drag coins into the tray to pay the exact amount, then press Pay"
 		add_child(_instruction)
 
-	# the tray (drawn behind the coins; no sum is ever shown here): a turned wooden frame round a sunk leather bed
-	_basket_panel = ColorRect.new()
-	_basket_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tray_mat = ShaderMaterial.new()
-	_tray_mat.shader = preload("res://change/scripts/tray.gdshader")
-	_basket_panel.material = _tray_mat
-	add_child(_basket_panel)
-	_basket_label = _make_label(26, Color(1.0, 0.86, 0.52, 0.55))
+	# the tray is in the picture; its name is engraved on the brass plate of its frame (no sum is ever shown here)
+	_basket_label = Label.new()
 	_basket_label.text = "TRAY"
-	_basket_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_basket_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_basket_label.add_theme_font_override("font", MainGlobals.get_text_font())
+	_basket_label.add_theme_font_size_override("font_size", 20)
+	_basket_label.add_theme_color_override("font_color", Color(0.20, 0.09, 0.03))
+	_basket_label.add_theme_color_override("font_shadow_color", Color(1.0, 0.93, 0.70, 0.55))
+	_basket_label.add_theme_constant_override("shadow_offset_x", 0)
+	_basket_label.add_theme_constant_override("shadow_offset_y", 1)
+	_basket_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_basket_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_basket_label)
 
 	# drag catcher (invisible, full-screen). Coins are Node2D and don't take GUI input, so a
@@ -181,7 +178,8 @@ func _build_ui() -> void:
 	add_child(_pay_btn)
 
 func _style_pay_button() -> void:
-	GameButton.style(_pay_btn, Color(0.42, 0.80, 0.46), Color(0.04, 0.13, 0.06), MainGlobals.ui_font_size(30))
+	CARD_PARTS.dress(_pay_btn, "key", "")
+	MainGlobals.set_font_size(_pay_btn, 30)
 
 
 # the time left: a groove cut into the counter, a lit bar lying in it
@@ -229,14 +227,15 @@ func _draw_tag() -> void:
 	_tag.draw_circle(eye, h * 0.115, Color(0.50, 0.34, 0.11), true, -1.0, true)
 	_tag.draw_circle(eye + Vector2(-0.8, -0.9), h * 0.095, Color(0.96, 0.80, 0.42), true, -1.0, true)
 	_tag.draw_circle(eye, h * 0.060, Color(0.09, 0.045, 0.02), true, -1.0, true)
+	var ball: Vector2 = Vector2(52.0, (170.0 if MainGlobals.is_mobile() else 156.0) - _tag.position.y)          # (the ball of string at the left edge of the picture)
 	for strand in 2:
 		for pass_i in 2:
 			var pts: PackedVector2Array = PackedVector2Array()
 			for i in 21:
 				var v: float = float(i) / 20.0
-				var run: Vector2 = eye.lerp(Vector2(-24.0, c.y - h * 0.30), v) + Vector2(0.0, sin(v * PI * 1.35 + float(strand) * 0.55) * h * (0.26 + 0.13 * float(strand)))
+				var run: Vector2 = eye.lerp(ball, v) + Vector2(0.0, sin(v * PI) * h * (0.16 + 0.12 * float(strand)))
 				pts.append(run + (Vector2(2.0, 3.0) if pass_i == 0 else Vector2.ZERO))
-			_tag.draw_polyline(pts, Color(0, 0, 0, 0.30) if pass_i == 0 else (Color(0.78, 0.18, 0.14) if strand == 0 else Color(0.93, 0.88, 0.78)), 1.8, true)
+			_tag.draw_polyline(pts, Color(0, 0, 0, 0.30) if pass_i == 0 else (Color(0.66, 0.51, 0.31) if strand == 0 else Color(0.80, 0.65, 0.42)), 1.8, true)
 	var base: Vector2 = Vector2(c.x - tw * 0.5 + nose * 0.40, c.y + (f.get_ascent(fs) - f.get_descent(fs)) * 0.5)
 	_tag.draw_string(f, base + Vector2(1.0, 1.4), _tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.98, 0.90, 0.65))
 	_tag.draw_string(f, base, _tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.50, 0.075, 0.060))
@@ -282,7 +281,6 @@ func _layout() -> void:
 	# leaves out the footer, it stopped 40 units short and the clear color showed there)
 	var full_h: float = float(MainGlobals.full_screen_size.y)
 	_place(_felt, 0.0, 0.0, sw, full_h)
-	_felt_mat.set_shader_parameter("size", Vector2(sw, full_h))
 
 	# timeout bar just under the header (level label is moved down below it in main.gd)
 	_bar_h = 22.0 if mob else 14.0
@@ -323,13 +321,7 @@ func _layout() -> void:
 	var basket_h: float = clampf(region_h * 0.42, 130.0, 380.0)
 	var basket_top: float = region_bottom - basket_h
 	_basket_rect = Rect2(side, basket_top, sw - side * 2.0, basket_h)
-	var room: float = 14.0        # (round the tray, for its shadow: tray.gdshader `margin`)
-	_place(_basket_panel, _basket_rect.position.x - room, _basket_rect.position.y - room, _basket_rect.size.x + room * 2.0, _basket_rect.size.y + room * 2.0)
-	_tray_mat.set_shader_parameter("size", _basket_rect.size)
-	if _still == null:
-		_still = StillGround.attach(self)
-	_still.bake([_felt, _basket_panel])
-	_place(_basket_label, _basket_rect.position.x, _basket_rect.position.y + 26.0, _basket_rect.size.x, 34.0)
+	_place(_basket_label, _basket_rect.position.x, _basket_rect.position.y - 5.0, _basket_rect.size.x, 30.0)          # (on its plate)
 
 	var pile_bottom: float = basket_top - (16.0 if mob else 12.0)
 	_pile_rect = Rect2(side, play_top, sw - side * 2.0, maxf(80.0, pile_bottom - play_top))

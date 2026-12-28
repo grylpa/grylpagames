@@ -447,11 +447,25 @@ func _build(p: Dictionary) -> void:
 
 # the shadow on the ground: every part in one flat color under the given (ground-projecting) transform; drawn into a
 # CanvasGroup by the poster, so parts lying over each other do not darken
-func paint_shadow(ci: CanvasItem, xf: Transform2D, col: Color) -> void:
-	_build(pose())
-	ci.draw_set_transform_matrix(xf)
-	for g in _groups:
-		for poly in g[1]:
-			if (poly as PackedVector2Array).size() >= 3:
-				ci.draw_colored_polygon(poly, col)
-	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+# (several a frame, one a light: the shape is worked out once, `anew`, and each is one draw)
+var _shade_pts: PackedVector2Array = PackedVector2Array()
+var _shade_idx: PackedInt32Array = PackedInt32Array()
+
+func paint_shadow(ci: CanvasItem, xf: Transform2D, col: Color, anew: bool = true) -> void:
+	if anew:
+		_build(pose())
+		_shade_pts.clear()
+		_shade_idx.clear()
+		for g in _groups:
+			for poly: PackedVector2Array in g[1]:
+				if poly.size() >= 3:
+					var from: int = _shade_pts.size()
+					for k: int in Geometry2D.triangulate_polygon(poly):
+						_shade_idx.append(from + k)
+					_shade_pts.append_array(poly)
+	if _shade_idx.is_empty():
+		return
+	var cols: PackedColorArray = PackedColorArray()
+	cols.resize(_shade_pts.size())
+	cols.fill(col)
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), _shade_idx, xf * _shade_pts, cols)

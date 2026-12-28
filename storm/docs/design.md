@@ -115,6 +115,8 @@ instead of stacking darker. `scenes/water.gdshader`, on each group, colors that 
 from the shore) and lights its shoreline, found by looking a few pixels around for dry floor -- the
 outline of all the puddles together, so an overlap shows no arc inside the water, and no line is drawn
 along a wall.
+Only the rooms that have water have their pool and rings up: an empty pool still gathers a picture of its own every frame.
+The opening glide's slow frames were found by printing each late frame's draw count (four times the usual), after three wrong guesses.
 
 **A doorway is floor.** Doors are drawn hidden, so a door tile looks like any other, and counting it
 as "not floor" left one dry tile at the mouth of every corridor. Corridor tiles belong to no room, so
@@ -959,7 +961,7 @@ clip-art furniture in them. Now:
   before being freed, drew onto the new board's node or onto null: "Drawing is only allowed inside this
   node's _draw()" by the hundred, and a crash (2026-11-12). Mind Palace and Gorilla got the same fix.
 - **Windows and the storm through them** (`_draw_house_windows`, its own node OVER the walls, redrawn
-  every frame): in the rooms' outer walls every third cell, a pane set WITHIN the wall -- pale glass the
+  while lightning is on them): in the rooms' outer walls every third cell, a pane set WITHIN the wall -- pale glass the
   color of the overcast sky, a thin frame and a mullion, STILL but for the lightning (a dark frame
   standing out of the wall with dark glass read as "strange"; a sheen sliding along the glass was "some
   strange animation") -- and a cool wash of daylight onto the floor; every
@@ -997,6 +999,12 @@ clip-art furniture in them. Now:
   capture at index 0 was freed" (2026-11-02).
 - A one-room level glides into its room like the others (no countdown).
 
+**The garden** (2026-12-28, `scripts/garden.gd`; it was a bare lawn in the rain, half the screen on a phone): a loose hedge along the outer walls, open before the windows, flat stones, and beyond them trees and firs standing thicker
+the further from the house (`scripts/nature.gd`), in the light of a wet day. In the lawn's layer, under the weather; planted once a board, when the last corridor is laid (`level.gd` `_plant_garden`), and faded in.
+
+**The rooms are lit by their lamps** (2026-12-28; every floor was one even brightness from wall to wall): a warm pool under each ceiling lamp, one to every seven tiles or so, falling off to a cool dusk in the corners. It lies UNDER the
+water, which stays as easy to see everywhere. The windows' light falls out over the wet hedge and grass, strongest at the sill and soft at its sides.
+
 ## The main menu's poster
 
 **Thunder (2026-11-19):** each bolt is followed 0.1-0.5 s later by a roll of thunder (`_thunder`): the game's own
@@ -1016,6 +1024,11 @@ off the porch, rings in the puddles, smoke torn off the chimney, leaves, thunder
 
 To hold 60 fps on a mid-range phone: `live_title = true`: its name brightens with the lightning and the rain is drawn over it, so it is not drawn once like the other posters' titles.
 
+Measured again on the phone at its own sharpness on 2026-12-28 (41 ms a frame then, 60 fps now), nothing looking different: the rain is one mesh a layer that falls in its own
+shader (`menu_rain.gdshader`), the rings on the water one draw (`menu_rings.gdshader`), the beads off the porch roof one batch (`scripts/soft_batch.gd`) between two
+points each worked out once, and the figure behind the curtain is drawn in the window's own measure, faded and cut by its panes in `menu_curtain.gdshader`. The figure's walk had
+been cut short, so that it was gone in one frame twice a round: `LEGS` now takes it in from beyond one side, to a stop, out past the other side, and back (`VISIT` 16 s).
+
 ## Animations bound to their node (2026-12-06)
 
 Every animation this game starts through `MainGlobals.make_tween()` is bound to the node it animates
@@ -1026,6 +1039,14 @@ Nothing visible changed; the game was played after the change by the level bots 
 ## Speed (2026-12-06)
 
 The lawn under the house was 12 of Storm's 22 ms of GPU time a frame on a laptop's Intel graphics -- one MultiMesh of every blade, drawn whole wherever the camera was. GrassField now sows it in 256-unit chunks and the engine skips those off screen: zoomed into a room, nearly all of them. Slow frames 46.6% -> 0%.
+
+**On a phone (2026-12-28)**: 12.5% of the board's frames came late with nobody even playing; 1.4% now, looking the same. Four things were done every frame, or several times a
+second, for nothing:
+- the lawn and the garden under the rain are ONE PICTURE (`_bake_yard`, a `StillGround`; live only while the view glides; in the opening glide from the whole house the picture stays up until it is stretched to twice its size, `stretch_to`: that wide lawn, live, was ten frames of 40-100 ms). The house cannot be in it: it stands in front of the rain;
+- a dry tile with nothing on it SLEEPS (`pipe.gd` `_process` turns itself off; a leak or a tool wakes it): four hundred ran;
+- `puddles()` goes through the leaks alone (`leak_started`, told by the tile's own `water_active`), and `room_flood()` counts only the tiles a puddle reaches -- every tile of
+  the house against every puddle was a 40 ms stutter. `devtools/probe_storm_rain.gd` compares it with the full count;
+- the windows are drawn anew only while lightning is on them.
 
 ## The player's feet walk (2026-12-06; removed 2026-12-11)
 

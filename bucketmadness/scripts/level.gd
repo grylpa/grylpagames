@@ -624,7 +624,11 @@ func _load_level(id: int) -> void:
 	rounds_before_hide = def.get("hide_after", 5)
 	num_rounds_per_level = def.get("rounds", 10)
 	fall_duration = def.get("fall_duration", 2.5)
+	_pace = 1.0                       # the pace starts afresh with every level
+	_pace_streak = 0
 	preview_time = float(def.get("preview", 4))
+	# (more time a ball since 2026-12-28, and a pace that adapts: these times are not those of the plays before, StatsBaseline.NEW_RULE_SETTINGS)
+	game.set_task_signature({"level": id, "pace": 2})
 	_level_rules_pool = def.get("rules", ["digit", "square"]).duplicate()
 	_pick_pair_from_pool()
 	game.level_label_changed("Level " + str(def.get("name", id)))
@@ -748,7 +752,7 @@ func _next_round() -> void:
 	fall_tween = create_tween()
 	_forget_when_done(fall_tween, "fall")
 	_roll_to(fall_item_node.position.y, fall_item_node)
-	fall_tween.tween_method(_roll_to.bind(fall_item_node), fall_item_node.position.y, h - item_h - 30.0, fall_duration)
+	fall_tween.tween_method(_roll_to.bind(fall_item_node), fall_item_node.position.y, h - item_h - 30.0, fall_duration * _pace)
 	fall_tween.tween_callback(_on_fall_reached_bottom)
 	game.play_sound("roll")                    # the ball sets off down the felt
 
@@ -774,6 +778,28 @@ func _roll_to(y: float, item: Control) -> void:
 # How big a pair at y is, as a share of its size at the table's near end.
 func _share(y: float, tall: float, felt_h: float, far: float) -> float:
 	return lerpf(far, 1.0, clampf((y + tall * 0.97) / maxf(felt_h, 1.0), 0.0, 1.0))
+
+# THE ADAPTIVE PACE (2026-12-28), as in Dino and Polka Dots but gentler, like Sorting Robots' belts: the level's time is only
+# where a player starts. Four right in a row make the next ball a little faster, a miss a little slower. Not in the tutorial.
+const PACE_DOWN: float = 0.95
+const PACE_UP: float = 1.12
+const PACE_STREAK: int = 4
+const PACE_MIN: float = 0.75
+const PACE_MAX: float = 1.35
+var _pace: float = 1.0
+var _pace_streak: int = 0
+
+func _adapt_pace(right: bool) -> void:
+	if game.tutorial_mode:
+		return
+	if right:
+		_pace_streak += 1
+		if _pace_streak >= PACE_STREAK:
+			_pace_streak = 0
+			_pace = maxf(PACE_MIN, _pace * PACE_DOWN)
+	else:
+		_pace_streak = 0
+		_pace = minf(PACE_MAX, _pace * PACE_UP)
 
 func _on_fall_reached_bottom() -> void:
 	fall_tween = null  # prevent _process from restarting it
@@ -808,6 +834,7 @@ func _evaluate_answer(bucket: int) -> void:
 
 	total_rounds += 1
 	rounds_done += 1
+	_adapt_pace(is_right)
 	# Which destination was right against which was chosen, as a 3x3. A percentage cannot say
 	# whether the mistakes are matches sent to the dumpster, non-matches sent to a bucket, or
 	# one bucket taken for the other -- and the rules swap sides between sessions, so a lean to

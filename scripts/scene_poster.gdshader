@@ -2,6 +2,9 @@ shader_type canvas_item;
 render_mode unshaded;
 // A ray-marched world (scripts/scene_poster.gd): the scene by its sun or moon, plus each lamp's own light in its color, as bright as it
 // burns now. The pictures hold SQUARE ROOTS of light (devtools/make_scene.py): squared, added, then toned.
+#include "res://scripts/moving_water.gdshaderinc"
+uniform float water = 0.0;                 // how strongly the picture's water moves (what is no water stands in near_pic, or over the horizon)
+uniform sampler2D near_pic : hint_default_black, filter_linear;
 uniform sampler2D light_1 : hint_default_black, filter_linear;
 uniform sampler2D light_2 : hint_default_black, filter_linear;
 uniform sampler2D light_3 : hint_default_black, filter_linear;
@@ -98,16 +101,26 @@ vec3 headlamps(vec2 uv) {
 }
 
 void fragment() {
-	vec3 c = texture(TEXTURE, UV).rgb;
+	vec2 uv = UV;
+	float shine_ = 1.0;
+	if (water > 0.0 && texture(near_pic, UV).r < 0.004) {
+		vec3 r = ripple_at(UV, pic, cam, cam_view.xyz, TIME) * water;
+		if (texture(near_pic, UV + r.xy * 1.3).r < 0.004) {
+			uv += r.xy;
+		}
+		shine_ += 0.16 * r.z;
+	}
+	vec3 c = texture(TEXTURE, uv).rgb;
 	c *= c * 2.0;
-	vec3 a = texture(light_1, UV).rgb;
-	vec3 b = texture(light_2, UV).rgb;
-	vec3 d = texture(light_3, UV).rgb;
-	vec3 e = texture(light_4, UV).rgb;
+	vec3 a = texture(light_1, uv).rgb;
+	vec3 b = texture(light_2, uv).rgb;
+	vec3 d = texture(light_3, uv).rgb;
+	vec3 e = texture(light_4, uv).rgb;
 	c += (hue_1 * (a * a) + hue_2 * (b * b) + hue_3 * (d * d) + hue_4 * (e * e)) * 4.0;
 	if (beams > 0) {
 		c += headlamps(UV);
 	}
+	c *= shine_;
 	c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);
 	COLOR = vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0);
 }

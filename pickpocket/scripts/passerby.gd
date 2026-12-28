@@ -241,8 +241,7 @@ func at_chin(front: bool) -> float:
 
 # The foot: heel first, flat, then up on its toes (radians, + = toes down)
 func foot_pitch(front: bool) -> float:
-	var ph: float = phase + (0.0 if front else PI)
-	return (maxf(0.0, -sin(ph)) * 0.45 + maxf(0.0, cos(ph)) * 0.25 - maxf(0.0, sin(ph)) * maxf(0.0, -cos(ph) + 0.4) * 0.30) * _g()
+	return -float(_foot(_step_at(front))[1]) * _g()
 
 # The body's shapes, for taps
 func _note_hits() -> void:
@@ -323,7 +322,9 @@ func body_rect() -> Rect2:
 	return Rect2(position + Vector2(-0.20 * h, -1.02 * h), Vector2(0.40 * h, 1.04 * h))
 
 func advance(dist: float) -> void:
-	phase += dist / (0.62 * h) * PI
+	if _gait >= 0.0 and _gait < 0.05:                       # setting off: from the moment one foot stands under them and the other comes past it
+		phase = TAU * (0.25 + (0.27 if fposmod(phase, TAU) < PI else 0.77))
+	phase += dist / (STRIDE * h) * TAU
 	queue_redraw()
 
 func set_mark(m: int, text: String = "") -> void:
@@ -357,27 +358,74 @@ func _ellipse_pts(c: Vector2, rx: float, ry: float, n: int = 18) -> PackedVector
 # --- the pose ----------------------------------------------------------------
 
 func _bob() -> float:
-	var b: float = lerpf(sin(idle) * 0.004 * h, -absf(cos(phase)) * 0.014 * h, _g())
+	# highest over the standing foot, lowest as the weight goes from one foot to the other (as low as the leg reaching ahead needs it)
+	var b: float = lerpf(sin(idle) * 0.004 * h, -(0.004 + 0.009 * cos(TAU * 2.0 * (_step_at(true) - 0.26))) * h, _g())
 	return b - sin(jolt * PI) * 0.05 * h
+
+# THE FEET CARRY THE WALK (2026-12-28; before, the legs swung like a pendulum, 0.39 of a height a step while the body went 0.62: everybody slid over the pavement, "gliding", the author).
+# Each foot stands STILL on the ground for STANCE of the stride -- heel, sole, then up on its toes about the ball -- and swings forward between; the hips ride over it and the knee is solved.
+# In heads (h / 7.6), facing +x, y down, 0 the ground.
+const HEADS: float = 7.6
+const STRIDE: float = 0.66                                # of a height: two steps
+const STANCE: float = 0.60                                # the share of a stride a foot is on the ground
+const ROLL_IN: float = 0.10                               # until its sole is down
+const HEEL_OFF: float = 0.44                              # until its heel comes up
+const STRIKE_UP: float = 0.28
+const HEEL_UP: float = 0.72
+const LIFT: float = 0.56
+const ANKLE_AT: Vector2 = Vector2(0.21, -0.196)           # the ankle from the heel's ground point (the sculpted shoe's)
+const BALL_AT: Vector2 = Vector2(0.80, 0.0)
+
+# where in its own stride a foot is, 0 .. 1 (0: its heel comes down)
+func _step_at(front: bool) -> float:
+	return fposmod(phase / TAU - (0.25 if front else 0.75), 1.0)
+
+static func _ease(u: float) -> float:
+	var x: float = clampf(u, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+static func _stands(u: float, ahead: float) -> Array:
+	if u < ROLL_IN:
+		return [Vector2(ahead, 0.0), STRIKE_UP * (1.0 - _ease(u / ROLL_IN))]
+	if u < HEEL_OFF:
+		return [Vector2(ahead, 0.0), 0.0]
+	var up: float = -HEEL_UP * _ease((u - HEEL_OFF) / (STANCE - HEEL_OFF))
+	return [Vector2(ahead, 0.0) + BALL_AT - BALL_AT.rotated(-up), up]
+
+# [the ankle from the middle of the body, how far the toes are up (radians)]
+static func _foot(u: float) -> Array:
+	var long: float = STRIDE * HEADS
+	var ahead: float = long * 0.21
+	var under: Vector2 = Vector2(u * long, 0.0)
+	if u < STANCE:
+		var on: Array = _stands(u, ahead)
+		return [(on[0] as Vector2) + ANKLE_AT.rotated(-float(on[1])) - under, float(on[1])]
+	var k: float = (u - STANCE) / (1.0 - STANCE)
+	var off: Array = _stands(STANCE, ahead)
+	var from: Vector2 = (off[0] as Vector2) + ANKLE_AT.rotated(-float(off[1]))
+	var to: Vector2 = Vector2(ahead + long, 0.0) + ANKLE_AT.rotated(-STRIKE_UP)
+	var an: Vector2 = Vector2(lerpf(from.x, to.x, lerpf(k, _ease(k), 0.55)), lerpf(from.y, to.y, k))
+	an.y -= LIFT * sin(PI * pow(k, 0.62)) * (1.0 - 0.55 * k)
+	return [an - under, lerpf(float(off[1]), STRIKE_UP, _ease(k * 1.5))]
 
 # Hip, knee, ankle of one leg.
 func _leg_points(front: bool) -> Array:
-	var y0: float = _bob()
-	var d: float = float(dir)
-	var hip: Vector2 = Vector2(0.0, -0.50 * h + y0)
-	var ph: float = phase + (0.0 if front else PI)
-	var shift: float = sin(idle * 0.35) * 0.06
+	var one: float = h / HEADS
+	var d: float = turned()                                # (turning round, the legs come round with the body)
+	var hip: Vector2 = Vector2(0.0, -0.50 * h + _bob())
 	var g: float = _g()
-	var s: float = lerpf((0.10 + shift) if front else (-0.06 + shift), sin(ph), g)
-	var thigh_a: float = s * 0.40                      # radians off vertical, + = forward
-	# the knee bends as the leg swings through
-	var bend: float = lerpf(0.04 + maxf(0.0, (shift if front else -shift)) * 2.0, maxf(0.0, cos(ph)) * 0.80 + 0.06, g)
-	var knee: Vector2 = hip + Vector2(sin(thigh_a) * d, cos(thigh_a)) * 0.25 * h
-	var shin_a: float = thigh_a - bend
-	var ankle: Vector2 = knee + Vector2(sin(shin_a) * d, cos(shin_a)) * 0.24 * h
-	if ankle.y > -0.028 * h:
-		ankle.y = -0.028 * h
-	return [hip, knee, ankle]
+	var shift: float = sin(idle * 0.35) * 0.014
+	var stand: Vector2 = Vector2((0.040 + shift if front else -0.028 + shift) * h, -0.028 * h)
+	var ankle: Vector2 = stand.lerp((_foot(_step_at(front))[0] as Vector2) * one, g)
+	ankle.y -= 0.10 * h * g * (1.0 - g)                    # (coming to a stand or leaving it, a foot is set down, not dragged)
+	var l1: float = 0.25 * h
+	var l2: float = 0.24 * h
+	var to: Vector2 = ankle - hip
+	var far: float = minf(to.length(), l1 + l2 - 0.002 * h)
+	ankle = hip + to.normalized() * far
+	var bend: float = acos(clampf((l1 * l1 + far * far - l2 * l2) / (2.0 * l1 * far), -1.0, 1.0))
+	var knee: Vector2 = hip + to.normalized().rotated(-bend) * l1
+	return [hip, Vector2(knee.x * d, knee.y), Vector2(ankle.x * d, ankle.y)]
 
 # Shoulder, elbow, hand.
 func _arm_points(front: bool) -> Array:
@@ -386,7 +434,7 @@ func _arm_points(front: bool) -> Array:
 	var sh: Vector2 = Vector2(-0.005 * h * d, -0.79 * h + y0)
 	var ph: float = phase + (PI if front else 0.0)
 	var g: float = _g()
-	var s: float = lerpf(0.03, sin(ph) * 0.36, g)
+	var s: float = lerpf(0.03, sin(ph) * 0.30 + 0.02, g)
 	var elbow: Vector2 = sh + Vector2(sin(s) * d, cos(s)) * 0.165 * h
 	var fa: float = s + 0.22 + maxf(0.0, s) * 0.55
 	var hand: Vector2 = elbow + Vector2(sin(fa) * d, cos(fa)) * 0.15 * h

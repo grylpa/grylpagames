@@ -49,8 +49,19 @@ var ambient_audios := [
 signal started_playing
 signal sig_level_is_done(didwin:bool)
 
-const DUSK_SCALE: float = 0.45
-var _dusk: ColorRect = null
+const WALK: GDScript = preload("res://friends/scripts/walk.gd")
+# THE PACE (2026-12-27, the author: play should be "nicer"): the next person is in sight this long after an answer (it was 2 s, always): right,
+# a friend greeted (they stop to say Hi), wrong (there is something to read)
+const NEXT_RIGHT_MS: float = 450.0
+const NEXT_GREETED_MS: float = 850.0
+const NEXT_WRONG_MS: float = 1900.0
+const PASS_S: float = 0.75                    # how long someone takes to walk past us and out of sight
+var _walk: Control = null
+var _air: Control = null                      # over the photos: the sparks
+var _near_width: float = 380.0                # a photo's width when it has reached us
+var _next_at_ms: float = -1.0                 # when the next person comes in sight (-1: no one is due)
+var _passing: Array = []                      # those answered: {"card", "q", "x", "side", "t", "hold", "glow", "bob"}
+var _arrivals: int = 0
 var _swipe_start: Vector2 = Vector2.ZERO
 var _swipe_tracking: bool = false
 
@@ -80,36 +91,24 @@ func _ready() -> void:
 
 	FriendsG.board_top = %Instructions.position.y + %Instructions.size.y + 30
 
+const CARD_PARTS: GDScript = preload("res://scripts/card_parts.gd")
+
 # Cosmetics, plus the one thing that was not cosmetic: SAY HI is on the RIGHT now, because a right
 # swipe and the right arrow are what say it. A button on the left labelled with the gesture that
 # goes right is a trap, and the project has been caught by it before.
 func _apply_look() -> void:
-	# THE EVENING (dusk.gdshader): dusk and soft out-of-focus lights, behind everything. It was the
-	# shared dark-green backdrop with stars.
-	var ground: TextureRect = $TextureRect
-	if _dusk == null:
-		_dusk = ColorRect.new()
-		_dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_dusk.set_anchors_preset(Control.PRESET_FULL_RECT)
-		var mat: ShaderMaterial = ShaderMaterial.new()
-		mat.shader = preload("res://friends/scripts/dusk.gdshader")
-		_dusk.material = mat
-		# rendered at under half the size and shown enlarged (2026-12-24): there is nothing sharp in it -- soft lights
-		# drifting slowly -- and at the screen's own size it was 7 of a laptop's 8 ms a frame
-		var vp: SubViewport = SubViewport.new()
-		vp.disable_3d = true
-		vp.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
-		vp.add_child(_dusk)
-		ground.add_child(vp)
-		ground.texture = vp.get_texture()
-		ground.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ground.stretch_mode = TextureRect.STRETCH_SCALE
-		var fit: Callable = func() -> void:
-			mat.set_shader_parameter("size", ground.size)
-			vp.size = Vector2i((ground.size * DUSK_SCALE).ceil()).max(Vector2i(8, 8))
-		ground.resized.connect(fit)
-		fit.call()
+	# the park at dusk (walk.gd), where an empty evening of soft lights was (2026-12-27)
+	$TextureRect.texture = null
+	if _walk == null:
+		_walk = WALK.new()
+		add_child(_walk)
+		move_child(_walk, 0)
+		_air = Control.new()
+		_air.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_air.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_air.z_index = 5
+		add_child(_air)
+		_walk.bring_sparks_up(_air)
 	set_process(true)
 
 	# [left spacer] Ignore [gap] Say Hi [right spacer]. Moving Ignore in front of Say Hi on its own
@@ -120,16 +119,29 @@ func _apply_look() -> void:
 	row.move_child(%IgnoreButton, 1)
 	if gap != null:
 		row.move_child(gap, 2)
-	row.add_theme_constant_override("separation", 18)
-	%IgnoreButton.text = "\u2190  Ignore"
-	%SayHiButton.text = "Say Hi  \u2192"
+	row.add_theme_constant_override("separation", 0)
+	for m: String in ["MarginContainer", "MarginContainer2", "MarginContainer3"]:
+		(row.get_node(m) as MarginContainer).add_theme_constant_override("margin_left", 24)
+	%IgnoreButton.text = "Ignore"
+	%SayHiButton.text = "Say Hi"
 	var fs: int = 34 if MainGlobals.is_mobile() else 24
-	_style_button(%IgnoreButton, Color(0.46, 0.36, 0.52), fs)
-	_style_button(%SayHiButton, Color(0.24, 0.60, 0.40), fs)
-	_style_button($ReadyButton, Color(0.93, 0.66, 0.26), fs)
-	if MainGlobals.is_mobile():
-		$ReadyButton.custom_minimum_size.y = 80.0
+	# the park's own finger posts: hide behind a newspaper, or wave (2026-12-28)
+	CARD_PARTS.dress(%IgnoreButton, "left", "paper", -1)
+	CARD_PARTS.dress(%SayHiButton, "right", "glove", 1)
+	for b: Button in [%IgnoreButton, %SayHiButton]:
+		b.add_theme_font_size_override("font_size", fs)
+		b.custom_minimum_size.y = 88.0 if MainGlobals.is_mobile() else 58.0
+		b.size_flags_stretch_ratio = 5.0
+	CARD_PARTS.dress($ReadyButton, "park", "shoes")          # (they are going for a walk)
+	$ReadyButton.add_theme_font_size_override("font_size", fs)
+	$ReadyButton.custom_minimum_size = Vector2(390.0, 88.0) if MainGlobals.is_mobile() else Vector2(262.0, 58.0)
+	$ReadyButton.size = $ReadyButton.custom_minimum_size
 	ScreenBackdrop.style_caption(%Instructions)
+	if not MainGlobals.is_mobile():
+		# (between the first pair of lamps, over the lanterns)
+		%Instructions.add_theme_font_size_override("font_size", 26)
+		%Instructions.offset_top = 88.0
+		%Instructions.offset_bottom = 162.0
 	%Instructions.add_theme_color_override("font_color", Color(1.0, 0.90, 0.74))
 	%Instructions.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
 	%Instructions.add_theme_constant_override("shadow_offset_y", 2)
@@ -140,6 +152,8 @@ func _apply_look() -> void:
 		var lbl: Label = pair[0]
 		lbl.add_theme_font_override("font", MainGlobals.get_text_font())
 		lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.90))
+		if not MainGlobals.is_mobile():
+			lbl.add_theme_font_size_override("font_size", 26)
 		var bubble: StyleBoxFlat = StyleBoxFlat.new()
 		bubble.bg_color = pair[1]
 		bubble.set_corner_radius_all(26)
@@ -150,69 +164,18 @@ func _apply_look() -> void:
 		bubble.border_color = Color(1, 1, 1, 0.18)
 		bubble.content_margin_top = 10
 		bubble.content_margin_bottom = 10
+		bubble.content_margin_left = 26
+		bubble.content_margin_right = 26
 		bubble.anti_aliasing = true
 		lbl.add_theme_stylebox_override("normal", bubble)
-		lbl.offset_left = 70
-		lbl.offset_right = -70
+		lbl.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		lbl.z_index = 6
 
-# A RAISED button (Friends' own): a darker lip along the bottom, a soft shadow, a gloss across the
-# top half and a dark outline on the label; pressed, it sinks into the lip.
-func _style_button(b: Button, col: Color, fs: int) -> void:
-	b.theme = null
-	b.add_theme_font_size_override("font_size", fs)
-	b.add_theme_font_override("font", MainGlobals.get_text_font())
-	var ink: Color = Color(1, 1, 1, 1) if col.get_luminance() < 0.55 else Color(0.20, 0.12, 0.05)
-	for k: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, ink)
-	b.add_theme_color_override("font_outline_color", col.darkened(0.55) if ink.r > 0.5 else Color(1, 1, 1, 0.0))
-	b.add_theme_constant_override("outline_size", 5 if ink.r > 0.5 else 0)
-	var st: StyleBoxFlat = StyleBoxFlat.new()
-	st.bg_color = col
-	st.set_corner_radius_all(18)
-	st.border_width_bottom = 6
-	st.border_color = col.darkened(0.40)
-	st.shadow_color = Color(0, 0, 0, 0.40)
-	st.shadow_size = 7
-	st.shadow_offset = Vector2(0, 4)
-	st.content_margin_left = 26
-	st.content_margin_right = 26
-	st.content_margin_top = 10
-	st.content_margin_bottom = 12
-	st.anti_aliasing = true
-	var st_hover: StyleBoxFlat = st.duplicate() as StyleBoxFlat
-	st_hover.bg_color = col.lightened(0.10)
-	var st_down: StyleBoxFlat = st.duplicate() as StyleBoxFlat
-	st_down.bg_color = col.darkened(0.06)
-	st_down.border_width_bottom = 2
-	st_down.content_margin_top = 14
-	st_down.content_margin_bottom = 8
-	st_down.shadow_size = 2
-	st_down.shadow_offset = Vector2(0, 1)
-	b.add_theme_stylebox_override("normal", st)
-	b.add_theme_stylebox_override("hover", st_hover)
-	b.add_theme_stylebox_override("pressed", st_down)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	if b.get_node_or_null("Gloss") == null:
-		var gloss: Panel = Panel.new()
-		gloss.name = "Gloss"
-		gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var gs: StyleBoxFlat = StyleBoxFlat.new()
-		gs.bg_color = Color(1, 1, 1, 0.16)
-		gs.corner_radius_top_left = 14
-		gs.corner_radius_top_right = 14
-		gs.corner_radius_bottom_left = 6
-		gs.corner_radius_bottom_right = 6
-		gloss.add_theme_stylebox_override("panel", gs)
-		gloss.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		gloss.anchor_bottom = 0.42
-		gloss.offset_left = 6
-		gloss.offset_right = -6
-		gloss.offset_top = 4
-		b.add_child(gloss)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_tick_person()
+	if not game.paused():
+		_tick_passing(delta)
+	_say_who_is_there()
 
 # Right is Hi, left is Ignore — the same pairing the buttons are laid out in and the arrows point
 # at. Both the arrow keys and a horizontal swipe say it.
@@ -310,7 +273,11 @@ func create_board() -> void:
 	FriendsG.p_scale = Vector2(MainGlobals.screen_size.x / 4, card_h + 40)
 	
 	card_size = Vector2i(int(card_w), int(card_h))
-	new_person_size = Vector2i(int(card_w * 2.0), int(card_h_no_label * 2.0))
+	# a photo that has reached us: as wide as fits between the lanterns and its foot on the path
+	var tall: float = card_h_no_label / card_w
+	var top: float = float(_walk.strings_at[0]) + (76.0 if MainGlobals.is_mobile() else 40.0)
+	_near_width = minf((float(_walk.foot_near) - LIFT - top) / tall, float(MainGlobals.screen_size.x) * 0.58)
+	new_person_size = Vector2i(int(_near_width), int(_near_width * tall))
 
 	var top_of_bottom_card := 0
 	var bottom := 0
@@ -334,20 +301,18 @@ func create_board() -> void:
 	p.x -= $ReadyButton.size.x/2
 	$ReadyButton.position = p
 
+	_clear_people()
 	set_new_person_id(0)
 	new_person_card.hide()
 	$HBoxContainer.hide()
 	await get_tree().process_frame
-	p = FriendsG.board_to_px(Vector2(0,0))
-	p.y = new_person_card.position.y + new_person_size.y + 30
-	p.x -= $HBoxContainer.size.x/2
-	$HBoxContainer.position = p
-
-	%CorrectText.position.y = p.y
-	%WrongText.position.y = p.y
-
-	if new_person_card != null:
-		new_person_card.hide()
+	# the two answers stand at the screen's foot, under the thumbs, and stay there all the while
+	$HBoxContainer.position = Vector2(0.0, float(_walk.foot_near) + (38.0 if MainGlobals.is_mobile() else 26.0))
+	_walk.new_level(num_corrects_for_next_level)
+	_walk.dim_to(0.42)
+	_next_at_ms = -1.0
+	_arrivals = 0
+	%Instructions.modulate.a = 1.0
 
 	%Instructions.text = "These are your friends\nRemember them"
 
@@ -364,17 +329,24 @@ func create_board() -> void:
 
 var new_person_card = null
 
+# a card of its own for everyone: the one just answered is still walking past while the next is already on the way
 func set_new_person_id(card_id: int):
-	if new_person_card == null:
-		new_person_card = CARD_SCRIPT.new()
-		add_child(new_person_card)
-		new_person_card.fit = CARD_SCRIPT.Fit.COVER
-		new_person_card.set_photo(true)
-		new_person_card.set_width(new_person_size.x)
-		new_person_card.set_card_position(FriendsG.board_to_px(new_person_card_pos))
+	new_person_card = CARD_SCRIPT.new()
+	add_child(new_person_card)
+	new_person_card.fit = CARD_SCRIPT.Fit.COVER
+	new_person_card.set_photo(true)
+	new_person_card.set_width(new_person_size.x)
 	new_person_card.meta = card_id  # the guessed person shows no name
 	new_person_card.setup(FriendsG.get_person_image(card_id), YELLOW)
 	return new_person_card
+
+func _clear_people() -> void:
+	for p: Dictionary in _passing:
+		(p["card"] as Node).queue_free()
+	_passing.clear()
+	if new_person_card != null:
+		new_person_card.queue_free()
+		new_person_card = null
 
 func add_card_at(p: Vector2, card_id: int):
 	var card = CARD_SCRIPT.new()
@@ -414,8 +386,9 @@ func level_is_done(didwin: bool):
 	# failing the same level over and over is a way to farm the score list.
 	#
 	# Passing is a RESULT, not a formality: below this level's accuracy the SAME level comes
-	# round again. The bar rises with the level, from 60% to at most 80%.
-	var need: int = mini(60 + 5 * (level - 1), 80)
+	# round again. 75% on levels 1 to 4, 80% above (2026-12-27; it began at 60%, and with half the
+	# people friends, always pressing Ignore passed level 1 about one time in four).
+	var need: int = clampi(60 + 5 * (level - 1), 75, 80)
 	var pct: int = game.session_pct_correct()
 	var passed: bool = true
 	# THE TOP LEVEL IS JUDGED TOO (2026-12-05, found by devtools/probe_bot_play.gd: doing nothing passed level 6): it was
@@ -466,6 +439,8 @@ func increase_difficulty(increase=true):
 	dtime_to_show_all_friends_ms = int(cfg["study_ms"])
 	dtime_to_ignore_when_no_answer_ms = int(cfg["answer_ms"])
 	lure_pct = float(cfg.get("lure_pct", 0.0))
+	# (another pace since 2026-12-27, a face to be told from the start: its times are not those of the plays before, StatsBaseline.NEW_RULE_SETTINGS)
+	game.set_task_signature({"level": level, "pace": 2})
 	game.init_sizes()
 
 func _can_play():
@@ -485,11 +460,68 @@ func _tick_person() -> void:
 				_auto_ignoring = true
 				_on_ignore_button_pressed()
 				_auto_ignoring = false
-			else:
-				var dt = now - time_shown_new_person_ms
-				var pct = float(dt) / float(dtime_to_ignore_when_no_answer_ms)
-				new_person_card.scale = Vector2(pct, pct)  # shared card is pixel-sized (scale 1 = full)
-			
+			elif !answered_current_person:
+				_stand(new_person_card, _nearness(), 0.0, smoothstep(0.0, 260.0, float(now) - time_shown_new_person_ms), 0.0, _step_of())
+		if _next_at_ms > 0.0 and now >= _next_at_ms:
+			_next_at_ms = -1.0
+			display_new_person()
+
+const LIFT: float = 14.0                      # a photo's foot over its shadow
+
+# How near the one on the way is: 1 / the way left. They walk at an even pace, so the photo grows slowly at first and faster as it comes, as anyone
+# seen coming does; it starts at a size a face can be told at (it grew from nothing: under a fifth of its size after the 1.8 s in which speed counted).
+func _nearness() -> float:
+	var u: float = clampf(float(game.game_time - time_shown_new_person_ms) / float(dtime_to_ignore_when_no_answer_ms), 0.0, 1.0)
+	return 1.0 / lerpf(1.0 / float(_walk.far_size), 1.0, u)
+
+func _step_of() -> float:
+	return float(game.game_time - time_shown_new_person_ms) * 0.001
+
+# a photo on the path: q of its full size, x beside the path's middle, how solid, how warmly lit, and how long it has walked (it bobs with the steps)
+func _stand(card: Node2D, q: float, x: float, solid: float, glow: float, walked: float) -> void:
+	var at: Vector2 = _walk.foot(q) + Vector2(x, 0.0)
+	card.scale = Vector2(q, q)
+	card.rotation = 0.011 * sin(walked * PI * 2.0)
+	card.position = at - Vector2(0.0, (LIFT + 5.0 * absf(sin(walked * PI * 2.0)) + card.card_height()) * q)
+	var l: float = _walk.light_at(q)
+	var c: Color = Color(0.80, 0.755, 0.80).lerp(Color(1.04, 0.99, 0.92), l).lerp(Color(1.16, 1.08, 0.94), glow)
+	c.a = solid
+	card.modulate = c
+
+# those who were answered walk on past us, a friend on the right, a stranger on the left; a friend greeted, or one we did not know, stops first
+func _tick_passing(delta: float) -> void:
+	for i in range(_passing.size() - 1, -1, -1):
+		var p: Dictionary = _passing[i]
+		var card: Node2D = p["card"]
+		if float(p["hold"]) > 0.0:
+			p["hold"] = float(p["hold"]) - delta
+			p["held"] = float(p["held"]) + delta
+			# (a small hop of a greeting)
+			var hop: float = sin(clampf(float(p["held"]) / 0.34, 0.0, 1.0) * PI) if float(p["glow"]) > 0.0 else 0.0
+			_stand(card, float(p["q"]) * (1.0 + 0.05 * hop), 0.0, 1.0, float(p["glow"]) * smoothstep(0.0, 0.15, float(p["held"])), float(p["walked"]))
+			continue
+		p["t"] = float(p["t"]) + delta / PASS_S
+		var t: float = clampf(float(p["t"]), 0.0, 1.0)
+		if t >= 1.0:
+			card.queue_free()
+			_passing.remove_at(i)
+			continue
+		var e: float = t * t * (3.0 - 2.0 * t)
+		var q: float = float(p["q"]) * (1.0 + 0.40 * e)
+		var out: float = float(MainGlobals.screen_size.x) * 0.5 + float(new_person_size.x) * q * 0.6
+		p["walked"] = float(p["walked"]) + delta
+		_stand(card, q, float(p["side"]) * out * e, 1.0 - smoothstep(0.75, 1.0, t), float(p["glow"]) * (1.0 - e), float(p["walked"]))
+
+# whose shadows lie on the path (walk.gd draws them, and brightens the lamps they pass)
+func _say_who_is_there() -> void:
+	var there: Array = []
+	if new_person_card != null and new_person_card.visible:
+		there.append([new_person_card.scale.x, new_person_card.position.x - _walk.foot(new_person_card.scale.x).x, new_person_card.modulate.a])
+	for p: Dictionary in _passing:
+		var c: Node2D = p["card"]
+		there.append([c.scale.x, c.position.x - _walk.foot(c.scale.x).x, c.modulate.a])
+	_walk.people = there
+
 # The steps loop while the card grows, as loud as it is near: the card's scale is its nearness (the size of a thing
 # seen goes as one over its distance, and so does the loudness of its steps), so the volume is 20 log10(scale) --
 # far off at the start, full as it reaches the player. Silent under any screen, a pause, an answer.
@@ -501,7 +533,7 @@ func _walk_sound() -> void:
 		if game.is_sound_playing("steps"):
 			game.stop_sound("steps")
 		return
-	var pct: float = clampf(float(game.game_time - time_shown_new_person_ms) / float(dtime_to_ignore_when_no_answer_ms), 0.0, 1.0)
+	var pct: float = _nearness()
 	game.set_sound_volume("steps", maxf(WALK_FLOOR_DB, 20.0 * log(maxf(pct, 0.001)) / log(10.0)))
 	game.play_sound("steps", false)
 
@@ -549,28 +581,67 @@ func move_to_display_someone_mode():
 		for c in cards:
 			c.hide()
 		time_to_next_mode_ms = 0
+		_walk.dim_to(1.0)
 		display_new_person()
+
+# SPEED COUNTS ALL ALONG THE WAY (2026-12-27): 10 points at once, 1 for an answer given as they reach us, by the level's own time. It was 10 less one for
+# every 0.2 s, whatever the level: gone after 1.8 s, when on level 1 the face was still too small to know.
+func points_for(ms: float) -> int:
+	var u: float = ms / float(dtime_to_ignore_when_no_answer_ms)
+	return clampi(roundi(lerpf(10.0, 1.0, (u - 0.10) / 0.70)), 1, 10)
 
 func answered(correct: bool):
 	answered_current_person = true
+	var friend: bool = _is_person_friend()
+	var card: Node2D = new_person_card
+	var greeted: bool = correct and friend
+	_passing.append({"card": card, "q": maxf(card.scale.x, float(_walk.far_size)), "side": 1.0 if friend else -1.0, "t": 0.0, "held": 0.0,
+		"hold": 0.55 if greeted else (0.0 if correct else 1.35), "glow": 1.0 if greeted else 0.0, "walked": _step_of()})
+	new_person_card = null
+	_answers_ready(false)
 	if correct:
 		var time_since_shown_person_ms = game.game_time - time_shown_new_person_ms
-		var score_to_add = max(1, int(10 - time_since_shown_person_ms / 200))
 		_add_time_to_answer_ms(time_since_shown_person_ms)
-		game.add_score_and_time(score_to_add,15)
+		game.add_score_and_time(points_for(float(time_since_shown_person_ms)), 15)
 		game.add_correct_or_mistake(1,0)
-		num_corrects_in_level_so_far += 1		
+		num_corrects_in_level_so_far += 1
 		game.play_sound("delivery")
+		_walk.light_next(card.position + Vector2(0.0, card.card_height() * card.scale.y * 0.35))
 		if num_corrects_in_level_so_far >= num_corrects_for_next_level:
-			MainGlobals.do_after(2, func(): level_is_done(true))
-			$HBoxContainer.hide()
+			# (the last lantern is seen to light before the card comes up)
+			MainGlobals.do_after(1.7, func(): level_is_done(true))
 			return
 	else:
 		game.add_score_and_time(-1,-5)
 		game.add_correct_or_mistake(0,1)
 		game.play_sound("swoosh")
-	$HBoxContainer.hide()
-	MainGlobals.do_after(2, display_new_person)
+	_next_at_ms = game.game_time + (NEXT_WRONG_MS if not correct else (NEXT_GREETED_MS if greeted else NEXT_RIGHT_MS))
+
+# the two buttons keep their place between people, only paler
+var _answers_tween: Tween = null
+func _answers_ready(on: bool) -> void:
+	if _answers_tween != null:
+		_answers_tween.kill()
+	_answers_tween = create_tween()
+	_answers_tween.tween_property($HBoxContainer, "modulate:a", 1.0 if on else 0.55, 0.12)
+
+# what they answer, in a bubble under their photo; it goes as the next person comes near
+func _say(lbl: Label, words: String, for_s: float) -> void:
+	%CorrectText.hide()
+	%WrongText.hide()
+	lbl.text = words
+	lbl.reset_size()
+	var c: Node2D = new_person_card
+	var wide: Vector2 = lbl.get_combined_minimum_size()
+	lbl.size = wide
+	var foot_y: float = c.position.y + c.card_height() * c.scale.y
+	lbl.position = Vector2(clampf(c.position.x - wide.x * 0.5, 16.0, float(MainGlobals.screen_size.x) - wide.x - 16.0), minf(foot_y + 16.0, $HBoxContainer.position.y - wide.y - 14.0))
+	lbl.modulate.a = 0.0
+	lbl.show()
+	var tw: Tween = lbl.create_tween()
+	tw.tween_property(lbl, "modulate:a", 1.0, 0.10)
+	tw.tween_interval(for_s)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.22)
 
 # WHO WALKS UP (FriendsLevelConfig's header): a friend FRIEND_PCT of the time; otherwise a stranger -- a returning one
 # (lure_pct of strangers, once any has been seen) or a fresh face from the rest of the deck. When the deck runs out the
@@ -592,6 +663,7 @@ func get_rand_person_id(not_id: int = -1) -> int:
 	_seen_strangers.append(s_id)
 	return s_id
 
+var _last_person: int = -1
 var answered_current_person := false
 func display_new_person():
 	if mode != modes.DISPLAY_SOMEONE or game.level_is_done:
@@ -605,16 +677,22 @@ func display_new_person():
 	# `game.playing` is set. Any of those landing in that 2-second window killed the round. Waiting
 	# is the answer, not giving up.
 	if !_can_play():
-		MainGlobals.do_after(0.5, display_new_person)
+		_next_at_ms = game.game_time + 1.0       # (asked again by _tick_person, which runs only while the game can be played)
 		return
 	answered_current_person = false
-	%CorrectText.hide()
-	%WrongText.hide()
-	%Instructions.show()
 	$HBoxContainer.show()
+	_answers_ready(true)
 	time_shown_new_person_ms = game.game_time
-	set_new_person_id(get_rand_person_id(int(new_person_card.meta)))
-	new_person_card.show()
+	var was: int = _last_person
+	_last_person = get_rand_person_id(was)
+	set_new_person_id(_last_person)
+	# those walking off are nearer than the one coming
+	move_child(new_person_card, _walk.get_index() + 1)
+	_stand(new_person_card, _nearness(), 0.0, 0.0, 0.0, 0.0)
+	# the question is read once or twice; then the walk is left to itself
+	_arrivals += 1
+	if _arrivals == 3:
+		%Instructions.create_tween().tween_property(%Instructions, "modulate:a", 0.0, 0.8)
 
 func _is_person_friend():
 	for c in cards:
@@ -623,39 +701,36 @@ func _is_person_friend():
 	return false
 
 func _on_say_hi_button_pressed() -> void:
-	var id = new_person_card.meta
-	var pname = FriendsG.first_name(FriendsG.get_person_name(id))
-	if _is_person_friend():
-		%CorrectText.text = pname + "\nalso says Hi"
-		%CorrectText.show()
-		%WrongText.hide()
+	if answered_current_person or new_person_card == null or not _can_play():
+		return
+	var friend: bool = _is_person_friend()
+	if friend:
+		_say(%CorrectText, "\u201cHi! It\u2019s %s\u201d" % _name_of(new_person_card), 0.75)
 	else:
-		%WrongText.text = pname + "\nlooks puzzled"
-		%WrongText.show()
-		%CorrectText.hide()
-	# %Instructions.hide()
+		_say(%WrongText, "\u201cDo I know you?\u201d", 1.3)
 	# Saying Hi is the "yes". Greeting more strangers as faces get harder would hold the percentage
 	# steady while the false alarms climbed, so the four counts are kept apart.
-	game.record_answer(true, _is_person_friend())
-	answered(_is_person_friend())
+	game.record_answer(true, friend)
+	CARD_PARTS.kick(%SayHiButton)
+	answered(friend)
 
 func _on_ignore_button_pressed() -> void:
-	var id = new_person_card.meta
-	var pname = FriendsG.first_name(FriendsG.get_person_name(id))
-	if !_is_person_friend():
-		%CorrectText.text = pname + "\nalso ignores you"
-		%CorrectText.show()
-		%WrongText.hide()
-	else:
-		%WrongText.text = pname + "\nsays Hi"
-		%WrongText.show()
-		%CorrectText.hide()
-	# %Instructions.hide()
+	if answered_current_person or new_person_card == null or not _can_play():
+		return
+	var friend: bool = _is_person_friend()
+	if friend:
+		# a friend missed: who it was, on the photo as it was at the start, and in words
+		new_person_card.set_label(_name_of(new_person_card))
+		_say(%WrongText, "That was %s,\nyour friend" % _name_of(new_person_card), 1.4)
 	if _auto_ignoring:
 		game.record_no_answer()
 	else:
-		game.record_answer(false, _is_person_friend())
-	answered(!_is_person_friend())
+		game.record_answer(false, friend)
+		CARD_PARTS.kick(%IgnoreButton)
+	answered(!friend)
+
+func _name_of(card: Node2D) -> String:
+	return FriendsG.first_name(FriendsG.get_person_name(card.meta))
 
 # What the player gets next, in words. An accuracy figure alone does not say whether they are
 # moving on, which is the only thing they want to know at that moment.

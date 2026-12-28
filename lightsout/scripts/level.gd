@@ -75,6 +75,7 @@ var _tutorial_board: bool = false
 # Bombs already walked into during a lesson, so the bang and the flash happen once each rather
 # than on every tick the player spends standing beside one.
 var _tutorial_bombs_hit: Dictionary = {}
+var _shown_bomb: Variant = null          # the bomb the coach points at
 @export var pipe_scene: PackedScene = load("res://lightsout/scenes/pipe.tscn")
 @export var empty_scene: PackedScene = load("res://lightsout/scenes/empty_space.tscn")
 @export var agent_scene: PackedScene = load("res://lightsout/scenes/agent.tscn")
@@ -170,6 +171,7 @@ func reset():
 func new_game(from_scratch=true):
 	_tutorial_board = game.tutorial_mode
 	_tutorial_bombs_hit.clear()
+	_shown_bomb = null
 	reset()
 	if from_scratch:
 		level = LightsG.starting_level
@@ -1316,21 +1318,25 @@ func tutorial_goal_target():
 func tutorial_goal_pos() -> Vector2:
 	return _screen_of(tutorial_goal_target())
 
-# Any bomb, so the coach can point at one concrete example rather than describing them.
+# One bomb for the coach to point at, rather than describing them: the one most nearly level with the player or with the target, so that the three
+# leave a free band for the caption (the nearest to the player lay at a height of its own, and the caption covered one of the three). Kept once picked.
 func tutorial_bomb_pos() -> Vector2:
-	var best = null
-	var best_d: float = 1e9
+	if _shown_bomb != null and is_instance_valid(_shown_bomb):
+		return _screen_of(_shown_bomb)
+	_shown_bomb = null
+	var goal: Variant = tutorial_goal_target()
+	if goal == null:
+		return Vector2.ZERO
+	var best: float = INF
 	for t in targets:
 		if not is_instance_valid(t) or not t.is_bomb:
 			continue
-		if player != null and is_instance_valid(player):
-			var d: float = Vector2(t.board_pos - player.board_pos).length()
-			if d < best_d:
-				best_d = d
-				best = t
-		elif best == null:
-			best = t
-	return _screen_of(best)
+		var off: float = minf(absf(t.board_pos.y - player.board_pos.y), absf(t.board_pos.y - goal.board_pos.y))
+		off += 0.01 * Vector2(t.board_pos - player.board_pos).length()
+		if off < best:
+			best = off
+			_shown_bomb = t
+	return _screen_of(_shown_bomb)
 
 func tutorial_has_bomb() -> bool:
 	return tutorial_bomb_pos() != Vector2.ZERO

@@ -7,7 +7,7 @@
 **Singleton:** `PolkadotsG`
 **Save key (short name):** `polkadots`
 **Initial time:** 5 minutes
-**Background:** a deep blue tablecloth (`scripts/tablecloth.gdshader`)
+**Background:** the poster's pond at night, darkened (`art/wall_<m|d>.webp`, `devtools/make_behind.py polkadots`), its water moving (`scripts/pond.gdshader`); no board: the dots are fireflies over the water, the choices stand on lily pads
 
 Polka Dots is a letter/number recognition game. Each round shows a pattern of dots arranged so they outline a letter or digit. The player must identify which character the dots form by tapping one of the displayed options.
 
@@ -24,10 +24,10 @@ polkadots/
 │   ├── level_config.gd       (PolkadotsLevelConfig — per-level params array)
 │   ├── main.gd
 │   ├── level.gd
-│   ├── dots_display.gd       (the dots, and the letter shown under them at the end)
-│   ├── enamel_dish.gd        (a dish of the enamel set: the tray, and a saucer for each letter)
-│   ├── enamel.gdshader       (how a dish looks)
-│   └── tablecloth.gdshader   (the cloth under them)
+│   ├── dots_display.gd       (the fireflies, and the letter shown behind them at the end)
+│   ├── lily_pad.gd           (a lily pad with a choice on it)
+│   ├── pond.gdshader         (the pond, its water moving)
+│   └── menu_world.gd         (the menu's poster)
 └── scenes/
     ├── main.tscn
     ├── level.tscn
@@ -50,14 +50,17 @@ polkadots/
 
 | Level | Options | Density | Radius | Timeout | Rounds | Hide options |
 |-------|---------|---------|--------|---------|--------|--------------|
-| 1 | 3 | 1.5 | 16 | 4s | 5 | never |
-| 2 | 3 | 0.9 | 16 | 4s | 5 | never |
-| 3 | 4 | 0.5 | 12 | 4s | 5 | never |
-| 4 | 4 | 0.5 | 12 | 3s | 5 | 5s |
-| 5 | 5 | 0.4 | 10 | 2s | 5 | 4s |
-| 6 | 5 | 0.5 | 9 | 2s | 6 | 3.5s |
-| 7 | 5 | 0.5 | 8 | 2s | 6 | 3s |
-| 8 | 5 | 0.5 | 8 | 2s | 6 | 2.5s |
+| 1 | 3 | 1.5 | 16 | 4 s | 10 | never |
+| 2 | 3 | 0.9 | 16 | 4 s | 10 | never |
+| 3 | 4 | 0.5 | 12 | 4 s | 10 | never |
+| 4 | 4 | 0.5 | 12 | 4 s | 10 | after 2.6 s |
+| 5 | 5 | 0.4 | 10 | 3.8 s | 10 | after 2.1 s |
+| 6 | 5 | 0.5 | 9 | 3.5 s | 12 | after 1.7 s |
+| 7 | 5 | 0.5 | 8 | 3.2 s | 12 | after 1.35 s |
+| 8 | 5 | 0.5 | 8 | 2.9 s | 12 | after 1.0 s |
+
+The choices now really FADE from level 4 on (2026-12-28): they were due to go after 5-2.5 s in rounds of 3-2 s, so nobody ever saw it and levels 5-8 were one level. The time they stay is the same share of a
+round at any pace. An average player passes levels 5-8 95-99% of the time in simulation (`devtools/bots/people_sim.py`), needing a little more of the board each time.
 
 ---
 
@@ -66,7 +69,7 @@ polkadots/
 The last level is a normal-length level played again after every PASS, a step harder each time, until the player can no
 longer keep up; a failed one comes back at the same step, and a new play starts at step 0. It is the shared mechanism
 (`GenericGameUtil.endless_cfg` / `top_step`, every game): this game's `ENDLESS` in `level_config.gd` says what tightens --
-`timeout_sec` x0.94 a step (to 1.2), `option_display_sec` x0.94 a step (to 1.5). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
+`timeout_sec` x0.95 a step (to 1.8), `option_display_sec` x0.95 a step (to 0.6). A record played above the top carries `harder_by`, the level label reads "Level N, 2 steps harder", and a pass
 there says "This is the top level: the next one is a step harder."
 
 ## Globals (`PolkadotsG`)
@@ -84,7 +87,7 @@ Settings saved as `[starting_difficulty]`.
 1. **Dot display**: A `SubViewport` renders the current letter at the configured font size. Eligible pixels (inside the letter, after erosion by `dot_radius`) are sampled using a stratified 6×6 grid + jitter. Dots are placed within the `DotsDisplay` control using `set_dots()`.
 2. **Option buttons**: `num_options` letter choices are created dynamically in a VBoxContainer. The correct letter is always included; wrong options avoid confusable character groups.
 3. **Uniqueness check** (every round decidable, see "Every round is decidable" below): each wrong option is rendered in the SubViewport and must leave at least `MIN_OUT` (2) of the dots, and at least `MIN_OUT_SHARE` (30%) of them, OUTSIDE its shape. One that does not is replaced by trying candidates one at a time, each measured, until one passes -- never the correct character's look-alikes (`CONFUSABLE_GROUPS`).
-4. **Player taps**: Option button pressed → reveal animation (`DotsDisplay.reveal_letter()`) → feedback popup → `_next_or_finish()`.
+4. **Player taps**: Option button pressed → `_show_result()` (see "Right or wrong") → `_next_or_finish()`.
 5. **Timeout**: If no tap within `timeout_sec`, the round counts as wrong.
 6. **Option hide**: If `option_display_sec > 0`, option labels are hidden after that time (the player must have already noted them).
 
@@ -183,8 +186,7 @@ rounds really means 7/10, i.e. 70%. The values are chosen to land exactly:
 |---|---|---|---|
 | 1-2 | 10 | 60 | 6/10, 4 misses |
 | 3-5 | 10 | 70 | 7/10, 3 misses |
-| 6-7 | 12 | 75 | 9/12, 3 misses |
-| 8 | 12 | 83 | 10/12, 2 misses |
+| 6-8 | 12 | 75 | 9/12, 3 misses |
 
 Recheck them whenever `rounds_per_level` changes.
 
@@ -343,27 +345,29 @@ scores wiring lives in `main.gd`.
 `art/game_screen_200.png` (200 x 200) is **drawn** (`devtools/make_thumbs.py`, `polkadots()`), not grabbed. The old tile was a screen grab of the dotted letter and its letter options.
 
 It is **what polka dots are**, not the game's own card: a dotted enamel mug full of coffee on a dotted cloth, ray-marched since
-2026-12-25 (`devtools/scenes/tiles/polkadots.glsl`, `devtools/make_tiles.py`). Before it the same mug was drawn (`devtools/make_thumbs.py`).
+2026-12-25 (`devtools/scenes/tiles/polkadots.glsl`, `devtools/make_tiles.py`). Tidied on 2026-12-28: cream inside,
+fewer and larger dots, none cut by the handle, the cloth's dots melting away behind it. For a day it was a star of fireflies over the pond, then letters of lights: true to the game's look, but
+noise at the chooser's size. Before it the same mug was drawn (`devtools/make_thumbs.py`).
 
 ## Sounds
 
 Made for this game by `devtools/make_answer_sounds.py` (synthesized, seeded; one timbre per family of
 games): a bell chime for right, a soft low bell note for wrong. They replaced an arcade coin and a swoosh shared by nearly every game in the app.
 
-## The board: an enameled tray (2026-12-25, accepted by the author 2026-12-26)
+## The pond (2026-12-28)
 
-- **The tray** (`enamel_dish.gd`, `enamel.gdshader`): one large dish of old enamelware on a blue cloth -- a rolled white rim with a few chips, a
-  wall going down, an all but level floor in the LEVEL'S PANEL COLOR (part of the stimulus: never change it). The floor is where the dots
-  are read, so nothing is on it but a sheen of a few percent.
-- **The letters** stand on round saucers of the same set, in the same color, large and white in the reading face. A saucer is pressed down
-  and let up smoothly (`press`). Three stand in a row; five in two rows.
-- **The dots** (`dots_display.gd`) are dabs of white glaze on the tray's floor, WHEREVER THE ROUND PUTS THEM: a board of discs in rows, tried
-  for a day, had lost the polka dots ("i never meant for you to lose the polka dots look"). They come in and go within 0.12 s. At the end of
-  a round the letter they lie on shows under them, darker, and fades again (`reveal_letter`).
-- **The cloth** (`tablecloth.gdshader`): deep blue linen with a woven polka dot of its own, only a little lighter than the cloth and smaller than any
-  dot of the game, so it never competes with what is read on the tray.
-- Every dish and the cloth are drawn once (`DrawnOnce`). It was a dressmaker's table before: squares of pinned, stitched cloth with
-  embroidered letters and beads for dots.
+The author: "i wonder whether we can let go of the big board completely and just display those (big) dots as we display them in the poster now. then the selections can be things that belong to the scene - big leaves etc."
+
+- **The dots** (`dots_display.gd`) are FIREFLIES hanging over the pond, WHEREVER THE ROUND PUTS THEM, each with a soft glow and its light on the water below. They come and go within 0.12 s and hang quite still in between (the author: they
+  "should not move when they are in place"). At the end of a round the letter they lie on shows behind them, green or red (`reveal_letter`).
+- **Right or wrong is said WHERE EITHER EYE IS** (2026-12-28; the author: "I can't see now when I'm right or wrong. The rising score is at the bottom while I am looking at the result in the center. Though some people might be looking at the
+  buttons"): in the middle the letter and its fireflies turn green or red, and just over the letter, wherever its top is (`_letter_top`),
+  the shared round seal comes with its word beside it ("+10", "It was X", "Too slow"; `Verdict` with `beside`). At the letter's foot the seal hid part of the answer; on the pads the right one gets a ring of green light and a check, a wrong pick a red one
+  and a cross, and the others go dim (`lily_pad.gd` `verdict`). `_show_result`, `_hide_result`.
+- **The choices** (`lily_pad.gd`) stand on ray-marched lily pads (`art/answers/lily_<a|b|c>.webp`) that ride the swell, dip under a finger and send a ring over the water; the letters large and white in the reading face.
+- **The water really moves** (`pond.gdshader`, on the shared `scripts/moving_water.gdshaderinc`): the picture read a little beside itself where a ripple bends it. `art/dry_<m|d>.webp` says what is no water, so banks, pads and jetty stay still. The
+  lantern's reflection is not in the picture (`make_behind.py` `glint`): baked, it looked like a reed; it is drawn live, broken by the ripples (`lamp`: where, one for a phone, one for a computer in `main.gd`).
+- Before: an enameled tray on a dotted cloth, its letters on saucers; before that a dressmaker's table; and for a day a board of discs in rows, which had lost the polka dots.
 
 ## The adaptive pace (2026-11-15)
 
@@ -380,24 +384,12 @@ the game puts them.
 
 ## The main menu's poster
 
-`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), REAL 3-D on the shared `scripts/menu_poster3d.gd`: A RAILWAY
-STATION AT DUSK AND ITS FLIP-DOT BOARD (2026-11-18; before it a dressmaker's atelier with a polka-dot dress, which the
-author liked but worried was too feminine, and fireflies before that). Under an iron-and-glass shed -- cast-iron columns
-(`_column`), arched ribs, purlins and glass, a lattice girder -- hangs a black steel cabinet, riveted, a DEPARTURES
-header in enamel, holding a 14 x 18 grid of discs, yellow on one face and black on the other (`_disc_material`: a
-shader colors each face by the mesh's normal). The board never rests (the author, twice: "no pauses. at all"): a wave runs across it left
-to right -- each disc turning over on its axle in a fifth of a second with a small overshoot -- SPREAD OVER ITS WHOLE
-PHASE, so the next wave sets off from the left as this one reaches the right, and the magnets' pulse rocks every disc it
-does not turn (a small nod as the front passes), so the sweep shows even where little changes -- from a random CLOUD of polka dots (`_state`, a new one each time, `CLOUD_FILL` of the discs) into the next
-CHARACTER (`GLYPHS`: A, 7, K, 4, R, E, Z, rasterized onto the cells by `_raster`, clean -- `STRAYS` is 0, the author
-wanted no stray dots round it), which the next wave breaks up into the next cloud (`CLOUD_S` 0.9 s, `GLYPH_S` 1.8 s). The
-SHED's roof is a glazed barrel vault (`_vault`, `_vault_mat`: panes of old glass with the dusk through them, soot and
-putty lines), iron glazing bars along the arch, a louvered lantern on the ridge. Behind: the shed's end wall with a great glazed lunette against the dusk, a green train standing at the
-platform with its windows lit, globe lamps of OPAL GLASS (`OPAL`, a shader: a hot core, cream round it, amber at the rim seen edge-on, faint molded ribs;
-brass fitter, gallery and finial; a 2-D halo round each in `_paint_top` -- they were flat white discs, 2026-11-19), a station clock on a column bracket, a bench, a floor of honed stone flags.
-The station and every disc (black side out) are baked, one picture per platform (`menu_station.webp`,
-`menu_station_d.webp`); the discs that ever turn are live, one MultiMesh. Made up, never the board.
+`scripts/menu_world.gd` (`main.gd` `menu_backdrop()`), one of the RAY-MARCHED posters on `scripts/scene_poster.gd` (`main/docs/pictures.md`; 2026-12-28, a railway station's flip-dot board before): A GARDEN POND ON A SUMMER NIGHT
+(`devtools/scenes/polkadots.glsl`): lilies, a frog, a jetty with a lantern, a willow. `MANY` 46 fireflies wander over the water, a scatter of lights that says nothing, then gather, and the scatter is a LETTER, once in the air and
+once more in the water; `LOOSE` 14 never join in. The letters spell the game's name, one every `EACH` 4.6 s, standing `HELD` 1.7 s (`GLYPHS`: strokes the fireflies are spread along). In their places they hang STILL; only their reflection moves, with the water (the author, 2026-12-28). Dots that turn out to be a letter: the game. Made up, never the board.
+
+- **The dots of a letter stand APART** (`APART`, `_set_out`; 2026-12-28): each firefly is seen as one, also on a phone (a short letter was a solid line of light). A letter has as many as it has places for (`_count`); the rest go dark while it stands.
 
 ## Audio (2026-11-19)
 
-the MENU has its own loop (`art/sounds/polkadots_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `polkadots_menu`): the game's music with the poster's world in front -- the flip-dot board clattering, a departure chime, a train passing; new action sounds (`devtools/make_game_sounds.py`): `dots` as the dots appear.
+the MENU has its own loop (`art/sounds/polkadots_menu_ambient.ogg`, `devtools/make_ambient_sounds.py` `polkadots_menu`): the game's music with the poster's world in front -- crickets, frogs, drops in the water, an owl (2026-12-28; a railway station before); new action sounds (`devtools/make_game_sounds.py`): `dots` as the dots appear.

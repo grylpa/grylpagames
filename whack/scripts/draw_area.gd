@@ -30,9 +30,85 @@ const STUD: Array = [Vector2(688, 0), 64.0, 1, 3.4]
 const CLOD: Array = [Vector2(0, 176), 48.0, 4, 4.0]
 
 
+# THE MALLET (2026-12-28): it comes down on whatever is tapped, a ray-marched thing in 8 frames from raised to down (devtools/make_whack_board.py), and stars fly off a button that was the right one.
+# A target gone sinks back under the grass in its own burrow, instead of being there and not. All of it is over before the next one comes up.
+const MALLET: Texture2D = preload("res://whack/art/mallet.webp")
+const FRAMES: int = 8
+const SIDE: float = 340.0
+const SINKS: float = 0.24
+const SWING: float = 0.42
+var _over: Control = null
+var _swings: Array = []             # [where, when, was it right]
+var _gone: Array = []               # [a target as it was, when]
+var _last: Dictionary = {}
+
+
 func _ready() -> void:
 	level_node = get_parent()
 	RELIEF.skin(self, true)
+	_over = Control.new()            # (over the targets, and without their relief shader)
+	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_over.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_over.draw.connect(_draw_over)
+	add_child(_over)
+
+
+static func _secs() -> float:
+	return float(Time.get_ticks_msec()) * 0.001
+
+
+func swing(at_: Vector2, right: bool) -> void:
+	_swings.append([at_, _secs(), right])
+	_over.queue_redraw()
+
+
+func _process(_delta: float) -> void:
+	if level_node == null:
+		return
+	# who was here a moment ago and is not now
+	var here: Dictionary = {}
+	for tg: Dictionary in level_node.get_draw_state()["targets"]:
+		here[tg["pos"]] = tg
+	for p: Vector2 in _last:
+		if not here.has(p):
+			_gone.append([_last[p], _secs()])
+	_last = here
+	if not _gone.is_empty():
+		queue_redraw()
+		_gone = _gone.filter(func(g: Array) -> bool: return _secs() - float(g[1]) < SINKS)
+	if not _swings.is_empty():
+		_over.queue_redraw()
+		_swings = _swings.filter(func(w: Array) -> bool: return _secs() - float(w[1]) < SWING * 1.6)
+
+
+func _draw_over() -> void:
+	var one: float = 1.0 if MainGlobals.is_mobile() else 0.72
+	for w: Array in _swings:
+		var u: float = (_secs() - float(w[1])) / SWING
+		var c: Vector2 = w[0]
+		# down in the first tenth, a bounce, then up and away
+		var f: float = 0.55 + 4.5 * u if u < 0.10 else 1.0 - 0.75 * smoothstep(0.22, 1.0, u)
+		var a: float = 1.0 - smoothstep(0.45, 1.0, u)
+		if a > 0.0:
+			var k: int = clampi(roundi(f * float(FRAMES - 1)), 0, FRAMES - 1)
+			var sz: Vector2 = Vector2(SIDE, SIDE) * one
+			var from: Rect2 = Rect2(Vector2(float(k % 4), float(floori(float(k) / 4.0))) * 510.0, Vector2(510.0, 510.0))
+			_over.draw_texture_rect_region(MALLET, Rect2(c - sz * 0.5 + Vector2(16.0, 22.0) * one * (1.6 - f), sz), from, Color(0.0, 0.0, 0.0, 0.30 * a))
+			_over.draw_texture_rect_region(MALLET, Rect2(c - sz * 0.5, sz), from, Color(1.0, 1.0, 1.0, a))
+		if w[2]:
+			var v: float = clampf(u / 1.6, 0.0, 1.0)
+			for i in 9:
+				var way_: float = TAU * float(i) / 9.0 + c.x
+				var far: float = (46.0 + 74.0 * (1.0 - (1.0 - v) * (1.0 - v))) * one * (0.8 + 0.4 * fposmod(float(i) * 0.618, 1.0))
+				_star(_over, c + Vector2.from_angle(way_) * far, (11.0 - 6.0 * v) * one, way_ + v * 4.0, Color(1.0, 0.84, 0.32, 1.0 - v * v))
+
+
+func _star(d: Control, c: Vector2, r: float, turn: float, col: Color) -> void:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for i in 10:
+		pts.append(c + Vector2.from_angle(turn + TAU * float(i) / 10.0) * (r if i % 2 == 0 else r * 0.45))
+	d.draw_colored_polygon(pts, col)
 
 func _draw() -> void:
 	if level_node == null:
@@ -44,6 +120,17 @@ func _draw() -> void:
 	var flash_pos: Vector2 = state["flash_pos"]
 	var flash_radius: float = state["target_radius"]
 
+	# those that have just gone: the button sinks, its burrow closes over it
+	for g: Array in _gone:
+		var old: Dictionary = g[0]
+		var v: float = clampf((_secs() - float(g[1])) / SINKS, 0.0, 1.0)
+		var r: float = old["radius"]
+		var sv: float = (old["pos"] as Vector2).x * 0.37 + (old["pos"] as Vector2).y * 0.91
+		draw_set_transform(old["pos"], fposmod(sv * 0.7, TAU), Vector2.ONE)
+		RELIEF.stamp(self, PIC, BURROW, int(sv) % 3, Vector2.ZERO, maxf(r / 10.0, (r + 14.0) / 13.0) * (1.0 - 0.45 * v * v), Color(1, 1, 1, 1.0 - v * v))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var dim: float = 1.0 - 0.7 * v
+		RELIEF.stamp(self, PIC, BUTTON, 0, old["pos"], r / 10.0 * (1.0 - 0.55 * v), Color((old["color"] as Color).r * dim, (old["color"] as Color).g * dim, (old["color"] as Color).b * dim, 1.0 - v * v))
 	for t in targets:
 		var pos: Vector2 = t["pos"]
 		var radius: float = t["radius"]
